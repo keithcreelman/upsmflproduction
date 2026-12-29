@@ -19,7 +19,7 @@ import { saveFile } from '../draft/bits.js';
 import { openPlayerProfile } from '../player/profile.js';
 import { weeksText } from '../standings/as_of.js';
 import { StarButton, points, freeAgentScores, watchlist, comparison, COMPARE_LIMIT, InjuryTag } from '../player/parts.js';
-import { actionNote, tagLimitsNote } from '../kit/act.js';
+import { actionNote, TagNote } from '../kit/act.js';
 import { AcquireButton, addsLine, watchAdds, ADD_SALARY } from './add.js';
 import { Help, Who } from './bits.js';
 import { DEFENSE, rolesOf, partWord } from '../../data/market_finds.js';
@@ -132,7 +132,7 @@ export function FreeAgents(snapshot, franchiseId) {
     const chosen = POSITIONS.filter((p) => state.positions.has(p)), spots = !phone || !find || whole() ? '' : chosen.length > 4 ? ` at ${chosen.length} of ${POSITIONS.length} positions` : ` at ${chosen.join(', ')}`, why = [find?.why, tackles.trim(), state.view === 'now' ? weekWhy() : ''].filter(Boolean).join(' ');   // a phone keeps the positions behind Filters, so the line says them
     whyText.textContent = why; whyBox.hidden = !why; whySum.textContent = state.view === 'now' && facts.aboutWeek().week !== null ? `Why Week ${facts.aboutWeek().week}` : 'About this list';
     count.replaceChildren(...(state.view === 'released' ? [many, ` released by a UPS team in the last ${RELEASE_DAYS} days. Facts only, the same for every owner, listed by position.${first} `]
-      : state.view === 'now' ? [many, spots, ...weekWords(find.about), first] : find ? [many, spots, '. ', find.about, state.view === 'mym' && tagLimitsNote() ? ` ${tagLimitsNote()}` : '', hurt, waiting ? ` Reading birth dates for ${n(waiting)} more.` : '', first] : [h('b', null, `${n(list.length)} of ${n(pool)}`), ` ${kindWords()}${state.view === 'watch' ? ' on your watchlist' : NEED_SCORES.includes(state.view) ? ` with an MFL score in ${state.least === 4 ? 'all' : state.least === 1 ? 'any' : `${state.least}+`} of the last four NFL weeks` : ''}.${first}`]));
+      : state.view === 'now' ? [many, spots, ...weekWords(find.about), first] : find ? [many, spots, '. ', find.about, state.view === 'mym' ? TagNote('span', null, ' ') : '', hurt, waiting ? ` Reading birth dates for ${n(waiting)} more.` : '', first] : [h('b', null, `${n(list.length)} of ${n(pool)}`), ` ${kindWords()}${state.view === 'watch' ? ' on your watchlist' : NEED_SCORES.includes(state.view) ? ` with an MFL score in ${state.least === 4 ? 'all' : state.least === 1 ? 'any' : `${state.least}+`} of the last four NFL weeks` : ''}.${first}`]));
     drawPick();
     const split = shows().includes('change'), cols = columns().map((c) => ({ ...c, sub: split && c.alone ? c.alone : c.sub, phone: placeOf(c.key), sortable: state.view !== 'released' && Boolean(c.value), sortValue: c.value }));
     if (state.view === 'mym') { mym ??= MymPanel({ index, franchiseId, run, positions: () => state.positions }); mym.draw(); } panel.replaceChildren(...(state.view === 'mym' ? [mym.node] : []));

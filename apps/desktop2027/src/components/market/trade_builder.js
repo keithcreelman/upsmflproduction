@@ -6,7 +6,7 @@ import { h, append } from '../../lib/dom.js';
 import { Button } from '../controls/controls.js';
 import { announce, releaseAnnouncement } from '../../core/announcer.js';
 import { openDialog } from '../dialog/dialog.js';
-import { canStart, actionNote, tagLimitsNote } from '../kit/act.js';
+import { canStart, actionNote, TagNote } from '../kit/act.js';
 import { moneyExact, plural, contractType, snapshotDateLabel } from '../../format/index.js';
 import { nowOr } from '../../data/today.js';
 import { easternDay } from '../../data/cap_team.js';
@@ -93,7 +93,7 @@ export function Builder({ snapshot, index, me, others, draft, gone, words, set, 
       AddMenu({ id: `${pid}-pick`, label: picks === null ? 'Picks aren’t available right now' : free.length ? `+ Pick (${free.length} held)` : 'No other picks to add', name: `Add a pick ${who}`, disabled: !free.length, options: free.map((p) => h('option', { value: p }, pickLabel(p))), onPick: add('picks', `${pid}-pick`) }),
       own || !three ? to.map((x, i) => ((own && open(x)) || !goes(x) ? null : h('button', { type: 'button', class: 'mk-link', id: `${pid}-cash${i ? '-2' : ''}`, 'aria-label': three ? `+ Traded salary to ${x === me ? 'you' : nameOf(x)}, from ${mine ? 'you' : nameOf(t)}` : `+ Traded salary, ${who}`, on: { click: () => { opened.add(`${me}.${t}.${x}`); change(now, `#${pid}-salary${i ? '-2' : ''}`); } } }, three ? `+ Traded salary to ${x === me ? 'you' : nameOf(x)}` : '+ Traded salary'))) : null,
       extendable.map(({ id, e }) => h('select', { class: 'mk-add', id: `trade-ext-${id}`, 'aria-label': `Extend ${words.who(id)} before the trade`, on: { change: (ev) => change(putExtension(now, id, Number(ev.target.value)), `#trade-ext-${id}`) } }, h('option', { value: 0 }, draft.ext[id] ? 'No extension' : `Pre-trade extension for ${lastName(words.who(id))}`), e.options.map((o) => h('option', { value: o.years, selected: draft.ext[id] === o.years }, `${o.years === 1 ? 'One more year' : 'Two more years'}, ${moneyExact(o.next)}${o.years === 2 ? ' each' : ''}`)))),
-      extendable.length && tagLimitsNote() ? h('span', { class: 'mk-dim' }, tagLimitsNote()) : null,
+      extendable.length ? TagNote('span', 'mk-dim') : null,
       cannot.map(({ id, e }) => h('span', { class: 'mk-dim' }, `Pre-trade extension for ${lastName(words.who(id))}: ${e.why}`)));
     const heading = three ? `${mine ? sends : `${nameOf(t)} sends`}` : mine ? sends : gets, costs = chosen.map((id) => index.byId.get(id)?.contract?.currentSalary), sum = costs.length && costs.every(Number.isFinite) ? `${moneyExact(costs.reduce((a, v) => a + v, 0))} in ${season} salary` : null;
     return withTeamColor(h('section', { class: `market-trade-side is-${slot}`, 'aria-labelledby': `${pid}-title` }, h('h3', { id: `${pid}-title` }, Crest(t, 'tableCell'), heading, sum ? h('span', { class: 'mk-h-m' }, sum) : null),

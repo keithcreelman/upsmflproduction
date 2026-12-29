@@ -13,6 +13,7 @@ import { setLeagueAnswers } from '../../data/league_answers.js';
 import { setWhose, whoseChanged } from '../../core/whose.js';
 import { capRoom } from '../../data/cap_room.js';
 import { nowOr } from '../../data/today.js';
+import { heldBy } from '../../data/tag_limits.js';
 import { moneyExact, timeLabel } from '../../format/index.js';
 import { HAS_TERMS, changedTerms } from './terms_changed.js';
 
@@ -44,12 +45,16 @@ export function askLeague(franchiseId, name, args, then) {
   liveRead(name, args).then((r) => { if (r?.data && r.data !== before && r.data.franchiseId === franchiseId) then(r.data); });
 }
 const LOCKS_AGAIN_MS = 2 * 60 * 1000, LOCKS_OLD_MS = 15 * 60 * 1000; let locksAsked = -Infinity, lastNote = null;
-/** Asks who is under a tag's limits, for every team and with nobody signed in. then(): the answer, or whether there is one, has changed. A miss is tried again two minutes on. */
+/** Asks who is under a tag's limits, for every team and with nobody signed in. then(): who is held, or why, has changed. The note about the reading itself changes where it
+ *  stands, so a page is never drawn again only for that. A miss is tried again two minutes on. */
 export function askTagLimits(then) {
   if (!connected() || Date.now() - locksAsked < LOCKS_AGAIN_MS) return; locksAsked = Date.now();
-  const word = () => { const r = heldRead('tagLocks'); return [r?.data ?? null, tagLimitsNote(r)]; }, before = word();
-  liveRead('tagLocks').then(() => { if (word().some((x, i) => x !== before[i])) then(); });
+  const before = heldBy(heldRead('tagLocks')?.data);
+  liveRead('tagLocks').then(() => { const says = tagLimitsNote(); if (typeof document !== 'undefined') for (const el of document.querySelectorAll('[data-tag-note]')) say(el, says); if (heldBy(heldRead('tagLocks')?.data) !== before) then(); });
 }
+const say = (el, words) => { el.hidden = !words; el.textContent = words ? `${el.dataset.tagNote}${words}` : ''; };
+/** tagLimitsNote in its place on a page: hidden while there is nothing to say. lead: what goes before the words, such as a space. */
+export function TagNote(tag, cls, lead = '') { const el = h(tag, { class: cls, dataset: { tagNote: lead } }); say(el, tagLimitsNote()); return el; }
 /** Said once on a page that offers an extension, an MYM or a tag, when the league's tag limits couldn't be read or are old. null when there is nothing to say. */
 export function tagLimitsNote(read = heldRead('tagLocks')) {
   if (!read || read.state === 'not_connected') return null;

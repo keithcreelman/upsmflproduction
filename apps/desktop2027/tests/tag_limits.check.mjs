@@ -7,7 +7,7 @@ import path from 'node:path';
 import {APP} from './lib/files.mjs';
 import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
 import {setLeagueAnswers} from '../src/data/league_answers.js';
-import {readTagLocks,limitFrom,tagLimit,CHECK} from '../src/data/tag_limits.js';
+import {readTagLocks,heldBy,limitFrom,tagLimit,CHECK} from '../src/data/tag_limits.js';
 import {officeTeam,extensionPrice,canTag,whatIf} from '../src/data/cap_team.js';
 import {moveEffect} from '../src/data/plan.js';
 import {extensionOf} from '../src/data/trade_core.js';
@@ -107,8 +107,9 @@ test('the note that limits couldn’t be read stays through every new try, goes 
   const env={location:{get href(){return address.href;}},history:{replaceState(){}},crypto:globalThis.crypto,localStorage:{getItem:k=>kept.get(k)??null,setItem:(k,v)=>kept.set(k,v),removeItem:k=>kept.delete(k)},addEventListener(){}};
   const connect=async()=>{await new Promise(r=>setTimeout(r,3));return {ok:status<300,status,headers:{get:()=>null},text:async()=>JSON.stringify(status<300?said({}):{ok:false})};};
   const session=openSession({env,config:{workerBase:'https://league.example',leagueId:'74598',season:'2026'},connect});setLive({connected:true,session,reads:createReads({phone:session.phone}),actions:{sending:()=>false}});
-  let shown;const draw=()=>{shown=tagLimitsNote();},look=async()=>{askTagLimits(draw);draw();const first=shown;await new Promise(r=>setTimeout(r,40));return [Boolean(first),Boolean(shown)];};
+  let drawn=0;const look=async()=>{askTagLimits(()=>{drawn++;});const first=tagLimitsNote();await new Promise(r=>setTimeout(r,40));return [Boolean(first),Boolean(tagLimitsNote())];};
   assert.deepEqual(await look(),[false,true]);for(let i=0;i<3;i++){ahead+=3e5;assert.deepEqual(await look(),[true,true],'try '+(i+2));}status=200;ahead+=3e5;assert.deepEqual(await look(),[true,false],'read again: the note goes');
+  assert.equal(drawn,1,'no page is drawn again for a try that failed; one is when who is held changes');ahead+=3e5;await look();assert.equal(drawn,1,'nor for the same answer again');
   let heard=0;ask('schedule',{},()=>{throw new Error('made up');});ask('schedule',{},()=>{heard++;});await new Promise(r=>setTimeout(r,40));assert.equal(heard,1);
  }finally{Date.now=real;console.error=quiet;setLive(null);}
 });

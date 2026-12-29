@@ -7,6 +7,8 @@ import {unpackRow} from './contract_log.js';
 const add=list=>list.reduce((a,b)=>a+b,0);
 let kept=null;const log=()=>kept??=CONTRACT_LOG.rows.map(unpackRow);
 /** What the log says was changed about his contract this season, newest first. Entries that were undone are left out. */
+/** Everyone the log has as tagged this season: his id, once. */
+export const taggedThisSeason=()=>[...new Set(log().filter(r=>r.kind==='tag'&&!r.void).map(r=>r.player))];
 export const changesThisSeason=(playerId,rows=log())=>rows.filter(r=>r.player===String(playerId)&&!r.void);
 /**
  * {years: [{season, salary, paid}], paidTogether}. The whole contract, paid years first. MFL keeps the total and the years left, so one paid year is the

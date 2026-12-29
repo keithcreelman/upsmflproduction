@@ -26,7 +26,7 @@ import { openDialog } from '../dialog/dialog.js';
 import { STARTABLE_LEAST, scoreLadder, scoringSplit, startableWeeks, usualSplit } from '../../data/starter_level.js';
 import { SplitBar, SplitKey, SplitPanel, SplitSum } from './split.js';
 import { ReviewTag } from './browse.js';
-import { canStart, actionNote, connected, tagLimitsNote } from '../kit/act.js';
+import { canStart, actionNote, connected, TagNote } from '../kit/act.js';
 import { Choices } from '../front_office/choices.js';
 import { ActionTag, actionKey } from '../front_office/action_tag.js';
 import { ContractHistory } from './contract_past.js';
@@ -318,13 +318,13 @@ function terms(x) {
 }
 function choices(x) {
   const { p, me } = x, row = officeRow(x); if (!row?.actions?.length) return null;
-  const mine = p.franchiseId === me, note = [mine ? actionNote(me) : null, row.actions.some((a) => ['extend', 'extendLater', 'mym', 'tag'].includes(a.key) && a.state !== 'closed') ? tagLimitsNote() : null].filter(Boolean).join(' ');
+  const mine = p.franchiseId === me, note = mine ? actionNote(me) : null, limits = row.actions.some((a) => ['extend', 'extendLater', 'mym', 'tag'].includes(a.key) && a.state !== 'closed') ? TagNote('p', 'pp-mu') : null;
   return Section(mine ? 'What you can do, and when' : `What ${teamName(p.franchiseId)} can do`, null, [row.actions.map((a) => {
     const go = mine && a.state === 'now' ? x.starts(row, a) : [];
     const kind = actionKey(a.key), stage = a.state === 'now' ? 'open' : a.state === 'closed' ? null : kind === 'tag' && tagHold(row) ? 'ask' : ['tag', 'restructure'].includes(kind) ? 'can' : 'soon';
     return h('div', { class: 'pp-do' }, kind && stage ? ActionTag(kind, stage, a.label) : h('b', null, a.label), go.length ? h('span', { class: 'pp-dos' }, go.map((b) => h('button', { type: 'button', class: 'ubtn', disabled: !canStart(me), 'aria-label': `Review: ${b.full}, ${playerName(p)}`, on: { click: (e) => x.start(b, e.currentTarget) } }, go.length > 1 ? b.label : 'Review'))) : h('span', { class: 'pp-mu' }, a.state === 'now' ? 'Now' : a.state === 'closed' ? a.say ?? 'Not now' : 'Later'),
       h('small', null, [a.when ? `${a.when[0].toUpperCase()}${a.when.slice(1)}.` : null, mine ? a.detail : (a.detail ?? '').replace(/\byour\b/g, 'their')].filter(Boolean).join(' ')));
-  }), note ? h('p', { class: 'pp-mu' }, note) : null]);
+  }), note ? h('p', { class: 'pp-mu' }, note) : null, limits]);
 }
 /** One recorded move with both teams named. */
 export function moveWords(m) {
