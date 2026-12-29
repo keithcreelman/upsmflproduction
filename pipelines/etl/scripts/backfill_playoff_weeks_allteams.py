@@ -42,6 +42,14 @@ def league_coords(conn: sqlite3.Connection) -> dict[int, tuple[str, str]]:
     }
 
 
+def assert_league_ids(coords: dict[int, tuple[str, str]]) -> None:
+    """UPS took league 74598 in 2017. In an earlier season that id is someone else's league,
+    and its scores were once saved as UPS's 2010 playoffs (issue #1796)."""
+    wrong = sorted(s for s, (_, lid) in coords.items() if s < 2017 and lid == "74598")
+    if wrong:
+        sys.exit("REFUSE backfill: league_years says 74598 for %s, before UPS used it" % wrong)
+
+
 def fetch_week(season: int, week: int, server: str, league_id: str) -> dict[str, Any]:
     url = (
         f"https://{server}.myfantasyleague.com/{season}/export?TYPE=weeklyResults"
@@ -204,6 +212,7 @@ def main() -> None:
     conn = sqlite3.connect(DB)
     try:
         coords = league_coords(conn)
+        assert_league_ids(coords)
         for season in seasons:
             weeks = PLAYOFF_WEEKS.get(season)
             if not weeks:

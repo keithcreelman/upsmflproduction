@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-28T20:19:43.969789+00:00",
+    "generated_at_utc": "2026-12-29T17:32:11.681285+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -3636,8 +3636,8 @@
           "position": "PK",
           "nfl_team": "DAL",
           "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
+          "contract_year": 3,
+          "contract_status": "Vet-MYM",
           "roster_status": "ROSTER",
           "taxi": false
         },

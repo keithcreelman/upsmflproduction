@@ -1,0 +1,1344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UPS Center: Week 16 &middot; Hammer’s In. One Championship Ticket Still on Hold.</title>
+<!--wire-meta
+  UPS Center, semifinal recap (unofficial scores). Rebuild the index with: python pipelines/etl/wire/wire.py index
+  familyId: weekly
+  season: 2026
+  week: 16
+  status: live
+  publishedAt: 2026-12-29T15:00:00Z
+  tags: ups-center
+  heroValue:
+  heroLabel:
+  order:
+  featured: no
+  leadTable:
+-->
+<style data-wire-style="tokens+article" data-wire-style-sha="sha256-dddeb110">
+/* GENERATED - do not edit here.
+   Source: site/wire/wire_tokens.css + site/wire/wire_article.css
+   data-wire-style-sha above is sha256(tokens + LF + article)[:8]; `verify`
+   recomputes it and fails any article whose stamp has gone stale.
+   Regenerate: python pipelines/etl/wire/wire.py restyle */
+/* UPS Wire — design tokens. SINGLE SOURCE OF TRUTH for the Wire's look.
+ *
+ * THE UPS CENTER SET (Keith 2026-09-17: "I'd rather everything the Wire match
+ * UPS Center"), taken from a photo of Stuart Scott and Rich Eisen at the 1990s
+ * SportsCenter desk: sand-tan walls washed with purple light at the edges, a
+ * charcoal logo panel, a brushed-steel desk, Stuart in a dark suit and Rich in
+ * tan. One committed look -- it replaced the dark green/gold almanac palette
+ * ported from docs/design/ups_nfl_comps_reference.html.
+ *
+ * This file + wire_article.css are INLINED into every article at build time
+ * so an article stays self-contained (it renders inside MFL, at its own Pages
+ * URL, and as a Claude Artifact with no network access). Keep this file small
+ * and stable — every byte here is paid for once per article.
+ *
+ * RULES (see site/wire/README.md):
+ *   - No vh/svh/dvh units. Inside an auto-sized iframe 100vh equals the height
+ *     we just set, so the frame grows on every beacon tick, forever. vw is fine.
+ *   - No webfonts. System stack only -- the display stack reaches for a
+ *     condensed face first (Avenir Next Condensed on Apple devices).
+ *
+ * ONE THEME ON PURPOSE. The loader still stamps data-theme="dark" and some
+ * readers' systems prefer dark; the set is a lit studio, so every block below
+ * resolves to the same palette rather than inverting it.
+ *
+ * CONTRAST (measured, WCAG): --gold text on --surface 7.8:1, on --ground 4.9:1;
+ * --on-gold (white) on --gold 8.5:1; --ink-mute on --ground 5.1:1; --cool on
+ * --ground 4.9:1; --brick on --ground 4.7:1; --up on --ground 5.2:1.
+ */
+
+:root {
+  --ground: #DAC2A6;        /* the set wall */
+  --edge: #B793C9;          /* purple light at the wall's edges */
+  --surface: #FAF4EC;       /* lit panels */
+  --surface-2: #EFE3D3;
+  --line: #DCCAB4;
+  --line-2: #C6AD92;
+  --ink: #211A1D;
+  --ink-dim: #3E3438;
+  --ink-mute: #54474C;
+  --gold: #5F3F7A;          /* the accent: purple, for text AND fills */
+  --gold-dim: #9D7FB5;      /* rules, borders, hover edges */
+  --gold-deep: #56396F;
+  --on-gold: #FFFFFF;       /* text on an accent fill -- never --ground (3.8:1) */
+  --brick: #922B25;         /* down / bad */
+  --up: #1B5432;            /* up / good */
+  --cool: #5E4A3C;          /* bronze: the secondary accent */
+  --charcoal: #332C2E;      /* the logo panel */
+  --charcoal-edge: #5B4F52;
+  --on-charcoal: #F6EFE6;   /* 11.9:1 */
+  --on-charcoal-accent: #D2B3E3;  /* lavender on the panel, 7.3:1 */
+  --on-suit-tan: #1F1A1C;   /* Rich's chip, 5.6:1 */
+  --suit-dark: #26252E;     /* Stuart */
+  --suit-tan: #A88E78;      /* Rich */
+  --steel-hi: #F1F3F5;      /* the desk */
+  --steel: #C3C8CE;
+  --steel-lo: #8E959D;
+
+  --display: "Avenir Next Condensed", "Bahnschrift SemiCondensed", "Roboto Condensed", "Arial Narrow",
+             "Helvetica Neue", Arial, sans-serif;
+  --body: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+
+  --maxw: 68rem;
+  /* Article reading column: about 75 characters of 17px sans per line. */
+  --measure: 40rem;
+  color-scheme: light;
+}
+
+/* The same palette, re-stated at the specificity the loader's data-theme stamp
+   and a dark OS preference would otherwise win at. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #DAC2A6; --surface: #FAF4EC; --surface-2: #EFE3D3; --line: #DCCAB4;
+    --ink: #211A1D; --ink-dim: #3E3438; --ink-mute: #54474C;
+    --gold: #5F3F7A; --gold-dim: #9D7FB5; --brick: #922B25; --cool: #5E4A3C;
+  }
+}
+:root[data-theme="dark"], :root[data-theme="light"] {
+  --ground: #DAC2A6; --surface: #FAF4EC; --surface-2: #EFE3D3; --line: #DCCAB4;
+  --ink: #211A1D; --ink-dim: #3E3438; --ink-mute: #54474C;
+  --gold: #5F3F7A; --gold-dim: #9D7FB5; --brick: #922B25; --cool: #5E4A3C;
+  color-scheme: light;
+}
+
+/* The reference put min-height:100vh on .page. Dropped deliberately (see the
+   vh rule above); this fills the viewport standalone without the feedback loop. */
+html { background: var(--ground); }
+
+* { box-sizing: border-box; }
+
+/* UPS Wire — article components.
+ *
+ * Ported from docs/design/ups_nfl_comps_reference.html (lines 51-195), class
+ * names prefixed .wire- so nothing collides with MFL's own stylesheet or with
+ * another hub. Everything is scoped under .wire-page: this file is loaded by
+ * the shell too, and bare `table`/`ul`/`footer` selectors would leak into it.
+ *
+ * INLINED into every article at build time alongside wire_tokens.css. Same
+ * rules apply: no vh/svh/dvh units (vw is fine), no webfonts.
+ *
+ * READING TYPE (2026-09-10). The first published team reviews set 16px body
+ * copy across a 62rem column -- about 125 characters a line -- with ZERO space
+ * between paragraphs, so every article read as one grey slab. Articles now sit
+ * in a --measure column, paragraphs are spaced by the section's flex gap, the
+ * first paragraph after a section heading is set as a lede, and section
+ * headings are real headings rather than 11px labels.
+ *
+ * Labels never go below 0.72rem.
+ */
+
+/* ---------- page frame ---------- */
+.wire-page {
+  background: var(--ground);
+  /* Purple light at the wall's edges, kept inside the page padding (min 1rem)
+     so no text ever sits on it -- small labels on the purple measured 3.2:1. */
+  box-shadow: inset 0.75rem 0 1.1rem -0.55rem var(--edge), inset -0.75rem 0 1.1rem -0.55rem var(--edge);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 1.06rem;
+  line-height: 1.6;
+  padding: clamp(1rem, 4vw, 3rem) clamp(1rem, 5vw, 2rem) 5rem;
+}
+.wire-wrap { max-width: var(--maxw); margin: 0 auto; display: flex; flex-direction: column; gap: 2.5rem; }
+.wire-wrap.wire-article { max-width: var(--measure); gap: 2rem; }
+.wire-page button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* ---------- hero ---------- */
+.wire-hero { display: flex; flex-direction: column; gap: 0.85rem; padding-bottom: 1.25rem; position: relative; }
+.wire-hero::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 0.6rem; border-radius: 3px;
+  background: linear-gradient(var(--steel-hi), var(--steel) 55%, var(--steel-lo));
+}
+.wire-eyebrow {
+  font-family: var(--display);
+  font-size: 0.74rem; font-weight: 700; letter-spacing: 0.16em;
+  text-transform: uppercase; color: var(--gold);
+}
+/* Scoped to the hero: a bare `.wire-page h1` also beat the shell's wordmark. */
+.wire-hero h1 {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: clamp(1.85rem, 5.6vw, 2.9rem);
+  line-height: 1.07;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+  margin: 0;
+}
+.wire-dek {
+  font-size: clamp(1.08rem, 2.4vw, 1.22rem);
+  line-height: 1.5;
+  color: var(--ink-dim);
+  max-width: 60ch;
+  margin: 0;
+}
+
+/* An optional hero photo, its OWN block above the eyebrow/title/dek -- not a
+   background behind them. The source art already carries its own "UPS WIRE"
+   title baked in, so overlaying the article's real headline on top of it
+   doubled up two competing titles in the same space and neither read
+   cleanly. A plain image block sidesteps that: nothing needs to stay legible
+   over anything else. */
+.wire-hero-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  margin: 0 0 0.35rem;
+}
+
+/* ---------- key numbers under the dek ---------- */
+.wire-kpis {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(5.6rem, 1fr));
+  gap: 0.9rem 1.1rem; padding: 0.9rem 0; margin-top: 0.35rem;
+  border-block: 1px solid var(--line);
+}
+/* space-between: a label that wraps to two lines must not knock its value out
+   of line with the values beside it. */
+.wire-kpi { display: flex; flex-direction: column; justify-content: space-between; gap: 0.2rem; min-width: 0; }
+.wire-kpi-l {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-mute);
+  line-height: 1.25;
+}
+.wire-kpi-v {
+  font-family: var(--mono); font-size: 1.2rem; line-height: 1.1;
+  color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+@media (max-width: 34rem) { .wire-kpi-v { font-size: 1.05rem; } }
+.wire-kpi-v small { font-size: 0.72rem; color: var(--ink-mute); margin-left: 0.2rem; }
+.wire-kpi-lead .wire-kpi-v { color: var(--gold); }
+
+/* ---------- method / "how this was built" panel ---------- */
+/* Sits at the END of the article, above the footer: it is reference material,
+   and at the top it pushed the first sentence below a phone's first screen. */
+.wire-method {
+  border-left: 3px solid var(--gold-dim); border-radius: 0 10px 10px 0;
+  background: var(--surface);
+  padding: 1rem 1.15rem;
+  display: flex; flex-direction: column; gap: 0.5rem;
+  font-size: 0.92rem;
+  color: var(--ink-dim);
+}
+.wire-method b { color: var(--ink); font-weight: 700; }
+.wire-method .wire-mh {
+  font-family: var(--display); font-size: 0.74rem; font-weight: 700;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold);
+}
+.wire-method summary.wire-mh { cursor: pointer; list-style: none; }
+.wire-method summary.wire-mh::-webkit-details-marker { display: none; }
+.wire-method summary.wire-mh::before {
+  content: "\25B8"; display: inline-block; margin-right: 0.45rem;
+  transition: transform 0.12s ease;
+}
+.wire-method details[open] > summary.wire-mh::before { transform: rotate(90deg); }
+.wire-method summary.wire-mh:hover { color: var(--ink); }
+.wire-method-count { color: var(--ink-mute); font-weight: 400; letter-spacing: 0.08em; }
+.wire-method-body {
+  display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.7rem;
+}
+
+@media print {
+  /* Force the disclosure open on paper -- a caveat nobody can click to is a
+     caveat nobody reads. */
+  .wire-method details > *:not(summary) { display: block !important; }
+  .wire-method-body { display: flex !important; }
+}
+
+/* ---------- tables ---------- */
+/* No min-width: the old 44rem floor made every table about twice the width of
+   a phone. Wide tables carry .wire-stack instead and fold into label/value
+   rows on a narrow screen (see the media query below). */
+.wire-tablewrap { overflow-x: auto; border: 1px solid var(--line-2); background: var(--surface); border-radius: 10px; }
+.wire-page table { border-collapse: collapse; width: 100%; }
+.wire-page th, .wire-page td { padding: 0.55rem 0.75rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+.wire-page td { font-size: 0.93rem; line-height: 1.45; }
+.wire-page th {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--ink-mute); background: var(--surface-2);
+}
+.wire-page tbody tr:last-child td { border-bottom: none; }
+.wire-page td.wire-num, .wire-page th.wire-num {
+  font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; font-size: 0.86rem;
+}
+/* Values only: a long numeric HEADER must still be free to wrap. */
+.wire-page td.wire-num { white-space: nowrap; }
+.wire-page td.wire-owner { font-weight: 700; font-family: var(--display); letter-spacing: -0.01em; }
+.wire-page td.wire-comp {
+  font-family: var(--display); font-weight: 700; font-size: 0.8rem;
+  letter-spacing: 0.02em; text-transform: uppercase; color: var(--cool);
+}
+.wire-page td.wire-rings { font-family: var(--mono); color: var(--gold); letter-spacing: 0.1em; text-align: center; }
+.wire-zero { color: var(--ink-mute); }
+/* A sentence-length column keeps a readable width; the wrap scrolls sideways. */
+.wire-page th.wire-long, .wire-page td.wire-long { min-width: 17rem; }
+.wire-page th.wire-longer, .wire-page td.wire-longer { min-width: 30rem; }
+/* stack:"always" -- the phone card layout at every width (short tables of sentences). */
+.wire-stack-all table, .wire-stack-all tbody, .wire-stack-all tr, .wire-stack-all td { display: block; width: 100%; }
+.wire-stack-all thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.wire-stack-all tr { padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--line); }
+.wire-stack-all tbody tr:last-child { border-bottom: none; }
+.wire-page .wire-stack-all td, .wire-page .wire-stack-all td.wire-num, .wire-page .wire-stack-all td.wire-long, .wire-page .wire-stack-all td.wire-longer {
+  display: grid; grid-template-columns: minmax(7rem, 26%) 1fr; gap: 0.8rem;
+  padding: 0.18rem 0; border: none; text-align: left; white-space: normal; min-width: 0;
+}
+.wire-stack-all td::before {
+  content: attr(data-label);
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-mute);
+  padding-top: 0.12rem;
+}
+
+@media (max-width: 34rem) {
+  .wire-page th, .wire-page td { padding: 0.5rem 0.55rem; }
+  .wire-stack table, .wire-stack tbody, .wire-stack tr, .wire-stack td { display: block; width: 100%; }
+  .wire-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .wire-stack tr { padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--line); }
+  .wire-stack tbody tr:last-child { border-bottom: none; }
+  .wire-page .wire-stack th.wire-long, .wire-page .wire-stack td.wire-long,
+  .wire-page .wire-stack th.wire-longer, .wire-page .wire-stack td.wire-longer { min-width: 0; }
+  .wire-page .wire-stack td, .wire-page .wire-stack td.wire-num {
+    display: grid; grid-template-columns: minmax(5.5rem, 34%) 1fr; gap: 0.7rem;
+    padding: 0.16rem 0; border: none; text-align: left; white-space: normal;
+  }
+  .wire-stack td::before {
+    content: attr(data-label);
+    font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-mute);
+    padding-top: 0.12rem;
+  }
+}
+
+/* ---------- section headers ---------- */
+.wire-sechead {
+  font-family: var(--display);
+  font-size: clamp(1.35rem, 3.8vw, 1.65rem); font-weight: 800;
+  line-height: 1.15; letter-spacing: -0.012em;
+  color: var(--ink); text-wrap: balance;
+  padding-bottom: 0.55rem; border-bottom: 2px solid var(--gold-dim);
+  margin: 0 0 0.35rem;
+}
+
+/* ---------- cards ---------- */
+.wire-cards { display: flex; flex-direction: column; gap: 1rem; }
+.wire-card {
+  background: var(--surface);
+  border: 1px solid var(--line-2); border-top: 3px solid var(--gold); border-radius: 10px;
+  padding: 1.15rem clamp(1rem, 3vw, 1.5rem) 1.3rem;
+  display: flex; flex-direction: column; gap: 0.8rem;
+}
+.wire-chead { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; }
+.wire-rank {
+  font-family: var(--mono); font-size: 0.95rem; font-weight: 700;
+  color: var(--ink-mute); font-variant-numeric: tabular-nums;
+}
+.wire-cname {
+  font-family: var(--display); font-weight: 800;
+  font-size: clamp(1.15rem, 3.4vw, 1.5rem);
+  letter-spacing: -0.015em; text-transform: uppercase; margin: 0;
+}
+.wire-badge {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--on-gold); background: var(--cool);
+  padding: 0.22rem 0.55rem; white-space: nowrap; border-radius: 3px;
+}
+
+/* ---------- stat strip ---------- */
+.wire-strip { display: flex; flex-wrap: wrap; gap: 1.1rem; padding: 0.55rem 0; border-block: 1px solid var(--line); }
+.wire-stat { display: flex; flex-direction: column; gap: 0.1rem; }
+.wire-slabel {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-mute);
+}
+.wire-sval { font-family: var(--mono); font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.wire-sval.wire-gold { color: var(--gold); }
+.wire-sval.wire-bad { color: var(--brick); }
+
+/* ---------- meter bar (pure CSS, no SVG) ---------- */
+.wire-apbar { flex: 1 1 9rem; min-width: 8rem; display: flex; flex-direction: column; gap: 0.28rem; justify-content: center; }
+.wire-track { height: 5px; background: var(--surface-2); border: 1px solid var(--line); position: relative; }
+.wire-fill { position: absolute; inset: 0 auto 0 0; background: var(--cool); }
+
+/* ---------- prose ---------- */
+.wire-page ul { margin: 0; padding-left: 1.05rem; display: flex; flex-direction: column; gap: 0.42rem; }
+.wire-page li { font-size: 0.98rem; }
+.wire-page li b { color: var(--ink); }
+.wire-page p { margin: 0; }
+.wire-flag { color: var(--brick); font-weight: 700; }
+
+/* The opening paragraph of every section, and an explicit lead, read larger:
+   it is where the eye lands after a page turn. */
+.wire-sechead + p, .wire-page p.wire-lede { font-size: 1.2rem; line-height: 1.55; }
+
+.wire-page blockquote {
+  margin: 0; padding: 0.7rem 0.95rem;
+  background: var(--surface); border: 1px solid var(--line-2); border-left: 4px solid var(--gold); border-radius: 8px;
+  color: var(--ink); font-style: normal; font-size: 1rem;
+}
+.wire-page blockquote span { color: var(--ink-mute); font-style: normal; font-size: 0.88rem; }
+
+/* ---------- superlatives ---------- */
+.wire-supers { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.9rem; }
+.wire-super { background: var(--surface); border: 1px solid var(--line-2); border-top: 3px solid var(--gold); border-radius: 10px; padding: 1rem 1.1rem; }
+.wire-super h3 {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.13em; text-transform: uppercase; color: var(--gold);
+  margin: 0 0 0.45rem;
+}
+.wire-super p { margin: 0; font-size: 0.95rem; color: var(--ink-dim); }
+.wire-super p b { color: var(--ink); }
+
+.wire-page footer { color: var(--ink-mute); font-size: 0.85rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+
+/* ---------- figures (tables and inline SVG charts) ---------- */
+.wire-fig { margin: 0.4rem 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.wire-fig-title {
+  font-family: var(--display); font-size: 0.98rem; font-weight: 700;
+  letter-spacing: -0.005em; color: var(--ink); margin: 0;
+}
+.wire-fig svg { width: 100%; height: auto; display: block; }
+.wire-fig figcaption { font-size: 0.86rem; line-height: 1.5; color: var(--ink-mute); }
+.wire-fig details { font-size: 0.86rem; color: var(--ink-dim); }
+.wire-fig summary { cursor: pointer; color: var(--gold); font-family: var(--display); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; }
+
+/* ---------- section paging ("flip through") ---------- */
+/* Default state is every section visible — that IS the graceful degradation.
+   The runtime adds .wire-paged to <html> only once it has booted, so printing,
+   a JS-less Artifact sandbox, or a broken script all read as one long scroll.
+   Sections are flex columns so the GAP spaces the paragraphs. */
+.wire-sec { display: flex; flex-direction: column; gap: 1.15rem; }
+.wire-paged .wire-sec { display: none; }
+.wire-paged .wire-sec.wire-on { display: flex; }
+
+/* .wire-js gates the rail, .wire-paged gates section visibility. Two classes,
+   not one, so "Read all" can drop paging without hiding the control that turns
+   it back on. ONE ROW, always: pills are numbers (full titles ride in the
+   title/aria-label) because five wrapped titles were five rows on a phone. */
+.wire-rail {
+  display: none; flex-wrap: nowrap; align-items: center; gap: 0.35rem;
+  overflow-x: auto; padding-bottom: 0.8rem; border-bottom: 1px solid var(--line);
+}
+.wire-js .wire-rail { display: flex; }
+/* Inset, because the rail's overflow-x clips anything drawn outside a button. */
+.wire-rail button:focus-visible { outline-offset: -3px; }
+.wire-rail-pill,
+.wire-rail-nav,
+.wire-rail-all {
+  font-family: var(--display); font-size: 0.74rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ink-dim); background: var(--surface);
+  border: 1px solid var(--line); padding: 0.45rem 0.6rem; border-radius: 5px;
+  cursor: pointer; line-height: 1; flex: 0 0 auto;
+}
+.wire-rail-pill { min-width: 2.1rem; font-family: var(--mono); letter-spacing: 0; }
+.wire-rail-pill:hover, .wire-rail-nav:hover, .wire-rail-all:hover { color: var(--ink); border-color: var(--gold-dim); }
+.wire-rail-pill[aria-current="true"] { color: var(--on-gold); background: var(--gold); border-color: var(--gold); }
+.wire-rail-nav[disabled] { opacity: 0.35; cursor: default; }
+.wire-rail-nav[disabled]:hover { color: var(--ink-dim); border-color: var(--line); }
+.wire-rail-all { margin-left: auto; color: var(--gold); }
+.wire-rail-named .wire-rail-pill { font-family: var(--display); letter-spacing: 0.06em; padding: 0.5rem 0.75rem; }
+.wire-rail-named .wire-rail-pill b { color: var(--gold); margin-right: 0.35rem; }
+.wire-rail-named .wire-rail-pill[aria-current="true"] b { color: var(--on-gold); }
+.wire-rail-count { font-family: var(--mono); font-size: 0.78rem; color: var(--ink-mute); font-variant-numeric: tabular-nums; }
+
+/* End-of-section pager. A reader who finishes a long section on a phone should
+   not have to scroll back up to the rail to turn the page. */
+.wire-secnav { display: none; }
+.wire-paged .wire-secnav {
+  display: flex; gap: 0.6rem; margin-top: 0.8rem; padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
+}
+.wire-secnav button {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem;
+  text-align: left; font: inherit; color: var(--ink); cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line-2); padding: 0.75rem 0.9rem; border-radius: 8px;
+}
+.wire-secnav button:hover { border-color: var(--gold-dim); }
+.wire-secnav .wire-secnav-fwd { align-items: flex-end; text-align: right; border-color: var(--gold-dim); }
+.wire-secnav small {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold);
+}
+.wire-secnav span { font-family: var(--display); font-weight: 700; font-size: 1rem; line-height: 1.25; }
+
+/* ---------- Top nav. Hidden unless the runtime says we are embedded. ---------- */
+.wire-topbar { display: none; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; flex-wrap: wrap; }
+.wire-embedded .wire-topbar { display: flex; }
+.wire-topnav { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.wire-navlink {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--gold); background: var(--surface); border: 1px solid var(--gold-dim);
+  padding: 0.4rem 0.7rem; cursor: pointer; line-height: 1; border-radius: 5px;
+}
+.wire-navlink:hover { color: var(--on-gold); background: var(--gold); }
+.wire-topbar-title { font-family: var(--display); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--on-charcoal); background: var(--charcoal); padding: 0.3rem 0.6rem; border-radius: 4px; margin-left: auto; }
+
+@media (max-width: 34rem) {
+  .wire-strip { gap: 0.85rem; }
+  .wire-apbar { flex-basis: 100%; }
+  /* The arrows duplicate the numbered pills and the end-of-section pager; on
+     a phone they pushed "Read all" off the edge of the rail. And a phone rail
+     WRAPS rather than scrolls, so a long article's "Read all" is never hidden. */
+  .wire-rail > .wire-rail-nav { display: none; }
+  .wire-rail { flex-wrap: wrap; overflow-x: visible; }
+  .wire-secnav span { font-size: 0.94rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wire-page *, .wire-page *::before { transition: none !important; }
+}
+
+/* ---------- play card ---------- */
+/* A callout for a big performance. Deliberately NOT an embedded clip -- see
+   wire_pack.Pack.playcard: nothing maps a (player, week) to a verified video,
+   and a wrong clip asserts a falsehood more convincingly than a wrong sentence.
+   Self-contained markup so the article still works with no network at all. */
+.wire-play {
+  border: 1px solid var(--line-2); border-left: 4px solid var(--gold); border-radius: 10px;
+  background: var(--surface); padding: 0.9rem 1.1rem;
+  display: flex; flex-direction: column; gap: 0.3rem;
+}
+/* Real, hosted assets (MFL's own player-photo archive + franchise logo) --
+   see render_playcard's own comment for why no fake/placeholder video ships
+   here but a real photo does. Keith 2026-09-16: "The Team's Logo is WAYYYYY
+   to small" -- a corner badge over the headshot read as decorative, not an
+   affiliation. The mark now sits beside the photo at real size, its own
+   clearly legible element, not a dot fighting the photo for space. */
+.wire-play-media { display: flex; align-items: flex-start; gap: 0.5rem; flex: 0 0 auto; }
+.wire-play-photo {
+  width: 4.5rem; height: 4.5rem; border-radius: 6px; object-fit: cover;
+  background: var(--surface-2); border: 1px solid var(--line); display: block;
+}
+.wire-play-photo-placeholder {
+  display: flex; align-items: center; justify-content: center;
+}
+.wire-play-photo-placeholder::before {
+  content: "\1F3C8"; font-size: 1.6rem; opacity: 0.5;
+}
+.wire-play-logo {
+  width: 3.5rem; height: 3.5rem; border-radius: 8px; object-fit: contain;
+  background: var(--surface-2); border: 1px solid var(--line); padding: 0.2rem; display: block;
+}
+@media (max-width: 30rem) {
+  .wire-play-photo, .wire-play-logo { width: 3.25rem; height: 3.25rem; }
+}
+.wire-play:has(> .wire-play-media) { flex-direction: row; align-items: flex-start; gap: 0.9rem; }
+.wire-play-body { display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 auto; min-width: 0; }
+.wire-play-head { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.wire-play-name {
+  font-family: var(--display); font-weight: 800; font-size: 1.05rem;
+  letter-spacing: -0.01em; text-transform: uppercase; color: var(--ink);
+}
+.wire-play-meta, .wire-play-owner {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-mute);
+}
+.wire-play-score {
+  font-family: var(--mono); font-size: 2rem; line-height: 1;
+  color: var(--gold); font-variant-numeric: tabular-nums;
+}
+.wire-play-line { font-size: 0.95rem; color: var(--ink-dim); }
+.wire-play-note {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--cool);
+}
+.wire-play-watch {
+  align-self: flex-start; margin-top: 0.35rem;
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--gold); text-decoration: none;
+  border-bottom: 1px solid var(--gold-dim); padding-bottom: 0.1rem;
+}
+.wire-play-watch:hover { color: var(--ink); border-bottom-color: var(--ink); }
+.wire-play-video { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+.wire-play-vsrc {
+  font-family: var(--display); font-size: 0.66rem; font-weight: 600;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-mute);
+}
+
+/* ---------- per-game drilldown ---------- */
+/* The games section reads as a summary at a glance, with any single game
+   openable for the breakdown. Closed by default so covering every result does
+   not produce a wall. */
+.wire-games { display: flex; flex-direction: column; gap: 0.4rem; }
+.wire-game { border: 1px solid var(--line-2); background: var(--surface); border-radius: 8px; }
+.wire-game[open] { border-left: 3px solid var(--gold); }
+.wire-game-sum {
+  cursor: pointer; list-style: none; padding: 0.7rem 0.9rem;
+  display: flex; align-items: baseline; gap: 0.7rem; flex-wrap: wrap;
+}
+.wire-game-sum::-webkit-details-marker { display: none; }
+.wire-game-sum::before {
+  content: "\25B8"; color: var(--gold); transition: transform 0.12s ease;
+}
+.wire-game[open] > .wire-game-sum::before { transform: rotate(90deg); }
+.wire-game-teams {
+  font-family: var(--display); font-weight: 700; font-size: 0.85rem;
+  letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink);
+}
+.wire-game-teams em { color: var(--ink-mute); font-style: normal; font-weight: 400; }
+.wire-game-score {
+  font-family: var(--mono); font-size: 0.85rem; color: var(--gold);
+  font-variant-numeric: tabular-nums; margin-left: auto;
+}
+.wire-game-tag {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--on-gold); background: var(--cool); padding: 0.15rem 0.4rem; border-radius: 3px;
+}
+.wire-game-body {
+  padding: 0 0.9rem 0.8rem; display: flex; flex-direction: column; gap: 0.3rem;
+  border-top: 1px solid var(--line); padding-top: 0.7rem;
+}
+.wire-game-row { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.9rem; }
+.wire-game-row span:first-child {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-mute);
+  padding-top: 0.15rem;
+}
+.wire-game-row span:last-child { color: var(--ink-dim); text-align: right; }
+.wire-game-note { font-size: 0.88rem; color: var(--cool); font-style: italic; padding-top: 0.2rem; }
+
+@media print { .wire-game-body { display: flex !important; } }
+
+/* ---------- game deck (flip through full game pages) ---------- */
+.wire-gamedeck { display: flex; flex-direction: column; gap: 1rem; }
+.wire-gamedeck-rail { display: none; flex-wrap: wrap; align-items: center; gap: 0.35rem;
+  padding-bottom: 0.8rem; border-bottom: 1px solid var(--line); }
+.wire-deck-on .wire-gamedeck-rail { display: flex; }
+/* The bottom copy (same rail, same behavior -- see initGameDeck) sits after
+   the last division and before whatever the article places next, so a
+   border-top instead of border-bottom separates it from the page above. */
+.wire-gamedeck-rail-bottom { border-bottom: none; border-top: 1px solid var(--line);
+  padding-bottom: 0; padding-top: 0.8rem; margin-top: 0.2rem; }
+.wire-gamepill {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-mute); background: var(--surface);
+  border: 1px solid var(--line-2); padding: 0.4rem 0.6rem; cursor: pointer; line-height: 1; border-radius: 5px;
+}
+.wire-gamepill:hover { color: var(--ink); border-color: var(--gold-dim); }
+.wire-gamepill[aria-current="true"] { color: var(--on-gold); background: var(--gold); border-color: var(--gold); }
+
+.wire-gamepage { display: block; }
+.wire-deck-on .wire-gamepage { display: none; }
+.wire-deck-on .wire-gamepage.wire-on { display: block; }
+
+.wire-gamepage-head { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
+.wire-gamepage-kicker {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold);
+}
+.wire-gamepage-score { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.wire-gp-team {
+  font-family: var(--display); font-weight: 800; font-size: clamp(1rem, 2.6vw, 1.35rem);
+  text-transform: uppercase; letter-spacing: -0.01em; color: var(--ink);
+}
+.wire-gp-num {
+  font-family: var(--mono); font-size: clamp(1.1rem, 3vw, 1.6rem);
+  color: var(--gold); font-variant-numeric: tabular-nums;
+}
+.wire-gp-dash { color: var(--ink-mute); }
+.wire-gp-lose { color: var(--ink-mute); }
+
+/* tale of the tape */
+.wire-tott { border: 1px solid var(--line-2); background: var(--surface); margin-bottom: 1rem; border-radius: 8px; overflow: hidden; }
+.wire-tott-head, .wire-tott-row {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  gap: 0.6rem; padding: 0.45rem 0.8rem;
+}
+.wire-tott-head {
+  background: var(--surface-2); border-bottom: 1px solid var(--line);
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-mute);
+}
+.wire-tott-head span:first-child { text-align: left; }
+.wire-tott-head span:last-child { text-align: right; }
+.wire-tott-row { border-bottom: 1px solid var(--line); }
+.wire-tott-row:last-child { border-bottom: none; }
+.wire-tott-v {
+  font-family: var(--mono); font-size: 0.9rem; color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+.wire-tott-row .wire-tott-v:first-child { text-align: left; }
+.wire-tott-row .wire-tott-v:last-child { text-align: right; }
+.wire-tott-win { color: var(--gold); font-weight: 700; }
+.wire-tott-l {
+  font-family: var(--display); font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-mute);
+  white-space: nowrap;
+}
+.wire-gamepage-body { display: flex; flex-direction: column; gap: 0.3rem; }
+
+/* Kicker + division tag on one line above the score. The division tag matters:
+   a reader cannot tell a division rival from a stranger by the owners' names,
+   and four automatic playoff bids are decided inside those groups. */
+.wire-gamepage-tags { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.wire-game-tag-div { background: var(--gold); color: var(--on-gold); }
+
+/* The writer's own paragraph about THIS matchup -- set larger than body copy
+   because on a game page it is the article, not a caption. */
+.wire-game-blurb {
+  font-size: 1.05rem; line-height: 1.62; color: var(--ink-dim);
+  border-left: 2px solid var(--gold-dim); padding-left: 0.9rem; margin-bottom: 1.1rem;
+}
+.wire-game-blurb p { margin: 0 0 0.6rem; }
+.wire-game-blurb p:last-child { margin-bottom: 0; }
+
+/* A card inside a game page sits tighter than one breaking up body copy. */
+.wire-gamepage .wire-play { margin: 1rem 0; }
+.wire-gamepage blockquote { margin-top: 1rem; }
+
+@media print { .wire-deck-on .wire-gamepage { display: block !important; } }
+
+/* Sortable table headers (the article runtime wires these up). */
+th.wire-sortable { cursor: pointer; user-select: none; -webkit-user-select: none; }
+th.wire-sortable:hover,
+th.wire-sortable:focus-visible { color: var(--wire-ink, inherit); text-decoration: underline; }
+th.wire-sortable::after { content: " \2195"; opacity: .28; font-size: .85em; }
+th.wire-sortable[aria-sort="ascending"]::after { content: " \2191"; opacity: .9; }
+th.wire-sortable[aria-sort="descending"]::after { content: " \2193"; opacity: .9; }
+@media (max-width: 700px) { th.wire-sortable::after { content: ""; } }
+
+/* ---------- the desk: two anchors trading the week, plus an occasional guest ---------- */
+/* Keith 2026-09-15: "Stuart: line passes it to Rich." Each line carries its
+   speaker as a generated label; with no CSS it still reads "Stuart: ...".
+   "boomer" added 2026-09-29 for a guest-host segment tossed to and from inside
+   the desk -- same markup, same rule, its own badge color so a reader can tell
+   at a glance the desk handed the mic to someone else. */
+.wire-desk-line { padding: 0.6rem 0.9rem; background: var(--surface); border: 1px solid var(--line-2); border-radius: 8px; }
+.wire-desk-who {
+  display: inline-block; font-family: var(--display); font-weight: 800; font-size: 0.76rem;
+  letter-spacing: 0.12em; text-transform: uppercase; margin-right: 0.5rem;
+  padding: 0.2rem 0.55rem; border-radius: 4px; vertical-align: 0.08em;
+}
+.wire-desk-stuart .wire-desk-who { color: var(--on-charcoal); background: var(--suit-dark); }
+.wire-desk-rich .wire-desk-who { color: var(--on-suit-tan); background: var(--suit-tan); }
+.wire-desk-boomer .wire-desk-who { color: var(--on-gold); background: var(--gold); }
+.wire-sechead + p.wire-desk-line { font-size: 1.12rem; }
+.wire-sec > .wire-desk-line + .wire-desk-line { margin-top: -0.55rem; }
+.wire-pot-desk { border-left: 0; padding-left: 0; }
+.wire-pot-desk .wire-desk-line { margin: 0 0 0.65rem; }
+
+/* ---------- pots: every game a division played, on one page ---------- */
+.wire-pot-banner .wire-gp-team { font-size: clamp(1.2rem, 3.2vw, 1.7rem); }
+.wire-potpage .wire-fig { margin: 0.4rem 0 0.2rem; }
+.wire-pot-lines { display: flex; flex-direction: column; gap: 0.3rem; margin: 0.9rem 0; }
+.wire-pot-line {
+  display: grid; grid-template-columns: 1fr auto auto auto 1fr auto;
+  gap: 0.5rem; align-items: baseline; font-size: 0.95rem;
+}
+.wire-pot-line .wire-gp-num { font-size: 1.05rem; }
+.wire-pot-w { color: var(--ink); font-weight: 700; text-align: right; }
+.wire-pot-l { color: var(--ink-mute); }
+.wire-pot-margin { color: var(--ink-mute); font-size: 0.8rem; font-family: var(--mono); }
+@media (max-width: 520px) {
+  .wire-pot-line { grid-template-columns: 1fr auto auto auto 1fr; }
+  .wire-pot-margin { display: none; }
+}
+
+/* ---------- UPS Center (Keith 2026-09-17) ---------- */
+/* The weekly show's own pieces, scoped under .uc so its short class names
+   (.lt, .card, .play, .division ...) can never reach another article. Ported
+   from the UPS Center mockup; colors are the shared tokens. */
+.uc *{box-sizing:border-box}
+.uc [hidden]{display:none!important}
+.uc button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.uc .mast > *{position:relative}
+.uc .anchors{font-family:var(--display);font-weight:600;font-size:clamp(1.05rem,2.4vw,1.3rem);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-dim);margin:.25rem 0 .2rem}
+.uc .anchors b{color:var(--suit-dark);font-weight:800}
+.uc .anchors i{font-style:normal;color:var(--cool);font-weight:800}
+.uc .editions{font-family:var(--display);font-weight:600;font-size:1.2rem;color:var(--cool);margin:0 0 .9rem}
+.uc .label{font-family:var(--display);font-weight:700;font-size:.82rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin:2.2rem 0 .75rem;display:flex;flex-wrap:wrap;column-gap:.6rem;row-gap:.15rem;align-items:baseline}
+.uc .label small{font:inherit;color:var(--ink-mute);letter-spacing:.1em;flex:1 1 auto}
+.uc .label .seg{color:var(--on-gold);background:var(--gold);border-radius:3px;padding:0 .4rem}
+.uc .desk-lines{display:flex;flex-direction:column;gap:.55rem}
+.uc .lt{display:grid;grid-template-columns:6.2rem minmax(0,1fr);align-items:stretch;background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.uc .lt .who{font-family:var(--display);font-weight:800;font-size:.95rem;letter-spacing:.14em;text-transform:uppercase;display:flex;align-items:flex-start;justify-content:center;padding:.75rem .4rem}
+.uc .lt.stuart .who{background:var(--suit-dark);color:var(--on-charcoal)}
+.uc .lt.rich .who{background:var(--suit-tan);color:var(--on-suit-tan)}
+.uc .lt.boomer .who{background:var(--gold);color:var(--on-gold)}
+.uc .lt.kenny .who{background:var(--cool);color:var(--on-charcoal)}
+.uc a.rcpt{color:inherit;text-decoration:underline dotted var(--gold-dim);text-underline-offset:.18em}
+.uc a.rcpt:hover{text-decoration:underline solid var(--gold)}
+.uc a.rcpt:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:2px}
+.uc .lt p{margin:0;padding:.65rem .95rem;font-size:1.02rem;line-height:1.5}
+.uc .division{background:var(--surface-2);border:1px solid var(--line-2);border-radius:12px;padding:clamp(1rem,3vw,1.7rem);display:flex;flex-direction:column;gap:1rem}
+.uc .face{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:clamp(.6rem,2.5vw,1.6rem);padding-bottom:1rem;border-bottom:1px solid var(--line)}
+.uc .side{display:flex;flex-direction:column;gap:.45rem;align-items:center;text-align:center;min-width:0}
+.uc .plate{position:relative;width:100%;max-width:15rem;aspect-ratio:2.8/1;background:var(--charcoal);border:2px solid var(--charcoal-edge);border-radius:10px;overflow:hidden}
+.uc .plate img{position:absolute;inset:.4rem;width:calc(100% - .8rem);height:calc(100% - .8rem);object-fit:contain}
+.uc .side .nm{font-family:var(--display);font-weight:700;font-size:clamp(1.05rem,2.6vw,1.45rem);text-transform:uppercase;letter-spacing:.03em;line-height:1.1}
+.uc .side .rec{font-size:.8rem;color:var(--ink-mute)}
+.uc .final{text-align:center}
+.uc .final .k{font-family:var(--display);font-weight:700;font-size:.78rem;letter-spacing:.14em;color:var(--gold);text-transform:uppercase}
+.uc .final .n{font-family:var(--mono);font-weight:600;font-size:clamp(1.5rem,4.6vw,2.5rem);font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.15}
+.uc .final .n .l{color:var(--ink-mute)}
+.uc .final .m{font-size:.8rem;color:var(--ink-dim)}
+.uc .headline{font-family:var(--display);font-weight:800;font-size:clamp(1.35rem,3.4vw,1.9rem);text-transform:uppercase;letter-spacing:.02em;line-height:1.1;margin:0;text-wrap:balance}
+.uc .recnote{color:var(--cool);font-size:.95rem;margin:0;max-width:72ch}
+.uc .standings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
+.uc .st{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:.55rem .7rem;display:flex;gap:.6rem;align-items:center;min-width:0}
+.uc .st img{width:3.6rem;height:1.6rem;object-fit:contain;flex:none}
+.uc .st .t{font-family:var(--display);font-weight:600;font-size:.95rem;line-height:1.1;min-width:0}
+.uc .st .t span{display:block;font-family:var(--mono);font-size:.8rem;color:var(--ink-mute);font-variant-numeric:tabular-nums}
+.uc blockquote.react{margin:0;padding:.8rem 1rem;border-left:3px solid var(--gold);background:var(--surface);border-radius:0 8px 8px 0}
+.uc blockquote.react p{margin:0;font-size:1.05rem;line-height:1.45}
+.uc blockquote.react footer{margin-top:.4rem;font-size:.8rem;color:var(--ink-mute)}
+.uc blockquote.react .ctx{display:block;font-style:italic}
+.uc .reel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}
+.uc .play{background:var(--surface);border:1px solid var(--line-2);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.uc .play .div{font-family:var(--display);font-weight:700;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--on-charcoal);background:var(--charcoal);padding:.25rem .8rem}
+.uc .play .top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:.5rem;padding:.8rem .9rem 0;background:linear-gradient(180deg,var(--surface-2),var(--surface-2))}
+.uc .play .head{width:100%;aspect-ratio:600/436;object-fit:contain;object-position:bottom}
+.uc .play .crest{display:flex;flex-direction:column;gap:.5rem;padding-bottom:.8rem}
+.uc .play .crest .plate{max-width:none}
+.uc .play .pts{font-family:var(--mono);font-weight:600;font-size:2.4rem;line-height:1;color:var(--gold)}
+.uc .play .pts small{display:block;font-family:var(--display);font-size:.72rem;letter-spacing:.14em;color:var(--ink-mute)}
+.uc .play .body{padding:.8rem .95rem 1rem;display:flex;flex-direction:column;gap:.45rem;border-top:1px solid var(--line)}
+.uc .play .pname{font-family:var(--display);font-weight:800;font-size:1.6rem;text-transform:uppercase;line-height:1}
+.uc .play .pmeta{font-size:.85rem;color:var(--ink-dim)}
+.uc .play .box{margin:0;font-size:.95rem}
+.uc .clip{margin-top:.3rem;display:flex;align-items:center;gap:.75rem;border:1px solid var(--line-2);border-radius:8px;padding:.45rem;background:var(--surface);color:inherit;text-decoration:none;transition:border-color .15s}
+.uc .clip:hover,.uc .clip:focus-visible{border-color:var(--gold)}
+.uc .clip:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.uc .clip .thumb{position:relative;flex:none;width:7.5rem;aspect-ratio:16/9;border-radius:5px;overflow:hidden;background:var(--charcoal)}
+.uc .clip .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.uc .clip .ct{display:flex;flex-direction:column;gap:.15rem;min-width:0}
+.uc .clip .ct b{font-size:.82rem;font-weight:600;color:var(--ink);line-height:1.3}
+.uc .clip .ct small{font-size:.72rem;color:var(--ink-mute)}
+.uc .clip .tri{position:absolute;left:50%;top:50%;transform:translate(-35%,-50%);width:0;height:0;border-left:1rem solid var(--on-gold);border-top:.62rem solid transparent;border-bottom:.62rem solid transparent;filter:drop-shadow(0 1px 3px rgba(0,0,0,.7))}
+.uc .tablebox{background:var(--surface);border:1px solid var(--line-2);border-radius:12px;overflow-x:auto}
+.uc table{width:100%;border-collapse:collapse;min-width:40rem}
+.uc th{font-family:var(--display);font-weight:700;font-size:.8rem;letter-spacing:.12em;text-transform:uppercase;color:var(--cool);text-align:left;padding:.8rem .9rem;border-bottom:1px solid var(--line-2);white-space:nowrap}
+.uc td{padding:.5rem .9rem;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.uc tr:last-child td{border-bottom:none}
+.uc td.fr{display:flex;align-items:center;gap:.7rem;font-family:var(--display);font-weight:600;font-size:1rem}
+.uc td.fr img{width:4.2rem;height:1.6rem;object-fit:contain}
+.uc td .sub{color:var(--ink-mute);font-size:.82rem;margin-left:.3rem}
+.uc td.num{font-family:var(--mono);font-size:.9rem}
+.uc .up{color:var(--up)}
+.uc .down{color:var(--brick)}
+.uc .caption{color:var(--ink-mute);font-size:.82rem;margin:.6rem .2rem 0;max-width:80ch}
+.uc .prov{font-family:var(--display);font-weight:700;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--on-gold);background:var(--gold);border-radius:3px;padding:.1rem .45rem}
+.uc .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
+.uc .card{background:var(--surface);border:1px solid var(--line-2);border-top:3px solid var(--gold);border-radius:10px;padding:1rem 1.05rem;display:flex;flex-direction:column;gap:.55rem}
+.uc .card h3{margin:0;font-family:var(--display);font-weight:700;font-size:1rem;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.uc .card .lead{font-family:var(--display);font-weight:700;font-size:1.3rem;line-height:1.15}
+.uc .card dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:.3rem .7rem;font-size:.88rem}
+.uc .card dt{color:var(--ink-mute)}
+.uc .card dd{margin:0}
+.uc .card .src{margin-top:auto;padding-top:.5rem;border-top:1px solid var(--line);font-size:.76rem;color:var(--cool)}
+.uc .bb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.uc .bbl{min-width:0;background:var(--surface);border:1px solid var(--line-2);border-radius:10px;padding:.85rem .95rem}
+.uc .bbl h3{margin:0 0 .5rem;font-family:var(--display);font-weight:800;font-size:1.05rem;letter-spacing:.1em;text-transform:uppercase}
+.uc .bbl ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.uc .bbl li{display:grid;grid-template-columns:3.2rem minmax(0,1fr) auto 3.6rem;gap:.6rem;align-items:center;padding:.42rem 0;border-top:1px solid var(--line)}
+.uc .bbl li:first-child{border-top:none}
+.uc .bbl li img{width:3.2rem;height:1.3rem;object-fit:contain}
+.uc .bbl .bn{min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.uc .bbl .bn b{font-family:var(--display);font-weight:700;font-size:1.02rem;overflow-wrap:anywhere}
+.uc .bbl .bn small{font-size:.76rem;color:var(--ink-mute)}
+.uc .bbl .bp{font-family:var(--mono);font-size:.86rem;color:var(--ink-dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.uc .bbl .bp i{font-style:normal;color:var(--ink-mute)}
+.uc .bbl .bg{font-family:var(--mono);font-weight:600;font-size:.95rem;text-align:right;font-variant-numeric:tabular-nums}
+.uc .bbl td{white-space:normal}
+.uc .bbl .bn .xu{color:var(--cool);font-size:.74rem}
+.uc .bbl h3 .hx{font-family:var(--body);font-weight:500;font-size:.72rem;letter-spacing:.02em;text-transform:none;color:var(--ink-mute);margin-left:.35rem}
+.uc .play .xline{margin:0;font-size:.86rem;color:var(--cool)}
+.uc .card dl.also{padding-top:.5rem;border-top:1px dashed var(--line)}
+@media (max-width:760px){.uc .lt{grid-template-columns:1fr}.uc .lt .who{justify-content:flex-start;padding:.3rem .8rem}.uc .face{grid-template-columns:1fr;gap:.8rem}.uc .face .side{flex-direction:row;justify-content:flex-start;text-align:left;gap:.8rem}.uc .face .plate{max-width:8.5rem;flex:none}.uc .final{text-align:left}.uc .standings,.uc .cards,.uc .reel,.uc .bb{grid-template-columns:1fr}}
+.uc .chat{margin:0 0 0 6.2rem;background:var(--surface);border:1px solid var(--line-2);border-left:4px solid var(--gold);border-radius:8px;padding:.7rem .95rem}
+.uc .chat .meta{font-family:var(--display);font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);margin-bottom:.25rem}
+.uc .chat .meta b{color:var(--ink);letter-spacing:.04em}
+.uc .chat p{margin:0;font-size:1.08rem;line-height:1.45;font-weight:500}
+.uc .chat a{font-size:.8rem}
+@media (max-width:760px){.uc .chat{margin-left:0}}
+.uc .mast{position:relative;overflow:hidden;background:linear-gradient(90deg,transparent 55%,var(--edge));border-radius:10px 10px 0 0;padding:1.1rem 1rem 1.6rem}
+.uc .mast::before{content:"UPS CENTER\A UPS CENTER\A UPS CENTER\A UPS CENTER\A UPS CENTER";white-space:pre;position:absolute;right:.75rem;top:-.4rem;font-family:var(--display);font-weight:800;font-size:clamp(2.2rem,6vw,3.6rem);line-height:.92;letter-spacing:.02em;color:rgba(255,250,242,.42);text-shadow:1px 1px 0 rgba(94,74,60,.18);transform:skewX(-6deg);pointer-events:none}
+.uc .mast > *{position:relative}
+.uc .mast h1.brand{align-self:flex-start;font-family:var(--display);font-weight:800;font-size:clamp(2.8rem,8.5vw,4.8rem);line-height:.95;letter-spacing:.01em;color:var(--on-charcoal);background:var(--charcoal);padding:.1rem .55rem .2rem;border-radius:4px;box-shadow:inset 0 0 0 2px var(--charcoal-edge),0 2px 0 rgba(0,0,0,.18)}
+.uc .mast h1.brand span{color:var(--on-charcoal-accent)}
+.uc .mast .show{font-family:var(--display);font-weight:700;font-size:clamp(1rem,2.4vw,1.35rem);letter-spacing:.14em;text-transform:uppercase;margin:0;color:var(--cool)}
+.uc .mast .wire-dek{max-width:48ch}
+@media (max-width:760px){.uc .mast::before{opacity:.6}}
+/* the Wire's division tabs page the desk; the set's flex layout must not un-hide a page */
+.uc .wire-deck-on .wire-gamepage:not(.wire-on){display:none}
+.uc .wire-gamedeck-rail{display:none;gap:.5rem;padding:0;border:0}
+.uc .wire-deck-on .wire-gamedeck-rail{display:flex}
+.uc .wire-gamepill{font-size:.9rem;padding:.6rem .8rem;background:var(--surface-2);color:var(--ink);border-color:var(--line-2)}
+.uc .wire-gamepill[aria-current="true"]{background:linear-gradient(var(--gold),var(--gold-deep));color:var(--on-gold);border-color:var(--gold-deep)}
+.uc .wire-rail-count{margin-left:auto}
+.uc .wire-sec{gap:.9rem}
+
+/* trackers and the trade story's pick ranges (Keith 2026-11-18) */
+.uc a.srcl{color:inherit;text-decoration:underline dotted var(--gold-dim);text-underline-offset:.18em}
+.uc a.srcl:hover{text-decoration:underline solid var(--gold)}
+.uc a.srcl:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:2px}
+.uc .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.uc .pickrange{margin:1rem 0;display:flex;flex-direction:column;gap:.55rem}
+.uc .pk-bands,.uc .pk-scale,.uc .pk-strip{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px}
+.uc .pk-bands .pk-band{grid-column:span 6;font-family:var(--display);font-weight:700;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;text-align:center;padding:.2rem .1rem;border-radius:4px 4px 0 0}
+.uc .pk-bands .pk-ht{background:var(--cool);color:var(--on-charcoal)}
+.uc .pk-bands .pk-ch{background:var(--gold);color:var(--on-gold)}
+.uc .pk-scale{font-family:var(--mono);font-size:.7rem;color:var(--ink-mute);text-align:center}
+.uc .pk-scale .pk-lab{display:none}
+.uc .pk-row{display:flex;flex-direction:column;gap:.25rem;padding-top:.35rem}
+.uc .pk-who{font-size:.95rem}
+.uc .pk-dir{color:var(--ink-mute);font-size:.82rem}
+.uc .pk-side{font-size:.82rem;color:var(--ink-dim);font-family:var(--mono);font-variant-numeric:tabular-nums}
+.uc .pk-c{display:flex;align-items:center;justify-content:center;min-height:2rem;border-radius:3px;font-family:var(--mono);font-size:.64rem;font-variant-numeric:tabular-nums;color:var(--ink);background:color-mix(in srgb,var(--gold) calc(var(--h,0)*100%),var(--surface-2))}
+.uc .pk-c.pk-0{background:var(--surface-2);opacity:.55}
+.uc .qb-vs{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:.6rem;align-items:stretch;margin:1rem 0}
+.uc .qb-side{background:var(--surface);border:1px solid var(--line-2);border-radius:12px;padding:.7rem .6rem;display:flex;flex-direction:column;gap:.5rem;align-items:center;text-align:center;min-width:0}
+.uc .qb-owner{font-family:var(--display);font-weight:800;text-transform:uppercase;letter-spacing:.03em;font-size:1.05rem;line-height:1.1}
+.uc .qb-owner small{display:block;font-family:var(--body);font-weight:400;text-transform:none;letter-spacing:0;color:var(--ink-mute);font-size:.78rem}
+.uc .qb-heads{display:flex;gap:.4rem;justify-content:center;flex-wrap:wrap}
+.uc .qb-fig{margin:0;width:4.6rem}
+.uc .qb-fig figcaption{font-size:.7rem;line-height:1.15;color:var(--ink-dim);margin-top:.2rem}
+.uc .qb-head{display:block;width:100%;aspect-ratio:96/70;object-fit:cover;object-position:top;border-radius:6px;background:var(--surface-2)}
+.uc .qb-head-none{aspect-ratio:96/70;border:1px dashed var(--line-2)}
+.uc .qb-total{font-family:var(--mono);font-weight:600;font-size:1.9rem;line-height:1;color:var(--gold);font-variant-numeric:tabular-nums}
+.uc .qb-total small{display:block;font-family:var(--display);font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-mute);margin-top:.25rem}
+.uc .qb-mid{align-self:center;font-family:var(--display);font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-mute)}
+.uc .qb-events{margin:.2rem 0 .2rem 1.1rem;padding:0;font-size:.92rem;line-height:1.45}
+.uc .qb-events li{margin:.3rem 0}
+.uc .qb-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:8px;margin:.8rem 0}
+.uc .qb-table{border-collapse:collapse;width:100%;min-width:34rem;font-family:var(--mono);font-size:.76rem;font-variant-numeric:tabular-nums}
+.uc .qb-table th,.uc .qb-table td{padding:.3rem .4rem;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.uc .qb-table thead th{font-family:var(--display);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-mute);position:sticky;top:0;background:var(--surface-2)}
+.uc .qb-table tbody th{text-align:left;position:sticky;left:0;background:var(--surface);font-weight:600}
+.uc .qb-table .qb-pair{font-weight:700;border-left:1px solid var(--line)}
+.uc .qb-table .qb-na{color:var(--ink-mute);font-size:.66rem}
+.uc .qb-table .qb-pend td{text-align:left;color:var(--ink-mute);font-style:italic}
+.uc .qb-table .qb-lead{font-weight:700}
+.uc .hos{display:flex;flex-direction:column;gap:.9rem;margin:1rem 0}
+.uc .hos-row{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:.6rem .75rem;display:flex;flex-direction:column;gap:.4rem}
+.uc .hos-head{display:flex;justify-content:space-between;gap:.5rem;align-items:baseline;flex-wrap:wrap}
+.uc .hos-name{font-family:var(--display);font-weight:800;text-transform:uppercase;letter-spacing:.03em}
+.uc .hos-state{font-family:var(--display);font-weight:700;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;padding:.1rem .45rem;border-radius:4px;background:var(--surface-2);color:var(--ink-dim)}
+.uc .hos-candidate .hos-state{background:var(--gold);color:var(--on-gold)}
+.uc .hos-safe .hos-state{background:var(--cool);color:var(--on-charcoal)}
+.uc .hos-inducted .hos-state,.uc .hos-locked .hos-state{background:var(--suit-dark);color:var(--on-charcoal)}
+.uc .hos-track{position:relative;height:1.1rem;background:var(--surface-2);border-radius:4px;overflow:hidden}
+.uc .hos-track span{position:absolute;top:0;bottom:0}
+.uc .hos-w{left:0;background:var(--ink-dim)}
+.uc .hos-need{background:repeating-linear-gradient(135deg,var(--gold) 0 4px,transparent 4px 8px);border-left:0}
+.uc .hos-left{background:color-mix(in srgb,var(--cool) 35%,var(--surface-2))}
+.uc .hos-line{width:2px;background:var(--ink);z-index:2}
+.uc .hos-nums{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;font-family:var(--mono);font-size:.78rem;color:var(--ink-dim);font-variant-numeric:tabular-nums}
+@media (max-width:30rem){.uc .qb-vs{grid-template-columns:minmax(0,1fr)}.uc .qb-mid{justify-self:center}.uc .qb-fig{width:4rem}.uc .pk-c{min-height:1.8rem;font-size:.58rem}}
+
+.uc .hos-sub{font-family:var(--display);font-weight:700;font-size:.9rem;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim);margin:1.6rem 0 .6rem}
+
+</style>
+<style>
+.uc .plate{height:auto;min-height:0;aspect-ratio:auto;padding:0}.uc .plate img{position:static;inset:auto;display:block;width:100%;height:auto;max-width:none;max-height:none}
+.uc .big{font:800 clamp(1.9rem,8vw,3.1rem)/1.02 var(--display);margin:.6rem 0 .5rem;letter-spacing:-.01em;text-wrap:balance}
+.uc .wire-sec{gap:1rem}.uc .label{margin:1.4rem 0 0}.nb{white-space:nowrap}
+.uc table.t{min-width:0;width:100%}.uc .t th,.uc .t td{white-space:normal;vertical-align:top;padding:.55rem .75rem;line-height:1.35}
+.uc .stk td:first-child,.uc .tape td:first-child,.uc .ba td:first-child{font-weight:700}.uc .stk td:first-child{width:46%}.uc .stk span{font-weight:400;white-space:nowrap}.uc .lt .tx p+p{padding-top:0}.uc .ba td:nth-child(2),.uc .ba td:nth-child(3),.uc .ba th{font-variant-numeric:tabular-nums}.uc .ba .why td{font-weight:400;padding-top:0}.uc .ba tr:not(.why) td{border-bottom:0}
+.uc .tape td:not(:first-child),.uc .tape th:not(:first-child){text-align:center;font-variant-numeric:tabular-nums}
+.fig{margin:0;background:var(--surface);border:1px solid var(--line-2);border-radius:12px;padding:.95rem 1rem}.fig figcaption{font:700 1.15rem/1.2 var(--display);color:var(--ink);margin:0 0 .45rem}
+.fig svg{display:block;width:100%;max-width:560px;height:auto;margin:0 auto;font-family:var(--body);touch-action:pan-y;cursor:crosshair}
+.key{display:flex;flex-wrap:wrap;gap:.2rem 1.1rem;font-size:.92rem;margin-bottom:.6rem}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:.4rem;vertical-align:-1px}
+.tip{margin:.5rem 0 0;font-size:.92rem;color:var(--ink-dim);font-variant-numeric:tabular-nums;text-align:center}
+.ub{display:grid;grid-template-columns:5rem minmax(0,1fr);column-gap:.6rem;row-gap:2px;padding:.4rem 0}.un{grid-row:span 2;align-self:center;font-weight:600}.ur{display:flex;align-items:center;gap:.5rem;padding-right:3.4rem;position:relative}.ur i{display:block;height:15px;border-radius:0 4px 4px 0}.ur b{font-size:.92rem;font-weight:600;font-variant-numeric:tabular-nums;margin-right:-3.4rem;width:3rem;flex:none}
+.aside{border-top:1px solid var(--line-2);border-bottom:1px solid var(--line-2);padding:.9rem .2rem}.aside p{margin:0;font-size:1.05rem;line-height:1.5}
+@media(max-width:360px){.uc .t th,.uc .t td{padding:.5rem;font-size:.9rem}}
+.uc .qb td:first-child{width:72%}.uc .qb span{color:var(--ink-mute)}.uc .qb td:last-child,.uc .qb th:last-child{text-align:right;font-variant-numeric:tabular-nums}.uc .qb td:last-child{font-weight:700}
+.uc .fig svg{cursor:default}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<div class="wire-page">
+<div class="wire-wrap uc">
+<div class="wire-topbar">
+    <nav class="wire-topnav" aria-label="Wire sections">
+      <button class="wire-navlink" data-wire-goto="/" type="button">Front Page</button>
+      <button class="wire-navlink" data-wire-goto="/f/weekly" type="button">The Week</button>
+    </nav>
+    <span class="wire-topbar-title">UPS Center</span>
+  </div>
+
+  <header class="wire-hero mast">
+    <div class="wire-eyebrow">Championship Week &middot; The semifinals</div>
+    <h1 class="brand">UPS <span>CENTER</span></h1>
+    <p class="show">At the desk: Stuart, Rich &amp; Boomer</p>
+    <h2 class="big">Hammer’s In. One Championship Ticket Still on Hold.</h2>
+    <p class="wire-dek">Hammer is back in the final. Cutting leads Bear by 1.2 for the other spot, and the stats aren’t official yet.</p>
+  </header>
+<nav class="wire-rail" data-wire-rail data-wire-rail-named aria-label="Segments"></nav>
+<section class="wire-sec" id="hammer" data-title="Hammer">
+<div class="label"><span class="seg">1</span> Hammer <small>&mdash; the first ticket</small></div><div class="division"><div class="face"><div class="side"><div class="plate"><img src="data:image/jpeg;base64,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" alt="HammerTime logo"></div><div><div class="nm">Hammer</div><div class="rec">No. 2 seed</div></div></div><div class="final"><div class="k">Semifinal</div><div class="n">214.9 <span class="l">&ndash; 184.8</span></div><div class="m">Hammer by 30.1</div></div><div class="side"><div class="plate"><img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUEBAQEAwUEBAQGBQUGCA0ICAcHCBALDAkNExAUExIQEhIUFx0ZFBYcFhISGiMaHB4fISEhFBkkJyQgJh0gISD/2wBDAQUGBggHCA8ICA8gFRIVICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICD/wAARCABcAQEDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD7Av7z7DbrL5fmZbbjOOx/wrB1Txf/AGbpNzf/ANn+b5CF9nm7d347TWN8WvH2ieAPCUd/qj+bdTSFbSyjYCS5YA5x6KMjc3QZHUlQfAb/AOOesaxo1xZp8PmhFwhXe2pjjPfBjFZvmvoPSx6HbftHfaLhov8AhDduMc/2jn/2lS3n7Rv2SK0k/wCEO3/aIfNx/aONvMgx/quf9X+vtXzRb6nqtperv0TLy8KguVJOO/A6e9bEPhh9aMLeIZzdRxKEjs0bZCi5JwcYLnLHk8c9BW9kZ3Z69cftfaFa3j27eFmuWRyuLO+85iMcEYix14xn3qgP2xczqn/CsL6NG4DzX+wZ7f8ALE96x9L0G00+FY7SwhtUAwBFGFH6VuRWRdlVgSCemM0+UXMy1o37XNpqhdZvh/eWxRip23okwR64jGBn/JrqoP2h7e6iaS08MpOFxuCahkr9R5eR+NcJqnhDQtWgMGoaYHVjnMaeUxPuy9fxrznWfAureFpjqml3ohsUOQ1vCqvEPRyc5Hv0p8qFzM9+f9ofZY/av+EQz8+zb/aHtn/nlUep/tF/2dctD/wh3m7XZM/2hjpjn/Ve9eJaff6f4psZbS1u7ePVYR5jQqy7ZeMbuOlc7rN5rl3qE27QPLKyuSPtKnqfcA9qGkgTbPoH/hpz/qSP/Kl/9qo/4ac/6kj/AMqX/wBqr5s/4nX/AEBf/JhKP+J1/wBAX/yYSp90r3j6T/4ac/6kj/ypf/aqP+GnP+pI/wDKl/8Aaq+bP+J1/wBAX/yYSj/idf8AQF/8mEo90PePvrwR4n/4TLwVYeJPsP2H7Z5n7jzfM2bZGT72BnO3PTvXRV8leCPjrrXg3wVYeG/+Fefbvsfmfv8A+1kj37pGf7vlnGN2Ovaui/4ac1r/AKJf/wCVtP8A41UFnaftFf8AJI2/6/Yv5NXlfwE/5B2tf9fX/tGqHxF+M2teP/CJ0D/hAv7NzMk3nf2okv3QRjb5a+vrXKeAfG2teB7a9h/4RL+0PtUvm5+3pFt+Tbj7rZ9a0g0tyJptaHuXiT/kfvAP/XS7/wDRIrzzxZ/yS7TP+xivv/R81ZupfFbWtQ1/QNV/4Qfyv7IaVvL/ALSQ+bvQL12fLjGehrndW8Ya1qnhe20T/hFfJ8jUZ7/zvtyNu8x3fZjaOm/Gc846CqUlcjleh554b/5GqT/sE/1esvw3/wAjwv8A2Fbj/wBFmtzTdM1rT9Va+/szzd1p9l2ecg9fmzn36VV03Qda0/XBqf2DzcXcl15fmoPvKRtzntnriqc481y2mfaOk/8AHl+I/kK0pf8Aj3b/AK4PXhtp8YtatYfL/wCED3+/9qIO3+5Vl/jZrTRlP+Ff4zGUz/aqd+/+rqHJEOLuet/wfl/MVfs/9en+9Xh3/C5Naxj/AIQL0/5iif8AxFWIfjbrULq3/Cv92Dn/AJCqf/G6pTRDhI9lv/uH/rtUy3kfzK8eWVipO9R39Ca8PvPjhqpjLS+BFhXfv3NqyAfT/V1RtvjHqjanf3kfgtJhdLCpRdVQ7PLMp67O/mf+O9+08xfI7WHfHPxprsWt23hXRr06fA1v9onaJvnkBxtBPbnOMVlfCZfFF5aQ2sviG6WHUvNuIP8ASmBi8tyjhucsSQpwOm6uH8W65deJPG93q13p409jDGi24kEmwc9WAGTxnp3A7V1vgfWbzQfBFlrljYfb5dN1i7s5LfzBGXjmRZCNxB28r1x/OuXEV3RlTfRys/mnb8bG9KkpxkuqV/xX6XPZf+EY8Rf9DVdf+BElTajp15pfga/a61S5vLl5of3jzMwVfNXhc9Pf1rgIPjlDDqUEOu+ErrS7OV9r3a3n2gRe5URjI9cHOM4B6V6f4onguvAs9zazRzwStA8ckbBldTIpBBHBBHeuzmuc3K1udrhf7o/KiiipJPl743zS/wDC9/F+oXMr3C6XBaR2qSsWWHfBGQFB6Dcztgd2J6mvJ9J0zVPFOrLEHlmy6hyOW5ycKueTgMQB6GvV/jmufin8SG/u/wBm/wDomKua+HunOJ0ggZ47662mEq+wtJnKoD/Cxx8p/vAA8E1kdLZbsfD+t6R4ltNP06K2W1upUhtpLiAsk5HDncBlcENkE5Gehqp4jh8Wya7d2Wva0PD9nEQIItGTYswP/TYgEt6jj2AzV3R/ifeN4tvdNEltZaXZyTW1qbe1EMM0ilQz4GQJCC+OcZZfWvU/C1laapA93exR3QjYJJZyneFcqGZZB7bgMdzn8eapVkqkacFdvX5f1+nc0jBcrlJnhkOm+MdKX+0PCPijWpbhY/PW01LMsV1GBk7S3yngdMA/SvZPhx4us/HfhRNYji+x3lvIbe9tl58mUDORnnaw5HpyO1dHqJTQ2tpNKtbuwgeRR5dtCLuzVwfk3W7k7ecYKFcGuD+G/hW78JeN/EN3Pe2lzpfiVvOtHtNyos6MztEVblGCs5APUKfSupXTMnqekyIyrujmLjOCCOlNNgb5WS4UGJgVMZGQw7girF5EIwJI2yrf5xXMap4+svDt+0d/bf6NF5fmS+YNxDnGUX+IjqR1ABrW/czaucrc/CC4tfGNvd+DNJ8yZt0iqJNojA+8GJONvPem+NvhJ4l8RW7al4fgt9SubL93eW1rcJK6HGRgA8kdMDqPpXqUfxH8C6VdpJfa5azW0imKdEJffGwww49jmvL08R+EXtm0HQvE72t1I5VNTtJpYVRY2Ity44/gIViOMim+w4paNs+f7i2uLS5ktrqF4JomKPHIpVlYHBBB75qKvR/GWraHry3Bv9djuNcFxtF0EJjumwMtux0YY7dce9ef3dpPY3klpcpsljOCAQR6ggjqMVi1Y1PTfh/4b8H6t4bifVYIJ9Xu797ZE1C7uLONl2psWCSOJ0aQlmzvIxheOc1wE+lTWXiP+zb20kgC3Zt2R2yflk2sNw4bBBGRU2jeL/FXh22nttA8R6lpcE/MkdpcvErHGM4U9ffrWdLqOoTxW0U99cSx2mfIV5WIhyxY7AT8uWJJx3JNID2zXPAvgi5vvFmjaKmnLd6PeJDGLCe9aeBPtiQOZxcKImwr4PlsTuxjK5NecWPg03/xNvPCkM0rWtldzpPcKoLrBCzb3x03bV4HdiB3qhf+OPGmqW622p+L9bvoFdZBHcahLIodTlWwzEZB5B7VFqfi/wAWa1D5Os+J9W1KMKU2Xd7LKMEgkYZjwSqn/gI9KAO7sPhA17r3iHSJNbitDp09qtpPPhFu4py2wgEjLsoUBM/eJBIwSKdn4L8LnwZe+JtSu9RtUh1O5sUtJJoIZ9sUcT8q+CzkyEFVzjGOa4A6pqX2JrNtSufspVFaIzN5e1SSoIzjALMR6Fj611nhrWviTqF1d22geL9UtJpmN1KH1o2YuHwAWy8i73woHc4A9KdgOIorW1Pw94i0yGG81fRb+1julaVJZYWIYBipJOOOQevXr0Oaxo5YpiRFKjleoU5I+o7UgH0UUUAFFFQ3DzqNsNu78HLhSVXAyfyBBJ7A00rgWEClwHO1e59KRlZSwI+719qvXPhzxBbaJYeIL3TLuz0HU2KWuoXYEUUzBS2Bt5AO3C5GD69aYtrpa20U03RlG0SsSenQDrT5RXMW6tVmZmjvmikPOCQ6/wDfJ6fhWSdN1qRmXLeXnG7dtUj2HWvcPhx4Nl8QeKbIT6MX0faz3PmYhLQEFWeMnliCQRtBwQM4rtbLQvhp8M/GkTeMYrjX7cac15EJIsAz+aVRNmcMCoJyxxkdO1Z+2pqqqHN71r28u4+STj7S2m3zPnPT9QOnL9lN2lxP/GZX4B7cn0q6Zb+dW8vWIBE0hlNss58ssV27sZxnHGcVj+LrvTNZ8T3txo2n+R9pupZY7eL5hEjMSEyOuB39qSx0OCALLdgTS9dn8C/4/wAq2fL1JV+h1Wn6rfWJeG7tWu7KQFXiSUP+Iz07V3XhH4r6X4c8AXvhTVIb1o3vPtEE0jcRJlW8sJ2+ZSeDjLk+ufPdFtbV9b0+3NnbtG9xGrK0KnILDIPFe/8Awo8D+E9Wj1DVNR0K1nurDWriKElAFChY9qlRwQCSQPehWvoKW2p7F/wn3h/+/P8A98UVe+z2/wDzwj/74FFUY3R4J8aIhN8UfiWp/v6Sv5xRCud8NTJba3ah4xJFJIsbITjqRgg9iDgg+1aPxovmh+LXxZJ4WCbQ+frHFXOwNggg4561EVc3kbf7O50W58K+IdI8QWn2uS3vj9otWtklBEg2ZfILhSwKkrjBIPvXZabp0GmatqVhbm5skmk+zfabgkBpdxeKOVxjEgOVDcb0OD8w58om0zxBpvjIeOPh/rCaVrcmTdW8h2xzsfvMD0w3Uqe5OK6e98c/FzxAsy3Xg/w0l7Pbm0mvpT/rIz2Zd2DjqDjI7EVlytSuVfQ73+0ru0vZtO1JVtYZRi3uxIwDEDEkUsbE4lQlXBU/MoJGaZe+IL+TxFcX2v2NjYw3F0mptdWkwaCCGBSCZG7yPlB77sdqxNIi1ubw5baf4uv9O1W8iUIblbcs5UfdDE8OR/e4PvXD+J0vdR1l/Dnh3T21HRtH8u41G2eYq13KSSELHqAOi/WnGLW5pUnCWqVn+Hqv8vuN/wAQ/EfxPrOk3V54Ssjp+g2xDSapcr+8lXIUmJD2Gc59q8jW7a61TzLlby/vSWefzidznuRjnB/pXrdt4m0vxVpOoaKbSXTrlbfZJYzJtKLkD5exA9q8i1S8v43tRI2Lm2G1JFGHRkO1hnuMjP41qYEjQwIBIbKVkcnbuK8e2TzVyyima0kis4obaMnDK0jNu78gDBqOTU7K/wBOe9hUpMuPtNuo4Vv76/7J/Q1DpWrRPPJbRwSs7c4IxjHWkBDqAn06XfPcJiZNrGGMgoedrc9cc/hmsiKaSVgjMJmjT55F5GBgA/0/CvTNWgSy8PW+oX0SSQXCK2VTds5wQfz61xdtZRxxzPYbJLYsVlVeTjqrj14IyPrTaEmZmR6ijI9RWNrJudLuSCD5LHAPXB9Py5HqKyv7Yk9TWZoddkeooyPUVyP9sSepo/tiT1NAHXhgO4IPBB7ilSV40aNZFkiP/LKXlfwPUfrXH/2xJ6mj+2JPU007AevwfEXxPdG0tdS1NdasINpXRdZy1s4VNgA2FTgLgdeOD1rAtZtEXxtp1/rfhiFbMXiyy2cTN5bpu/1atnIXtya8/wD7XYkEgNjpuGf51raZq99fSfZlBlVOVJBOzv8Ae69unPSqWuhNj0n4hDwZqF1Br3w8mWG2WQ2mp2UkUiJBKBlGQMeNwDg4OMp71562p7LlLZYHuZHOVFupbI9h3P0rpvB+gyeK/G+q+DLO6tbaTXYFuLWad8RJLEwfc3H90TcEd6+qfAPwf8JeCJ7TSPEVpIuv6lk2Hi2xvGKyygEmJDgCFtoJCMGVwDycEVnTpqnBQu3bq9X8ypScpOWx8iRQXV5bia0CQlTys2CSfTAJx+P5Vb0u+uraS6axumsblbee1uILhRMojmTZIVDZxuH8Q5r3b4m+EtL1KTUhZNbJ450dfNkksIglvrdpziXaPlWTgqyjo44+VhXzxeXAuLiC+VQAcIcfxKfX8cVqrEs3FutbvfDun6Pe69eTaPYEva2Ukp8mAkkkheBnLNycnk07T9XsNB8VaZrzW0N/HbTR/aIJ0EizRhu+ePb8fauVv9acy/ZrdDcyrxsT7qflVRbbX5szXSrDAQQRK4RcGmI90+Jn7QEfijWtEktNHh0a10a5EtoIWJnVcjIJXAAwPuj9a4D4k/ETU/ijr0q29rDZ6HaXU39ny+XslEBIwjkH5zwGx2LHnFcCdPd7iW42C5JbdlATGPrxk0j3d6vVRx23AYA9uw9KzlGLkpW1XX13/IpN2tc27SztbKPZAo3H7ztyzf8A1varOR6iuWGo3RXcI5CM4yASM01tTuVzuR1xwcgjFAzvvD2G8VaQuRzeQj/x8V9O/BsbdL8RqO3iC6H/AI7HXx34S1V5PHGgx5Pzahbj/wAiLX2P8BpBc+H/ABjvXPl+Kr1RnthYqqG5E9j0yir32eL+7+tFaWOex8mfH2Qp8SvjTg4OdEI/CKKsTTroXWn290p4ljWQfiM1pftCPt+KnxhT+9/Y36QRVxXga++1eFoYy2Xt2MR/mP0I/Ks4nTI7iGbaetaUV8UwAa59ZMCtXRmtX1OM31s11boGdoRII/MwOFz6E4q2QdPaXsRhLu24KMsQa5bw5dLpttqdxeygXOo3j3GFBY7T90H368VPe3s/2U3EtnBa/Mw8qE8BWJ+UeuM/pXP2DQ6z4XguLrdDJKCMQuV24JAI9DxUp3G9DU8RTiNrTXY/lmtHG98YLQtwwP0yD+FcX47gRNUnkiGPkhusj0dArf8Ajyqf+BVtobi2uk0pbNrjTHgYyXU0u5i3TaQevH+eK5jxBo0envb3CzXLWVwpRix3bSDyoPt8pxQ0CObt7uS2uFu4CPMXhlPR1PUEehratJraK4F1bPsjkXcqseVI6ofpng9xVP8As+E2zmNvmZGCEnADbTt/XFVfAy3LeMbVtTOIEfDi4+6O56+wP51JR65b6/o1x4LFlc3iJPExKoeTtPX6dT+VcLb3tlY6lOsF3BKkrKvlRNyj55zxwOTXsmi+IPClpLfWM7QzQXlo8BW2hEjZIwP5mvnDU7NLPXp74apbIJMO0SlmZ2KjdwBjk5p3FY2dX1TSNSlNoYnJLeVLldoHP8weR+NcNdaXPbG55DfZn2SjuvOAfpnv7itLVIWmvnla6mJlxJtCcDI9c+tPnVGvbrD5N3ZlyPUgZ/muaT1GtDm6KfFFLPMkMMbSSOdqqoySfQCrc2karbRmS4025iRcZZ4mAH6VJRRoq6NJ1RrT7WunXJt9u7zREduPXPpUVrZXl9IY7O1luHUZKxIWIHrxQBXpySPG26NyjeqnFWbfTNRunkS2sZ5mjOHCRklT6H0qVdF1dgW/s25Cq+xmMZAU5xgntzQB7Z8J/Ak3jHwYNU0idLDWbO5ubQ3sspVX+0Q+XGhK5ZWDspDYwAxyRxXpvgzxB4g8T/DfVPAnime6trrS7kwzCVdkisOY5cnurLnPQlc968S8D654n8L2d/4f0241HREvjHOl/HC52TRn5Sw2n5eeeMj5T1Xnbub/AF+w8NXLDWrO8OoZjvfD4u2uY71OrTQsmTAcnlcr1OOPlqlfqDsa2sfF6w0rXLG8uooNS1TToZIDDp0mYnLBQ++YjBGVDBUU4P8AFXkVxqdrO6TzwNb2tzJJKIUO7aC5ITPoM+ldBovw507xLc3NzbaxLoNnZ20l5dW2pW7PcqkYyywbQFnbHQZQ+oxzXEakBPd3E+iWl6NLjbbBJcKDKIxgDcygAHnJA9e/WnzLoKx1HmaBcKkf2F4mBCKQhQ57DJxzTbzS4rDZNeNdW4c7YvtG0gkAHAznsRXLafHrFlC2o2unyPBtJMrQFkAwQTnHv+gpby31y4C3EumzRRTsuzy7cojE9MYHNHMKx1SXNtjamuTjH8IC/wAq3tC8TaLokFyt5omkeIJZ+Fk1ZZCYx6KEdR17kZry+bSdYt0aWfTrqNRyzNEwxn1pY9H1i4hSaLTbqWN/uusTEH6GjmCx7npvjP4WadZLK/w407UdSmiK3ct5eMsOT1EUYBKDpznd9M1zeveKvh7L4f2W/goDXm6XNpf7LZB/1yCZGO2WJ968yj0jW1ld4tOvBJCfmZY2BQ4z+FQXi6kJxBfi581eiTbsj8DSTs2x2Og8NX4k8e6CdqEnUbcEqOMeap78k/lX138BZ5F0PxpsbAPiu9PT/Zir4/8AD+k6rYeMNElu9NuYES9t3LSRMoA8xeeR7j86+ufgC27w54vb18UXh/8AHIqunrIzqaRPZftM/wDf/QUVFRXTZHLdnyZ+0U+34xfFdP739k/+k8VecfDS43rqunhMuqLdBu+0HYw/8fU/ga9E/aBH2v8AaJ+I+kKf311DYvGP7xS0hOP1rxrwjry+FvEbz31pNLazRPa3UUZ2ShGxkqSOGBAPPXGD1riWjO5nr4NTxvyMHBByCO1c/wD23p2oRSR6Jqizuy7kZ4zHIvsy84Pbgke9acEsjwI0oRZMDcsZJUH2zWpkac0000LRyTFgQcZA4965Fk1rQNMRP7VtfssZ2rvhJwSa2by+WyspruYO0cS7mCDJx7CmiSK8tVYoHhlUMFdeoIzyDQFzPMnid0DpdWEiNyrIMhh6jinvY+JdZgttFmvLXyZZWkwsf3MLgsT6c0qwtbX11dG9doZEULA2AkIUckelchceO2h1oyWgkWKA7Ypo2wT6nHuc/hUspHV6L4R/t7TbiWbVZLe6gkaBoVjG1GXjn6iul0H4f6dp+ZtUK6hMfuqRhE/DufrXMeFvHdsdQ1KaRBKbgCdkXCHIGGOOme/511g+IWgCHzNk5Httwfxzip1K0O60l7HQbTU9WFvDBHZ2jkbUA+YjgfnXyf4hupP7bkSKZl2Kitg4G7aM/rXeeMPiedQtG0/T1CQE7tituDHsWPfHoOK8od2klaSRi7MdzE9SaQzXuluJrKzuluAgCGJm3kDcCT/Wrlq0hk0yRrpSmWicBz83Pb1PzVUtriBtDlgljPkiZSRnO3g4b/PrTgYodPWQQBlinDIVckDI6/mBxQBs+C5dStfH+gzJrOHjv4SAlw24HeOnvX3V4ovJrLxJ4xudVxPoiaJBHJHIwMe5pJAMr243HOO9fCvhc2R+JulQmGK3I1BGNxLMVRAHBJPbpX2ZqXjbw9beMfEmvrqVrJZ3GlR2kaM2C773LHBGNu3HJ9aQzim1C9j/AGQYfseqOI2nuIklaY7fLEzBQT/dx+Fc5+y6l5a+Mry/vdWN3Jfo2nW5E5kU/I0z4z3HlJ+dbFnJoes/s66f4Pg1ext7i5uZHJkclIYnnJ+YgddhzgfSp9In8OeAfHHh9NHbR7jSpdYuZFmkldWsI3VU3AAjJMcffIBcjHNAF/4OWuo6V8bfiLpcd84hNo0kcIlJCESDaSD0xubH1PrXIeP5fGvhH4T2SXmpMV8TX1zezC5lb90rMnlrj+8VG/J7sehGa9D0TVvD+m/Gbxb4lGp2yWep6WsMR3ne0hccbfQbSc+9YPxAvdL8V/Ayx0W6vrWXWdNcsqiX5dscjKg3+pj2nH4UAdp8QtX8TaZaeHNds9QcWttpDT34L8zRt5KMvJ6sXDZ5+5Xzt8CtRvpP2jNFeHVma2mlnUQrcFgEMbcY6Y6V7V4yutH8S3fhywj8Q2UWl2tiYdTO85uEVU/dR8c7mGM8YAzmvAvgpPpOkfHzT7mV4LO1095meaSY4YbGUBR3JJHFAH0j43vbq3+H/jiLV5jIl7q3k6a5cHy38iPBX+4fMz6dT2NacWi2WifFjwv4CtYkOiQ6DdwS2zcpcEiMuzjoxYgEk9wK5PxB4t0Kw8E+OUl1OBxrF6ZoVV/mRBBGuT6NvXgDJ4zxUdr8TNB1zxfo3xCGo2sIg0a5huIXfa6TsIxgD0zk59BQBc+HmlXN94E+I/w4uLx/7Pt7qWLTjM5IRWUMQOuArMh47tnvWb8Wb290z4ZfDOGwvZYY4o9OaPy5CMMqptYEdx2NYXhTxZBa6PqPij+1rQLfy6mhtfN/ebWSDyWPYEtbEY6/OO1WviXd6fqvgXwHpNjqllLPpYsba5k83EYZQqsQx6gEHn0oA9o8SXdxZeMPEl3f/v8ARYtCCzQyMGQu0mFyh68F+cdz61wPhVtavv2dtCg8M6pJbTHVHitZ2fPkx/aSA3JGQqEnGeQMVu6j438OweO9Y8RxanbPaHSDaIpbBdy4O4A/wgKeT6iuD07VbKX4FaboWh63YWeqG/kuYHkf93bq1wWXdgHkLzjB6YoA1Phl4mv/ABL4Y+K+oK08bNKjGLdnEhhKyED1O3HHXAq3r6+H9T+M/wAL7XxTFA2s2sCfavPC+Y832csgf1xKF69yaxvA7eGvDOmfEbR7TV7cxajcRx2bNIS0pEXzSN1Kgs3559Ku+JJ/Bni+HwPLqerwLLYafLbzXEgJaOVrR1Vww5LJKFPfnBFAFb4naH4p8IwanNqOoy654d1rV7a4tnzlrKXfyHB7EY+Yf3RkDitr9mjQ7vVvBPiy6t5IVUeJ7tSHJBz5cJ7A+tclceKNY/4VDLpHi7VrG+vkvnKSW8m/9xGRtZj2JZWxnnGCeor0f9jq4W7+EviS6X7s3ia5kH4wW5pptO6JlFSVmer/APCIal/z3tv++m/+JoruKK09pIj2UT5//aX+FeneN9D0zxBa3Lad4j09mtrW5QKFlVgXCSkLvKgoduD8vmOcNnFfMR+Efj+VR9rm8LXjAffnErN/6LFfo7RUJo0afQ/OJPhB42jcOkPhBGHIKrKCP/HK0V+HXxEiBkuLjw66KCSI5p1b8yhr9DKKd0ugrPufnQNM1JJXhmeBXSRYztcsMtnHVRxwa0rLwjruqJmyktWPfzJSgHucKfpxnrX6C0U+cXKfnjc/DD4h3CvF5nhgwN1jlknfP1+Tn8qo/wDCmfGv/Pv4O/74l/8Ajdfo5RSuuw7Pufk74kXUvCvii78PXenaML2127prOJgPmQONrcHow7VQs9Ttxn7XpdpIxIy3kq2SR6Ef1r9caKkZ+TI1LSTIEa30+NieAdN3f+z086loCsVc2GR2Gk//AGyv1jooA/JabUdMWUNFbW7xKuWVbIRhvTK7zn9MVn3uppIrfZrKC3U9o0CDg9wOtfrzRRcLH56+Af2fviF4/wDAuneL9GPgyOzvvNEYvvPE+Y5XjYttjYfeQkYPTHTpXVH9lL4tMMG58Ake73P/AMZr7gopDPh8fso/FlRtW48Agege5/8AjNB/ZR+LTYzc+ATj1e5/+M19wUUAfEH/AAyl8W85+1eAs/79z/8AGaP+GUvi2Rg3XgLH+/c//Ga+36KAPiD/AIZS+LeMfafAX/fdz/8AGaYP2Tvisrblm+H4b1DXP/xmvuKigD4eb9lD4suMPceAWHoXuT/7RpB+yb8VgMCX4fgega5/+M19xUUAfDw/ZP8AiuF2ifwAB6brn/4zSn9lH4skYNz4BIHbfc//ABmvuCigD4fP7KXxaIwbnwCR7vc//GaB+yj8WVG1bjwCB6B7n/4zX3BRQB8Pj9lL4tAki58AjP8At3P/AMZo/wCGUfi1jH2nwDgf7dz/APGa+4KKAPivTv2SviPqWs2Vp4s8U6FZeHPM3XiaPJM0zJ1KoHiC5PAyTgZzhsbT9d+FPDOleDfCGleFtEh8qw0y3W3iyqhnwOXfaAC7HLMQBlmJ71s0UAFFFFAH/9k=" alt="Blake Bombers logo"></div><div><div class="nm">Shawn Blake</div><div class="rec">No. 3 seed</div></div></div></div></div><div class="lt stuart"><div class="who">Stuart</div><div class="tx"><p>Hammer will play for his second UPS championship. This is his fourth UPS season, and he&rsquo;s made the semifinals in all four.</p></div></div><div class="lt rich"><div class="who">Rich</div><div class="tx"><p>Only two other owners have started that way. Derrick Whitman did it from 2012 to 2015. Shawn Blake did it from 2011 to 2014, and Blake is the one Hammer just beat.</p></div></div><div class="lt stuart"><div class="who">Stuart</div><div class="tx"><p>Blake knocked Hammer out in 2023 and won the title. Cutting did the same in 2025. In 2024, nobody knocked him out.</p></div></div><div class="lt rich"><div class="who">Rich</div><div class="tx"><p>This time he did it with defense.</p></div></div><figure class="fig" role="img" aria-label="Points by unit. Offense: Hammer 108.9, Blake 122.7. Defense: Hammer 88.8, Blake 45.0. Kicking: Hammer 17.2, Blake 17.1."><figcaption>Where the points came from</figcaption><div class="key"><span><i style="background:#B5602B"></i>Hammer</span><span><i style="background:#8E959D"></i>Blake</span></div><div class="ub"><div class="un">Offense</div><div class="ur"><i style="width:88.5%;background:#B5602B"></i><b>108.9</b></div><div class="ur"><i style="width:99.8%;background:#8E959D"></i><b>122.7</b></div></div><div class="ub"><div class="un">Defense</div><div class="ur"><i style="width:72.2%;background:#B5602B"></i><b>88.8</b></div><div class="ur"><i style="width:36.6%;background:#8E959D"></i><b>45.0</b></div></div><div class="ub"><div class="un">Kicking</div><div class="ur"><i style="width:14.0%;background:#B5602B"></i><b>17.2</b></div><div class="ur"><i style="width:13.9%;background:#8E959D"></i><b>17.1</b></div></div></figure><div class="lt rich"><div class="who">Rich</div><div class="tx"><p>Blake won on offense. Josh Allen had 34.2 and Pat Bryant had 30.5. But Hammer&rsquo;s seven defenders scored 88.8, the second-best total by any UPS defense this season. The best was Hammer&rsquo;s, too, 100.3 in Week 1.</p></div></div><div class="lt stuart"><div class="who">Stuart</div><div class="tx"><p>T.J. Watt and Micah Parsons had two sacks each. Then there was Kansas City&rsquo;s Drue Tranquill.</p></div></div><div class="chat"><div class="meta"><b>Shawn Blake</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1586853541270520131" target="_blank" rel="noopener">Sunday, 4:09 p.m.</a></div><p>&ldquo;I&rsquo;ll take the lead but I&rsquo;m not comfortable&rdquo;</p></div><div class="chat"><div class="meta"><b>Hammer</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1586862252642930932" target="_blank" rel="noopener">Sunday, 4:44 p.m.</a></div><p>&ldquo;This 9ers chiefs game is gonna decide it&rdquo;</p></div><div class="lt stuart"><div class="who">Stuart</div><div class="tx"><p>Late in the fourth quarter, Brock Purdy, Blake&rsquo;s quarterback, threw over the middle. Tranquill, Hammer&rsquo;s linebacker, caught it.</p></div></div><div class="chat"><div class="meta"><b>Hammer</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1586895618410815642" target="_blank" rel="noopener">Sunday, 6:56 p.m.</a></div><p>&ldquo;Purdy to tranquill.... what a dream&rdquo;</p></div><div class="lt rich"><div class="who">Rich</div><div class="tx"><p>That was worth 5.5 to Hammer and cost Blake 2. Twenty minutes later Purdy fumbled, and Tranquill recovered that, too. The two plays were a 13.5-point swing.</p></div></div><div class="lt stuart"><div class="who">Stuart</div><div class="tx"><p>So did that game decide it?</p></div></div><div class="lt rich"><div class="who">Rich</div><div class="tx"><p>It gave him almost half his margin. His 49ers and Chiefs outscored Blake&rsquo;s by 14.6, and he won by 30.1. Without them, he&rsquo;d still have won, by 15.5.</p></div></div>
+</section>
+<section class="wire-sec" id="on-hold" data-title="Cutting or Bear">
+<div class="label"><span class="seg">2</span> Cutting or Bear <small>&mdash; the ticket on hold</small></div><div class="division"><div class="face"><div class="side"><div class="plate"><img src="data:image/jpeg;base64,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" alt="Pure Greatness logo"></div><div><div class="nm">Brian Cutting</div><div class="rec">No. 4 seed</div></div></div><div class="final"><div class="k">Semifinal &middot; unofficial</div><div class="n">225.7 <span class="l">&ndash; 224.5</span></div><div class="m">Cutting by 1.2</div></div><div class="side"><div class="plate"><img src="data:image/jpeg;base64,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" alt="C-Town Chivalry logo"></div><div><div class="nm">Bear Dunn</div><div class="rec">No. 1 seed</div></div></div></div></div><div class="lt stuart"><div class="who">Stuart</div><div class="tx"><p>Brian Cutting, the defending champion, leads Bear Dunn, the top seed, by 1.2. If that holds, only one UPS semifinal has been closer. Blake beat Derrick Whitman by 0.1 in 2015.</p></div></div><div class="lt rich"><div class="who">Rich</div><div class="tx"><p>It&rsquo;s their third semifinal against each other. Bear won in 2016 and took the title. Cutting won in 2022.</p></div></div><div class="lt stuart"><div class="who">Stuart</div><div class="tx"><p>Cutting is trying to repeat. He won his quarterfinal by 101.4, and he leads this one by 1.2.</p></div></div><div class="lt rich"><div class="who">Rich</div><div class="tx"><p>Bear is trying to reach his first final since 2016. He&rsquo;s lost six straight semifinals since then, and this one doesn&rsquo;t count yet. His 124&ndash;30 regular-season All-Play record is the second-best in UPS history by winning percentage, behind only Martel&rsquo;s <span class="nb">134&ndash;9</span> in 2018.</p></div></div><div class="lt stuart"><div class="who">Stuart</div><div class="tx"><p>Cutting had one player left Monday night, Jahmyr Gibbs. Bear had four.</p></div></div><div class="chat"><div class="meta"><b>Brian Cutting</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1587111087843709001" target="_blank" rel="noopener">Monday, 9:12 a.m.</a></div><p>&ldquo;I just need a 50 from Gibbs tonight.&rdquo;</p></div><figure class="fig"><figcaption>Cutting&rsquo;s lead, Monday night</figcaption><div class="key"><span><i style="background:#7A4FA0"></i>Cutting ahead</span><span><i style="background:#2E7D4F"></i>Bear ahead</span></div><svg id="mon" viewBox="0 0 340 232" role="img" aria-label="Cutting&rsquo;s lead over Bear on Monday night. Cutting started up 2.3. Bear led by as much as 3.8 in the first quarter. Two Gibbs touchdowns put Cutting up 9.3 before halftime. Bear cut it to 1.2 on a Jake Bates field goal with 3:10 left."><defs><clipPath id="up"><rect x="0" y="0" width="340" height="142.0"/></clipPath><clipPath id="dn"><rect x="0" y="142.0" width="340" height="232"/></clipPath></defs><path d="M6.0 114.4H13.0V154.0H21.8V145.6H23.5V134.8H25.3V116.8H27.0V143.2H27.0V144.4H28.8V174.4H30.6V178.0H30.6V168.4H42.8V178.0H48.1V187.6H56.9V186.4H83.2V184.0H84.9V182.8H86.7V106.0H99.0V124.0H109.5V116.8H118.3V126.4H127.0V122.8H130.5V116.8H137.6V30.4H144.6V40.0H155.1V49.6H184.9V50.8H186.7V68.8H202.4V49.6H204.2V54.4H204.2V46.0H211.2V47.2H216.5V43.6H235.8V44.8H235.8V62.8H260.3V47.2H262.1V52.0H263.8V41.2H286.6V73.6H290.1V70.0H293.7V82.0H293.7V83.2H297.2V127.6H332.2V127.6V142.0H6.0Z" fill="#7A4FA0" opacity=".22" clip-path="url(#up)"/><path d="M6.0 114.4H13.0V154.0H21.8V145.6H23.5V134.8H25.3V116.8H27.0V143.2H27.0V144.4H28.8V174.4H30.6V178.0H30.6V168.4H42.8V178.0H48.1V187.6H56.9V186.4H83.2V184.0H84.9V182.8H86.7V106.0H99.0V124.0H109.5V116.8H118.3V126.4H127.0V122.8H130.5V116.8H137.6V30.4H144.6V40.0H155.1V49.6H184.9V50.8H186.7V68.8H202.4V49.6H204.2V54.4H204.2V46.0H211.2V47.2H216.5V43.6H235.8V44.8H235.8V62.8H260.3V47.2H262.1V52.0H263.8V41.2H286.6V73.6H290.1V70.0H293.7V82.0H293.7V83.2H297.2V127.6H332.2V127.6V142.0H6.0Z" fill="#2E7D4F" opacity=".26" clip-path="url(#dn)"/><path d="M6.0 114.4H13.0V154.0H21.8V145.6H23.5V134.8H25.3V116.8H27.0V143.2H27.0V144.4H28.8V174.4H30.6V178.0H30.6V168.4H42.8V178.0H48.1V187.6H56.9V186.4H83.2V184.0H84.9V182.8H86.7V106.0H99.0V124.0H109.5V116.8H118.3V126.4H127.0V122.8H130.5V116.8H137.6V30.4H144.6V40.0H155.1V49.6H184.9V50.8H186.7V68.8H202.4V49.6H204.2V54.4H204.2V46.0H211.2V47.2H216.5V43.6H235.8V44.8H235.8V62.8H260.3V47.2H262.1V52.0H263.8V41.2H286.6V73.6H290.1V70.0H293.7V82.0H293.7V83.2H297.2V127.6H332.2V127.6" fill="none" stroke="#7A4FA0" stroke-width="2.5" stroke-linejoin="round" clip-path="url(#up)"/><path d="M6.0 114.4H13.0V154.0H21.8V145.6H23.5V134.8H25.3V116.8H27.0V143.2H27.0V144.4H28.8V174.4H30.6V178.0H30.6V168.4H42.8V178.0H48.1V187.6H56.9V186.4H83.2V184.0H84.9V182.8H86.7V106.0H99.0V124.0H109.5V116.8H118.3V126.4H127.0V122.8H130.5V116.8H137.6V30.4H144.6V40.0H155.1V49.6H184.9V50.8H186.7V68.8H202.4V49.6H204.2V54.4H204.2V46.0H211.2V47.2H216.5V43.6H235.8V44.8H235.8V62.8H260.3V47.2H262.1V52.0H263.8V41.2H286.6V73.6H290.1V70.0H293.7V82.0H293.7V83.2H297.2V127.6H332.2V127.6" fill="none" stroke="#2E7D4F" stroke-width="2.5" stroke-linejoin="round" clip-path="url(#dn)"/><path d="M6 142.0H334" stroke="var(--ink-mute)" stroke-width="1"/><circle cx="86.7" cy="106.0" r="4.5" fill="#7A4FA0" stroke="var(--surface)" stroke-width="2"/><circle cx="137.6" cy="30.4" r="4.5" fill="#7A4FA0" stroke="var(--surface)" stroke-width="2"/><circle cx="297.2" cy="127.6" r="4.5" fill="#7A4FA0" stroke="var(--surface)" stroke-width="2"/><circle cx="48.1" cy="187.6" r="4.5" fill="#2E7D4F" stroke="var(--surface)" stroke-width="2"/><text x="81.7" y="66.4" text-anchor="end" font-size="12.5" font-weight="600" fill="var(--ink)">Gibbs TD</text><path d="M86.7 70.0V98.8" stroke="var(--ink-mute)" stroke-width="1"/><text x="144.6" y="23.4" text-anchor="start" font-size="12.5" font-weight="600" fill="var(--ink)">Gibbs TD: Cutting by 9.3</text><text x="297.2" y="159.0" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--ink)">Bates FG</text><text x="51.6" y="203.6" text-anchor="start" font-size="12.5" font-weight="600" fill="var(--ink)">Bear by 3.8</text><text x="334.0" y="121.6" text-anchor="end" font-size="12.5" font-weight="800" fill="var(--ink)">1.2</text><text x="6.0" y="226.0" text-anchor="start" font-size="12.5" font-weight="500" fill="var(--ink-mute)">8:15 p.m.</text><text x="84.9" y="226.0" text-anchor="middle" font-size="12.5" font-weight="500" fill="var(--ink-mute)">9</text><text x="190.2" y="226.0" text-anchor="middle" font-size="12.5" font-weight="500" fill="var(--ink-mute)">10</text><text x="332.2" y="226.0" text-anchor="end" font-size="12.5" font-weight="500" fill="var(--ink-mute)">11:21</text></svg></figure><div class="lt rich"><div class="who">Rich</div><div class="tx"><p>Gibbs scored 24.8, and Bear&rsquo;s four combined for 25.9. Jake Bates also missed from 48 yards. A make was worth 4.8.</p></div></div><div class="aside"><p>Brian Branch, a starting safety for Bear, was hurt making a touchdown-saving tackle on the last play of the first half. He was taken to a hospital for tests on his back, and he&rsquo;s in the concussion protocol. We&rsquo;re hoping for good news.</p></div><div class="lt stuart"><div class="who">Stuart</div><div class="tx"><p>Bear played the second half without him, and he trails by 1.2. A solo tackle by a safety is worth 1.3.</p></div></div><div class="lt rich"><div class="who">Rich</div><div class="tx"><p>Branch had 8.8 by halftime. He&rsquo;s played eight second halves this season. He averaged 6.4 points in them, and his lowest was 3.1. We can&rsquo;t say what he&rsquo;d have done Monday. But the Giants ran 24 more plays, and he missed all of them.</p></div></div><div class="chat"><div class="meta"><b>Brian Cutting</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1587104139333206161" target="_blank" rel="noopener">Monday, 8:45 a.m.</a></div><p>&ldquo;Hope the sun god doesn&rsquo;t play.&rdquo;</p></div><div class="lt stuart"><div class="who">Stuart</div><div class="tx"><p>Amon-Ra St. Brown did play, with a broken rib. He had 18.4 on Bear&rsquo;s bench.</p></div></div><div class="lt rich"><div class="who">Rich</div><div class="tx"><p>Starting him over Sam LaPorta would have won it. That was a harder call before kickoff.</p></div></div>
+</section>
+<section class="wire-sec" id="what-could-change" data-title="What could change">
+<div class="label"><span class="seg">3</span> What could change <small>&mdash; official stats are due Wednesday night</small></div><div class="lt rich"><div class="who">Rich</div><div class="tx"><p>The Elias Sports Bureau keeps the NFL&rsquo;s official stats, and its corrections count here. Bear needs a net 1.2. A tie is enough, because the higher seed advances.</p></div></div><div class="tablebox"><table class="t "><thead><tr><th>Enough by itself</th><th>Not enough by itself</th></tr></thead><tbody><tr><td>Tackle by a safety, 1.3</td><td>Assist, 0.5 or 0.8</td></tr><tr><td>Pass defended, 1.5</td><td>Tackle by a linebacker, 1.0</td></tr></tbody></table></div><div class="lt stuart"><div class="who">Stuart</div><div class="tx"><p>How likely is that?</p></div></div><div class="lt rich"><div class="who">Rich</div><div class="tx"><p>Not very. We went back to 2021 and compared every team with every other team, each week, before and after corrections. That&rsquo;s 6,061 comparisons. Corrections changed the result in 49, less than 1%.</p></div></div><div class="lt stuart"><div class="who">Stuart</div><div class="tx"><p>But most of those weren&rsquo;t this close.</p></div></div><div class="lt rich"><div class="who">Rich</div><div class="tx"><p>Right. When the gap was 1.0 to 1.4, they changed 8 of 53. But corrections have been fewer lately, so Bear&rsquo;s chance is probably 5% to 10%. We haven&rsquo;t found a playoff game they flipped.</p></div></div>
+</section>
+<section class="wire-sec" id="boomer" data-title="Boomer">
+<div class="label"><span class="seg">4</span> Boomer <small>&mdash; the other four games</small></div><div class="lt boomer"><div class="who">Boomer</div><div class="tx"><p>The best score in UPS this week came from a team that MISSED THE PLAYOFFS! Derrick Whitman put up 247.0 on Matt Gerardi, who had 182.2! Nobody in the semifinals came within 20 of Whitman! Now he plays for pick 1.01!</p></div></div><div class="chat"><div class="meta"><b>Ryan Bousquet</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1587285480330760333" target="_blank" rel="noopener">Monday, 8:45 p.m.</a></div><p>&ldquo;Cleon and I thank you for getting all those points out of your system this week, Persuasion.&rdquo;</p></div><div class="lt boomer"><div class="who">Boomer</div><div class="tx"><p>Whitman gets Ryan Bousquet! Eric Mannila went into Monday night down 43.5 with four Giants left! They got him 55.3! But Bousquet had a Giant, TOO! Isaiah Likely scored 26.7, and Bousquet won, 213.6 to 198.7!</p></div></div><div class="chat"><div class="meta"><b>Hammer</b> &middot; <a class="srcl" href="https://discord.com/channels/1057655884475531324/1087157907419840644/1586867109575786529" target="_blank" rel="noopener">Sunday, 5:03 p.m.</a></div><p>&ldquo;Go Creel&rdquo;</p></div><div class="lt boomer"><div class="who">Boomer</div><div class="tx"><p>Hammer owns Keith Creelman&rsquo;s first-round pick! Creel did not go! His top two starters were a punter and a kicker, and no other UPS lineup has done that all season! Chris Klingenberg wins, 175.9 to 148.7, and gets 1.07! Hammer gets 1.08!</p><p>And Martel beat Brian Cross, 223.4 to 201.6, for pick 1.05! But Cross still had something to celebrate!</p></div></div>
+</section>
+<section class="wire-sec" id="long-haulers" data-title="Brian Cross">
+<div class="label"><span class="seg">5</span> Brian Cross <small>&mdash; safe, and up 31.3 on Martel</small></div><div class="lt stuart"><div class="who">Stuart</div><div class="tx"><p>The Long Haulers are officially out of danger. Brian Cross needed two more All-Play wins to stay out of the Hall of Shame, and he got five.</p></div></div><div class="lt rich"><div class="who">Rich</div><div class="tx"><p>Finish under .200 in All-Play, and you&rsquo;re in. Cross is 41&ndash;135. Even if he loses all 11 next week, he finishes at .219.</p></div></div><div class="lt stuart"><div class="who">Stuart</div><div class="tx"><p>He&rsquo;s also got $50 on the quarterbacks.</p></div></div><div class="tablebox"><table class="t qb"><thead><tr><th>The QB bet, through Week 16</th><th>Points</th></tr></thead><tbody><tr><td><b>Cross</b><br><span>Jalen Hurts, Trevor Lawrence</span></td><td>410.9</td></tr><tr><td><b>Martel</b><br><span>Caleb Williams, Lamar Jackson</span></td><td>379.6</td></tr></tbody></table></div><div class="lt rich"><div class="who">Rich</div><div class="tx"><p>It&rsquo;s total points through Week 17, and trades don&rsquo;t matter. Hurts and Jackson are on injured reserve, so it&rsquo;s Lawrence against Williams. In the 10 weeks both have played, the most Williams has beaten him by is 16.6. Martel needs more than 31.3.</p></div></div><div class="lt stuart"><div class="who">Stuart</div><div class="tx"><p>Lawrence plays for Hammer now, so Hammer&rsquo;s quarterback could settle Cross&rsquo;s bet.</p></div></div><div class="lt rich"><div class="who">Rich</div><div class="tx"><p>And get Cross even. He already lost $50 to Martel betting the Long Haulers would make the playoffs.</p></div></div>
+</section>
+<section class="wire-sec" id="stakes" data-title="What’s at stake">
+<div class="label"><span class="seg">6</span> What&rsquo;s at stake <small>&mdash; Week 17</small></div><div class="tablebox"><table class="t stk"><tbody><tr><td>Championship<br><span>$1,080 / $530</span></td><td>Hammer v. Cutting or Bear</td></tr><tr><td>Third place<br><span>$150</span></td><td>Blake v. Cutting or Bear</td></tr><tr><td>Pick 1.01</td><td>Whitman v. Bousquet</td></tr><tr><td>Pick 1.03</td><td>Mannila v. Gerardi, whose pick Keith owns</td></tr></tbody></table></div><div class="lt rich"><div class="who">Rich</div><div class="tx"><p>Martel owns Cutting&rsquo;s first, and Gerardi owns Bear&rsquo;s. The loser&rsquo;s pick will be 1.09 or 1.10, and the winner&rsquo;s will be 1.11 or 1.12.</p></div></div><div class="lt stuart"><div class="who">Stuart</div><div class="tx"><p>So each of them does better if his guy loses. We&rsquo;ll have the result as soon as it&rsquo;s official, and the championship preview Thursday.</p></div></div>
+</section>
+</div>
+</div>
+<script data-wire-runtime>
+/* UPS Wire -- article runtime. CANONICAL SOURCE.
+ *
+ * This file is INLINED verbatim into every article by the builder. It is
+ * byte-identical across every article and contains ZERO article prose -- that
+ * is deliberate and load-bearing:
+ *
+ *   scripts/check_inline_js.mjs syntax-checks every inline <script> under
+ *   site/**\/*.html. It exists because one unescaped apostrophe in a tooltip
+ *   string shipped Commish Settings broken for hours. A hub full of league
+ *   prose is exactly the thing that breaks it. So: prose lives in markup and
+ *   in index.json, never in a JS string. Section titles are read from
+ *   data-title attributes and written with textContent, never concatenated
+ *   into HTML.
+ *
+ * Non-ASCII is written as \u escapes (same convention as header_custom_v2.html)
+ * because jsDelivr serves .html as text/plain and the charset round-trip
+ * through fetch() -> srcdoc is not worth trusting. See docs: MFL mojibake.
+ *
+ * Responsibilities (four, and only these):
+ *   1. Flag embedded vs standalone, and apply the theme the loader chose.
+ *   2. Wire the Back bar (embedded: postMessage; standalone: navigate).
+ *   3. Build the chapter rail and the end-of-section pager, and page between
+ *      sections.
+ *   4. Report section changes upward so the MFL hash tracks what you're reading.
+ *
+ * The height beacon is NOT here -- the loader injects one beacon that serves
+ * both the shell and articles, so there is a single implementation.
+ *
+ * Graceful degradation is the default state, not a fallback: without JS every
+ * section is display:block and the article reads as one continuous scroll.
+ * That covers printing, a locked-down Artifact sandbox, and a failed fetch.
+ */
+(function () {
+  "use strict";
+
+  var docEl = document.documentElement;
+
+  var embedded = false;
+  try { embedded = window.parent !== window; } catch (e) { embedded = true; }
+
+  function post(msg) {
+    if (!embedded) return;
+    try { window.parent.postMessage(msg, "*"); } catch (e) {}
+  }
+
+  // 1. Theme -- FALLBACK ONLY. When embedded, the loader already stamped
+  //    data-theme into the injected head, because it has to cover the index
+  //    shell too and the shell does not run this file. This line matters only
+  //    if some other host sets UPS_WIRE_THEME without stamping the attribute.
+  //    Standalone, UPS_WIRE_THEME is absent and prefers-color-scheme wins.
+  var theme = String(window.UPS_WIRE_THEME || "");
+  if (theme === "dark" || theme === "light") docEl.setAttribute("data-theme", theme);
+  if (embedded) docEl.classList.add("wire-embedded");
+
+  // 2. Top nav. Only visible when embedded (CSS: .wire-embedded .wire-topbar).
+  //    Every button carries data-wire-goto with a shell route ("/", "/f/<id>",
+  //    ...) so a reader deep in one article can jump straight to Front Page,
+  //    Previews, or The Week without detouring back through "All stories"
+  //    first. Embedded, the loader owns navigation and already understands
+  //    every route shape the shell does (mfl_hpm_embed_loader.js parseRoute);
+  //    standalone, this file has no router of its own, so it hands off to the
+  //    shell page's own hash-based one.
+  var navBtns = [].slice.call(document.querySelectorAll("[data-wire-goto]"));
+  navBtns.forEach(function (b) {
+    var goto = b.getAttribute("data-wire-goto") || "/";
+    b.addEventListener("click", function () {
+      if (embedded) { post({ type: "wire-route", route: goto }); return; }
+      // Standalone: UPS_WIRE_PAGES_BASE is the one place the Pages path shape
+      // is written down. The relative fallback covers an Artifact or any host
+      // that never set it.
+      var base = String(window.UPS_WIRE_PAGES_BASE || "../../");
+      window.location.href = goto === "/" ? base : base + "#" + goto;
+    });
+  });
+
+  // 3. Paging.
+  var secs = [].slice.call(document.querySelectorAll(".wire-sec"));
+  var rail = document.querySelector("[data-wire-rail]");
+  if (secs.length < 2 || !rail) return;
+
+  function mk(tag, cls, text) {
+    var el = document.createElement(tag);
+    el.className = cls;
+    if (text != null) el.textContent = text;
+    return el;
+  }
+
+  var pills = [];
+  var idx = 0;
+
+  function titleOf(i) {
+    // Read from data-title and only ever written with textContent -- a section
+    // title is prose and may contain anything. Falls back to a number so a
+    // missing data-title is visible rather than silently blank.
+    return secs[i].getAttribute("data-title") || ("Section " + (i + 1));
+  }
+
+  // The rail is ONE ROW: numbered pills, with the full title in title and
+  // aria-label. Five wrapped titles made a five-row rail on a phone, and the
+  // section heading right below it already names the page you are on.
+  var prevBtn = mk("button", "wire-rail-nav", "\u2039");
+  var nextBtn = mk("button", "wire-rail-nav", "\u203A");
+  var allBtn = mk("button", "wire-rail-all", "Read all");
+  prevBtn.setAttribute("aria-label", "Previous section");
+  nextBtn.setAttribute("aria-label", "Next section");
+
+  rail.appendChild(prevBtn);
+  // A rail marked data-wire-rail-named shows each title beside its number
+  // (UPS Center's segment buttons); every other rail stays one row of numbers.
+  var named = rail.hasAttribute("data-wire-rail-named");
+  if (named) rail.classList.add("wire-rail-named");
+  secs.forEach(function (sec, i) {
+    var pill = mk("button", "wire-rail-pill", named ? null : String(i + 1));
+    if (named) {
+      pill.appendChild(mk("b", "", String(i + 1)));
+      pill.appendChild(document.createTextNode(titleOf(i)));
+    }
+    pill.setAttribute("type", "button");
+    pill.setAttribute("title", titleOf(i));
+    pill.setAttribute("aria-label", (i + 1) + ". " + titleOf(i));
+    pill.addEventListener("click", function () { show(i, true); });
+    pills.push(pill);
+    rail.appendChild(pill);
+  });
+  rail.appendChild(nextBtn);
+  rail.appendChild(allBtn);
+
+  [prevBtn, nextBtn, allBtn].forEach(function (b) { b.setAttribute("type", "button"); });
+
+  prevBtn.addEventListener("click", function () { show(idx - 1, true); });
+  nextBtn.addEventListener("click", function () { show(idx + 1, true); });
+
+  allBtn.addEventListener("click", function () {
+    var nowPaged = docEl.classList.toggle("wire-paged");
+    allBtn.textContent = nowPaged ? "Read all" : "Page it";
+    if (!nowPaged) return;
+    show(idx, false);
+  });
+
+  // 3b. End-of-section pager: previous / next by name, at the BOTTOM of every
+  //     section, so finishing a long section on a phone does not mean
+  //     scrolling back up to the rail. Hidden by CSS unless paged. The last
+  //     section offers the way out instead of a dead end.
+  function leave() {
+    if (embedded) { post({ type: "wire-route", route: "/" }); return; }
+    window.location.href = String(window.UPS_WIRE_PAGES_BASE || "../../");
+  }
+  // Only where there is somewhere to go back TO: the MFL loader (which sets
+  // UPS_WIRE_ROUTE when it injects the article) or a real web page. A Claude
+  // Artifact is framed too, but nothing is listening, so the button would be dead.
+  var canLeave = embedded ? typeof window.UPS_WIRE_ROUTE === "string"
+                          : /^https?:$/.test(String(window.location.protocol || ""));
+  function navBtn(cls, small, big, onClick) {
+    var b = mk("button", cls, null);
+    b.setAttribute("type", "button");
+    b.appendChild(mk("small", "", small));
+    b.appendChild(mk("span", "", big));
+    b.addEventListener("click", onClick);
+    return b;
+  }
+  secs.forEach(function (sec, i) {
+    var nav = mk("nav", "wire-secnav", null);
+    nav.setAttribute("aria-label", "Section navigation");
+    if (i > 0) {
+      nav.appendChild(navBtn("wire-secnav-back", "\u2039 Previous", titleOf(i - 1),
+        function () { show(i - 1, true); }));
+    }
+    if (i < secs.length - 1) {
+      nav.appendChild(navBtn("wire-secnav-fwd", "Next \u203A", titleOf(i + 1),
+        function () { show(i + 1, true); }));
+    } else if (canLeave) {
+      nav.appendChild(navBtn("wire-secnav-fwd", "Finished", "Back to all stories", leave));
+    }
+    sec.appendChild(nav);
+  });
+
+  function show(i, userInitiated) {
+    if (i < 0 || i >= secs.length) return;
+    idx = i;
+    secs.forEach(function (sec, n) { sec.classList.toggle("wire-on", n === i); });
+    pills.forEach(function (p, n) {
+      if (n === i) p.setAttribute("aria-current", "true");
+      else p.removeAttribute("aria-current");
+    });
+    prevBtn.disabled = i === 0;
+    nextBtn.disabled = i === secs.length - 1;
+
+    if (!userInitiated) return;
+
+    var id = secs[i].id || "";
+    // Where the rail sits in this document. A page turn lands there -- not at
+    // the very top, which would put the headline back between the reader and
+    // the section they asked for.
+    var railTop = 0;
+    try { railTop = rail.getBoundingClientRect().top + (window.pageYOffset || 0); } catch (e) {}
+    // 4. Report upward so the MFL address bar tracks the section. The loader
+    //    composes the full route because it is the thing that knows which
+    //    article is loaded -- the article does not need to know its own id.
+    //    Inside MFL the loader also does the scrolling: that frame is sized to
+    //    its content, so it never scrolls itself.
+    if (embedded) { post({ type: "wire-section", sectionId: id, top: Math.round(railTop) }); }
+    else if (id) {
+      try { history.replaceState(null, "", "#" + id); } catch (e) {}
+    }
+    // Only ever scroll UP to the rail: a reader who clicked a pill is already
+    // looking at it. A no-op inside the auto-sized MFL frame; in a Claude
+    // Artifact -- a fixed-height frame that scrolls itself -- it is the only
+    // thing that moves the reader to the new section.
+    try {
+      var y = Math.max(0, railTop - 8);
+      if (y < (window.pageYOffset || 0)) window.scrollTo(0, y);
+    } catch (e) {}
+  }
+
+
+  // ---- game deck: flip through one full game page at a time ----
+  // The games section carries a page per matchup, ordered so the biggest
+  // billing leads. Showing them all at once is a wall; this pages them the same
+  // way the section rail pages the article.
+  //
+  // MULTIPLE RAILS -- Keith 2026-09-16, twice: "having the divisional click
+  // links the bottom of the article as well as the top." The deck can carry
+  // more than one [data-wire-gamerail] (the renderer puts one before the
+  // pages and one after); every rail found gets its own full set of
+  // pills/prev/next/count, and showGame() keeps them ALL in sync so either
+  // end works identically. A rail change also scrolls the newly-shown page
+  // to the top of the viewport -- jumping from the bottom rail should not
+  // leave the reader staring at content that just changed above them.
+  function initGameDeck() {
+    var deck = document.querySelector("[data-wire-gamedeck]");
+    if (!deck) return;
+    var pages = [].slice.call(deck.querySelectorAll(".wire-gamepage"));
+    var rails = [].slice.call(deck.querySelectorAll("[data-wire-gamerail]"));
+    if (pages.length < 2 || !rails.length) return;
+
+    var gi = 0;
+    var railSets = rails.map(function (rail) {
+      var pills = [];
+      var prev = mk("button", "wire-rail-nav", "\u2039");
+      var next = mk("button", "wire-rail-nav", "\u203A");
+      var count = mk("span", "wire-rail-count", "");
+      [prev, next].forEach(function (b) { b.setAttribute("type", "button"); });
+      rail.appendChild(prev);
+      pages.forEach(function (pg, i) {
+        var p = mk("button", "wire-gamepill", pg.getAttribute("data-title") || ("Game " + (i + 1)));
+        p.setAttribute("type", "button");
+        p.addEventListener("click", function () { showGame(i, true); });
+        pills.push(p);
+        rail.appendChild(p);
+      });
+      rail.appendChild(next);
+      rail.appendChild(count);
+      prev.addEventListener("click", function () { showGame(gi - 1, true); });
+      next.addEventListener("click", function () { showGame(gi + 1, true); });
+      return { prev: prev, next: next, pills: pills, count: count };
+    });
+
+    function showGame(i, userInitiated) {
+      if (i < 0 || i >= pages.length) return;
+      gi = i;
+      pages.forEach(function (pg, n) { pg.classList.toggle("wire-on", n === i); });
+      railSets.forEach(function (rs) {
+        rs.pills.forEach(function (p, n) {
+          if (n === i) p.setAttribute("aria-current", "true");
+          else p.removeAttribute("aria-current");
+        });
+        rs.count.textContent = (i + 1) + " / " + pages.length;
+        rs.prev.disabled = i === 0;
+        rs.next.disabled = i === pages.length - 1;
+      });
+      if (userInitiated && pages[i].scrollIntoView) {
+        pages[i].scrollIntoView({ block: "start" });
+      }
+    }
+    deck.classList.add("wire-deck-on");
+    showGame(0, false);
+  }
+
+  // ---- video: the named link IS the player ----
+  // There is deliberately no inline player anywhere. An article renders in
+  // three places -- a Claude Artifact (CSP blocks every external host), the MFL
+  // hub (sandboxed without allow-same-origin, and sandbox flags pass down to a
+  // player frame) and the standalone page -- and the clips we accept (the NFL's
+  // channel or a team's) are NFL footage that YouTube will not play off
+  // YouTube. Tested 2026-09-16 when Keith asked to play clips in the page: on
+  // www48.myfantasyleague.com, keithcreelman.github.io and localhost, every
+  // NFL-channel and team-channel highlight showed "This video contains content
+  // from NFL, who has blocked it from display on this website or application"
+  // (a non-NFL video played fine in the same frames). An embed would only put a
+  // broken box above a link that works, so the link stays and nothing else.
+
+  docEl.classList.add("wire-js");
+  docEl.classList.add("wire-paged");
+  initGameDeck();
+
+  // Initial section: the loader's choice when embedded, the URL hash when
+  // standalone, first section otherwise. One resolution path, no special cases.
+  var wanted = embedded
+    ? String(window.UPS_WIRE_SECTION || "")
+    : String(window.location.hash || "").replace(/^#/, "");
+
+  // STANDALONE DEEP LINK: take the fragment OFF the URL before the browser can
+  // act on it, then resolve the section ourselves.
+  //
+  // Why not just scroll back to the top: the browser native-scrolls to the
+  // fragment while every section is still visible -- i.e. deep into a very long
+  // document. Paging then collapses that document and the reader is parked in
+  // dead space, looking at a blank page. Chasing it with scrollTo does not work;
+  // the scroll is re-applied asynchronously after load and after layout settles,
+  // so we lost that race repeatedly (landing at 1104px, then 10039px).
+  //
+  // Removing the fragment removes the race entirely: no fragment, no native
+  // scroll. The hash is restored on load via replaceState -- which, unlike
+  // assigning location.hash, never scrolls -- so the address bar still holds a
+  // copyable deep link.
+  var restoreHash = "";
+  if (!embedded && wanted) {
+    restoreHash = "#" + wanted;
+    try {
+      if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    } catch (e) { restoreHash = ""; }
+  }
+
+  var start = 0;
+  for (var n = 0; n < secs.length; n++) { if (secs[n].id && secs[n].id === wanted) { start = n; break; } }
+  show(start, false);
+
+  if (restoreHash) {
+    window.addEventListener("load", function () {
+      try {
+        window.scrollTo(0, 0);
+        history.replaceState(null, "", window.location.pathname + window.location.search + restoreHash);
+      } catch (e) {}
+    });
+  }
+})();
+
+</script>
+</body>
+</html>

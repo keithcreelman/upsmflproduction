@@ -187,7 +187,9 @@ test("bug intake stays open, for this league only", async () => {
 const mflWrites = (r) => r.sent.filter((s) => /\/import|live_draft|auction_bid/.test(s.url));
 test("an owner still acts for their own team, on their own session or the narrow server key it needs", async () => {
   const q = "L=74598&YEAR=2026&MFL_USER_ID=tok-owner";
-  const lineup = await call(makeEnv(), "POST", `/api/submit-lineup?${q}`, { franchiseId: "0003", starters: ["15000"] });
+  // The made-up league is in Week 16. The Worker moves to the next week once a week's last game is over, so this call runs on that week's clock.
+  const realNow = Date.now; Date.now = () => Date.parse("2026-12-24T17:00:00Z");
+  const lineup = await call(makeEnv(), "POST", `/api/submit-lineup?${q}`, { franchiseId: "0003", starters: ["15000"] }).finally(() => { Date.now = realNow; });
   t.ok(lineup.status < 400, lineup.text.slice(0, 200));
   t.equal(mflWrites(lineup).length, 1); t.equal(mflWrites(lineup)[0].tok, "tok-owner");
   const bid = await call(makeEnv(), "POST", `/api/auction/bid?${q}`, { player_id: "14056", amount: 1000, franchise_id: "0003" });
