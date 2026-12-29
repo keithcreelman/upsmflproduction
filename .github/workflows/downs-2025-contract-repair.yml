@@ -1,0 +1,34 @@
+name: Josh Downs 2025 contract repair (one-off, 2026-12-29)
+
+# Puts back one row, player 16187, in MFL's 2025 season. Approved by the commissioner on 2026-12-29 for this row only.
+# Runs once, when this file reaches its own branch. Never merged. The script refuses unless MFL is exactly as saved, and a second run does nothing.
+
+on:
+  push:
+    branches: [claude/downs-2025-salary-repair]
+    paths: [.github/workflows/downs-2025-contract-repair.yml]
+
+permissions:
+  contents: read
+
+concurrency: downs-2025-contract-repair
+
+jobs:
+  repair:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check, then restore the one row
+        env:
+          KEY: ${{ secrets.COMMISH_API_KEY }}
+        run: |
+          if [ -z "${KEY}" ]; then echo "::error::COMMISH_API_KEY not set"; exit 1; fi
+          python3 scripts/one_off/downs_2025_contract_repair.py --apply
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: downs-2025-tables
+          path: downs_2025_out
+          retention-days: 90
