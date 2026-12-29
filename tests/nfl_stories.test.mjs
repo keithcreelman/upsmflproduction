@@ -95,11 +95,13 @@ test("about: the subject; mention: the others named; a list of names is about no
   t.deepEqual(A("Saquon Barkley and Joe Milton are questionable."), [["13", "14"], []], "two subjects"); t.deepEqual(A("Saquon Barkley (knee) and QB Joe Milton (hand) are questionable."), [["13", "14"], []]);
   t.deepEqual(A("Travis Kelce fined for gesture at 49ers DE Nick Bosa."), [["16"], ["17"]]); t.deepEqual(A("Eagles beat Brock Purdy 20-10"), [[], ["20"]], "the opponent");
   t.deepEqual(A("The JJ McCarthy-led offense stalls"), [[], ["11"]]);
+  t.deepEqual(A("BREAKING from the 49ers:\n\nQB Brock Purdy will not travel."), [["20"], []], "a line that only introduces the news"); t.deepEqual(A("Saquon Barkley was hurt in warmups. He played 15 snaps."), [["13"], []], "a list word deep in the text isn't a list");
+  t.deepEqual(A("Eagles inactives:\n\nQB Joe Milton\nRB Saquon Barkley")[0], [], "a list under its heading"); t.deepEqual(A("Joe Milton earns an award:\n\n• 20 of 30\n• 3 TDs\n• 0 INTs")[0], ["14"], "bullets about one player are about him"); t.deepEqual(A("Eagles Tuesday\n\nNOTES: Saquon Barkley rests")[0], []);
   const list = bsky(post("Inactives: QB Joe Milton, RB Saquon Barkley, TE Travis Kelce, DE Nick Bosa"))[0]; t.equal(list.roundup, true); t.deepEqual(who(list, "about"), []); t.equal(who(list, "mention").length, 4);
   t.deepEqual(A("Saquon Barkley, Joe Milton, Travis Kelce and Nick Bosa all spoke.")[0], [], "four names, no roundup word: still about none");
 });
 test("kind and priority", () => {
-  const K = { "Saquon Barkley tore his ACL": "injury", "Saquon Barkley placed on IR": "injury", "Saquon Barkley ruled out for Sunday": "availability", "Saquon Barkley suspended two games": "availability", "Eagles waive Joe Milton": "transaction", "Eagles sign Joe Milton": "transaction",
+  const K = { "Saquon Barkley tore his ACL": "injury", "Saquon Barkley placed on IR": "injury", "Saquon Barkley ruled out for Sunday": "availability", "Saquon Barkley suspended two games": "availability", "Eagles waive Joe Milton": "transaction", "Joe Milton cleared from concussion protocol": "availability", "Eagles activate Joe Milton, activated from injured reserve": "availability", "Eagles sign Joe Milton": "transaction",
     "Joe Milton will start Sunday": "role", "Joe Milton benched": "role", "Saquon Barkley sets rushing record": "other", "Saquon Barkley downplays sideline exchange": "other", "Broken record: Saquon Barkley scores again": "other", "Eagles RB Saquon Barkley off the injury report": "availability" };
   for (const k of Object.keys(K)) t.equal(N.kindOf(k), K[k], k);
   t.equal(bsky(post("Eagles sign Joe Milton"))[0].priority, "high"); t.equal(bsky(post("Saquon Barkley sets rushing record"))[0].priority, "normal"); t.equal(bsky(post("Eagles odds: Saquon Barkley"))[0].priority, "low");

@@ -160,11 +160,12 @@ const INJURY = new RegExp(`\\b(injur(y|ies|ed)(?! report)|concussion|fractur\\w*
 const MOVE = /\b(signs?(?! of)|signed|signing|re sign\w*|traded?|trades|trading|acquir\w*|waive[sd]?|waiving|releas(e|es|ed|ing)|cut by|(was|were|been|being) cut|cutting ties|claim(s|ed)? off|off waivers|extension|practice squad|retires?|retired|retirement|reunite\w*)\b/;
 const STATUS = /\b(inactive|(is|are|officially|listed as) active|active for|activated?|ruled out|rules? out|officially out|(is|be|are) out|exits|departs|forced from|out (for|with|against|vs|week|tonight|sunday|monday|thursday|saturday)|questionable|doubtful|limited (in|participants?|this)|full (participants?|go)|(won t|wont|not) be (practicing|playing)|(won t|wont|will|not|unlikely to) return|week to week|practice availability|injury report|(won t|wont|will not|didn t|didnt|not) (play|practic\w*)|returns? to practice|suspen\w*|game time decision|sidelined|sidelines? him|season is over|miss(es|ing)? (the|week|time|some|sunday|rest|remainder|end|season|\d+)|day to day|cleared|expected to play|will play)\b/;
 const ROLE = /\b(will start|to start|(gets?|make|makes|making) (the|a|his) (first )?start|starts? (week|in week|sunday|next)|named (the )?start\w*|bench(ed|es|ing)|demot\w*|promot\w*|depth chart|takes? over|(qb|rb|wr|te)1|sticking with|lead back|first team reps|workload)\b/;
+const BACKSOON = /\b(activat(ed|es|ing)|cleared|clears|returns? to practice|good to go)\b/;   // getting better is availability, whatever the injury
 export function kindOf(text) {
   const x = " " + words(text).join(" ") + " ";
-  return INJURY.test(x) ? "injury" : MOVE.test(x) ? "transaction" : STATUS.test(x) ? "availability" : ROLE.test(x) ? "role" : "other";
+  return BACKSOON.test(x) ? "availability" : INJURY.test(x) ? "injury" : MOVE.test(x) ? "transaction" : STATUS.test(x) ? "availability" : ROLE.test(x) ? "role" : "other";
 }
-const ROUNDUP = /\b(notes|notebook|minutia|takeaways|inactives|snaps|snap counts|warm ?ups|rankings?|ratings|odds|bets|picks|mailbag|storylines|questions|refresher|winners and losers|power rankings|buzz|things|(top|best) \d+|every (game|team)|all 32|start sit|sleepers)\b/;
+const ROUNDUP = /\b(notes|notebook|minutia|takeaways|inactives|(offensive|defensive) (snaps|starters)|snap counts|based on warm ?ups|rankings?|ratings|odds|bets|picks|mailbag|storylines|questions|refresher|winners and losers|power rankings|buzz|things|(top|best) \d+|every (game|team)|all 32|start sit|sleepers)\b/;
 const LOW = /\b(fantasy|odds|bets?|betting|rankings?|ratings|photos|oral history|fashion|mock draft|draft order|mailbag)\b/;
 function contextOf(text) {
   const w = words(text), x = " " + w.join(" ") + " ";
@@ -238,10 +239,14 @@ export function blueskyStories(feed, handle, name, idx) {
     const p = f.post, text = s(p.record && p.record.text), rkey = s(p.uri).split("/").pop(), when = Date.parse(s(p.record && p.record.createdAt)), about = contextOf(text), F = findPlayers(text, idx, { about });
     if (!text || !/^[a-zA-Z0-9._~-]+$/.test(rkey) || (!F.hits.length && !about.teams.length)) return null;   // football only
     const size = {}; F.tk.forEach((x) => { size[x.sent] = (size[x.sent] || 0) + 1; });
-    const lead1 = Number(Object.keys(size).find((k) => size[k] >= 3) || 0), leadText = F.tk.filter((x) => x.sent === lead1), first = leadText.length ? text.slice(leadText[0].start, leadText[leadText.length - 1].end) : text;
-    const x = " " + F.tk.map((t) => t.w).join(" ") + " ", bullets = (text.match(/^\s*([*•▪️-]|\p{Extended_Pictographic}|\d+ -)/gmu) || []).length >= 3;
+    // the subject is in the first real sentence; a line that only introduces it ("BREAKING from the Lions:") is stepped over
+    const lines = Object.keys(size).map(Number), says = (k) => { const l = F.tk.filter((x) => x.sent === k); return l.length ? text.slice(l[0].start, l[l.length - 1].end) : ""; };
+    const intro = (k) => { const l = F.tk.filter((x) => x.sent === k); return /^\)?\s*:/.test(text.slice(l[l.length - 1].end)) && !F.hits.some((h) => h.sent === k); };
+    let at = lines.findIndex((k) => size[k] >= 3); if (at < 0) at = 0; if (intro(lines[at]) && lines[at + 1] != null) at += 1;
+    const lead1 = lines[at], first = says(lead1), head = " " + F.tk.filter((k) => k.sent <= lead1).map((k) => k.w).join(" ") + " ", x = " " + F.tk.map((k) => k.w).join(" ") + " ";
+    const bullets = new Set(F.hits.map((h) => h.p.mfl)).size > 1 && (text.match(/^\s*([*•▪-]|\p{Extended_Pictographic}|\d+ -)/gmu) || []).length >= 3 || /\bNOTES:/.test(text);
     return story({ id: "bsky:" + s(p.uri), source: "bluesky", outlet: name, author: "", handle, headline: text, url: `https://bsky.app/profile/${handle}/post/${rkey}`, published: isFinite(when) ? new Date(when).toISOString() : "", time_basis: "published", teams: about.teams },
-      F.tk, F.hits.filter((h) => h.sent === lead1), F.hits, { kindText: first, moreText: text, roundup: bullets || ROUNDUP.test(x), low: LOW.test(x) });
+      F.tk, F.hits.filter((h) => h.sent === lead1), F.hits, { kindText: first, moreText: text, roundup: bullets || ROUNDUP.test(head), low: LOW.test(x) });
   }).filter(Boolean);
 }
 
