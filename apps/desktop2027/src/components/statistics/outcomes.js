@@ -1,5 +1,6 @@
 // Under Value, as approved: what this season's auction purchases have produced, and what traded players have done since. Facts side by side, no verdict,
 // no grade and no figure for points against price.
+import {followState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {PlayerButton,TeamMark} from '../player/parts.js';
 import {Money} from '../money/money.js';
@@ -12,6 +13,7 @@ import {box,sub,about,noFigure} from './ui.js';
 import {Listing} from './listing.js';
 import {halfUpText} from '../../data/half_up.js';
 const view={auctions:{sort:{key:'bid',dir:'desc'}},trades:{sort:{key:'day',dir:'desc'}}},PAGE=10;
+followState('statistics:outcomes',view);
 const team=id=>franchiseById(id).name,one=v=>halfUpText(v),average=f=>f?.games?one(f.ppg):null;
 const mark=id=>TeamMark({franchiseId:id});
 /** Where he is today, in words, seen from the team that got him. */

@@ -1,5 +1,6 @@
 // Compare: up to four players side by side, or two of them in seasons of their own. Any positions. Scores use everyone's finished weeks and never change
 // with a page's filters. What may be called highest, and what is hidden when seasons or positions differ, is in src/data/compare_model.js.
+import {followState} from '../../core/view_state.js';
 import { weeksText } from '../standings/as_of.js';
 import { h, uid } from '../../lib/dom.js';
 import { Meter } from '../../lib/svg.js';
@@ -35,7 +36,7 @@ import { comparison, watchlist, WeekStrip, WeekLegend, COMPARE_LIMIT, freeAgentS
 export { leaders };
 const one = (v) => v.toFixed(1), DASH = '—', signed = (v, text) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${text(Math.abs(v))}`;
 const topWeeks = (p, index, most = 12) => { const got = p.finishes.filter((f) => f.week <= index.regularThrough && f.points !== null); return got.length ? { top: got.filter((f) => f.place && f.place <= most).length, games: got.length } : null; };
-const remembered = new Map();   // season, open groups and the two-player view, kept for this visit
+const remembered = followState('compare', new Map());   // season, open groups and the two-player view, kept for this visit
 onWhose(() => remembered.clear());   // someone else's, or known only now: read the kept view again
 /** What an NFL box score counts for each position, per NFL game. Defenders are left out: how often one is used needs snap counts. */
 const USED = { QB: [['Throws', 'pass_att'], ['Carries', 'rush_att']], RB: [['Carries', 'rush_att'], ['Targets', 'targets']], WR: [['Targets', 'targets'], ['Air yards', 'receiving_air_yards']], TE: [['Targets', 'targets'], ['Air yards', 'receiving_air_yards']], PK: [['Field goals tried', 'fg_att']], PN: [['Punts', 'punts']] };

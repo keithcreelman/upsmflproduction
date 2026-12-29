@@ -1,5 +1,6 @@
 // The trade block, as approved: this owner's list on the left, the only place it is edited, and every other team's on the right. The block is public on MFL. A save
 // replaces the whole list there, so a change is always put on the list MFL has now (src/data/block_plan.js), and src/live/market_actions.js checks that again.
+import {viewState} from '../../core/view_state.js';
 import { h } from '../../lib/dom.js';
 import { Button } from '../controls/controls.js';
 import { StatePanel } from '../state/state.js';
@@ -40,11 +41,12 @@ export function Block(x) {
 }
 
 function Everyone({ index, me, words, ask, shut }, { teams, notesRead }, read) {
-  let pos = 'all'; const host = h('div', { class: 'market-block-teams' }), others = teams.filter((t) => t.team !== me).sort((a, b) => mostFirst(a.at, b.at)), listed = others.flatMap((t) => t.players.map((id) => ({ id, team: t.team })));
+  const kept = viewState('market:block', { pos: 'all' }); let { pos } = kept.now; const host = h('div', { class: 'market-block-teams' }), others = teams.filter((t) => t.team !== me).sort((a, b) => mostFirst(a.at, b.at)), listed = others.flatMap((t) => t.players.map((id) => ({ id, team: t.team })));
   const count = h('p', { role: 'status', class: 'mk-dim' }), found = POSITIONS.filter((p) => listed.some((r) => index.byId.get(r.id)?.pos === p));
   const row = (t, id) => { const p = index.byId.get(id) ?? null, here = p?.franchiseId === t.team; return h('li', null, h('div', { class: 'mk-who' }, words.item(`p${id}`, { pay: false }), t.notes[id] ? h('small', { class: 'mk-dim mk-blk-note' }, `Owner’s note: ${t.notes[id]}`) : null),
     h('span', { class: 'mk-d' }, form(p), h('span', { class: 'gd-block' }, [p?.contract ? moneyExact(p.contract.currentSalary) : null, p ? contractOf(p) : null].filter(Boolean).join(' · '))), here ? h('a', { class: 'ubtn sm', href: tradeHref(t.team, id), 'aria-label': `${ask} for ${words.who(id)}` }, ask) : none('No longer on this team')); };
   function draw() {
+    kept.put({ pos });
     const cards = others.map((t) => {
       const rows = t.players.filter((id) => pos === 'all' || index.byId.get(id)?.pos === pos); if (pos !== 'all' && !rows.length) return null;
       return h('section', { class: 'mk-blk' }, h('h4', null, team(t.team), h('span', { class: 'mk-dim' }, [t.at ? dateLabel(t.at) : 'time not known', t.lookingFor || Object.keys(t.notes).length ? 'has a note' : null].filter(Boolean).join(' · '))), t.lookingFor ? h('p', { class: 'market-offer-note' }, h('strong', null, 'Looking for: '), t.lookingFor) : null,
@@ -54,7 +56,7 @@ function Everyone({ index, me, words, ask, shut }, { teams, notesRead }, read) {
     host.replaceChildren(...(cards.length ? cards : [h('p', { class: 'muted' }, 'No other team has anything on the block.')]));
   }
   draw();
-  return h('section', { class: 'mk-blk-all', 'aria-labelledby': 'trade-block-all' }, Head('League trade block', `${plural(others.length, 'other team')} · MFL’s time per team`, 'trade-block-all'), found.length > 1 ? toggles('Position', [['all', 'All'], ...found.map((p) => [p, p])], 'all', (v) => { pos = v; draw(); }).node : null, count, host,
+  return h('section', { class: 'mk-blk-all', 'aria-labelledby': 'trade-block-all' }, Head('League trade block', `${plural(others.length, 'other team')} · MFL’s time per team`, 'trade-block-all'), found.length > 1 ? toggles('Position', [['all', 'All'], ...found.map((p) => [p, p])], pos, (v) => { pos = v; draw(); }).node : null, count, host,
     h('p', { class: 'mk-dim' }, `${shut ? 'Trading is closed, so the button opens a planning draft. ' : ''}Who looked at a block is never shown.`), h('p', { class: 'mk-dim' }, `Read from MFL at ${timeLabel(read.readAt)}. Lists stay until an owner changes them.${notesRead ? '' : ' The owners’ notes on players didn’t load.'}`));
 }
 

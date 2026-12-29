@@ -1,5 +1,6 @@
 // Starter scoring by position: the one report, at League › Franchises › Performance. What each franchise's starters scored at all nine positions, per start,
 // for the weeks chosen. Regular season and playoffs are never mixed. It describes what happened; it is not wins added and it recommends nothing.
+import {followState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {s} from '../../lib/svg.js';
 import {DataTable} from '../table/table.js';
@@ -43,7 +44,7 @@ const shown=(c,measure)=>measure==='perStart'?one(c.perStart):measure==='points'
 const team=id=>FranchiseCell({franchise:franchiseById(id)});
 /** This team's bar above the league's, on one scale. */
 const Bars=(mine,average,most)=>mine===null||average===null?null:s('svg',{class:'sp-bars',viewBox:'0 0 200 14',preserveAspectRatio:'none','aria-hidden':'true'},s('rect',{class:'sp-mine',x:0,y:1,width:(mine/most*200).toFixed(1),height:6}),s('rect',{class:'sp-avg',x:0,y:9,width:(average/most*200).toFixed(1),height:3}));
-const kept=new Map();   // this visit's choices, by the franchise the page is about
+const kept=followState('starter-scoring',new Map());   // this visit's choices, by the franchise the page is about
 export function StarterScoring(snapshot,id){
  const have=weeksOf(snapshot),index=playerIndex(snapshot),host=h('section',{class:'sp','aria-labelledby':'sp-title'});
  if(!have.regular.length)return null;

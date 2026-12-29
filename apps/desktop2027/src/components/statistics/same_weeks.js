@@ -1,4 +1,5 @@
 // The same weeks in two seasons, side by side, as approved. A player with no MFL score in one of them says so; nothing is filled in.
+import {followState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {announce} from '../../core/announcer.js';
 import {POSITIONS,plural,snapshotDateLabel} from '../../format/index.js';
@@ -19,6 +20,7 @@ import {PeriodMenu} from './period.js';
 import {ExportMenu,exportRows,csvText,download} from './saved.js';
 import {groupWords} from './player_table.js';
 const view={sort:{key:'points',dir:'desc'}},one=v=>v===null?none('—'):halfUpText(v),tenths=v=>v===null||v===undefined?null:halfUp(v);
+followState('statistics:same-weeks',view);
 /** index and other: the two seasons over the same weeks. saved(): the Saved view menu. */
 export function SameWeeks({snapshot,index,other,full,book,franchiseId,stamp,redraw,saved}){
  const pos=filters.pos,who=groupWords(pos),weeks=index.to-index.from+1,span=weeksText(index.from,index.to),spot=POSITIONS.includes(pos),rules=sameRules(index.season,other.season);let shown=PAGE_SIZE;

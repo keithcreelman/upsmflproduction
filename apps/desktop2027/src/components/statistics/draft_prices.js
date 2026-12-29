@@ -1,4 +1,5 @@
 // Draft prices: where MFL leagues drafted each player, beside where he finished in UPS scoring. MFL's own average draft position is the only source used here.
+import {followState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {PAGE_SIZE} from '../player/browse.js';
@@ -9,6 +10,7 @@ import {weeksText} from '../standings/as_of.js';
 import {none,note,seasonPick,positionPick,draftSource,archiveSource,playerIn,notHere} from './parts.js';
 import {halfUpText} from '../../data/half_up.js';
 const view={season:null,pos:'all',query:'',shown:PAGE_SIZE,sort:{key:'overall',dir:'asc'}};
+followState('statistics:draft-prices',view);
 export function DraftPrices({book,index,snapshot,franchiseId,redraw}){
  if(!book)return notHere('Draft prices');
  view.season??=book.season;

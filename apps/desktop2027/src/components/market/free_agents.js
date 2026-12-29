@@ -1,5 +1,6 @@
 // Free agents, as approved: who can be had, how often he has been used lately, and one button that bids, adds or says why not. Presets are filters an owner
 // chooses, never advice. A bid or an add starts through startAction (kit/act.js); nothing here can send.
+import {viewState} from '../../core/view_state.js';
 import { ownOr } from '../kit/own.js';
 import { h } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
@@ -64,8 +65,8 @@ export function FreeAgents(snapshot, franchiseId) {
   let pending = false; const draws = () => { if (!result.isConnected) { pending = false; return; } if (result.contains(document.activeElement)) { result.addEventListener('focusout', () => setTimeout(draws), { once: true }); return; } pending = false; refresh(); };
   let adds = null; const news = () => { if (!pending) { pending = true; queueMicrotask(draws); } }, ageNow = () => { const v = Number(taste.get('market.young.age', YOUNG.age)); return v >= YOUNG.from && v <= YOUNG.to ? v : YOUNG.age; };
   const facts = findFacts({ snapshot, index, franchiseId, roles, onNews: news, when: () => ({ now, run, closes, adds }), youngAge: ageNow });
-  const state = { view: 'recent', positions: new Set(OFFENSE), query: '', sort: 'recentPPG', dir: 'desc', weeks: 'any', least: 2, everyone: false, comparing: compare.size > 0, week: null };
-  let mym = null, shown = SIZE, buttons = [], list = [];
+  const keptList = viewState('market:free-agents', { view: 'recent', active: undefined, positions: new Set(OFFENSE), query: '', sort: 'recentPPG', dir: 'desc', weeks: 'any', least: 2, everyone: false, comparing: compare.size > 0, week: null, shown: SIZE }), state = keptList.now;
+  let mym = null, shown = state.shown, buttons = [], list = [];
   const result = h('div', { class: 'fo-results' }), count = h('p', { role: 'status', class: 'mk-count', tabindex: '-1' }), more = h('div', { class: 'player-more' }), foot = h('div', { class: 'mk-foot' }), beside = h('div', { class: 'mk-beside' }), panel = h('div', { class: 'mk-panel' }), compareBtn = h('button', { type: 'button', class: 'mk-chip', on: { click: () => { state.comparing = !state.comparing; refresh(); } } });
   const open = (p, opener) => openPlayerProfile(p.id, opener, { snapshot, onClose: () => { result.querySelectorAll('[data-star]').forEach((b) => { const on = watch.has(b.dataset.star); b.textContent = on ? '★' : '☆'; b.setAttribute('aria-pressed', String(on)); }); } });
 
@@ -120,6 +121,7 @@ export function FreeAgents(snapshot, franchiseId) {
   const kindWords = () => { const on = [...state.positions]; return on.length === OFFENSE.length && OFFENSE.every((p) => on.includes(p)) ? group().replace('players', 'offensive players') : whole() ? group() : `${group()} at ${POSITIONS.filter((p) => on.includes(p)).join(', ') || 'no position'}`; };
   const whySum = h('summary'), whyText = h('p'), whyBox = h('details', { class: 'mk-why' }, whySum, whyText);
   function refresh() {
+    keptList.put({ ...state, shown });
     buttons = []; made = null; const at = whole() ? null : [...state.positions], options = { positions: at, query: state.query, watched: watch.ids(), releases, least: state.least, everyone: state.everyone }, find = FINDS[state.view], bare = (p) => (state.everyone || !p.franchiseId) && (!at || at.includes(p.pos));
     facts.start(index.players.filter((p) => !p.franchiseId && bare(p) && p.team && (p.recentGames || p.projected !== null)), state.week);
     const could = (p) => bare(p) && matchesPlayer(p, state.query), waiting = state.view === 'young' ? facts.ages(index.players.filter((p) => could(p) && facts.playing(p))) : 0;
@@ -205,7 +207,7 @@ export function FreeAgents(snapshot, franchiseId) {
   const who = select('market-who', 'Players', [['free', 'Available to you'], ['all', 'Every player']], change((v) => { state.everyone = v === 'all'; state.active = null; })), least = select('market-recent', 'Recent', [2, 3, 4, 1].map((n) => [n, `${weeksWord[0].toLowerCase()}${weeksWord.slice(1)} · ${n === 4 ? 'all 4' : `${n}+`} ${n === 1 ? 'game' : 'games'}`]), change((v) => { state.least = Number(v); state.active = null; }));
   const weeksBox = select('market-weeks', 'Weeks', [['any', 'Any'], ...Object.entries(WEEKS).map(([k, [t]]) => [k, t])], change((v) => { state.weeks = v; state.active = null; }));
   // Typing a name searches the whole free-agent list, whichever view is open, so a player without a score can still be found.
-  const search = h('input', { class: 'field', type: 'search', id: 'market-search', placeholder: 'Any free agent', on: { input: (e) => { const v = e.target.value; if (v.trim() && state.view !== 'every' && state.view !== 'watch') pickView('every'); change((x) => { state.query = x; })(v); } } });
+  const search = h('input', { class: 'field', type: 'search', id: 'market-search', placeholder: 'Any free agent', value: state.query, on: { input: (e) => { const v = e.target.value; if (v.trim() && state.view !== 'every' && state.view !== 'watch') pickView('every'); change((x) => { state.query = x; })(v); } } });
   const ticks = h('div', { class: 'fo-menu-box', role: 'group', 'aria-label': 'Columns to show' }), box = h('details', { class: 'fo-menu', on: { toggle: () => { if (box.open) drawTicks(); } } }, h('summary', { class: 'mk-chip' }, 'Columns ▾'), ticks);
   /** The columns this list can have, the ones it opens with first. Each list keeps its own choice. */
   function drawTicks(focus = null) {

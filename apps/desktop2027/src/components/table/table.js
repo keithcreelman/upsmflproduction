@@ -16,11 +16,14 @@ import { h, clear } from '../../lib/dom.js';
 import { announce, releaseAnnouncement } from '../../core/announcer.js';
 import { icon } from '../icons.js';
 import { STATE } from '../../format/index.js';
+import { viewState } from '../../core/view_state.js';
 
 /** A shared heading covers only the columns that are showing, and goes when none of its columns are. */
 export const joinGroups = (table, gone) => table.querySelectorAll('tr.grp > [data-of]').forEach((cell) => { const n = cell.dataset.of.split(' ').filter((k) => !gone.has(k)).length; cell.hidden = n === 0; if (n) cell.colSpan = n; });
 export function DataTable({ caption, region, columns, rows, sort, first, onSort, mineKey, rowClass, expand, foot, definitions, grouping, tableClass, phoneRows }) {
-  const state = { sort: sort ? { ...sort } : null };
+  // The order a reader picks is kept for Back and for a page drawn again with new data. A caller that takes onSort keeps the order itself.
+  const kept = onSort ? null : viewState(`table:${caption}:${JSON.stringify(sort ?? null)}`, { sort: null }), chosen = kept?.now.sort;
+  const state = { sort: chosen && columns.some((c) => c.sortable && c.key === chosen.key) ? { ...chosen } : sort ? { ...sort } : null };
   // neighbors with the same group, in the order the columns stand
   const runs = columns.some((c) => c.group) ? columns.reduce((all, c) => { const last = all.at(-1), key = c.group?.key ?? null; if (last && last.key === key) last.of.push(c.key); else all.push({ key, label: c.group?.label ?? null, short: c.group?.short ?? null, of: [c.key] }); return all; }, []) : null;
   const starts = new Map((runs ?? []).filter((r) => r.key).flatMap((r) => r.of.map((k, i) => [k, `in-${r.key}${i ? '' : ' gstart'}`])));
@@ -44,9 +47,10 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
   const table = h('table', { class: 'dt'+(tableClass?' '+tableClass:'')+(listed?' is-list':''), role: role('table') });
   const places = new Map(); for (const c of columns) if (c.phone) places.set(c.key, c.phone === 'lead' || c.phone === 'under' ? c.phone + [...places.values()].filter((x) => x.startsWith(c.phone)).length : c.phone);
   const place = (c) => (listed ? places.get(c.key) ?? (state.sort?.key === c.key ? 'figure' : 'off') : null), nameOf = (c) => c.phoneLabel ?? (typeof c.label === 'string' ? c.label : '');
-  const orders = listed ? columns.filter((c) => c.sortable && nameOf(c)) : [], pickSort = (key, dir) => { state.sort = { key, dir }; releaseAnnouncement('sort:' + caption); render(); announce('sort:' + caption, sortText()); onSort && onSort(state.sort); };
+  const orders = listed ? columns.filter((c) => c.sortable && nameOf(c)) : [], pickSort = (key, dir) => { state.sort = { key, dir }; releaseAnnouncement('sort:' + caption); render(); announce('sort:' + caption, sortText()); told(); };
   const sorter = orders.length ? h('select', { class: 'field', 'aria-label': 'Sort by', on: { change: (e) => { const c = columns.find((x) => x.key === e.target.value); if (c) pickSort(c.key, c.num ? 'desc' : 'asc'); } } }, state.sort ? null : h('option', { value: '' }, 'Usual order'), orders.map((c) => h('option', { value: c.key }, (c.menuLabel ?? nameOf(c)) + (c.sub ? ', ' + c.sub : '')))) : null;
   const turn = h('button', { type: 'button', class: 'ubtn sm', title: 'Reverse the order', on: { click: () => { if (state.sort) pickSort(state.sort.key, state.sort.dir === 'asc' ? 'desc' : 'asc'); } } });
+  const told = () => { kept?.put({ sort: state.sort }); onSort && onSort(state.sort); };
   const live = h('span', { class: 'sr-only dt-sorted' });
   const labelOf = (c) => (c.sub ? h('span', { class: 'dt-two' }, c.label, h('small', null, c.sub)) : c.label);
   const sortText = () => (state.sort ? `Sorted by ${columns.find((c) => c.key === state.sort.key).label} (${state.sort.dir === 'desc' ? 'high to low' : 'low to high'})` : 'Not sorted');
@@ -99,7 +103,7 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
     render();
     const b = table.querySelector(`.sortbtn[data-k="${CSS.escape(c.key)}"]`); if (b) b.focus();
     announce('sort:' + caption, sortText());
-    onSort && onSort(state.sort);
+    told();
   }
   // phoneRows: { shown, step, onShow }. On a phone a long list shows its first rows and a button for more; the rest are there, and a wider screen shows them all.
   const moreBtn = phoneRows ? h('button', { type: 'button', class: 'ubtn dt-later-btn', on: { click: () => { const from = phoneRows.shown; phoneRows.onShow(phoneRows.shown = from + phoneRows.step); hideLater(rows.length); table.querySelectorAll('tbody > tr')[from]?.querySelector('a,button')?.focus({ preventScroll: true }); } } }) : null;

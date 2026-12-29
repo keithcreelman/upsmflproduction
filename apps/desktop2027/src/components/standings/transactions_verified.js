@@ -1,4 +1,5 @@
 // Every recorded move this season, newest first, and where each traded pick went. Read-only: nothing here makes a move.
+import {viewState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {FranchiseCell,PositionChip} from '../cell/cell.js';
@@ -67,7 +68,7 @@ const teams=[['all','All franchises'],...SIM_FRANCHISES.map(f=>[f.id,f.name])];
 export function VerifiedMoves(snapshot,viewingId,{history=null}={}){
  const t=snapshot.transactions,known=playerIndex(snapshot)?.byId??new Map(),names=new Map(t.players.map(p=>['p'+p.playerId,p]));
  const owners=history?ownersIn(history,snapshot.season):[];
- let category='all',team1='all',owner='all',when='all',query='',page=0;
+ const kept=viewState('league:moves',{category:'all',team1:'all',owner:'all',when:'all',query:'',page:0});let {category,team1,owner,when,query,page}=kept.now;if(owner!=='all'&&!owners.some(o=>o.id===owner))owner='all';
  const label=ref=>ref[0]==='p'?names.get(ref).name??'Name not listed':ref[0]==='m'?amountOrUnknown(Number(ref.slice(1)))+' in traded salary':pickLabel(ref);
  const item=ref=>{const p=ref[0]==='p'?names.get(ref):null;return h('li',null,p&&position(p.position)?[PositionChip(p.position),' ']:null,p&&known.has(p.playerId)?h('button',{type:'button',class:'ubtn fo-player tx-player',on:{click:e=>openPlayerProfile(p.playerId,e.currentTarget,{snapshot})}},label(ref)):label(ref));};
  const text=new Map(t.rows.map(r=>[r,[fname(r.franchiseId),r.partnerId?fname(r.partnerId):'',...[...r.added,...r.removed].flatMap(x=>[label(x),x[0]==='p'?x.slice(1):''])].join(' ').toLowerCase()]));
@@ -82,6 +83,7 @@ export function VerifiedMoves(snapshot,viewingId,{history=null}={}){
  ];
  const step=(word,off,by)=>h('button',{class:'ubtn',type:'button',disabled:off,on:{click:()=>{page+=by;refresh();pager.querySelector('button:not(:disabled)')?.focus();}}},word);
  function refresh(){
+  kept.put({category,team1,owner,when,query,page});
   const has=(r,id)=>id==='all'||r.franchiseId===id||r.partnerId===id,mine=owner==='all'?'all':owners.find(o=>o.id===owner).franchiseId,who=mine==='all'?team1:mine;   // read from the owner's side
   const rows=t.rows.filter(r=>inCategory(r,category)&&has(r,team1)&&has(r,mine)&&(when==='all'||month(r.at)===when)&&(!query||text.get(r).includes(query))).map(r=>who==='all'?r:seenBy(r,who));
   const last=Math.max(0,Math.ceil(rows.length/size)-1);page=Math.min(page,last);const start=page*size;
@@ -97,7 +99,7 @@ export function VerifiedMoves(snapshot,viewingId,{history=null}={}){
   h('h3',{id:'moves-title'},snapshot.season+' moves'),
   Note('From MFL’s transaction log, '+dateLabel(t.rows.at(-1).at*1000)+' to '+dateLabel(t.rows[0].at*1000)+'.'),
   h('div',{class:'fo-controls'},
-   h('label',{class:'fo-field',for:'verified-move-search'},'Search player, pick or franchise',h('input',{class:'field',type:'search',id:'verified-move-search',on:{input:e=>change(v=>{query=v.trim().toLowerCase();})(e.target.value)}})),
+   h('label',{class:'fo-field',for:'verified-move-search'},'Search player, pick or franchise',h('input',{class:'field',type:'search',id:'verified-move-search',value:query,on:{input:e=>change(v=>{query=v.trim().toLowerCase();})(e.target.value)}})),
    field('verified-move-category','Type',CATEGORIES,change(v=>{category=v;}),category),
    field('verified-move-team','Franchise',teams,change(v=>{team1=v;}),team1),
    owners.length?field('verified-move-owner','Owner in '+snapshot.season,[['all','All owners'],...owners.map(o=>[o.id,o.label])],change(v=>{owner=v;}),owner):null,
@@ -115,10 +117,11 @@ export function VerifiedMoves(snapshot,viewingId,{history=null}={}){
 }
 export function VerifiedTradedPicks(snapshot,viewingId){
  const all=tradedPicks(snapshot.transactions,snapshot.draft),years=[...new Set(all.map(p=>p.year))];
- let year=years[0],who='all';
+ const kept=viewState('league:traded-picks',{year:years[0],who:'all'});let {year,who}=kept.now;
  const result=h('div',{class:'fo-results'}),count=h('p',{role:'status',class:'muted'});
  const title=p=>p.ref[0]==='d'?'Pick '+p.ref.slice(6).replace('-','.'):'Round '+p.ref.slice(6,7);
  function refresh(){
+  kept.put({year,who});
   const rows=all.filter(p=>p.year===year&&(who==='all'||p.start===who||p.moves.some(m=>m.to===who))),done=rows.some(p=>p.selected);
   count.textContent=rows.length?rows.length+(rows.length===1?' traded pick':' traded picks'):'No traded picks match these filters.';
   result.replaceChildren(...(rows.length?[DataTable({caption:year+' traded picks',tableClass:'dt-text tx-table',rows,mineKey:p=>who==='all'&&p.holder===viewingId,columns:[

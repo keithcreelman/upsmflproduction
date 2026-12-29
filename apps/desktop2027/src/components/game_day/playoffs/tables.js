@@ -1,4 +1,5 @@
 // The tables under the brackets: the next rookie draft's first round, payouts, every champion, and All-Play before the seeds are set.
+import {viewState} from '../../../core/view_state.js';
 import {h} from '../../../lib/dom.js';
 import {DataTable} from '../../table/table.js';
 import {StatePanel} from '../../state/state.js';
@@ -26,9 +27,10 @@ function Player({player},snapshot){
 }
 export function DraftTable(view,snapshot){
  if(!view.format?.draft)return view.season<2011?Section({id:'po-draft',title:'The '+(view.season+1)+' rookie draft',children:Note('The league’s first recorded rookie draft was in 2012, so these brackets set no picks.')}):null;
- const year=view.season+1,times=moments(view),out=h('div'),s=view.snapshot;let at=times[0]?.id;
+ const year=view.season+1,times=moments(view),out=h('div'),s=view.snapshot;const kept=viewState('playoffs:draft-table',{at:times[0]?.id??null});let {at}=kept.now;if(!times.some(t=>t.id===at))at=times[0]?.id;
  const holderName=id=>view.current?nameOf(view,id):at==='draft'?view.nextTeams[id].name:nameOf(view,id),you=id=>id!=null&&id===(view.current||at!=='draft'?view.me:view.meNext);
  function draw(){
+  kept.put({at});
   const when=times.find(t=>t.id===at),rows=draftRows(view,when?.at??Infinity);
   const holder={key:'holder',label:view.current?(at==='now'?'Held by':'Held then by'):'Held then by',render:r=>r.holder===null||r.holder===undefined?[Lab('Held by '),Unknown()]:[r.holder===r.team&&view.current&&!you(r.holder)?null:Lab('Held by '),h('span',{class:'po-holder'},you(r.holder)?You(view):h('span',null,r.holder===r.team&&view.current?'Own pick':holderName(r.holder)))]};
   const earned={key:'team',label:'Earned by',id0:true,render:r=>r.team?Team(view,r.team):Unknown()};
@@ -40,7 +42,7 @@ export function DraftTable(view,snapshot){
     {key:'used',label:'Used by',render:r=>[Lab('Used by '),r.usedBy?h('span',null,view.nextTeams[r.usedBy].name,r.usedBy===view.meNext?Yours(view):null):Unknown()]},{key:'player',label:'Player selected',render:r=>Player(r,snapshot)}]}));
  }
  draw();
- const pick=times.length>1?h('label',{class:'po-when'},'Show who held each pick ',h('select',{class:'field','data-fk':'po:moment',on:{change:e=>{at=e.target.value;draw();}}},times.map(t=>h('option',{value:t.id},t.label)))):null;
+ const pick=times.length>1?h('label',{class:'po-when'},'Show who held each pick ',h('select',{class:'field','data-fk':'po:moment',on:{change:e=>{at=e.target.value;draw();}}},times.map(t=>h('option',{value:t.id,selected:t.id===at},t.label)))):null;
  const asOf=s?.draft?.inventoryAt?dateLabel(s.live?.moves??s.draft.inventoryAt):null,settled=view.current?draftRows(view).filter(r=>r.state==='settled').length:0;
  return Section({id:'po-draft',title:'The '+year+' rookie draft',side:view.current?settled+' of 12 settled':null,children:[
   h('p',{class:'po-lead'},view.current?'Win the Hawktuah Bowl and the pick is 1.01. Win the title and it’s 1.12.':'Every place in Round 1 was set by these brackets. Who earned a pick, who held it, who used it and the player are four different things.'),pick,out,

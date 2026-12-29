@@ -1,3 +1,4 @@
+import {followState} from '../core/view_state.js';
 import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
 import {VerifiedGameDay,GAME_DAY_SECTIONS,currentWeek} from '../components/standings/game_day_verified.js';
 import {h} from '../lib/dom.js';
@@ -14,7 +15,7 @@ import {dateTimeLabel,timeLabel,orNotAvailable} from '../format/index.js';
 import {franchiseById} from '../data/sim_franchises.js';
 import {gameModel,lineupRows,availablePlayers,projection} from '../data/sim_game_day.js';
 const sampleSections=['My Matchups','Lineup','Scoreboard','Playoffs'];
-const drafts=new Map(),chosen=new Map();   // staged sample lineups; the week and opponent picked during this visit
+const drafts=new Map(),chosen=followState('game-day',new Map());   // staged sample lineups; the week and opponent picked during this visit
 const fmt=n=>orNotAvailable(n,v=>v.toFixed(1));
 const player=p=>p?h('span',null,PlayerCell({name:p.name,pos:p.pos,team:p.team}),p.injury?h('small',{class:'state sample'},p.injury):null):'Empty slot';
 const lock=p=>p?h('span',null,h('span',{class:'state '+(p.locked?'replay':'confirmed')},p.locked?'Locked':'Unlocked'),h('small',{class:'muted gd-block'},dateTimeLabel(p.kickoff))):'Not set';

@@ -1,6 +1,7 @@
 // Value: production against one money measure, as approved. The chart names the players that matter and every dot can be read; beside it are the players with
 // the most points and the biggest money in the same population, and the measures that aren't ready yet. The table holds every player with exact values.
 // Facts side by side: no grade, no line that says who is worth it and no single score.
+import {followState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {Money} from '../money/money.js';
@@ -20,6 +21,7 @@ import {Outcomes} from './outcomes.js';
 import {halfUpText} from '../../data/half_up.js';
 
 const view={pos:'WR',as:'Chart',money:'salary',up:'ppg',who:'enough',period:'regular',sort:{key:'up',dir:'desc'},picked:null};
+followState('statistics:value',view);
 const HIGHEST=6,GROUPS={'Flex-O':'running backs, receivers and tight ends','Flex-IDP':'defensive linemen, linebackers and defensive backs'};
 const UPS={ppg:['Points per game','PPG','UPS points per game'],points:['Points','points','UPS points']};
 const measure=key=>MONEY_MEASURES.find(m=>m[0]===key);

@@ -1,5 +1,6 @@
 // Prepare › Prospects: the rookie class with where the NFL drafted each player and where the player stands in the UPS draft, and the owner's private rank beside it.
 // The NFL draft position is a fact, not a ranking. Rankings from outside UPS stay off this page until their sources are cleared.
+import {followState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {StatePanel} from '../state/state.js';
 import {toggles} from '../player/browse.js';
@@ -13,6 +14,7 @@ import {ProspectProfile,prospectAsked} from './prospect_profile.js';
 export {lists,saveOwnList,dropOwnList,leagueStatus,StatusChip} from './prospect_tools.js';
 export {nflSpot} from './prospect_facts.js';
 const view={show:'all',pos:'all',query:'',sort:'nfl'},FIRST=30;
+followState('draft:prospects',view);
 /** The position filters, in the order the league lists them. */
 export const PLACES=Object.freeze(['QB','RB','WR','TE','PK','PN','DL','LB','DB']);
 const SHOW=[['all','Available and not available'],['open','Available'],['board','On my board'],['star','On my Watchlist (Rookie Draft)']];

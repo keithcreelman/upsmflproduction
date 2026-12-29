@@ -1,6 +1,7 @@
 // Player stats: the research table, as approved. One position, one period, who is counted, number filters that only hide rows, the columns the position opens with
 // (UPS scoring, football use and weekly finishes together), a column menu with the state of every figure, exact ties, and a mark on a score MFL changed later.
 // Ranks always compare everyone at the position with an MFL score. Hiding rows never ranks anyone again.
+import {viewState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {POSITIONS,plural} from '../../format/index.js';
 import {announce} from '../../core/announcer.js';
@@ -56,7 +57,7 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
   const four=past?null:scoringSplit(full.byId.get(p.id),full);
   return {...statLine(p),four,...Object.fromEntries(CATEGORIES.map(([k])=>['cat:'+k,four&&!four.few?four.share[k]:null])),perWeek:p.points===null?null:p.points/weeks,nfl:b?.games??null,use:Object.fromEntries(use.map(c=>[c.key,b?c.value(b.totals,b.games):null])),stat:key=>reader?.value(p.id,key)??null};});
  const any=lines.filter(r=>r.games),enough=any.filter(r=>r.games>=index.ppgMinimum),mine=r=>r.p.franchiseId===franchiseId;
- let shown=PAGE_SIZE,matching=[];
+ const kept=viewState('statistics:players',{shown:PAGE_SIZE});let {shown}=kept.now,matching=[];
  // ---- where each one stands: the share of the position at or below that figure, among those who meet the minimum
  const measured=[['ppg','PPG',r=>r.p.ppg],['points','Points',r=>r.p.points],...use.slice(0,3).map(c=>[c.key,c.name.replace('/G',' per game'),r=>r.use[c.key]])];
  for(const spot of new Set(enough.map(r=>r.p.pos))){const group=enough.filter(r=>r.p.pos===spot);for(const [k,,value] of measured)percentiles(group.map(value)).forEach((v,i)=>{group[i]['pct:'+k]=v;});}
@@ -122,7 +123,7 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
  const passes=r=>cfg.where.every(w=>{const v=valueFor(w.key)(r);return v!==null&&v>=w.least-1e-9;});
  const byTeam=r=>filters.team==='all'||(filters.team==='free'?!r.p.franchiseId&&r.p.known!==false:r.p.franchiseId===filters.team);
  function draw(){
-  const columns=visible(),pool=filters.minimum?enough:any,filtered=pool.filter(r=>passes(r)&&atSpot(r)&&byTeam(r)&&matchesPlayer(r.p,filters.query)),list=matching=sortLines(filtered,cfg.sort),rows=list.slice(0,shown);
+  const columns=visible(),pool=filters.minimum?enough:any,filtered=pool.filter(r=>passes(r)&&atSpot(r)&&byTeam(r)&&matchesPlayer(r.p,filters.query)),list=matching=sortLines(filtered,cfg.sort),rows=list.slice(0,shown);kept.put({shown});
   const sortName=sortLabel(cfg.sort.key),tiesOn={ppg:'ppgRank',ppgRank:'ppgRank',points:'pointsRank',pointsRank:'pointsRank'}[cfg.sort.key],shared=tiesOn?[...new Set(list.filter(r=>r.p[tiesOn]&&ties(r.p,tiesOn).length>1).map(r=>'T-'+r.p[tiesOn].rank))]:[],why=[listed!=='all'?'MFL lists as '+listed:null,cfg.where.length?'match '+cfg.where.map(whereText).join(' and '):null,filters.team!=='all'?(filters.team==='free'?'are free agents':'are on '+franchiseById(filters.team).name):null,filters.query?'match “'+filters.query+'”':null].filter(Boolean);
   out.replaceChildren(rows.length?Grid({caption:'Player stats, '+who,tableClass:'st-ledger',columns:columns.map(c=>c.key==='ppg'?{...c,render:r=>ppgCell(r,rows.indexOf(r),rows.length)}:c).map(c=>c.sortable?{...c,sortValue:()=>0}:c),rows,sort:columns.some(c=>c.key===cfg.sort.key)?cfg.sort:null,mineKey:mine,
    onSort:s=>{cfg.sort={...s,...(cfg.sort.then&&cfg.sort.then.key!==s.key?{then:cfg.sort.then}:{})};shown=PAGE_SIZE;draw();out.querySelector('.sortbtn[data-k="'+s.key+'"]')?.focus();}}):h('p',{class:'muted'},'No players match.'));

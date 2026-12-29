@@ -1,5 +1,6 @@
 // Players › Watchlist: one private list in the owner's own order, with tags and notes. It states facts and the owner's words, and does nothing on its own:
 // it never adds a player, bids, sends an alert or advises. Kept in this browser (src/data/watch_store.js); the league is never sent any of it.
+import {followState} from '../../core/view_state.js';
 import {h,uid} from '../../lib/dom.js';
 import {keepPlace} from '../../lib/keep_place.js';
 import {DataTable} from '../table/table.js';
@@ -28,7 +29,7 @@ import {PickBox,PickTray,markRows,onResearch} from './research.js';
 import {sectionHref} from '../kit/kit.js';
 import {dash,saveFile} from './browse.js';
 
-const shown=new Map();   // the tag each team's owner last chose, kept for this visit
+const shown=followState('watchlist',new Map());   // the tag each team's owner last chose, kept for this visit
 const shortDay=d=>d?snapshotDateLabel(d).split(',')[0]:null;
 const teamName=id=>franchiseById(id)?.name??'another team';
 /** What a commissioner, or an owner, sees where another team's list would be. */

@@ -1,5 +1,6 @@
 // Prepare › My picks, and every franchise's picks behind the switch beside it: who had each pick first, who holds it, where it can still land and what it can cost.
 // Only MFL's list makes a slot official. Until then a place is a projection from the playoffs and says so.
+import {viewState} from '../../core/view_state.js';
 import {ownOr,your} from '../kit/own.js';
 import {officeTeam} from '../../data/cap_team.js';
 import {openDesk,lo,hi} from '../front_office/desk.js';
@@ -86,10 +87,10 @@ function chainOf(pick,year){
 }
 let asked=null;
 export function AllPicks(snapshot,id){
- const board=orderBoard(snapshot),cells=board.rows.flatMap(r=>[...r.cells.map(c=>({from:r.franchiseId,round:c.round,holder:c.holder,row:r})),{from:r.franchiseId,round:LAST,holder:r.franchiseId,row:r}]);let who=id;
+ const board=orderBoard(snapshot),cells=board.rows.flatMap(r=>[...r.cells.map(c=>({from:r.franchiseId,round:c.round,holder:c.holder,row:r})),{from:r.franchiseId,round:LAST,holder:r.franchiseId,row:r}]),kept=viewState('draft:picks',{who:id,cell:null});let {who}=kept.now;
  const same=p=>cells.find(c=>asked&&c.from===asked.from&&c.round===asked.round)??p,first=()=>cells.find(c=>c.holder===who&&c.round<LAST&&c.from!==who)??cells.find(c=>c.holder===who);
- let at=same(first());const out=h('div',{class:'fo-results'}),detail=h('section',{class:'dr-rail dr-pick-detail','aria-labelledby':'dr-pick-name'}),away=board.rows.flatMap(r=>r.cells.filter(c=>c.holder!==r.franchiseId)).length,total=board.rows.length*(LAST-1);
- const open=c=>{at=c;asked={from:c.from,round:c.round};draw();releaseAnnouncement('pick');announce('pick',title(c)+': held by '+(c.holder?fname(c.holder):'an unknown franchise'));};
+ let at=(kept.now.cell&&cells.find(c=>c.from===kept.now.cell.from&&c.round===kept.now.cell.round))||same(first());const out=h('div',{class:'fo-results'}),detail=h('section',{class:'dr-rail dr-pick-detail','aria-labelledby':'dr-pick-name'}),away=board.rows.flatMap(r=>r.cells.filter(c=>c.holder!==r.franchiseId)).length,total=board.rows.length*(LAST-1);
+ const open=c=>{at=c;asked={from:c.from,round:c.round};kept.put({cell:asked});draw();releaseAnnouncement('pick');announce('pick',title(c)+': held by '+(c.holder?fname(c.holder):'an unknown franchise'));};
  const title=c=>fname(c.from)+'’s '+board.year+' round '+c.round+' pick';
  const cell=(c)=>{const own=c.holder===c.from,mark=c.holder===who,six=c.round===LAST;
   return h('button',{type:'button',class:'dr-cell'+(mark&&!own?' is-mine':'')+(own?' is-own':''),'aria-pressed':String(c===at),'data-fk':'pick:'+c.from+c.round,on:{click:()=>open(c)}},h('span',{class:'sr-only'},title(c)+': '),c.holder===null?'Not available':own?'Own'+(six?' · not tradeable':''):fname(c.holder));};
@@ -111,8 +112,8 @@ export function AllPicks(snapshot,id){
    {key:'team',label:'Original franchise',id0:true,render:r=>team(r.franchiseId)},...Array.from({length:LAST},(_,i)=>i+1).map(round=>({key:'r'+round,label:'Round '+round,render:r=>cell(cells.find(c=>c.from===r.franchiseId&&c.round===round))}))]}));
   side();if(key)out.querySelector('[data-fk="'+CSS.escape(key)+'"]')?.focus({preventScroll:true});
  }
- draw();
- return [h('div',{class:'dr-whose-bar'},Whose(true,who),select('draft-board-team','Highlight',teams,who,v=>{who=v;draw();}),h('span',{class:'dr-src dr-end'},'Rows: original franchise · cells: who holds the pick now')),
+ draw();kept.put({cell:{from:at.from,round:at.round}});
+ return [h('div',{class:'dr-whose-bar'},Whose(true,who),select('draft-board-team','Highlight',teams,who,v=>{who=v;kept.put({who});draw();}),h('span',{class:'dr-src dr-end'},'Rows: original franchise · cells: who holds the pick now')),
   h('div',{class:'dr-two dr-picks-two'},h('div',null,out),detail),
   h('p',{class:'dr-src dr-foot'},h('span',null,away+' of '+total+' tradeable '+board.year+' picks are held by another franchise'),h('span',null,'Slots: not set until MFL records the order'),h('span',null,'Highlighted: held by '+(who===id?'you':'the franchise you choose')),h('span',null,'MFL future picks, '+readOn(snapshot.draft.snapshotDate))),
   h('p',{class:'dr-src'},orderLine(board.view)+' A team’s place is the same in Rounds 1 to 5. An extra pick after 1.12 or 3.12 is added only if the league awards one. It never moves another pick.'),

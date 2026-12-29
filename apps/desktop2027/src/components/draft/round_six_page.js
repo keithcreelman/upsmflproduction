@@ -1,4 +1,5 @@
 // History › Round 6 order: the random draw before the draft. The draw itself is the league's event. This page says where it stands and shows every past order.
+import {viewState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {PositionChip} from '../cell/cell.js';
 import {Money} from '../money/money.js';
@@ -14,9 +15,9 @@ import {team,fname,fact,select,heading,sourced,readOn,quiet,button,StackTable,ma
 import {playerIndex} from '../../data/player_index.js';
 const LAST=ROOKIE_SCHEDULE.rounds;
 export function RoundSix(snapshot,id){
- const year=snapshot.season+1,index=playerIndex(snapshot),picks=pastPicks(snapshot.draft.history,DRAFT_BOOK),orders=sixOrders(picks),mine=sixPlaces(picks,id);let at=orders[0]?.year;
+ const year=snapshot.season+1,index=playerIndex(snapshot),picks=pastPicks(snapshot.draft.history,DRAFT_BOOK),orders=sixOrders(picks),mine=sixPlaces(picks,id);const kept=viewState('draft:six',{at:orders[0]?.year??null});let {at}=kept.now;
  const out=h('div',{class:'fo-results'});
- function past(){const o=orders.find(o=>o.year===at),inOrder=matchesTeamNumbers(o);
+ function past(){kept.put({at});const o=orders.find(o=>o.year===at),inOrder=matchesTeamNumbers(o);
   out.replaceChildren(StackTable({caption:'Round 6 order in '+at,rows:o.slots.map((p,i)=>({slot:i+1,p})),mineKey:r=>r.p?.owner===id,columns:[{key:'slot',label:'Pick',id0:true,render:r=>slotLabel({round:LAST,slot:r.slot})},{key:'team',label:'Team',render:r=>r.p?madeByCell(r.p):quiet('Not recorded')},
    {key:'player',label:'Player',render:r=>r.p?h('span',{class:'dr-player'},draftPosition(r.p.position)?PositionChip(draftPosition(r.p.position)):null,playerName(r.p.playerId,r.p.name,snapshot,index)):null}]}),
    ...(inOrder?[Note('The '+at+' order is the same as the teams’ MFL team numbers, 1 to 12. It is shown as it was used.')]:[]));}

@@ -1,5 +1,6 @@
 // Positions by era: how many points a game each position has scored, season by season, grouped by the seasons that shared the same rules. The rules changed,
 // so the same number can mean different things in two eras; the changes are written under the table.
+import {followState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {positionEras,ERAS,ERA_MEASURES} from '../../data/value_outcomes.js';
@@ -7,6 +8,7 @@ import {POSITION_NAMES} from './parts.js';
 import {choice,segment,controls,help,about,box,sub,stateWord,noFigure,freshness} from './ui.js';
 import {halfUpText} from '../../data/half_up.js';
 const view={measure:'top12',each:'era'},range=e=>e.from===e.to?String(e.from):e.from+'–'+e.to,one=v=>halfUpText(v);
+followState('statistics:eras',view);
 export function Eras({full:index,book,redraw}){
  if(!book)return [h('p',{class:'muted'},'Not available: no past seasons here.')];
  const set=(key,focus)=>v=>{view[key]=v;redraw(focus);},{columns,rows}=positionEras(book,index,view.measure,view.each),[,title,words]=ERA_MEASURES.find(m=>m[0]===view.measure),eras=view.each==='era';

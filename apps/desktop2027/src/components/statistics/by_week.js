@@ -1,4 +1,5 @@
 // Player stats by week: the approved heat map. Every box carries its meaning in words (points, finish, T12 or T24, BYE, a dash), so it reads without color.
+import {followState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {announce} from '../../core/announcer.js';
 import {POSITIONS,plural} from '../../format/index.js';
@@ -19,6 +20,7 @@ import {statLine,sortLines} from './lines.js';
 import {groupWords} from './player_table.js';
 import {halfUp,halfUpText} from '../../data/half_up.js';
 const view={cell:'both',rows:'top'},TOP=16,CELLS=[['both','Points + finish'],['points','Points'],['finish','Finish']];
+followState('statistics:by-week',view);
 /** One week's figure in words: the season columns' short names are for a narrow table. */
 const WEEK_WORDS={car:'carries',tgt:'targets',att:'pass attempts',share:'% of the team’s targets',rec:'catches',yds:'rushing and receiving yards',td:'rushing and receiving TDs',pyds:'passing yards',ptd:'passing TDs',int:'interceptions',ryds:'rushing yards',rtd:'rushing TDs',fgag:'FG attempts',fg:'FG made',fgp:'% of FG made',fifty:'FG from 50+',xp:'XP made',pg:'punts',avg:'yards a punt',in20:'punts inside the 20',tb:'touchbacks',tkl:'tackles',solo:'solo tackles',sk:'sacks',qbh:'QB hits',tfl:'tackles for loss',ff:'forced fumbles',pd:'passes defended'};
 const band=f=>f.place<=12?'T12':f.place<=24?'T24':null;

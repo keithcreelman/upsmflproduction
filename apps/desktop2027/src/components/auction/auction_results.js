@@ -1,5 +1,6 @@
 // Auctions › Results: My results, League results and Auction summary. Facts only. The winning bid is the auction's own record and never changes; the contract
 // it started with, a longer contract chosen later and each year's salary are separate facts in separate columns. No grades and no advice.
+import {viewState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {PositionChip} from '../cell/cell.js';
@@ -39,7 +40,7 @@ function retention(snapshot){
 // ---------- my results ----------
 export function MyResults({snapshot,id,event,wins,replay}){
  const contracts=contractsById(snapshot),faa=event==='faa',from=rookieOf(snapshot,replay),kept=retention(snapshot),year=snapshot.season,out=h('div',{class:'ar-block'}),head=h('div',null),all=wins.map(w=>({...w,after:afterWin(w,{snapshot,contracts}),from:faa?null:from(w.playerId).from}));
- let who=id,pos='all',here=false,query='',sort={key:'amount',dir:'desc'};
+ const memory=viewState('auction:mine:'+event,{who:id,pos:'all',here:false,query:'',sort:{key:'amount',dir:'desc'}});let {who,pos,here,query,sort}=memory.now;
  const value={name:r=>r.name,at:r=>r.at,amount:r=>r.amount,total:r=>r.after.total,from:r=>r.from?fname(r.from):null},mine=()=>all.filter(r=>r.franchiseId===who);
  const Later=r=>r.after.state==='left'?quiet('Left the roster'):r.after.state==='again'&&!faa?'Acquired again later'+/( by .+| as .+| in .+)?$/.exec(r.after.election.replace('Left, then acquired again',''))[0]+'; now '+money(r.after.salaryNow):r.after.election;
  const Schedule=r=>r.after.schedule?r.after.schedule.map(v=>moneyExact(v)).join(' · '):dash(r.after.state==='left'?'Not on this roster now':'A different contract now');
@@ -51,6 +52,7 @@ export function MyResults({snapshot,id,event,wins,replay}){
  const save=()=>saveFile('ups-'+year+'-'+(faa?'free-agent':'expired-rookie')+'-auction-'+who+'.csv',csvText([['Player','Position',...(faa?[]:['Expired from']),'Won','Winning bid','Initial contract','Later election or status','Salary by year from '+year,'Total value'],...shown().map(r=>[r.name,r.pos,...(faa?[]:[r.from?fname(r.from):null]),snapshotDateLabel(dateIn(r.at)),r.amount,FULL,r.after.election,r.after.schedule?.join(' / ')??null,r.after.total])]));
  const tools=h('div',{class:'ar-tools'}),filters=h('div',{class:'ar-pills',role:'group','aria-label':'Show'}),order=h('div',{class:'ar-order'});
  function draw(focus){
+  memory.put({who,pos,here,query,sort});
   const rows=mine(),t=totals(rows),list=shown(),back=focus??(tools.contains(document.activeElement)?document.activeElement.dataset.fk:null);
   head.replaceChildren(SectionHead(ownOr(who,'My results','Results for this team'),fname(who)+' · '+plural(t.won,'player')+' won · '+(t.won?money(t.spent):moneyExact(0))+' in winning bids'));
   filters.replaceChildren(pill('mine:all','All · '+rows.length,!here,()=>{here=false;draw();}),pill('mine:here','Still on roster · '+rows.filter(r=>r.after.state!=='left').length,here,()=>{here=!here;draw();}));
@@ -58,7 +60,7 @@ export function MyResults({snapshot,id,event,wins,replay}){
   out.replaceChildren(list.length?StackTable({caption:fname(who)+' auction wins',rows:list,sort,onSort:s=>{sort=s;draw();focusSort(out,s.key);},rowClass:r=>r.after.state==='left'?'ar-gone':null,columns}):h('p',{class:'muted'},rows.length?'No players match.':fname(who)+' won nobody in this auction.'));
   if(back)tools.querySelector('[data-fk="'+back+'"]')?.focus();
  }
- tools.append(search('mine-find','Player',v=>{query=v;draw();}),filters,select('mine-pos','Position',[['all','All'],...POSITIONS.map(p=>[p,p])],pos,v=>{pos=v;draw();}),select('auction-team','Team',teams,who,v=>{who=v;draw();}),h('span',{class:'ar-grow'}),order,h('button',{type:'button',class:'ubtn sm','data-fk':'mine:csv',on:{click:save}},'Export CSV'));
+ tools.append(search('mine-find','Player',v=>{query=v;draw();},query),filters,select('mine-pos','Position',[['all','All'],...POSITIONS.map(p=>[p,p])],pos,v=>{pos=v;draw();}),select('auction-team','Team',teams,who,v=>{who=v;draw();}),h('span',{class:'ar-grow'}),order,h('button',{type:'button',class:'ubtn sm','data-fk':'mine:csv',on:{click:save}},'Export CSV'));
  draw();
  return [h('section',{class:'ar-block'},head,tools,out,h('p',{class:'ar-foot'},'The winning bid is the auction’s record and never changes. The first contract, a later choice and the salaries are separate facts, from the contracts MFL lists on '+snapshotDateLabel(snapshot.contracts?.snapshotDate??snapshot.snapshotDate)+', so a front-loaded contract can start above the winning bid. “Left the roster” doesn’t mean nothing happened later: see ',link('Activity & history',sectionHref('front-office','Activity & History')),'. '+(faa?'Longer contracts are chosen in ':'A win stays on record even if he left and came back. Longer contracts are chosen in '),link('Contract Actions',sectionHref('front-office','Contract Actions')),'.'))];
 }
@@ -68,13 +70,14 @@ const dateIn=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).
 const PAGE=40;
 export function LeagueResults({snapshot,id,event,wins,replay}){
  const faa=event==='faa',rows=byTeam(wins,IDS),some=rows.filter(r=>r.won),t=totals(wins),kept=retention(snapshot),past=rookieOf(snapshot,replay),all=wins.map(w=>faa?w:{...w,...past(w.playerId)}),back=r=>!faa&&r.from===r.franchiseId;
- let who='all',pos='all',query='',shown=PAGE,only=false,sort={key:'amount',dir:'desc'};
+ const memory=viewState('auction:all:'+event,{who:'all',pos:'all',query:'',shown:PAGE,only:false,sort:{key:'amount',dir:'desc'}});let {who,pos,query,shown,only,sort}=memory.now;
  const out=h('div',{class:'ar-block'}),note=h('span',{role:'status',class:'ar-note'}),filters=h('div',{class:'ar-pills',role:'group','aria-label':'Show'}),order=h('div',{class:'ar-order'}),value={name:r=>r.name,pos:r=>r.pos,team:r=>fname(r.franchiseId),amount:r=>r.amount,at:r=>r.at,from:r=>r.from?fname(r.from):null,salary:r=>r.salary??null};
  const bars=(list,text)=>Bars(list.map(r=>({label:fname(r.franchiseId),value:r.spent,text:text(r),mine:r.franchiseId===id})),'Winning bids by franchise');
  const columns=(faa?[{key:'name',label:'Player',id0:true,sortable:true,render:r=>playerCell(r,snapshot,{place:false})},{key:'pos',label:'Pos',sortable:true,render:r=>r.pos??quiet('Not listed')},{key:'team',label:'Won by',sortable:true,render:r=>teamLink(r.franchiseId)},{key:'at',label:'Won',num:true,sortable:true,render:r=>shortDay(r.at)}]
   :[{key:'name',label:'Player',id0:true,sortable:true,render:r=>playerCell(r,snapshot)},{key:'from',label:'Expired from',sortable:true,render:r=>r.from?fname(r.from):quiet('Not available')},{key:'salary',label:'Prior rookie salary',num:true,sortable:true,render:r=>r.salary===null||r.salary===undefined?quiet('Not available'):Money({value:r.salary})},{key:'team',label:'Won by',sortable:true,render:r=>h('span',{class:'ar-wonby'},teamLink(r.franchiseId),back(r)?h('span',{class:'state actual'},'Original franchise'):null)},{key:'at',label:'Won',num:true,sortable:true,render:r=>shortDay(r.at)}])
   .concat([{key:'amount',label:'Winning bid',num:true,sortable:true,render:r=>h('b',null,known(r.amount))}],faa?[]:[{key:'kept',label:'Retention',render:()=>quiet(kept.short)}]).map(c=>c.sortable?{...c,sortValue:()=>0}:c);
  function draw(focus){
+  memory.put({who,pos,query,shown,only,sort});
   const list=inOrder(all.filter(r=>(who==='all'||r.franchiseId===who)&&(pos==='all'||r.pos===pos)&&(!only||back(r))&&(!query||searchKey(r.name+' '+fname(r.franchiseId)).includes(query))),sort,value,(a,b)=>a.at-b.at),page=list.slice(0,shown),rest=list.length-page.length;
   note.textContent=(list.length===all.length?'all ':'')+plural(list.length,'player')+(faa?'':' won · '+money(totals(list).spent)+' in winning bids')+(rest?' · first '+page.length+' shown':'');
   if(!faa)filters.replaceChildren(pill('all:all','All · '+all.length,!only,()=>{only=false;draw('all:all');}),pill('all:back','Original franchise · '+all.filter(back).length,only,()=>{only=!only;draw('all:back');}));
@@ -84,7 +87,7 @@ export function LeagueResults({snapshot,id,event,wins,replay}){
   if(focus)filters.querySelector('[data-fk="'+focus+'"]')?.focus();
  }
  const set=fn=>v=>{fn(v);shown=PAGE;draw();},title=SectionHead(faa?'All acquisitions':'League results');title.append(note);
- const list=h('section',{class:'ar-block'},title,h('div',{class:'ar-tools'},search('auction-search','Player or franchise',set(v=>{query=v;})),faa?null:filters,select('auction-won-by','Won by',[['all','All franchises'],...teams],who,set(v=>{who=v;})),select('auction-pos','Position',[['all','All'],...POSITIONS.map(p=>[p,p])],pos,set(v=>{pos=v;})),h('span',{class:'ar-grow'}),order),out,
+ const list=h('section',{class:'ar-block'},title,h('div',{class:'ar-tools'},search('auction-search','Player or franchise',set(v=>{query=v;}),query),faa?null:filters,select('auction-won-by','Won by',[['all','All franchises'],...teams],who,set(v=>{who=v;})),select('auction-pos','Position',[['all','All'],...POSITIONS.map(p=>[p,p])],pos,set(v=>{pos=v;})),h('span',{class:'ar-grow'}),order),out,
   h('p',{class:'ar-foot'},faa?'Winning bids only. Later contracts are in each player’s own history.':'“Original franchise” means the team he expired from won him back, on the same terms as anyone. The record of the win isn’t rewritten.'));
  draw();
  const compare=h('section',{class:'ar-block'},SectionHead('Franchise comparison','sortable · franchise names open the franchise'),StackTable({caption:'Auction results by franchise',rows,sort:{key:'spent',dir:'desc'},mineKey:r=>r.franchiseId===id,columns:[{key:'team',label:'Franchise',id0:true,sortable:true,sortValue:r=>fname(r.franchiseId),render:r=>teamLink(r.franchiseId)},{key:'won',label:'Players won',num:true,sortable:true},{key:'spent',label:'Winning bids',num:true,sortable:true,render:r=>known(r.spent)},{key:'average',label:'Average bid',num:true,sortable:true,render:r=>r.won?r.average===null?quiet('Not available'):Money({value:Math.round(r.average)}):dash('Won nobody')}]}));

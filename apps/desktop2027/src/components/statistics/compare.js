@@ -1,5 +1,6 @@
 // Compare inside Statistics, as approved: up to four players over the period being studied, in four sections. The dot marks the highest figure in a row, which is a fact and not a grade.
 // Contract rows are never marked. The same picks are used by Players, the player page and every Statistics table.
+import {followState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {moneyExact,plural} from '../../format/index.js';
 import {sectionHref} from '../kit/kit.js';
@@ -18,6 +19,7 @@ import {PeriodMenu,periodTitle} from './period.js';
 import {statLine} from './lines.js';
 import {typeWords} from '../front_office/deals.js';
 const SECTIONS=['Production','Opportunity','Contract','Availability'],view={shown:new Set(SECTIONS),two:false,order:false};
+followState('statistics:compare',view);
 /** MFL writes a February date for a player it expects to miss the rest of the season. */
 const seasonEnd=(when,season)=>new RegExp('^Feb \\d+, '+(season+1)+'$').test(when??'');
 export function Compare({snapshot,full,book,franchiseId,redraw}){

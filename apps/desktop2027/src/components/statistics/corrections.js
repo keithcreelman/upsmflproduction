@@ -1,4 +1,5 @@
 // Stat corrections, as approved: one record of every weekly score MFL changed after it was first read, what it was, what it is, and what that did to ranks, matchups and points for.
+import {followState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {announce} from '../../core/announcer.js';
 import {PlayerButton,TeamMark} from '../player/parts.js';
@@ -15,6 +16,7 @@ import {choice,fixed,controls,spring,help,about,box,stateWord,freshness} from '.
 import {Listing} from './listing.js';
 import {ExportMenu,exportRows,csvText,download} from './saved.js';
 const view={week:'all',type:'all',affects:'any',pos:'all',sort:{key:'size',dir:'desc'}};
+followState('statistics:corrections',view);
 const short=d=>snapshotDateLabel(d).replace(/, \d{4}$/,''),two=v=>v===null?'—':halfUpText(v,2),delta=moveOf,signed=v=>changeText(v);
 export function Corrections({full:index,book,snapshot,stamp,redraw}){
  const all=changeEffects(index,snapshot),started=all.filter(c=>c.line?.started),moved=started.filter(c=>c.games.some(g=>g.changed)),teams=new Set(started.map(c=>c.line.franchiseId)),again=key=>v=>{view[key]=v;redraw('stats-change-'+key);};

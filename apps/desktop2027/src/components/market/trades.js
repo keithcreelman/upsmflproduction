@@ -28,14 +28,14 @@ export function MarketTrades(snapshot, me) {
     if (!(wanted.id in draft.gives[from].players)) draft = put(draft, from, 'players', wanted.id, own ? draft.teams[1] : me);
     keepDraft(me, draft);
   }
-  if (asked.playerId && fresh) history.replaceState({ used: arrived }, '');
+  if (asked.playerId && fresh) history.replaceState({ ...history.state, used: arrived }, '');
   // a plan from a link is shown by itself; it never touches this owner's draft until they say so
   let shared = readShared(location.hash, SIM_FRANCHISES.map((f) => f.id)), lost = [];
   if (shared) ({ draft: shared, gone: lost } = stillHeld(snapshot, shared));
   const leave = (mine) => { shared = null; lost = []; if (mine) draft = keepDraft(me, { ...mine, who: draft.who }); gone = []; show('builder', '#trade-mine'); };
   const host = h('div', { class: 'market-trade-content' }), aside = h('div', { class: 'mk-aside' });
   let view = asked.view;
-  const show = (next, focus) => { view = next; history.replaceState({ used: arrived }, '', viewHref(view)); draw(focus); };
+  const show = (next, focus) => { view = next; history.replaceState({ ...history.state, used: arrived }, '', viewHref(view)); draw(focus); };
   const views = toggles('Trade views', [['builder', 'Builder'], ['offers', 'Offers'], ['block', 'Trade block'], ['history', 'History']], view, (v) => show(v));
   const set = (next, focus, { quiet = false, gone: left = [] } = {}) => { draft = keepDraft(me, next); if (quiet) return; gone = left; draw(focus); };
   function draw(focus) {

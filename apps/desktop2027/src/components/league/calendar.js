@@ -1,5 +1,6 @@
 // League › Calendar: the league's month, the same month from one owner's side, and a year at a time. Every date is a recorded one:
 // the league's own calendar, a game MFL has paired, or a move MFL recorded. A date nobody has set says so; nothing here estimates one.
+import {viewState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {todayOr} from '../../data/today.js';
 import {TIERS} from '../../core/tier.js';
@@ -67,12 +68,13 @@ export const CalendarFeeds=()=>[h('button',{type:'button',class:'ubtn sm cal-sub
 
 function Month({snapshot,me,mine,level}){
  const calendar={...snapshot.calendar,rows:[...snapshot.calendar.rows,...openings(snapshot.calendar)]},ends=weekEnds(snapshot.season),{next}=calendarGroups(calendar),league=calendar.rows.filter(r=>r.start),own=mine?ownEvents(snapshot,me):null,extra=mine?[...own.games,...own.moves]:bidRuns(snapshot),all=[...league.map(event),...ends.map(endEvent),...extra];
- let [year,month]=todayOr(calendar.snapshotDate).split('-').map(Number);month--;
+ const [thisYear,thisMonth]=todayOr(calendar.snapshotDate).split('-').map(Number),kept=viewState('calendar:month:'+(mine?'mine':'league'),{year:thisYear,month:thisMonth-1});let {year,month}=kept.now;
  const first=all.reduce((a,r)=>r.start<a?r.start:a,'9999'),end=all.reduce((a,r)=>(r.end??r.start)>a?(r.end??r.start):a,''),now=etParts(new Date()),today=now?iso(now.y,now.m-1,now.day):null;
  const title=h(level,{id:'cal-month','aria-live':'polite'}),grid=h('div',{class:'cal-grid',role:'region',tabindex:'0','aria-labelledby':'cal-month'}),agenda=h('ol',{class:'cal-agenda','aria-labelledby':'cal-month'});
  const step=(n,label,text)=>h('button',{type:'button',class:'ubtn sm','aria-label':label,on:{click:()=>{const d=new Date(Date.UTC(year,month+n,1));year=d.getUTCFullYear();month=d.getUTCMonth();draw();}}},text),back=step(-1,'Previous month','‹'),forward=step(1,'Next month','›');
  const box=e=>{const inside=[h('span',null,e.name),e.clock?h('small',null,e.clock):null,e.note?h('small',null,e.note):null],cls='cal-event'+CLASS[e.kind];return e.href?h('a',{class:cls,href:'#/'+e.href},inside):h('span',{class:cls},inside);};
  function draw(){
+  kept.put({year,month});
   title.textContent=MONTHS[month]+' '+year;
   for(const [b,stop] of [[back,iso(year,month,1)<=first],[forward,iso(year,month+1,1)>end]]){b.setAttribute('aria-disabled',String(stop));b.disabled=stop&&document.activeElement!==b;}
   const weeks=monthGrid(all,year,month),after=monthGrid(all,year,month+1).find(w=>w[0].day>weeks.at(-1)[6].day);

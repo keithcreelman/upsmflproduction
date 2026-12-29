@@ -1,6 +1,7 @@
 // Players › Injuries: MFL's injury list for six groups of players. The designation, the injury and the expected return come first at every width. What is true of
 // every row (MFL's dates aren't confirmed) is said once above the list; a row says only what is different about it: a season-end date, a date that has passed,
 // a roster place he can't be started from. The NFL's own game status has a column when this copy has a current report for anyone shown.
+import {followState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {keepPlace} from '../../lib/keep_place.js';
 import {DataTable} from '../table/table.js';
@@ -31,7 +32,7 @@ const tone=s=>/^IR/.test(s)?'is-ir':/^(Out|Suspended|Holdout)$/.test(s)?'is-out'
 const Designation=status=>h('span',{class:'pl-listed '+tone(status)},status);
 /** How far off a day is, in days and then in whole weeks. Plain counting from today; it says nothing about how likely the date is. */
 const away=(day,today)=>{const n=Math.round((Date.parse(day)-Date.parse(today))/864e5);return n===0?'today':n===1?'tomorrow':n<0?'':n<15?'in '+n+' days':'in '+Math.round(n/7)+' weeks';};
-const remembered=new Map();   // what each team's owner last chose here, kept for this visit
+const remembered=followState('injuries',new Map());   // what each team's owner last chose here, kept for this visit
 export function VerifiedInjuries(snapshot,viewingId){
  const index=playerIndex(snapshot),list=injuryList(snapshot,index),watch=watchlist(viewingId),picks=comparison(viewingId),season=snapshot.season,sorts=sortChoices(season),today=todayOr(list.day);
  if(!remembered.has(viewingId))remembered.set(viewingId,{scope:'rostered',pos:'all',status:'all',sort:'points',shown:PAGE_SIZE});

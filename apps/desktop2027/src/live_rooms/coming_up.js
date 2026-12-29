@@ -1,5 +1,6 @@
 // Who may be in the next auctions: every contract that ends with this season, and which auction the rules send him to if nothing changes. No price is guessed.
 // It is a list of what may happen: a player can still be extended, tagged or cut first.
+import {viewState} from '../core/view_state.js';
 import {h} from '../lib/dom.js';
 import {DataTable} from '../components/table/table.js';
 import {FranchiseCell,PositionChip} from '../components/cell/cell.js';
@@ -29,9 +30,10 @@ const team=id=>FranchiseCell({franchise:franchiseById(id)});
 /** page: how many players to show at a time. start: the auction to show first. watched(): called when a player is starred here or unstarred. */
 export function ComingUp(snapshot,teamId,{start='faa',watched=null,page:PAGE=40}={}){
  const index=playerIndex(snapshot),all=endingContracts(snapshot,index),watch=watchlist(teamId),out=h('div',{class:'fo-results'}),count=h('p',{role:'status',class:'muted cap'});
- let to=start,who='all',pos='all',query='',shown=PAGE,sort={key:'salary',dir:'desc'};
+ const kept=viewState('coming-up',{to:start,who:'all',pos:'all',query:'',shown:PAGE,sort:{key:'salary',dir:'desc'}});let {to,who,pos,query,shown,sort}=kept.now;
  const name=c=>c.player?.name??'Name not listed',val={salary:c=>c.currentSalary,name,ppg:c=>c.player?.ppg??null};
  function draw(){
+  kept.put({to,who,pos,query,shown,sort});
   const v=val[sort.key],sign=sort.dir==='desc'?-1:1,list=all.filter(c=>c.to===to&&(who==='all'||c.franchiseId===who)&&(pos==='all'||c.player?.pos===pos)&&(!query||searchKey(name(c)).includes(query))).sort((a,b)=>{const x=v(a),y=v(b);return x===y?name(a).localeCompare(name(b)):x===null?1:y===null?-1:(typeof x==='string'?x.localeCompare(y):x-y)*sign;});
   const page=list.slice(0,shown);count.textContent=list.length?plural(list.length,'player')+(list.length>page.length?' · first '+page.length+' shown':''):'';
   out.replaceChildren(...(page.length?[DataTable({caption:'Contracts that end with '+snapshot.season,tableClass:'dt-text dr-wide',rows:page,sort,onSort:s=>{sort=s;shown=PAGE;draw();out.querySelector('.sortbtn[data-k="'+s.key+'"]')?.focus();},mineKey:c=>c.franchiseId===teamId,columns:[
@@ -43,7 +45,7 @@ export function ComingUp(snapshot,teamId,{start='faa',watched=null,page:PAGE=40}
  const set=fn=>v=>{fn(v);shown=PAGE;draw();},switcher=h('div',null),Switch=()=>switcher.replaceChildren(choice('Auction','lr-to',['faa','era'].map(k=>[k,AUCTION_RULES[k].name+' ('+all.filter(c=>c.to===k).length+')']),to,v=>{to=v;shown=PAGE;Switch();draw();switcher.querySelector('[data-fk="lr-to:'+v+'"]')?.focus();},{hide:true}));
  const unsettled=all.filter(c=>c.to===null);Switch();draw();
  return h('section',{class:'lr-coming'},h('h2',{class:'dr-h'},'Who may be available'),h('p',{class:'muted'},'Contracts that end with '+snapshot.season+'. Some can still be extended or tagged first.'),switcher,
-  h('div',{class:'fo-controls'},h('label',{class:'fo-field',for:'lr-coming-find'},'Player',h('input',{id:'lr-coming-find',type:'search',class:'field',on:{input:e=>set(v=>{query=searchKey(v);})(e.target.value)}})),pick('lr-coming-team','Team now',[['all','All teams'],...SIM_FRANCHISES.map(f=>[f.id,f.name])],who,set(v=>{who=v;})),pick('lr-coming-pos','Position',[['all','All'],...POSITIONS.map(p=>[p,p])],pos,set(v=>{pos=v;}))),
+  h('div',{class:'fo-controls'},h('label',{class:'fo-field',for:'lr-coming-find'},'Player',h('input',{id:'lr-coming-find',type:'search',class:'field',value:query,on:{input:e=>set(v=>{query=searchKey(v);})(e.target.value)}})),pick('lr-coming-team','Team now',[['all','All teams'],...SIM_FRANCHISES.map(f=>[f.id,f.name])],who,set(v=>{who=v;})),pick('lr-coming-pos','Position',[['all','All'],...POSITIONS.map(p=>[p,p])],pos,set(v=>{pos=v;}))),
   count,out,Note('Players nobody has under contract can be nominated in the Free Agent Auction too.'),unsettled.length?Note(unsettled.map(name).join(', ')+': the rules don’t settle which auction.'):null);
 }
 /** For the team table: how many lineup spots a team still can't fill next season. */

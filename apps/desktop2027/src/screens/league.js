@@ -1,3 +1,4 @@
+import {viewState,followState} from '../core/view_state.js';
 import { Identity } from '../components/identity/identity.js';
 import {h,append} from '../lib/dom.js';
 import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
@@ -49,13 +50,13 @@ function scheduleNotice(level='h3'){return h('div',{class:'rd-two'},h('div',null
 export const calendarScreen=defineScreen({id:'calendar',title:'Calendar',destination:null,tier: 'simulated',render:({franchise})=>LOCAL_STANDINGS?.calendar?calendarPage(LOCAL_STANDINGS,franchise.id):h('div',{class:'pg research-page'},PageTitle('Calendar','Sample'),scheduleNotice('h2'),link('League','league'))});
 // The Calendar button in the header opens the same calendar as League › Calendar, on a page of its own.
 function calendarPage(snapshot,me){
- const state={},panel=h('div',{class:'fo-panel'});let view='League Calendar';
- const draw=focus=>{panel.replaceChildren();append(panel,[ViewBar(Views({label:'Calendar views',views:CALENDAR_VIEWS,value:view,id:'lg-view-',words:tabFor(me),onPick:(v,id)=>{view=v;draw(id);}}),CalendarFeeds()),LeagueCalendar({snapshot,me,view,state,level:'h2'})]);if(focus)panel.querySelector('#'+focus)?.focus();};
+ const kept=viewState('calendar:page',{view:'League Calendar'}),state={},panel=h('div',{class:'fo-panel'});let {view}=kept.now;
+ const draw=focus=>{kept.put({view});panel.replaceChildren();append(panel,[ViewBar(Views({label:'Calendar views',views:CALENDAR_VIEWS,value:view,id:'lg-view-',words:tabFor(me),onPick:(v,id)=>{view=v;draw(id);}}),CalendarFeeds()),LeagueCalendar({snapshot,me,view,state,level:'h2'})]);if(focus)panel.querySelector('#'+focus)?.focus();};
  draw();return h('div',{class:'pg research-page lg-page'},PageHead({title:'Calendar',stamp:'One calendar for UPS'}),panel);
 }
 // League from recorded data. Views with no data behind them are left out rather than filled with samples.
 const franchiseViews=['All franchises','League trackers'];
-const chosen=new Map();                             // week, franchise and column choices for this visit, by the franchise being viewed
+const chosen=followState('league',new Map());        // week, franchise and column choices for this visit, by the franchise being viewed
 function recordedLeague(snapshot,franchise){
  const id=franchise.id,source=snapshot.observedLeague||snapshot,sections=groups.filter(g=>({Standings:true,'Scores & Schedule':true,Franchises:Boolean(snapshot.rosters&&snapshot.contracts&&snapshot.draft),Transactions:Boolean(snapshot.transactions),History:true,Calendar:Boolean(snapshot.calendar)})[g]);
  const active=sectionFrom(sections),past=pastSeasons(),forecasts=past.forecasts?.season===snapshot.season?past.forecasts:null,playoffs=Boolean(snapshot.postseason&&snapshot.seeds);

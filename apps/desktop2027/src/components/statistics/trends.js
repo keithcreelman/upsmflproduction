@@ -1,5 +1,6 @@
 // Trends, as approved: what moved between two stretches of the season, and what each contract does next. It says what changed and what happened around it,
 // never why, and it never says a contract that ends goes to the auction. Front Office answers what a team may do; Market answers who can be added.
+import {followState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {announce} from '../../core/announcer.js';
 import {Money} from '../money/money.js';
@@ -23,6 +24,7 @@ import {captured,describeView,groupWords} from './player_table.js';
 export const LENSES=Object.freeze({points:{name:'Points'},use:{name:'Opportunity'},role:{name:'Role change',held:true},waiver:{name:'Waiver candidates'},salary:{name:'Contract escalation'},ending:{name:'Final year and auction path'}});
 const start=()=>({points:{sort:{key:'ppg',dir:'desc'}},use:{sort:{key:'use',dir:'desc'}},waiver:{sort:{key:'recent',dir:'desc'}},salary:{sort:{key:'change',dir:'desc'}},ending:{sort:{key:'ppg',dir:'desc'}},rises:{sort:{key:'change',dir:'desc'}}});
 const view={lens:null,size:'4',against:'season',players:'enough',wide:'all',places:start(),deal:{type:'all',expires:'all',salary:'0',years:'all',ppg:'0',team:'all'},ending:{expires:'now',years:'1'}};
+followState('statistics:trends',view);
 const WIDE=['waiver','salary','ending'];   // lenses that open with every position, as approved
 const signed=(v,why='Too few scored weeks to compare')=>v===null?noFigure(why):changeText(v),one=v=>v===null?noFigure('Not available'):halfUpText(v),tenth=v=>v===null?null:halfUp(v);
 /** Opens the lens a saved view names. Views saved before lenses were kept open on Points. */

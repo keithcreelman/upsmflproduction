@@ -1,5 +1,6 @@
 // Prepare › My board: an owner's private order, tiers and notes, and the queue. A taken prospect stays, struck through, and the ranks after it close up.
 // Only the signed-in owner sees it. Anyone looking at another team, the commissioner included, gets "Not shown".
+import {followState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {StatePanel} from '../state/state.js';
 import {connected,session} from '../kit/act.js';
@@ -11,6 +12,7 @@ import {workbench,visiting,ProspectLink,openImport,exportBoard,hasBoard,dropOwnL
 import {ListPicker,SampleNote} from './prospects_page.js';
 import {heading,quiet,button,redraw} from './bits.js';
 const view={taken:true,edit:false};
+followState('draft:my-board',view);
 const rows=list=>h('dl',{class:'dp-kv'},list.map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v))));
 /** Picks are league record, so they are the one thing everybody can see. */
 function picksOwned(snapshot,id){

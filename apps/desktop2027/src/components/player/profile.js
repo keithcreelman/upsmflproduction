@@ -3,6 +3,7 @@
 // It opens as Quick look beside the page, as a window when the screen is narrow or another window is open, and as a full page at #/player/<id>/<section>.
 // The buttons save a star or a comparison pick in this browser, go to a page, or start an action that fits the player through startAction (kit/act.js),
 // which checks it and shows the review. What fits comes from Front Office's own list and the league's answer on free agents, never from here.
+import {followState} from '../../core/view_state.js';
 import { h, uid, $, $$ } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
 import { SavedLine } from '../kit/saved.js';
@@ -51,6 +52,7 @@ const inFrontOffice = () => /^#\/front-office\b/.test(location.hash);
 /** Contract first in Front Office, Overview everywhere else, until the owner picks a section; then that one, everywhere. */
 export const firstTab = (frontOffice = inFrontOffice()) => saved.tab ?? (frontOffice ? 'Contract' : 'Overview');
 const view = { period: 'Regular season', mode: 'Points', week: null, season: null, log: 'Statistics', sort: { key: 'week', dir: 'desc' }, openWeek: null };   // the same for every player this visit
+followState('player-page', view);
 let menuOpen = null;                                                       // the view whose Actions menu is open
 globalThis.document?.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !menuOpen) return; e.stopImmediatePropagation(); e.preventDefault(); menuOpen.toggleMenu(false); }, true);
 globalThis.document?.addEventListener('click', (e) => { if (menuOpen && !e.composedPath().some((n) => n.classList?.contains('pp-menu'))) menuOpen.toggleMenu(false, false); });
@@ -97,13 +99,13 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
     const steps = () => (inList ? [stepper('Previous player', -1, '‹'), stepper('Next player', 1, '›')] : null);
     const figures = () => [fact(p.pointsRank ? p.pos + p.pointsRank.rank : 'No rank', p.games ? `${p.ppg.toFixed(1)} PPG` : 'no games'), fact(p.contract ? moneyExact(p.contract.currentSalary) : 'No contract', p.contract ? thenPays(p.contract, index.season, moneyExact).trim() || `through ${p.contract.endSeason}` : ''),
       next ? fact(opponentText(next.game), next.game.kickoff ? dateLabel(next.game.kickoff * 1000) : `Week ${next.game.week}`) : dataOf(facts.games) ? fact('No game', p.team ? 'none left' : 'no NFL team') : null];
-    const bar = h('div', { class: (!full || overview) && !v.past ? 'pp-bar is-rest' : 'pp-bar' }, h('div', { class: 'pp-con' }, compact ? h('a', { class: 'ubtn pp-return', href: back.href, 'aria-label': `Back to ${back.label}`, title: `Back to ${back.label}` }, h('span', { 'aria-hidden': 'true' }, '←')) : null, Face(p, bio), compact ? h('h1', { class: 'pp-nm', id: nameId, tabindex: '-1' }, playerName(p), InjuryCode(p)) : h('span', { class: 'pp-nm' }, playerName(p), InjuryCode(p)), full ? InjuryWords(p) : null,
+    const bar = h('div', { class: (!full || overview) && !v.past ? 'pp-bar is-rest' : 'pp-bar' }, h('div', { class: 'pp-con' }, compact ? h('a', { class: 'ubtn pp-return', href: back.href, 'data-back': '', 'aria-label': `Back to ${back.label}`, title: `Back to ${back.label}` }, h('span', { 'aria-hidden': 'true' }, '←')) : null, Face(p, bio), compact ? h('h1', { class: 'pp-nm', id: nameId, tabindex: '-1' }, playerName(p), InjuryCode(p)) : h('span', { class: 'pp-nm' }, playerName(p), InjuryCode(p)), full ? InjuryWords(p) : null,
       h('span', { class: 'pp-z' }, full ? steps() : null, Research(p, x), Menu(p, x, row)), h('span', { class: 'pp-fs' }, fact(owner, status, 'is-owner'), figures())), Tabs(tab_));
     const sheet = h('div', { class: 'pp-sheet', role: 'tabpanel', id: panelId, 'aria-labelledby': `pp-t-${sectionSlug(tab_)}` }, LiveLine(league, p.id), body(x, tab_), h('p', { class: 'pp-credit' }, `Photos and team logos: ESPN and MFL. Statistics: nflverse and MFL.${facts.regular?.saved || facts.box?.saved ? ` These are saved through Week ${index.through}.` : ''}`));
     const before = $('.pp-tabs', root), slid = before && v.drawnTab === tab_ ? before.scrollLeft : null; v.drawnTab = tab_;
     if (full) {
       const stat = (value, small) => h('div', null, h('b', null, value), h('small', null, small));
-      root.replaceChildren(...[overview ? Hero(p, bio, { id: nameId, back: h('a', { class: 'pp-back', href: back.href }, `Back to ${back.label}`), about, own: [h('b', null, owner), ` ${status} · ${deal}`], stats: [p.pointsRank ? stat(p.pos + p.pointsRank.rank, 'in points') : null, p.ppgRank ? stat(p.pos + p.ppgRank.rank, 'in PPG') : null, next ? stat(opponentText(next.game), p.projected != null && index.projections?.week === next.game.week ? `${p.projected.toFixed(1)} projected` : `Week ${next.game.week}`) : null] }) : null, bar, overview ? null : h('div', { class: 'pp-facts' }, figures(), steps()), sheet].filter(Boolean));
+      root.replaceChildren(...[overview ? Hero(p, bio, { id: nameId, back: h('a', { class: 'pp-back', href: back.href, 'data-back': '' }, `Back to ${back.label}`), about, own: [h('b', null, owner), ` ${status} · ${deal}`], stats: [p.pointsRank ? stat(p.pos + p.pointsRank.rank, 'in points') : null, p.ppgRank ? stat(p.pos + p.ppgRank.rank, 'in PPG') : null, next ? stat(opponentText(next.game), p.projected != null && index.projections?.week === next.game.week ? `${p.projected.toFixed(1)} projected` : `Week ${next.game.week}`) : null] }) : null, bar, overview ? null : h('div', { class: 'pp-facts' }, figures(), steps()), sheet].filter(Boolean));
     } else root.replaceChildren(tools(steps(), list), Panel(p, bio, { id: nameId, own: [h('b', null, owner), ` · ${deal}${p.franchiseId && p.rosterStatus !== 'ROSTER' ? ` · ${status}` : ''}`, about ? [h('br'), about] : null] }), bar, sheet);
     showTab(bar, slid); markSlides(bar); v.name = playerName(p); v.watch?.disconnect(); const hero = !full || overview ? $('.pp-id', root) : null;
     // His name, face and figures join the row only once the header above has scrolled away. Actions are always there.
@@ -196,7 +198,7 @@ const fullPageParts = () => { const [, , id = '', tab = ''] = location.hash.spli
 /** Someone who had a UPS contract and isn't in MFL's current player list, most often retired: his name and his UPS career, and nothing that needs today's league. */
 function FormerPlayer(past, index) {
   const p = { ...past, contract: null, moves: [], franchiseId: null }, back = cameFrom ?? { href: '#/players', label: 'Players' }, root = h('div', { class: 'pp pp-full is-former' }), draw = () => { root.replaceChildren(
-    h('div', { class: 'pp-former' }, h('a', { class: 'pp-back', href: back.href }, `Back to ${back.label}`), h('h1', { id: 'ups-h1', tabindex: '-1' }, playerName(p)), h('p', { class: 'muted' }, [p.pos, 'Not in MFL’s current player list'].filter(Boolean).join(' · '))),
+    h('div', { class: 'pp-former' }, h('a', { class: 'pp-back', href: back.href, 'data-back': '' }, `Back to ${back.label}`), h('h1', { id: 'ups-h1', tabindex: '-1' }, playerName(p)), h('p', { class: 'muted' }, [p.pos, 'Not in MFL’s current player list'].filter(Boolean).join(' · '))),
     h('div', { class: 'pp-sheet' }, careerOnly({ p, index, snapshot: LOCAL_STANDINGS, facts, full: true }))); }, facts = { contracts: () => ask('pastContracts', { playerId: p.id }, draw) };
   draw(); return Page(root);
 }

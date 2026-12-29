@@ -1,5 +1,6 @@
 // Players › Browse with league data: the approved dense table, its eight starting lists, nine positions, filters, column sets, periods, saved views and export.
 // What a list keeps, how a rank reads and what each acquisition word means are in src/data/browse_model.js; this file only draws them.
+import {followState} from '../../core/view_state.js';
 import {h,uid} from '../../lib/dom.js';
 import {keepPlace} from '../../lib/keep_place.js';
 import {store} from '../../core/store.js';
@@ -74,7 +75,7 @@ export const AcquisitionLegend=team=>h('div',{class:'pl-aq-legend cap'},h('stron
 export const ReviewTag=why=>h('span',{class:'player-tag pl-review',title:why},'Contract under review');
 const PRESET_WORDS={free:'not on any UPS roster, with an NFL team',expiring:'final contract year (not the same as reaching the auction)',recent:'scored in at least '+model.RECENT_MINIMUM+' of the last 4 weeks, best last 4 games first',injured:'on MFL’s injury list',mine:'on your active roster, injured reserve or taxi squad',watch:'the players you starred'};
 const CHOOSE=[['franchiseId','UPS team'],['acquisition','Acquisition'],['age','Age'],['bye','Bye'],['games','G'],['nflGames','NFL G'],['points','Pts'],['ppg','PPG'],['lastFour','Last 4 G'],['lastWeeks','Last 4 NFL weeks'],['change','Last 4 G against his season'],['salary','Salary'],['salaryNext','Next season’s salary'],['salaryLater','Salary in two seasons'],['contract','Contract'],['years','Years left'],['contractType','Contract type'],['tcv','Contract total'],['guarantee','Guarantee'],['signed','Signed through'],['weeks','Weekly finishes'],['@stats','The position’s statistics'],['@next','Next games']];
-const remembered=new Map();   // what each team's owner last chose, kept for this visit, so a player's page or another tab and back changes nothing
+const remembered=followState('players',new Map());   // what each team's owner last chose, kept for this visit, so a player's page or another tab and back changes nothing
 const places=()=>{const own=ownThings(store),list=name=>{const v=own.get(name,[]);return Array.isArray(v)?v.filter(x=>x&&typeof x.name==='string'&&x.name):[];};return {own,presets:()=>list('players.presets'),views:()=>list('players.views')};};
 
 export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){

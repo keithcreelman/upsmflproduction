@@ -1,5 +1,6 @@
 // Records, as approved: the highest single games and regular seasons in the scores that are loaded, credited to whoever ran the team THEN, with rostered and
 // started weeks kept apart. Owner names stay off this build; the team name that year is shown, and whether that owner is still here.
+import {followState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {TeamName,TeamMark} from '../player/parts.js';
 import {plural,snapshotDateLabel} from '../../format/index.js';
@@ -16,6 +17,7 @@ import {PeriodMenu} from './period.js';
 import {Listing} from './listing.js';
 import {bestWeeks,teamBests} from './lines.js';
 const view={record:'both',scope:'regular',pos:'all',seasons:'since',owner:null,games:{sort:{key:'points',dir:'desc'}},totals:{sort:{key:'points',dir:'desc'}},teams:{sort:{key:'started',dir:'desc'}},careers:{sort:{key:'points',dir:'desc'}}},TOP=10,TOTALS=25;
+followState('statistics:records',view);
 const place=list=>list.map(r=>({...r,place:1+list.filter(x=>x.points>r.points).length}));
 const credit=x=>h('span',null,x.now?'Same owner as today’s '+x.now:'An owner no longer in UPS');
 const totalsOf=(p,{from,to})=>{let had=0,started=0;p.lineups.forEach((l,i)=>{if(!l?.franchiseId||i+1<from||i+1>to)return;const v=p.allWeeks[i];if(!Number.isFinite(v))return;had+=v;if(l.started)started+=v;});return {had,started};};

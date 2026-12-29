@@ -12,6 +12,7 @@ import { effectiveTheme, applyPrefs } from './core/prefs.js';
 import { requireTier, TIERS } from './core/tier.js';
 import { register, startRouter, getScreen } from './core/router.js';
 import * as S from './core/app_state.js';
+import { enterStep, returnTo, startHere, keepScrolls, watchPage } from './core/view_state.js';
 import { Ribbon } from './components/ribbon/ribbon.js';
 import { renderHeader, installFolding } from './components/header/header.js';
 import { Footer, noticesWords } from './components/footer/footer.js';
@@ -277,7 +278,7 @@ function renderScreen() {
     if (t) t.focus({ preventScroll: true });
     else { const h1 = $('#ups-h1'); if (h1) h1.focus({ preventScroll: true }); }   // the control is gone (for example a dismissed update): never drop focus to the page body
   }
-  scrollTo(0, sy);
+  keepScrolls(els.main); scrollTo(0, sy);
 }
 function render() {
   renderChrome(); renderScreen();
@@ -287,19 +288,16 @@ function render() {
   const m = $('#ups-messages'); if (m) m.textContent = noticesWords(getMessages().length);
 }
 
-/** Where the reader was on each page they opened, so Back returns to the same place. Kept in memory for this visit only. */
-const places = new Map(); let here = null, entries = 0;
-addEventListener('scroll', () => { if (here !== null) places.set(here, scrollY); }, { passive: true });
-/** The place kept for the entry now showing, or null for a page just opened. */
-function placeOf() {
-  const known = history.state?.upsEntry, at = known && places.has(known) ? places.get(known) : null; here = null;
-  if (!known) history.replaceState({ ...history.state, upsEntry: `e${++entries}-${performance.timeOrigin}` }, '');
-  return { at, entry: history.state.upsEntry };
+/** Gives each step of the browser's history a name, so Back returns to a page as it was left (core/view_state.js). -> whether the reader has been here before. */
+let entries = 0;
+function arrive() {
+  const isNew = !history.state?.upsEntry; if (isNew) history.replaceState({ ...history.state, upsEntry: `e${++entries}-${performance.timeOrigin}` }, '');
+  return enterStep(history.state.upsEntry, els.main, isNew);
 }
 
 function onRoute(screen, id) {
   if (namesFor) askOwnerNames();   // only when the last try got no answer
-  const { at: place, entry } = placeOf();
+  const back = arrive();
   if (LOCAL_STANDINGS && id === 'commissioner') screen = isCommissioner() ? { ...screen, title: 'Commissioner' } : notFound;   // for anyone else the address is like any that doesn't exist
   const first = !current.screen, sameScreen = !first && current.id === id;
   if(id!=='commissioner')stopCommissioner();
@@ -310,10 +308,11 @@ function onRoute(screen, id) {
   recordEvent('screen', screen.title);
   releaseAnnouncement('route');
   announce('route', `${screen.title} page`);
-  if (sameScreen) { const tab = els.main.querySelector(':is(.kit-tabs,[data-rail]) [aria-current="page"]'); if (tab) { tab.focus({ preventScroll: true }); if (place !== null) scrollTo(0, place); else if (tab.getBoundingClientRect().top < 0) scrollTo(0, 0);   // opened from far down another list: start at its top
-    here = entry; places.set(entry, scrollY); return; } }
-  if (!first) { scrollTo(0, place === null ? 0 : place); const h1 = $('#ups-h1'); if (h1) h1.focus({ preventScroll: true }); }
-  here = entry; places.set(entry, scrollY); welcome();
+  if (sameScreen) { const tab = els.main.querySelector(':is(.kit-tabs,[data-rail]) [aria-current="page"]'); if (tab) { tab.focus({ preventScroll: true }); if (back) return returnTo(els.main); if (tab.getBoundingClientRect().top < 0) scrollTo(0, 0);   // opened from far down another list: start at its top
+    return startHere(); } }
+  if (!first) { if (!back) scrollTo(0, 0); const h1 = $('#ups-h1'); if (h1) h1.focus({ preventScroll: true }); }
+  if (back) returnTo(els.main); else startHere();
+  welcome();
 }
 /** The first visit's welcome: on an owner's own Home, once it is known who they are and no other window is open. */
 function welcome() {
@@ -378,6 +377,7 @@ async function start() {
   // owners' names, for a signed-in league member only: asked for after sign-in, kept in memory, gone at once with the sign-in
   useOwnerNames(live.connected ? () => live.session.phone.read('/league/owner-names', { MFL_USER_ID: live.session.phone.U.submit.token() }) : null, redrawSoon);
   live.session.subscribe(followSignIn);
+  watchPage(els.main);
   const again = startRouter(onRoute);
   onCommissioner(() => { pop.close(false); if (location.hash.startsWith('#/commissioner')) again(); else if (current.screen) renderChrome(); });
   if (live.connected) {
