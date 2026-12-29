@@ -1,7 +1,8 @@
 // Back brings a page back as it was left (core/view_state.js): choices kept by step of the browser's history, for one person, for this visit only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { srcFiles, read } from './lib/files.mjs';
+import { join } from 'node:path';
+import { APP, srcFiles, read, rel } from './lib/files.mjs';
 import { enterStep, followState, forgetSteps, viewState } from '../src/core/view_state.js';
 import { setWhose, whoseChanged } from '../src/core/whose.js';
 
@@ -45,8 +46,8 @@ test('the oldest steps go first, and coming back to one keeps it', () => {
   assert.equal(enterStep('keep'), true); assert.equal(enterStep('x1'), false);
 });
 test('it is held in memory only, and nothing somebody sends or types in a window takes part', () => {
-  const text = read('src/core/view_state.js'); assert.doesNotMatch(text, /localStorage|sessionStorage|createStore|fetch\(/);
-  const uses = srcFiles('.js').filter((f) => f !== 'src/core/view_state.js' && /\b(?:viewState|followState)\(/.test(read(f)));
+  const text = read(join(APP, 'src/core/view_state.js')); assert.doesNotMatch(text, /localStorage|sessionStorage|createStore|fetch\(/);
+  const uses = srcFiles('.js').filter((f) => rel(f) !== 'src/core/view_state.js' && /\b(?:viewState|followState)\(/.test(read(f))).map(rel);
   assert.ok(uses.length > 25, 'the shared memory is used across the site');
   const SENDS = /bid_page|bid_drafts|bids\.js|trade_(?:builder|offers|drafts|sample)|trades\.js|front_office|commissioner|dialog|votes|settings|live\/|account/;
   assert.deepEqual(uses.filter((f) => SENDS.test(f)), []);
