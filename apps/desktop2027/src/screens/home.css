@@ -59,41 +59,30 @@
 .home-page .hsub { border: 0; padding-top: var(--ups-space-3); margin-top: var(--ups-space-6); }
 .hreview { margin-top: var(--ups-space-9); border-top: var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
 @media (width >= 900px) {
-  .home-page .hsections:not(.h-pinned) { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); grid-template-areas: "alerts snapshot" "spotlight snapshot" "center snapshot" "pulse snapshot" "starters snapshot"; grid-template-rows: auto auto auto auto 1fr; align-items: start; }
-  .home-page .hsections.h-editorial-first:not(.h-pinned) { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "pulse snapshot" "starters snapshot"; }
-  .home-page .hsections:not(.h-pinned) #home-alerts { grid-area: alerts; }
-  .home-page .hsections:not(.h-pinned) :is(#home-lead,:not(.h-lead) > #spotlight) { grid-area: spotlight; }
-  .home-page .hsections:not(.h-pinned) #home-center { grid-area: center; }
-  .home-page .hsections:not(.h-pinned) :is(#home-rail,:not(.hrail) > #home-snapshot) { grid-area: snapshot; }
-  .home-page .hsections:not(.h-pinned) #home-pulse { grid-area: pulse; }
-  .home-page .hsections:not(.h-pinned) #home-starters { grid-area: starters; }
-  /* One section put first by the owner: it goes under the spotlight, in the main column. */
-  .home-page.is-league .hsections.has-first { grid-template-areas: "alerts snapshot" "spotlight snapshot" "first snapshot" "center snapshot" "pulse snapshot" "starters snapshot"; grid-template-rows: auto auto auto auto auto 1fr; }
-  .home-page.is-league .hsections.has-first.h-editorial-first { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "first snapshot" "pulse snapshot" "starters snapshot"; }
-  .home-page.is-league .hsections.has-first > :is(#home-center,#home-snapshot,#home-news,#home-market,#home-pulse).is-first { grid-area: first; }
-  .home-page.is-league .hsections.has-first:has(> #home-center.is-first) { grid-template-areas: "alerts snapshot" "spotlight snapshot" "first snapshot" "pulse snapshot" "starters snapshot"; grid-template-rows: auto auto auto auto 1fr; }
-  .home-page.is-league .hsections.has-first:has(> #home-pulse.is-first) { grid-template-areas: "alerts snapshot" "spotlight snapshot" "first snapshot" "center snapshot" "starters snapshot"; grid-template-rows: auto auto auto auto 1fr; }
-  .home-page.is-league .hsections.has-first.h-editorial-first:has(> #home-pulse.is-first) { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "first snapshot" "starters snapshot"; }
-  /* with a week being played, the starters follow the week’s game (and the section an owner put first), above UPS Center and the Wire */
-  .home-page.is-league .hsections:has(> #home-starters):not(.has-first) { grid-template-areas: "alerts snapshot" "spotlight snapshot" "starters snapshot" "center snapshot" "pulse snapshot"; grid-template-rows: auto auto auto auto 1fr; }
-  .home-page.is-league .hsections:has(> #home-starters).h-editorial-first:not(.has-first) { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "starters snapshot" "pulse snapshot"; grid-template-rows: auto auto auto auto 1fr; }
-  .home-page.is-league .hsections:has(> #home-starters).has-first { grid-template-areas: "alerts snapshot" "spotlight snapshot" "first snapshot" "starters snapshot" "center snapshot" "pulse snapshot"; grid-template-rows: auto auto auto auto auto 1fr; }
-  .home-page.is-league .hsections:has(> #home-starters).has-first.h-editorial-first { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "first snapshot" "starters snapshot" "pulse snapshot"; grid-template-rows: auto auto auto auto auto 1fr; }
-  .home-page.is-league .hsections:has(> #home-starters).has-first:has(> #home-center.is-first) { grid-template-areas: "alerts snapshot" "spotlight snapshot" "first snapshot" "starters snapshot" "pulse snapshot"; grid-template-rows: auto auto auto auto 1fr; }
-  .home-page.is-league .hsections:has(> #home-starters).has-first:has(> #home-pulse.is-first) { grid-template-areas: "alerts snapshot" "spotlight snapshot" "first snapshot" "starters snapshot" "center snapshot"; grid-template-rows: auto auto auto auto 1fr; }
-  .home-page.is-league .hsections:has(> #home-starters).has-first.h-editorial-first:has(> #home-pulse.is-first) { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "first snapshot" "starters snapshot"; grid-template-rows: auto auto auto auto 1fr; }
+  .home-page:not(.is-league) .hsections:not(.h-pinned) { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); grid-template-areas: "alerts snapshot" "spotlight snapshot" "center snapshot" "pulse snapshot" "starters snapshot"; grid-template-rows: auto auto auto auto 1fr; align-items: start; }
+  .home-page:not(.is-league) .hsections.h-editorial-first:not(.h-pinned) { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "pulse snapshot" "starters snapshot"; }
+  .home-page:not(.is-league) .hsections:not(.h-pinned) #home-alerts { grid-area: alerts; }
+  .home-page:not(.is-league) .hsections:not(.h-pinned) :is(#home-lead,:not(.h-lead) > #spotlight) { grid-area: spotlight; }
+  .home-page:not(.is-league) .hsections:not(.h-pinned) #home-center { grid-area: center; }
+  .home-page:not(.is-league) .hsections:not(.h-pinned) :is(#home-rail,:not(.hrail) > #home-snapshot) { grid-area: snapshot; }
+  .home-page:not(.is-league) .hsections:not(.h-pinned) #home-pulse { grid-area: pulse; }
+  .home-page:not(.is-league) .hsections:not(.h-pinned) #home-starters { grid-area: starters; }
 }
 /* The sample build keeps its own third column on a very wide screen */
 @media (width >= 2200px) {
   .home-page:not(.is-league) .hsections:not(.h-pinned) { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "alerts snapshot pulse" "spotlight snapshot pulse" "center snapshot pulse"; }
   .home-page:not(.is-league) .hsections.h-editorial-first:not(.h-pinned) { grid-template-areas: "alerts snapshot pulse" "center snapshot pulse" "spotlight snapshot pulse"; }
 }
-/* On a wide screen League pulse is a third column, and "In this issue" sits beside the headline (HR3). */
+/* A team's own Home: the page is written in the order it is read (home_order.js), so the grid only says which column. The rail is the second, and UPS Wire the third on a wide screen (HR3). */
+.is-league:not(.is-out) .hsections { gap:0; } .is-league:not(.is-out) .hsections > * + * { margin-top:var(--ups-space-8); }
+@media (width >= 900px) {
+  .home-page.is-league:not(.is-out) .hsections:not(.h-pinned) { display:grid; grid-template-columns:minmax(0,1.75fr) minmax(0,1fr); grid-template-rows:repeat(6,auto) 1fr; align-items:start; column-gap:var(--ups-space-9); }
+  .home-page.is-league:not(.is-out) .hsections > * { grid-column:1; }
+  .home-page.is-league:not(.is-out) .hsections > #home-rail { grid-area:1 / 2 / -1 / 3; margin-top:0; }
+}
 @media (width >= 1700px) {
-  .home-page.is-league:not(.is-out) .hsections:not(.has-first) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "alerts snapshot pulse" "spotlight snapshot pulse" "center snapshot pulse" "starters snapshot pulse"; grid-template-rows: auto auto auto 1fr; }
-  .home-page.is-league:not(.is-out) .hsections.h-editorial-first:not(.has-first) { grid-template-areas: "alerts snapshot pulse" "center snapshot pulse" "spotlight snapshot pulse" "starters snapshot pulse"; }
-  .home-page.is-league .hsections:has(> #home-starters):not(.has-first) { grid-template-areas: "alerts snapshot pulse" "spotlight snapshot pulse" "starters snapshot pulse" "center snapshot pulse"; grid-template-rows: auto auto auto 1fr; }
-  .home-page.is-league .hsections:has(> #home-starters).h-editorial-first:not(.has-first) { grid-template-areas: "alerts snapshot pulse" "center snapshot pulse" "spotlight snapshot pulse" "starters snapshot pulse"; grid-template-rows: auto auto auto 1fr; }
+  .home-page.is-league:not(.is-out) .hsections:not(.h-pinned) { grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr); }
+  .home-page.is-league:not(.is-out) .hsections > #home-pulse:not(.is-first) { grid-area:1 / 3 / -1 / 4; margin-top:0; }
   .home-page.is-league .hfront { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); column-gap: var(--ups-space-8); }
   .home-page.is-league .hfront .hcontents.is-numbered { columns: 1; }
 }
@@ -329,3 +318,21 @@
 .hfigs { list-style:none; margin:0 0 var(--ups-space-5); padding:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ups-space-5); } .hfigs li { display:grid; align-content:start; min-width:0; } .hfigs span,.hfigs small { font-size:var(--ups-size-caption); color:var(--ups-color-text-secondary); } .hfigs b { font-family:var(--ups-font-display); font-size:var(--ups-player-card-name); line-height:var(--ups-lh-heading); overflow-wrap:anywhere; } .hfigs b.is-none { font-size:var(--ups-size-body); } .hfigs .ulink { font-size:var(--ups-size-caption); }
 /* One blind-bid run opened up: every winner, by team. */
 .hrun { margin-top:var(--ups-space-2); } .hrun > summary { cursor:pointer; color:var(--ups-color-accent-interactive); font-weight:var(--ups-weight-semibold); } .hrun-teams { margin-block:var(--ups-space-4); gap:var(--ups-space-5); } .hrun-teams .hrun-team { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-3); margin-bottom:var(--ups-space-2); } .hrun-teams ul > li { display:grid; grid-template-columns:6ch minmax(0,1fr); gap:var(--ups-space-3); } .hrun-teams small { display:block; }
+
+/* Three kinds of thing in Alerts never share a box: what must be done is red (h-act), a contract decision and a trade offer are choices with a quiet card each. */
+.hgroups { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,30ch),1fr)); gap:var(--ups-space-4); margin-top:var(--ups-space-5); }
+.hgroup { display:grid; align-content:start; gap:var(--ups-space-2); min-width:0; padding:var(--ups-space-4) var(--ups-space-5); background:var(--ups-color-surface-raised); border:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); border-top:var(--ups-border-width-rule) solid var(--ups-color-border-strong); }
+.hgroup.is-offers { border-top-color:var(--ups-color-accent-interactive); } .hgroup p { margin:0; } .hgroup-h { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:var(--ups-space-2) var(--ups-space-4); } .hgroup-h h3 { margin:0; font-family:var(--ups-font-display); font-size:var(--ups-size-dek); line-height:var(--ups-lh-heading); }
+.hgroup-a { display:flex; flex-wrap:wrap; gap:var(--ups-space-3) var(--ups-space-6); align-items:center; }
+/* A result that can still be corrected. The same mark on every page. */
+.u-unoff { display:inline-block; padding:0 var(--ups-space-2); border:var(--ups-border-width-hairline) dashed currentColor; border-radius:var(--ups-radius-control); color:var(--ups-color-status-warning); font-family:var(--ups-font-body); font-size:var(--ups-size-caption); font-weight:var(--ups-weight-semibold); line-height:var(--ups-lh-body); letter-spacing:normal; text-transform:none; white-space:nowrap; vertical-align:middle; }
+/* The team's own game, big. */
+.hduel { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:var(--ups-space-4) var(--ups-space-6); align-items:center; text-align:center; margin-block:var(--ups-space-4); }
+.hduel-t { display:grid; justify-items:center; gap:var(--ups-space-2); min-width:0; } .hduel-n { font-family:var(--ups-font-display); font-size:var(--ups-size-dek); line-height:var(--ups-lh-heading); overflow-wrap:anywhere; } .hduel-v { display:grid; justify-items:center; gap:var(--ups-space-2); max-width:16ch; }
+.hduel-go { display:flex; flex-wrap:wrap; justify-content:center; gap:var(--ups-space-4); margin:0 0 var(--ups-space-5); } .hnext { margin-top:var(--ups-space-3); }
+.hdone { list-style:none; margin:var(--ups-space-4) 0 0; padding:0; border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); } .hdone li { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--ups-space-2) var(--ups-space-4); padding-block:var(--ups-space-3); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); font-size:var(--ups-size-small); } .hdone-w { color:var(--ups-color-text-secondary); min-width:20ch; }
+.is-past summary .u-unoff { margin-inline:var(--ups-space-2) var(--ups-space-3); } .hsections > #home-starters.is-past { margin-top:var(--ups-space-4); } .is-past summary h2 { display:inline; margin:0; font-size:inherit; font-family:inherit; }
+
+/* UPS Center's own picture, cropped to its name on Home; the whole of it is on UPS Center's front page */
+.hlead .cf-picture { aspect-ratio:3 / 1; object-fit:cover; object-position:top; margin:var(--ups-space-4) 0 0; }
+@media (min-width:900px) { .hlead:has(.cf-picture) { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); column-gap:var(--ups-space-6); align-content:start; } .hlead:has(.cf-picture) > * { grid-column:1; } .hlead:has(.cf-picture)::before { grid-column:1; } .hlead .cf-picture { grid-column:2; grid-row:2 / span 5; aspect-ratio:16 / 9; margin:0; align-self:start; } }

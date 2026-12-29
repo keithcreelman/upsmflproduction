@@ -31,13 +31,13 @@ const OWN = DESK.map((p) => `${p}?L=74598&YEAR=2026${ONE_PLAYER.includes(p) ? '&
 const WRITES = ['/api/submit-lineup', '/roster-workbench/action', '/api/trades/proposals', '/api/trades/proposals/action', '/api/trades/compliance-preview', '/api/trades/3way', '/api/trades/3way/cancel', '/api/trades/3way/recheck', '/api/trades/3way/respond', '/api/waivers/bbid-plan', '/api/waivers/fcfs', '/commish-contract-update', '/offer-mym', '/api/contracts/extension', '/api/contracts/mym', '/api/saved/save', '/api/saved/remove'];
 const LEFT_OUT = ['/api/read/saved', '/roster-workbench', '/api/cap-penalty/preview', '/api/waivers/availability', '/api/waivers/state', '/api/cap-adjustments/next-season', '/api/contracts/extension-options', '/api/contracts/extension-status', '/api/contracts/mym-options', '/api/contracts/mym-status', '/api/contracts/usage', '/admin/contract-submissions', '/admin/import-rosters', '/', '/api', '/api/mfl-import', '/api/trade-bait', '/api/player-news', '/api/report'];
 
-test('the relay offers one thing, a request handler, and reaches one server', () => {
+test('the relay offers one thing, a request handler, and names two places it can reach', () => {
   assert.deepEqual(Object.keys(everything), ['default']); assert.deepEqual(Object.keys(relayModule), ['fetch']);
   const text = fs.readFileSync(path.join(APP, 'hosted-live/read_relay.js'), 'utf8');
   assert.doesNotMatch(text, /console\.|caches|PUT|DELETE|PATCH|localStorage/); assert.deepEqual(text.match(/^\s*import\b.*$/gm), ["import { createSignIn } from './sign_in_server.js';"]);
   // the one POST to the league server in this file waits behind a switch that is written off, and nothing else in the file can set it (tests/saved_door.check.mjs turns it on in a copy)
   assert.equal(text.match(/SAVED_ITEMS_ENABLED = /g).length, 1); assert.match(text, /^const SAVED_ITEMS_ENABLED = false;$/m); assert.equal(text.match(/'POST'/g).length, 3); assert.match(text, /request\.method === 'POST' && SAVED_ITEMS_ENABLED === true;/);
-  assert.equal(new URL(SERVER).origin, SERVER); assert.ok(!('workerBase' in LIVE_CONFIG), 'the page never learns the league server’s address'); assert.deepEqual([...new Set(text.match(/https?:\/\/[^'"`\s]+/g))], [SERVER]);
+  assert.equal(new URL(SERVER).origin, SERVER); assert.ok(!('workerBase' in LIVE_CONFIG), 'the page never learns the league server’s address'); assert.deepEqual([...new Set(text.match(/https?:\/\/[^'"`\s]+/g))], [SERVER, 'https://keithcreelman.github.io/upsmflproduction/wire/'], 'the league server, and UPS Center’s public pages (tests/center_live.check.mjs)');
 });
 test('every listed read goes to the one league server, league and season, as a plain GET', async () => {
   for (const at of [...READS, ...TYPES.map((t) => `/api/mfl-export?TYPE=${t}&L=74598&YEAR=2026&JSON=1`)]) {

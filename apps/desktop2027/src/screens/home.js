@@ -1,6 +1,7 @@
 import { LEAGUE as LOCAL_STANDINGS } from '../data/league_now.js';
-import {MyPlayers,leadFacts} from '../components/home/home_more.js';
-import {homeFacts,MyPath} from '../components/home/home_league.js';
+import {MyPlayers,ComingUp,leadFacts} from '../components/home/home_more.js';
+import {homeFacts} from '../components/home/home_league.js';
+import {MyGame,MySeason,pathStage} from '../components/home/my_game.js';
 import {HomeAlerts} from '../components/home/alert_list.js';
 import {ClosingOnHome} from '../components/home/closing.js';
 import {Strip,Matchups,TradeDeadline,Champion,SeasonOver,DraftDay,AuctionNow,OffseasonList, NoCalendar,BeforeWeekOne} from '../components/home/season_view.js';
@@ -34,7 +35,7 @@ import { Page, PageTitle } from './shared.js';
 import { latestIssue } from '../components/standings/center_verified.js';
 import { isFinal } from '../components/league/season_model.js';
 
-const TITLES = { center: 'UPS Center', snapshot: 'My snapshot', pulse: 'UPS Wire' };
+const TITLES = { center: 'UPS Center', snapshot: 'My snapshot', pulse: 'UPS Wire' };   // the sample build's three cards
 const link = (text, route) => h('a', { class: 'ulink', href: `#/${route}` }, text, ' ', icon('arrow-right'));
 
 function spotlight(ctx, fx) {
@@ -99,13 +100,13 @@ function pulse(ctx, fx) {
 // Home on league data: the approved boards, by time of year. Alerts first, then the spotlight (or a fresh issue above it), then the sections an owner may arrange.
 /** The spotlight for this time of year. In a week being played it is the team's own games, whatever else is going on. */
 function seasonSpotlight(snapshot, facts, id, phase) {
-  const games = () => [facts.path ? MyPath(snapshot, facts, id) : Matchups(snapshot, facts, id)];
+  const games = () => [facts.path ? (pathStage(facts) === 'done' ? MySeason : MyGame)(snapshot, facts, id) : Matchups(snapshot, facts, id)];
   // two spotlights on one day: the second is an ordinary section, so the page has one element with each id
   const under = (nodes) => { const s = nodes[0]; s.id = 'home-games'; const t = s.querySelector('#spotlight-h'); if (t) { t.id = 'home-games-h'; s.setAttribute('aria-labelledby', t.id); } return nodes; };
   if (phase.id === 'deadline') return [TradeDeadline(snapshot, facts, id, phase), ...under(games())];
   if (phase.id === 'draft') return [DraftDay(snapshot, facts, id, phase)];
   if (phase.id === 'era' || phase.id === 'faa') return [AuctionNow(snapshot, facts, id, phase)];
-  if (phase.id === 'champion') return [Champion(phase), SeasonOver(snapshot, facts, id)];
+  if (phase.id === 'champion') return [Champion(snapshot, phase), SeasonOver(snapshot, facts, id)];
   if (phase.id === 'preseason') return [BeforeWeekOne(snapshot, facts, id, phase)];
   if (phase.id === 'unknown') return [NoCalendar(phase)];
   if (phase.id === 'offseason') return [OffseasonList(snapshot, facts, id, phase)];
@@ -113,31 +114,30 @@ function seasonSpotlight(snapshot, facts, id, phase) {
 }
 function leagueHome({ state, actions, franchise, viewer }, snapshot) {
   const id = franchise.id, facts = homeFacts(snapshot, id), phase = phaseOf(snapshot, homeNow(snapshot)), { collapsed, pinned } = state.home;
-  const titles = facts.mine ? {} : { snapshot: 'This team', news: 'Team news' };
+  const titles = facts.mine ? { snapshot: 'My team', news: 'My team news' } : { snapshot: 'This team', news: 'Team news' };
   const optional = (key, title, opts, children) => Section({ key, title, ...opts, collapsed: collapsed.includes(key), first: pinned === key, onOpen: () => actions.setHome({ collapsed: collapsed.filter((x) => x !== key) }), children: collapsed.includes(key) ? null : children() });
   const playing = PLAYING.includes(phase.id), lead = leadFacts(snapshot, { week: facts.week, open: playing && Boolean(facts.week) && !isFinal(snapshot, facts.week) }), live = ['draft', 'era', 'faa'].includes(phase.id);
   if (lead && live) lead.liveWithinHours = 0;
-  const editorial = leadRuleHolds(lead), issue = snapshot.center && latestIssue(snapshot.center);
+  const stage = !playing ? null : pathStage(facts) ?? (facts.games.length ? 'game' : null), editorial = stage === null && leadRuleHolds(lead), issue = snapshot.center && latestIssue(snapshot.center);
   const edit = h('button', { type: 'button', class: 'btnlink hedit-open', 'data-fk': 'home-edit', on: { click: (e) => openEditHome({ opener: e.currentTarget, get: () => state.home, set: actions.setHome, reset: actions.resetHome, titles, kept: viewer?.me && savedAccount() ? 'Saved to your account and in this browser' : 'Kept in this browser' }) } }, 'Edit Home');
   const parts = {
     alerts: HomeAlerts(snapshot, facts, id, { dismissed: state.dismissed, onDismiss: actions.dismiss, onRestore: actions.resetDismissed, closing: facts.mine ? () => ClosingOnHome(snapshot, id) : null }),
     spotlight: h('div', { id: 'home-lead', class: 'h-lead' }, seasonSpotlight(snapshot, facts, id, phase)),
     center: optional('center', TITLES.center, { head: issue ? Masthead(snapshot.center, { first: pinned === 'center' }) : null }, () => (issue ? FrontIssue(snapshot.center, { bare: true }) : h('p', null, 'No issue is available.'))),
-    snapshot: optional('snapshot', titles.snapshot ?? TITLES.snapshot, {}, () => Snapshot(snapshot, facts, id, phase)),
-    news: optional('news', titles.news ?? 'My team news', { right: link('Players', 'players') }, () => TeamNews(snapshot, facts, id)),
+    snapshot: optional('snapshot', titles.snapshot, {}, () => Snapshot(snapshot, facts, id, phase)),
+    news: optional('news', titles.news, { right: link('Players', 'players') }, () => TeamNews(snapshot, facts, id)),
+    dates: optional('dates', 'Coming up', { right: link('Calendar', 'calendar') }, () => ComingUp(snapshot.calendar)),
     market: optional('market', 'Market', { right: link('Market', 'market') }, () => Market(snapshot, facts, id, phase)),
     pulse: optional('pulse', TITLES.pulse, {}, () => Wire(snapshot.center, PulseRows(snapshot.transactions, { rows: facts.moves }))),
   };
   // the rail holds the team's own sections; the one an owner puts first moves out of it, under the spotlight
-  const inRail = ['snapshot', 'news', 'market'].filter((k) => k !== pinned), rail = h('aside', { id: 'home-rail', class: 'hrail', 'aria-label': facts.mine ? 'My team' : 'This team' }, inRail.map((k) => parts[k]));
-  const order = homeOrder({ lead, pinned }).filter((k) => !inRail.includes(k) || k === 'snapshot'), at = order.indexOf('snapshot');
-  const nodes = order.map((k) => (k === 'snapshot' && inRail.includes('snapshot') ? rail : parts[k])); if (at < 0) nodes.splice(order.length - (order.at(-1) === 'pulse' ? 1 : 0), 0, rail);
-  // The team's work comes before the league's reading (ruled Dec 27, 2026): the starters follow the week's game, and whatever the owner put first, above UPS Center and the Wire.
-  // On a phone everything is one column, so the team's own sections come before UPS Center too, unless it leads by its own rule or the owner put it first.
-  if (!editorial && pinned !== 'center' && nodes.indexOf(rail) > nodes.indexOf(parts.center)) { nodes.splice(nodes.indexOf(rail), 1); nodes.splice(nodes.indexOf(parts.center), 0, rail); }
-  if (playing) nodes.splice(nodes.indexOf(pinned ? parts[pinned] : parts.spotlight) + 1, 0, MyPlayers(snapshot, id, facts.week, { own: facts.mine }));
+  const inRail = ['news', 'dates', 'snapshot', 'market'].filter((k) => k !== pinned), rail = h('aside', { id: 'home-rail', class: 'hrail', 'aria-label': facts.mine ? 'My team' : 'This team' }, inRail.map((k) => parts[k]));
+  // 'snapshot' stands for the rail in the order. The starters follow the week's game, and whatever the owner put first.
+  const order = homeOrder({ lead, pinned: pinned === 'snapshot' ? null : pinned, stage }), nodes = order.map((k) => (k === 'snapshot' ? rail : parts[k]));
+  if (pinned === 'snapshot') nodes.splice(nodes.indexOf(stage === 'done' ? parts.alerts : parts.spotlight) + 1, 0, parts.snapshot);
+  if (playing) nodes.splice(nodes.indexOf(pinned && stage !== 'done' ? parts[pinned] : parts.spotlight) + 1, 0, MyPlayers(snapshot, id, facts.week, { own: facts.mine }));
   return h('div', { class: 'pg home-page is-league' }, h('h1', { id: 'ups-h1', tabindex: '-1', class: 'sr-only' }, 'Home'), Strip(snapshot, phase, { facts, id, after: edit, figures: bandFigures(snapshot, facts) }),
-    h('div', { class: `hsections${pinned ? ' has-first' : ''}${editorial ? ' h-editorial-first' : ''}`, 'data-phase': phase.id }, nodes));
+    h('div', { class: `hsections${pinned ? ' has-first' : ''}${editorial ? ' h-editorial-first' : ''}`, 'data-phase': phase.id, 'data-stage': stage }, nodes));
 }
 
 export const homeScreen = defineScreen({

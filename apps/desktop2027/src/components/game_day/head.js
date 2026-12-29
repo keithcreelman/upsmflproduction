@@ -19,7 +19,7 @@ export function WeekPicker({snapshot,week,last,onWeek,label=false,current=null})
 /** How fresh what is on screen is: {live, text}. A last good score keeps its time and is never called live. */
 export function freshness({snapshot,model=null,area}){
  if(!model)return {live:false,text:snapshot.live?.week?(snapshot.notUpdated?.week?'Scores last read at ':'This week’s scores as of ')+etClock(snapshot.live.week):gamesLine(snapshot)};
- if(model.final){const r=resultStanding(snapshot,model.week);return {live:false,text:r.state==='official'?'Final':'Final · provisional, '+(leagueNow()/1000<r.closes?'corrections close ':'read before corrections closed ')+dateLabel(r.closes*1000)};}
+ if(model.final){const r=resultStanding(snapshot,model.week);return {live:false,text:r.state==='official'?'Final · official':'Final · unofficial, '+(leagueNow()/1000<r.closes?'corrections close ':'read before corrections closed ')+dateLabel(r.closes*1000)};}
  const {state,readAt}=model.scores;
  if(state==='none')return {live:false,text:'Live scores not available'};
  if(state==='old')return {live:false,text:'Scores last read '+etDayClock(readAt)};

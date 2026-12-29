@@ -203,3 +203,4 @@ import './cap_room_shared.check.mjs';
 import './nav.check.mjs';
 import './closing_words.check.mjs';
 import './contract_review_server.check.mjs';
+import './center_live.check.mjs';

@@ -9,7 +9,7 @@ import { franchiseById } from '../../data/sim_franchises.js';
 import { record, EN_DASH } from '../../format/index.js';
 import { TIERS } from '../../core/tier.js';
 import { seasonRows, rankLabel, fname, allGames, pointsOf } from '../league/season_model.js';
-import { CENTER_ARTICLES } from '../../data/center_articles.js';
+import { centerArticles } from '../../data/center_now.js';
 import { articleFor, hasArticle } from './center_reader.js';
 import { changedSince } from './center_corrections.js';
 import { Brackets, PlayoffPicture } from '../league/brackets.js';
@@ -48,7 +48,7 @@ const COLUMNS={
   move:{key:'move',label:'Move',num:true,sortable:true,render:r=>move(r.move)},
   status:{key:'status',label:'Status',render:r=>h('span',{class:'state'+(r.detail?.place==='bye'?' lg-bye':'')},placeLabel(r))}};
 /** Regular-season scores MFL has changed since a published UPS Center issue printed them. Empty when the issues' text isn't in this copy: nothing else here keeps an earlier score. */
-export function scoreChanges(snapshot,articles=CENTER_ARTICLES){
+export function scoreChanges(snapshot,articles=centerArticles()){
   const issues=(snapshot.center?.issues??[]).filter(i=>i.kind==='weekly'&&hasArticle(i,articles)),found=new Map();
   for(const i of issues)for(const s of articleFor(i,articles).sections)for(const c of changedSince(s.body,snapshot))if(c.week<=snapshot.throughWeek)found.set(c.franchiseId+'-'+c.week,c);
   return [...found.values()].sort((a,b)=>a.week-b.week);

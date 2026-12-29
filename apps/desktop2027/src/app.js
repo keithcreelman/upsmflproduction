@@ -39,7 +39,9 @@ import { statisticsScreen } from './screens/statistics.js';
 import { playersScreen } from './screens/players.js';
 import { frontOfficeScreen } from './screens/front_office.js';
 import { playerScreen } from './components/player/profile.js';
-import { LEAGUE as LOCAL_STANDINGS, setLeague } from './data/league_now.js';
+import { BUILT_LEAGUE, LEAGUE as LOCAL_STANDINGS, setLeague } from './data/league_now.js';
+import { createLiveCenter } from './data/center_now.js';
+import { ClosingInPanel } from './components/home/closing.js';
 import { createRefresh } from './live/refresh.js';
 import { SiteSearch, placeSearch } from './components/header/site_search.js';
 import { CalendarPanel } from './components/header/calendar_panel.js';
@@ -66,7 +68,7 @@ import { SAVED_ITEMS_ENABLED, ALERTS_SAVED_ENABLED } from './live/saved_switch.j
 import { LIVE_CONFIG } from './live/config.js';
 import { createAccount } from './data/account.js';
 import { useAccount, savedAccount } from './components/kit/saved.js';
-import { keepApart, onWhose, whose } from './core/whose.js';
+import { keepApart, onWhose, ownThings, whose } from './core/whose.js';
 import { store } from './core/store.js';
 import { LEAGUE_LINKS } from './data/league_links.js';
 import { isCommissioner, onCommissioner, useCommissioner } from './components/commissioner/access.js';
@@ -111,7 +113,7 @@ function openers() { return { alerts: $('[data-key="alerts"]', els.bar), more: $
 function calendarButton() { const b = $('[data-key="u:calendar"]', els.bar); return [b, $('[data-key="more"]', els.bar), $('[data-key="menu"]', els.bottom)].find((x) => x && x.offsetWidth) ?? b; }
 
 function alertsNode(inPanel = true) {
-  if (LOCAL_STANDINGS) return LeagueAlerts(LOCAL_STANDINGS, homeFacts(LOCAL_STANDINGS, mine().id), mine().id, { dismissed: state.dismissed, onDismiss: S.dismissAlert, onRestore: S.resetDismissed, onConfigure: () => { pop.close(false); location.hash = '#/settings/notifications'; }, onClose: () => pop.close(true), onGo: closeAfterNav });
+  if (LOCAL_STANDINGS) return LeagueAlerts(LOCAL_STANDINGS, homeFacts(LOCAL_STANDINGS, mine().id), mine().id, { dismissed: state.dismissed, onDismiss: S.dismissAlert, onRestore: S.resetDismissed, onConfigure: () => { pop.close(false); location.hash = '#/settings/notifications'; }, onClose: () => pop.close(true), onGo: closeAfterNav, closing: viewer().me && mine().id === viewer().me ? () => ClosingInPanel(LOCAL_STANDINGS, mine().id) : null });
   const view = S.alertsView();
   return AlertsPanel({ view, checkedAt: simAt(-2 * 60000), inPanel, onDismiss: S.dismissAlert, onConfigure: () => { pop.close(false); location.hash = '#/settings'; }, onRecheck: () => setTimeout(S.recheck, 300), onGo: () => pop.close(false) });
 }
@@ -243,7 +245,14 @@ function renderChrome() {
 // the league's own dates and MFL's trade lock, read again as the pages are, so no page rests on the day this copy was made
 const dates = createLiveCalendar({ read: live.connected ? (season) => live.session.phone.read('/api/league-events', { season, from: 'all', limit: 50 }).then((r) => (r?.status === 200 ? r.body : null)) : null,
   onNew: () => { setLeague(dates.on(LOCAL_STANDINGS)); if (current.screen) whenDialogsClose(render); } });
-const refresh = createRefresh({ live, put: (next) => { setLeague(dates.on(next)); dates.ask(next.season); }, onChange: () => { askLeague(live.session.current().fid, 'nextSeason', {}, redrawSoon); askTagLimits(redrawSoon); if (!current.screen) return; if (document.querySelector('.udlg-layer')) drawRibbon(); whenDialogsClose(render); } });
+// UPS Center as published now: the list and any issue newer than this copy, through this site's own server (data/center_now.js)
+const fromCenter = async (path, fields) => { const r = await live.session.phone.read(path, fields); return r?.status === 200 ? r.body : [400, 403, 404].includes(r?.status) ? { ok: false } : null; };
+const asOwner = () => ({ MFL_USER_ID: live.session.phone.U.submit.token() }), centerKept = ownThings(store);
+const center = createLiveCenter({ built: BUILT_LEAGUE?.center ?? null, keep: { get: () => centerKept.get('upsCenter'), set: (v) => centerKept.set('upsCenter', v) },
+  ask: live.connected ? { list: () => fromCenter('/center/issues'), issue: (id) => fromCenter('/center/issue', { id, ...asOwner() }), picture: () => fromCenter('/center/picture', asOwner()) } : null,
+  onNew: () => { setLeague(center.on(LOCAL_STANDINGS)); if (current.screen) whenDialogsClose(render); } });
+onWhose(() => center.ask());
+const refresh = createRefresh({ live, put: (next) => { setLeague(center.on(dates.on(next))); dates.ask(next.season); center.ask(); }, onChange: () => { askLeague(live.session.current().fid, 'nextSeason', {}, redrawSoon); askTagLimits(redrawSoon); if (!current.screen) return; if (document.querySelector('.udlg-layer')) drawRibbon(); whenDialogsClose(render); } });
 /** Signed out, a page about one team starts by asking whose. */
 function WhoseTeam(title) {
   const see = (f) => { S.setFranchise(f.id); releaseAnnouncement('viewing-as'); announce('viewing-as', `Now looking at ${f.name}.`); $('#ups-h1')?.focus({ preventScroll: true }); };
@@ -378,7 +387,7 @@ async function start() {
     let here = '';   // signed out: the page is drawn again at once, so nothing that was theirs stays on the screen
     live.session.subscribe((s) => { if (s.signedIn) here = s.fid; else if (here && s.state !== 'checking') { here = ''; pop.close(false); S.stopLooking(); } else if (current.screen && viewer().mode === 'out') { renderChrome(); if (current.id === 'home') renderScreen(); } });
     live.session.check();
-    refresh.run();
+    refresh.run(); center.ask();
   }
   // Snapshot mode has no alert checks. A delayed simulation notification would
   // also rebuild the screen and discard in-progress read-only filters.

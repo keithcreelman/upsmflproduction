@@ -86,6 +86,12 @@ test('an owner may put one section first; Alerts stays first and the spotlight s
  for(const pinned of [null,'center','snapshot','news','market','pulse']){const o=homeOrder({pinned});assert.equal(o[0],'alerts');assert.equal(o[1],'spotlight');if(pinned)assert.equal(o[2],pinned);assert.equal(new Set(o).size,o.length);}
  assert.deepEqual(homeOrder({pinned:'alerts'}),homeOrder({}));
 });
+test('Dec 29: a team still playing sees its game first; one that is done sees UPS Center right after Alerts',()=>{
+ const lead={issueAgeHours:2,featuredAgeDays:null,nextDueHours:null,liveWithinHours:null};
+ const game=homeOrder({lead,stage:'game'}),done=homeOrder({lead:null,stage:'done'});
+ assert.deepEqual(game.slice(0,2),['alerts','spotlight'],'even when a new issue is out');assert.ok(game.indexOf('center')>1);assert.deepEqual(done.slice(0,2),['alerts','center']);assert.ok(done.indexOf('spotlight')>1);
+ for(const pinned of ['news','market','pulse','dates'])assert.equal(homeOrder({pinned,stage:'done'})[1],pinned);assert.deepEqual([...game].sort(),[...done].sort());
+});
 test('urgency is a word with the time left, in three treatments; a time nobody knows has no word',()=>{
  const H=3600000;assert.deepEqual([73,72,24.1,24,2.1,2,1.5,0].map(n=>levelOf(n*H).word),['Upcoming','Approaching','Approaching','High','High','Urgent','Urgent','Now']);
  assert.equal(new Set([73,72,24,2,0].map(n=>levelOf(n*H).tone)).size,3);for(const v of [null,undefined,NaN,Infinity])assert.equal(levelOf(v),null);

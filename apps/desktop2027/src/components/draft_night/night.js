@@ -1,7 +1,7 @@
 // The Draft Night this browser is running: one show at a time, kept while pages redraw. Reads the saved 2026 draft. A live draft comes from server.js, which is off.
 import { DRAFT_BOOK } from '../../data/draft_book.js';
 import { ROOMS_REPLAY } from '../../data/live_rooms_replay.js';
-import { CENTER_ARTICLES } from '../../data/center_articles.js';
+import { centerArticles } from '../../data/center_now.js';
 import { LEAGUE } from '../../data/league_now.js';
 import { SIM_FRANCHISES, franchiseById } from '../../data/sim_franchises.js';
 import { names } from '../../live_rooms/replay.js';
@@ -19,7 +19,7 @@ const WHO = REPLAY ? names(REPLAY) : new Map();
 export const YEAR = REPLAY?.season ?? null;
 const cut = (s, n) => { const t = String(s ?? ''); return t.length <= n ? t : t.slice(0, t.lastIndexOf(' ', n)) + '…'; };
 /** The newest UPS Center issue, for the rotation slot that is off until the commissioner turns it on. */
-function feature() { const i = CENTER_ARTICLES?.issues?.[0]; return i && (i.dek || i.headline) ? { title: i.headline ?? i.kicker, text: cut(i.dek ?? i.kicker, 260) } : null; }
+function feature() { const i = centerArticles()?.issues?.[0]; return i && (i.dek || i.headline) ? { title: i.headline ?? i.kicker, text: cut(i.dek ?? i.kicker, 260) } : null; }
 
 /** Whether this build can show a live draft. No build can. */
 export const LIVE = SHOW_SERVER?.practice === true;

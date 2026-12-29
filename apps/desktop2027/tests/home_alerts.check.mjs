@@ -1,5 +1,6 @@
 // What Alerts may say, on made-up league data: no git, no files, no network. The first rule is that an old copy never says all is well.
 import test from 'node:test';
+import {h} from '../src/lib/dom.js';
 import assert from 'node:assert/strict';
 import {leagueAlerts,leagueCount,playingNow,copyGap,STARTERS,DEADLINE_HOURS} from '../src/data/alerts_league.js';
 import {calendarGap,unsetDates,deadlineWhen,tooOld,OLDEST_COPY_DAYS} from '../src/data/league_days.js';
@@ -110,12 +111,18 @@ test('M3: which of the four things the list may say',()=>{
 });
 test('M3: the items: when each was found, offers waiting, and nothing twice',()=>{
  const offers={offers:[{id:'7',incoming:true,team:OTHER,give:[],get:[],unread:0,at:1},{id:'8',incoming:false,team:OTHER,give:[],get:[],unread:0,at:1}],unread:0};
- at(DEC22,()=>{const s=league(DEC22,{starters:16}),v=alertItems(s,homeFacts(s,ME),ME);assert.deepEqual(v.required.map(a=>[a.key,a.found]),[['lineup:16',ms(DEC22)]]);assert.deepEqual(v.updates.map(u=>[u.kind,u.title]),[['Trade offer','1 offer waiting for your answer']]);assert.equal(leagueCount(leagueAlerts(s,ME)).n,1,'an offer isn’t counted');
+ at(DEC22,()=>{const s=league(DEC22,{starters:16}),v=alertItems(s,homeFacts(s,ME),ME);assert.deepEqual(v.required.map(a=>[a.key,a.found]),[['lineup:16',ms(DEC22)]]);assert.deepEqual(v.updates,[]);assert.deepEqual(v.offered.map(u=>[u.kind,u.title]),[['Trade offer','1 offer waiting for your answer']]);assert.equal(leagueCount(leagueAlerts(s,ME)).n,1,'an offer isn’t counted');
   const later=league('2026-12-22T19:00:00Z',{starters:16});assert.equal(alertItems(later,homeFacts(later,ME),ME).required[0].found,ms(DEC22),'found when it was first read');
   for(const text of said(s)){assert.match(text,/Found .*Dec 22.*12:00 PM ET/);assert.match(text,/1 offer waiting for your answer/);assert.equal(text.match(/2 empty lineup spots/g).length,1);}
-  const key=v.updates[0].key;assert.deepEqual(alertItems(s,homeFacts(s,ME),ME,{dismissed:new Set([key])}).updates,[]);},{offers});
- at(DEC22,()=>{const s=league(DEC22),[home,panel]=said(s);assert.doesNotMatch(home+panel,/No alerts/);assert.match(home,/trade offers couldn’t be read/);assert.match(home,/^Alerts ?No actions required\./);},{offersState:'error'});
+  const key=v.offered[0].key;assert.deepEqual(alertItems(s,homeFacts(s,ME),ME,{dismissed:new Set([key])}).offered,[]);},{offers});
+ at(DEC22,()=>{const s=league(DEC22),[home,panel]=said(s);assert.doesNotMatch(home+panel,/No alerts/);assert.match(home,/trade offers couldn’t be read/);assert.doesNotMatch(home+panel,/Every check ran/);assert.match(home,/^Alerts ?No actions required\./);},{offersState:'error'});
  assert.deepEqual(offersOn(null).state,'reading');assert.equal(offersOn({state:'error',data:null}).state,'failed');
+});
+test('Dec 29: what is required, contract decisions and trade offers never share a box, and only the first is red',()=>{
+ const offers={offers:[{id:'7',incoming:true,team:OTHER,give:[],get:[],unread:0,at:1}],unread:0};
+ at(DEC22,()=>onPage(()=>{const s=league(DEC22,{starters:16}),choice=()=>h('section',{class:'hgroup is-choices'},'Contract decisions'),box=HomeAlerts(s,homeFacts(s,ME),ME,{closing:choice}),has=c=>e=>String(e.className??e.attrs?.class??'').split(' ').includes(c);
+  const red=box.all(e=>has('halerts')(e)&&has('is-required')(e)),offer=box.all(has('is-offers')),decide=box.all(has('is-choices'));for(const x of [red,offer,decide])assert.equal(x.length,1);
+  assert.match(read([red[0]]),/2 empty lineup spots/);assert.doesNotMatch(read([red[0]]),/offer|Contract decisions/);assert.match(read([offer[0]]),/1 offer waiting for your answer/);assert.equal(red[0].all(has('hgroup')).length,0,'nothing optional inside the red box');}),{offers});
 });
 test('M3: Home and the panel say the same thing, and only to the team’s own owner',()=>{
  at(DEC22,()=>{const s=league(DEC22),[home,panel]=said(s);assert.match(home,/^Alerts ?No actions required\. ?What was checked/,'nothing to do is one short line');assert.match(panel,/✓ No alerts/);assert.match(panel,/Contract deadlines.*Date not set/);

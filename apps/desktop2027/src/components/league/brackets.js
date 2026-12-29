@@ -12,6 +12,7 @@ import {RANK} from '../../data/playoffs_rules.js';
 import {sectionHref} from '../kit/kit.js';
 import {Mark,Ruled,pairs,go,Callout} from './parts.js';
 import {savedLabel,weeksKnown} from './forecast_history.js';
+import {Unofficial,unofficialLine} from './result_label.js';
 import {ruleHref} from '../rules/official.js';
 import {Clinching} from '../standings/clinching.js';
 import {heldRead} from '../kit/act.js';
@@ -30,11 +31,11 @@ const status=(snapshot,week)=>isFinal(snapshot,week)?'final':weekState(snapshot,
 function PlacementRow(snapshot,side,g,viewingId){
  const known=g.slots.every(s=>s.franchiseId),pick=picksDecided(side,g),of={placement:'Losers of games 1 and 2',third:'Losers of games 3 and 4'}[g.id],mine=g.slots.some(s=>s.franchiseId===viewingId);
  const [a,b]=g.slots,pts=s=>s.points==null?'':' '+s.points.toFixed(1),who=known?[h('b',null,fname(a.franchiseId)+pts(a)),' and ',h('b',null,fname(b.franchiseId)+pts(b)),a.result?h('span',null,' · '+(a.result==='T'?'tied':fname((a.result==='W'?a:b).franchiseId)+' won')):null]:of;
- return {cls:mine?'mine':null,cells:[{node:g.title,head:true},h('span',null,who,' · winner takes pick '+pick.winner+' ',Mark('projected')),'Week '+g.week+' · '+status(snapshot,g.week)]};
+ return {cls:mine?'mine':null,cells:[{node:g.title,head:true},h('span',null,who,' · winner takes pick '+pick.winner+' ',Mark('projected')),h('span',null,'Week '+g.week+' · '+status(snapshot,g.week),' ',Unofficial(snapshot,g.week))]};
 }
 function Bracket(snapshot,side,viewingId,held){
  return h('section',{class:'bk-side','aria-label':side.name},h('h3',null,side.name),h('p',{class:'muted cap'},'Six teams · seeds 1 and 2 have a Round 1 bye · '+(side.key==='hawktuah'?'the winner takes pick 1.01':'picks '+side.picks.range)),
-  h('div',{class:'bk-rounds'},side.rounds.map(r=>h('div',{class:'bk-round'},h('h4',null,r.name+' · Week '+r.week+' · '+status(snapshot,r.week)),h('div',{class:'bk-games'},r.games.map(g=>BracketGame(g,viewingId,held)))))),
+  h('div',{class:'bk-rounds'},side.rounds.map(r=>h('div',{class:'bk-round'},h('h4',null,r.name+' · Week '+r.week+' · '+status(snapshot,r.week),' ',Unofficial(snapshot,r.week)),h('div',{class:'bk-games'},r.games.map(g=>BracketGame(g,viewingId,held)))))),
   Ruled({caption:side.name+' placement games',className:'bk-placement',head:['Placement games',{label:h('span',{class:'sr-only'},'Teams and what the winner takes')},{label:h('span',{class:'sr-only'},'When')}],rows:side.placement.map(g=>PlacementRow(snapshot,side,g,viewingId))}));
 }
 const outcome=(game,id)=>{const me=game.slots.find(s=>s.franchiseId===id),them=game.slots.find(s=>s!==me),who=them?.pending??(them?fname(them.franchiseId):'');
@@ -43,7 +44,7 @@ export function YourPath(snapshot,id){
  const path=pathOf(snapshot,id);if(!path)return null;
  const first=snapshot.throughWeek+1,bye=path.seed<=2;
  return h('p',{class:'bk-path'},h('strong',null,'Your path'),h('span',null,path.side.name+', seed '+(path.side.key==='hawktuah'?'H':'')+path.seed),bye?h('span',null,'Week '+first+' · bye'):null,
-  path.games.map(g=>h('span',null,'Week '+g.week+' · '+(['g3','g4'].includes(g.id)?'Semifinal':['g1','g2'].includes(g.id)?'Round 1':g.title)+' · '+outcome(g,id))));
+  path.games.map(g=>h('span',null,'Week '+g.week+' · '+(['g3','g4'].includes(g.id)?'Semifinal':['g1','g2'].includes(g.id)?'Round 1':g.title)+' · '+outcome(g,id),' ',Unofficial(snapshot,g.week))));
 }
 /** The picks each last game decides. Range while the game is open; the rule's slot once it is final. */
 export function draftStakes(snapshot){
@@ -91,7 +92,7 @@ function ForecastRail(snapshot,forecasts){
 export function PlayoffPicture(snapshot,viewingId,forecasts=null){
  const sides=bothSides(snapshot),settled=Clinching(snapshot,viewingId,{league:heldRead('league')?.data??null});if(!sides.length)return h('div',{class:'bk'},settled,none());
  const week=currentWeek(snapshot),round=ROUNDS[week-snapshot.throughWeek-1]??'Playoffs',last=forecasts?.saved.at(-1),state=isFinal(snapshot,week)?'final':weekState(snapshot,week)==='on'?'in progress':'not started';
- return h('div',{class:'bk'},h('div',{class:'lg-stats bk-stats'},[['Playoff field',['Set ',Mark('official')],'All 12 places from MFL’s bracket; the regular season ended in Week '+snapshot.throughWeek],[round,'Week '+week+' · '+state,state==='final'?'Results are MFL’s':'Nothing is final until MFL closes the week'],
+ return h('div',{class:'bk'},h('div',{class:'lg-stats bk-stats'},[['Playoff field',['Set ',Mark('official')],'All 12 places from MFL’s bracket; the regular season ended in Week '+snapshot.throughWeek],[round,'Week '+week+' · '+state,state==='final'?unofficialLine(snapshot)??'Results are official':'Nothing is final until MFL closes the week'],
    ['Championship chances','Not current',last?'The '+savedLabel(last)+' forecast ('+dateTimeLabel(Date.parse(last.madeAt))+') is kept as history. None is shown until a current one has been checked':'No forecast is saved'],['What-if scenarios','Later','Available once the forecast is current; they never change official records']].map(([k,v,sub])=>h('div',null,h('small',null,k),h('strong',null,v),h('span',{class:'muted cap'},sub)))),
   YourPath(snapshot,viewingId),Sides(snapshot,sides,viewingId),h('div',{class:'lg-cols bk-low'},DraftImplications(snapshot,viewingId),ForecastRail(snapshot,forecasts)),outlines(),settled);
 }

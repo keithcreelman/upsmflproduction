@@ -1,18 +1,18 @@
 // UPS Center on Home, as the approved front page (boards f02, f05, f08): the masthead, the lead story, the way in, and what else is in the issue.
-// Only published facts: a day and never a made-up hour. Section titles are the reviewed ones. The issue's own summary and section notes can name owners, so
-// Home leaves them out, signed in or not, until the owner-names decision. They are in the issue itself.
+// Only published facts: a day and never a made-up hour. An issue's own headline, summary and section notes name owners, so they show to signed-in members only
+// (owner names approved 2026-12-29). Signed out, Home shows the issue's number and the section titles reviewed as naming nobody.
 import {h} from '../../lib/dom.js';
 import {icon} from '../icons.js';
 import {weekdayDateLabel} from '../../format/index.js';
-import {issueTitle,latestIssue,FULL_TEXT_NOTE} from '../standings/center_verified.js';
+import {issueTitle,headlineOf,latestIssue,FULL_TEXT_NOTE} from '../standings/center_verified.js';
 import {articleFor,hasArticle,issueHref} from '../standings/center_reader.js';
+import {FeedAge,Picture} from '../standings/center_front.js';
 const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text,' ',icon('arrow-right'));
-/** Off until owner names are ruled on. Turning it on shows the summary and the section notes (board f08). */
-const ISSUE_WORDS_APPROVED=false;
 const two=n=>String(n).padStart(2,'0');
 /** {kicker, headline}: a playoff preview leads with its own title, any other weekly issue with its first story. */
 export function leadOf(i){
- const kicker=articleFor(i)?.kicker??'After Week '+i.week;
+ const a=articleFor(i),kicker=a?.kicker??(i.week?'After Week '+i.week:'UPS Center');
+ if(a?.headline)return {kicker,headline:a.headline,story:null};
  return i.playoffPreviewWeek||!i.sections.length?{kicker,headline:issueTitle(i),story:null}:{kicker:/lead story|edition/i.test(kicker)?kicker:kicker+' · the lead story',headline:i.sections[0],story:i.sections[0]};
 }
 export function Masthead(center,{right=null,first=false}={}){
@@ -21,11 +21,11 @@ export function Masthead(center,{right=null,first=false}={}){
 }
 /** signedOut: the words stay, and reading it asks for a sign-in. right: controls beside the masthead. */
 export function FrontIssue(center,{signedOut=false,onSignIn=null,right=null,bare=false}={}){
- const i=latestIssue(center),{kicker,headline,story}=leadOf(i),a=articleFor(i),notes=new Map(ISSUE_WORDS_APPROVED&&a?a.sections.map(s=>[s.title,s.note]):[]);
+ const i=latestIssue(center),{kicker,headline,story}=leadOf(i),a=signedOut?null:articleFor(i),notes=new Map(a?a.sections.map(s=>[s.title,s.note]):[]),titles=a?a.sections.map(s=>s.title):i.sections;
  const read=signedOut&&onSignIn?h('button',{type:'button',class:'ubtn pri',on:{click:e=>onSignIn(e.currentTarget)}},'Sign in to read the issue'):hasArticle(i)?h('a',{class:'ubtn pri',href:issueHref(i)},'Read the issue'):h('span',{class:'muted'},FULL_TEXT_NOTE);
- const dates='Published '+weekdayDateLabel(i.publishedOn)+(i.updatedOn?' · Updated '+weekdayDateLabel(i.updatedOn):'')+' · '+i.readMinutes+' min read';
- return [bare?null:Masthead(center,{right}),h('div',{class:'hfront'},
-  h('article',{class:'hlead'},h('p',{class:'hkicker'},kicker),h('h3',{class:'fline'},headline),ISSUE_WORDS_APPROVED&&a?.dek?h('p',{class:'reading'},a.dek):null,h('p',{class:'muted cap hmeta'},dates,' ',h('span',{class:'htag'},'Editorial')),h('div',{class:'hreader-links'},read,link('Earlier issues','ups-center/archive'))),
-  h('div',{class:'hissue'},h('h3',null,'In this issue'),h('ol',{class:'hcontents is-numbered'},i.sections.map((t,n)=>h('li',null,h('span',{class:'num hno','aria-hidden':'true'},two(n+1)),h('span',null,h('b',{class:t===story?'is-lead':null},t),notes.get(t)?h('small',{class:'muted'},notes.get(t)):null)))),
-   i.sectionsWithheld?h('p',{class:'muted cap'},i.sectionsWithheld+' more in the issue'):null))];
+ const dates='Published '+weekdayDateLabel(i.publishedOn)+(i.updatedOn?' · Updated '+weekdayDateLabel(i.updatedOn):'')+(i.readMinutes?' · '+i.readMinutes+' min read':'');
+ return [bare?null:Masthead(center,{right}),FeedAge(center),h('div',{class:'hfront'},
+  h('article',{class:'hlead'},h('p',{class:'hkicker'},kicker),h('h3',{class:'fline'},headline),a?.dek?h('p',{class:'reading'},a.dek):null,h('p',{class:'muted cap hmeta'},dates,' ',h('span',{class:'htag'},'Editorial')),h('div',{class:'hreader-links'},read,link('Earlier issues','ups-center/archive')),a?Picture():null),
+  h('div',{class:'hissue'},h('h3',null,'In this issue'),h('ol',{class:'hcontents is-numbered'},titles.map((t,n)=>h('li',null,h('span',{class:'num hno','aria-hidden':'true'},two(n+1)),h('span',null,h('b',{class:t===story?'is-lead':null},t),notes.get(t)?h('small',{class:'muted'},notes.get(t)):null)))),
+   !a&&i.sectionsWithheld?h('p',{class:'muted cap'},i.sectionsWithheld+(i.sections.length?' more in the issue':' sections')):null))];
 }

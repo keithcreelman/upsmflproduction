@@ -11,7 +11,8 @@ import {daysAhead,dayName,OPENS,unsetDates} from '../../data/league_days.js';
 import {searchIssues} from '../standings/center_front.js';
 import {latestIssue} from '../standings/center_verified.js';
 import {hasArticle,issueHref} from '../standings/center_reader.js';
-import {lineupsOf,isFinal,liveTeam,weekState} from '../league/season_model.js';
+import {bothSides,bracketGames,lineupsOf,isFinal,liveTeam,pointsOf,weekState} from '../league/season_model.js';
+import {Unofficial} from '../league/result_label.js';
 import {weekBegun,weekFor,whenRead} from './season_view.js';
 import {lineupGap} from './home_league.js';
 import {espnStory} from '../../data/league_links.js';
@@ -51,22 +52,32 @@ export function myStarters(snapshot,id,week,model=weekFor(snapshot,week)){
  for(let w=week;w>0;w--){const l=lineupsOf(snapshot,w).find(l=>l.franchiseId===id);if(l&&isFinal(snapshot,w))return {week:w,live:false,missing:on?week:null,readAt:null,rows:l.players.filter(p=>p.status==='starter').map(p=>({id:p.playerId,points:p.points??null,state:'final'}))};}
  return null;
 }
+/** What MFL has as the team's score that week, from its own game. null when it had none on record. */
+export function weekTotal(s,id,week){
+ const slot=bothSides(s).flatMap(bracketGames).filter(g=>g.week===week&&g.recorded).flatMap(g=>g.slots).find(x=>x.franchiseId===id);
+ return slot?.points??(s.matchups??[]).filter(g=>g.week===week&&[g.franchiseA,g.franchiseB].includes(id)).map(g=>pointsOf(g,id))[0]??null;
+}
+/** Your starters. This week's are an open list. A week that is over is one line that opens: its points and its best player (approved Dec 29, 2026). */
 const STATE={playing:'Playing',over:'Clock at 0:00',final:'Final',bye:'Bye',noGame:'Bye',notStarted:'Not started'};
 export function MyPlayers(snapshot,id,week,{own=true}={}){
  const index=playerIndex(snapshot);if(!index||!myStarters(snapshot,id,week))return null;
- const title=h('h2',{id:'home-players-h'}),host=h('div');
+ const title=h('h2',{id:'home-players-h'}),host=h('div'),go=()=>h('a',{class:'ulink',href:'#/game-day/lineup'},'Lineup ',icon('arrow-right')),section=h('section',{class:'hsec',id:'home-starters','aria-labelledby':'home-players-h'});
  const draw=()=>{
   const mine=myStarters(snapshot,id,week),all=mine.rows??[],known=all.filter(p=>p.points!==null).sort((a,b)=>b.points-a.points),blank=all.filter(p=>p.points===null);
   const going=mine.live&&all.some(p=>p.points!==null||['playing','over','final'].includes(p.state));
-  title.textContent=(own?'My starters':'Starters')+(going?' so far':'')+' · Week '+mine.week;
+  title.textContent=mine.live?(own?'My starters':'Starters')+(going?' so far':'')+' · Week '+mine.week:'Week '+mine.week+' lineup';
   // while the week is on, a starter with no score yet is still named; a finished week only counts the ones with none on record
   const unread=mine.live&&!known.length&&Boolean(liveTeam(snapshot,week,id)?.started);   // the team has a score and none of its players do: they weren't read
   const row=p=>{const who=index.byId.get(p.id);return h('li',null,h('button',{type:'button',class:'btnlink hplayer',on:{click:e=>openPlayerProfile(p.id,e.currentTarget)}},who?playerName(who):'MFL player '+p.id),h('small',{class:'muted'},[who?.pos,mine.live?STATE[p.state]??null:null].filter(Boolean).join(' · ')),p.points===null?h('span',{class:'muted'},'–',h('span',{class:'sr-only'},unread?' not available':' no score yet')):h('b',{class:'num'},p.points.toFixed(1)));};
   host.replaceChildren(...(mine.missing?[h('p',{class:'muted cap'},'There is no Week '+mine.missing+' lineup, so this is Week '+mine.week+'.')]:[]),...(all.length?[h('ol',{class:'h-players'},(mine.live?[...known,...blank]:known).map(row))]:[h('p',null,mine.rows||lineupGap(snapshot,mine.week,id)?'No lineup set yet for Week '+mine.week+'.':(own?'Your':'This team’s')+' Week '+mine.week+' lineup couldn’t be read.')]),
    ...(blank.length?[h('p',{class:'muted cap'},unread?'Each player’s score isn’t available; the team’s is above.':plural(blank.length,'starter')+(mine.live?' with no score yet.':' with no score on record.'))]:[]));
+  section.classList.toggle('is-past',!mine.live);
+  if(mine.live)section.replaceChildren(h('div',{class:'hsec-h'},title,go()),host);
+  else{const best=known[0]&&index.byId.get(known[0].id),sum=weekTotal(snapshot,id,mine.week),open=section.querySelector('details')?.open;
+   section.replaceChildren(h('details',{class:'h-more',open:open||null,'data-more':'starters'},h('summary',null,title,' ',Unofficial(snapshot,mine.week),h('span',{class:'muted'},[sum===null?null:sum.toFixed(1)+' points',best?'best '+playerName(best)+' '+known[0].points.toFixed(1):null].filter(Boolean).join(' · '))),h('div',{class:'h-more-b'},host,h('p',null,go()))));}
  };
  draw();whenRead(week,host,draw);
- return h('section',{class:'hsec',id:'home-starters','aria-labelledby':'home-players-h'},h('div',{class:'hsec-h'},title,h('a',{class:'ulink',href:'#/game-day/lineup'},'Lineup ',icon('arrow-right'))),host);
+ return section;
 }
 /** Sections of the newest issue that name this team or one of its players: [{issue, section, names}]. */
 export function mentions(snapshot,id,all){
