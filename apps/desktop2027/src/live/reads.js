@@ -31,11 +31,14 @@ const CORE = ['league', 'rosters', 'contracts', 'adjustments'];
 const WEEKLY = ['scores', 'laterLineups', 'liveScores', 'games', 'gameNotes', 'projections', 'allScores', 'nflBoard'];
 // what else a read is about, when one name covers many answers
 const ABOUT = { positionPool: ['group', 'through'], playerBios: ['ids'], nflDepth: ['team'], nflNews: ['team'], nflGame: ['event'], pointsEarned: ['playerId', 'week'] };
-/** MFL's lineups with every team's starters as a list of players. When MFL lists no players for a team it can still name its starters in one string, and the phone app's code reads only the list. */
+/** MFL's lineups in the one shape the phone app's code reads: every team in a matchup, its starters a list of players.
+ *  When MFL lists no players for a team it can still name its starters in one string. And a team without a game that week is listed apart, under franchise, where that code
+ *  doesn't look: it is put in a row of its own, with nobody across, because a lineup is due every week, game or not. Only lineups are read from this, never who plays whom. */
 export function listStarters(d) {
   const each = (f) => { if (!f || arr(f.player).length) return f; const ids = text(f.starters).split(',').map((x) => x.trim()).filter(Boolean); return ids.length ? { ...f, player: ids.map((id) => ({ id, status: 'starter', score: '' })) } : f; };
   const W = d?.weeklyResults; if (!W) return d;
-  return { ...d, weeklyResults: { ...W, ...(W.matchup ? { matchup: arr(W.matchup).map((m) => (m ? { ...m, franchise: arr(m.franchise).map(each) } : m)) } : {}), ...(W.franchise ? { franchise: arr(W.franchise).map(each) } : {}) } };
+  const { franchise, ...rest } = W, rows = [...arr(W.matchup), ...arr(franchise).filter(Boolean).map((f) => ({ franchise: [f] }))];
+  return { ...d, weeklyResults: { ...rest, ...(rows.length ? { matchup: rows.map((m) => (m ? { ...m, franchise: arr(m.franchise).map(each) } : m)) } : {}) } };
 }
 export const READS = Object.freeze(Object.keys(MAX_AGE));
 
@@ -145,7 +148,7 @@ export function createReads({ phone, now = Date.now }) {
   /** The lineups MFL already holds for a week that hasn't come yet: { week, teams: { id: [player id] } }. A team MFL lists no starters for has an empty list, which is "none yet". */
   function laterOf(d, w) {
     const W = listStarters(d).weeklyResults; if (known(W.week) !== null && known(W.week) !== w) return null;
-    return { week: w, teams: Object.fromEntries([...arr(W.matchup).flatMap((m) => arr(m && m.franchise)), ...arr(W.franchise)].map((f) => [pad4(f.id), arr(f.player).filter((p) => p.status === 'starter').map((p) => String(p.id))])) };
+    return { week: w, teams: Object.fromEntries(arr(W.matchup).flatMap((m) => arr(m && m.franchise)).map((f) => [pad4(f.id), arr(f.player).filter((p) => p.status === 'starter').map((p) => String(p.id))])) };
   }
   function rostersOf(r) {
     // laterWeeks: true only when the league server itself says it takes a lineup for a later week. An older one would write this week's instead.

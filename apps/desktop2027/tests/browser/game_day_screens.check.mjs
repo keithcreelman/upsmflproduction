@@ -39,6 +39,25 @@ test('Every Game Day view in every state of a week, at five widths, in light and
  }finally{await browser.close();}
 });
 
+test('A team without a game this week sets its lineup like any other, from nobody submitted or from eighteen',{skip},async()=>{
+ const browser=await launch(),shots=process.env.UPS_SHOTS;
+ try{for(const empty of [true,false])for(const size of [DESK,PHONE,[320,700]]){
+  // this owner’s game is taken off the schedule; MFL then lists the two teams beside the games
+  const change=w=>{const d=w.liveRead.data,g=d.games.find(g=>g.some(t=>t.id===w.me));d.games=d.games.filter(x=>x!==g);d.withoutOpponent=[...g];w.s.postseason.upcoming=w.s.postseason.upcoming.filter(x=>![x.franchiseA,x.franchiseB].includes(w.me));if(empty)w.reads.rosters.teams.find(t=>t.id===w.me).starters=[];};
+  await withPage(browser,{stage:'before'},{size,hash:'#/game-day/lineup',change},async({page,main,clean,at})=>{
+   await page.locator('#gd-h-lineup').waitFor();assert.doesNotMatch(await text(main),/isn’t available right now|couldn’t be matched/,at);await clean('no game, Lineup');if(shots)await page.screenshot({path:shots+'/nogame_'+(empty?'empty':'set')+'_'+size[0]+'.png'});
+   await page.click('#gd-optimal');const add=page.getByRole('dialog').getByRole('button',{name:/^Add \d+ changes? to my draft$/});if(empty)assert.match(await add.innerText(),/18/,at);await add.click();
+   assert.match(await text(main),empty?/18 changes not saved/:/changes? not saved/,at);await clean('no game, a draft');if(shots)await page.screenshot({path:shots+'/nogame_'+(empty?'empty':'set')+'_draft_'+size[0]+'.png'});
+   await page.click('#gd-review');await page.getByRole('dialog').getByRole('heading',{name:/^Review Week 16 lineup$/}).waitFor();if(shots)await page.screenshot({path:shots+'/nogame_'+(empty?'empty':'set')+'_review_'+size[0]+'.png'});
+  });
+ }
+ // some games are on: whoever has kicked off is locked, and everyone else can still be put in
+ await withPage(browser,{stage:'live'},{hash:'#/game-day/lineup',change:w=>{const d=w.liveRead.data,g=d.games.find(g=>g.some(t=>t.id===w.me));d.games=d.games.filter(x=>x!==g);d.withoutOpponent=[...g];w.s.postseason.upcoming=w.s.postseason.upcoming.filter(x=>![x.franchiseA,x.franchiseB].includes(w.me));w.reads.rosters.teams.find(t=>t.id===w.me).starters=[];}},async({page,main})=>{
+  await page.locator('#gd-h-lineup').waitFor();assert.match(await text(main),/0 of 18 set/);assert.ok(await main.getByRole('button',{name:/^(Choose|Start)/}).count()>0);if(shots)await page.screenshot({path:shots+'/nogame_live.png'});
+ });
+ }finally{await browser.close();}
+});
+
 test('Closing a player’s panel puts focus back on his name, though the page is drawn again as it widens',{skip},async()=>{
  const browser=await launch();
  try{await Promise.all([DESK,[1280,900],[1024,800],PHONE].map(size=>withPage(browser,{},{size},async({page,at})=>{

@@ -216,6 +216,23 @@ test('actions: starters MFL only names in one line are still the lineup the chan
   const { actions, reads } = await open(L), plan = await actions.prepare('lineup', { starters: FULL.swap }); assert.equal(plan.ok, true, plan.why); assert.deepEqual([plan.lines[0], plan.lines[1]], ['Starting: First Last118', 'To the bench: First Last101']);
   const r = await reads.load('rosters'); assert.deepEqual(r.data.teams[0].starters.toSorted(), L.starters.toSorted()); assert.deepEqual(r.data.teams[1].starters, []);
 });
+// ---- a week without a game: MFL lists that team under franchise, beside the matchups. A lineup is still due every week, playoffs included (league_context_v1 §G3). ----
+const noGame = (week, mine) => ({ weeklyResults: { week: String(week), matchup: [{ franchise: [{ id: '0002', score: '0' }, { id: '0003', score: '0' }] }], franchise: [{ id: '0001', ...mine }, { id: '0004' }] } });
+test('a team without a game this week has its lineup read, and can set, change and review it like any other', async () => {
+  const full = league(); full.body.weeklyResults = noGame(10, { score: '0', starters: full.starters.join(',') + ',' }); let o = await open(full), r = await o.reads.load('rosters');
+  assert.deepEqual(r.data.teams[0].starters.toSorted(), full.starters.toSorted()); assert.deepEqual(r.data.teams[1].starters, []); assert.equal(r.data.teams[0].players.filter((p) => p.starting).length, 18);
+  let plan = await o.actions.prepare('lineup', { starters: FULL.swap }); assert.equal(plan.ok, true, plan.why); assert.deepEqual([plan.lines[0], plan.lines[1]], ['Starting: First Last118', 'To the bench: First Last101']); assert.equal(full.sent().length, 0);
+  // nobody submitted yet: an empty lineup to fill, not one that couldn’t be read; and the only such team comes as one row, not a list
+  for (const mine of [{}, { score: '0', starters: '' }]) for (const one of [false, true]) {
+    const L = league(); L.body.weeklyResults = noGame(10, mine); if (one) L.body.weeklyResults.weeklyResults.franchise = L.body.weeklyResults.weeklyResults.franchise[0]; o = await open(L); r = await o.reads.load('rosters');
+    assert.deepEqual(r.data.teams[0].starters, []); plan = await o.actions.prepare('lineup', { starters: L.starters }); assert.equal(plan.ok, true, plan.why); assert.equal(plan.lines[0].split(', ').length, 18); assert.equal(plan.lines[1], 'To the bench: no one');
+  }
+  // a team MFL lists nowhere stays unknown, never empty
+  const gone = league(); gone.body.weeklyResults = noGame(10, {}); gone.body.weeklyResults.weeklyResults.franchise = [{ id: '0004' }]; o = await open(gone); assert.equal((await o.reads.load('rosters')).data.teams[0].starters, null); assert.equal((await o.actions.prepare('lineup', { starters: gone.starters })).ok, false);
+  // and a later week without a game
+  const ahead = league({ takesLater: true, ahead: (w) => noGame(w, {}) }); o = await open(ahead); assert.deepEqual((await o.reads.load('laterLineups', { week: 12 })).data.teams['0001'], []);
+  plan = await o.actions.prepare('lineup', { starters: ahead.starters, week: 12 }); assert.equal(plan.ok, true, plan.why); assert.equal(plan.title, 'Week 12 lineup'); assert.equal(ahead.sent().length, 0);
+});
 // ---- a later week's lineup ----
 /** What MFL answers for a week that hasn't come: a list of players, a string of starters, or nothing. */
 const aheadOf = (mine) => (w) => ({ weeklyResults: { week: w, matchup: [{ franchise: [{ id: '0001', ...mine }, { id: '0002' }] }] } }), week12 = (L) => L.log.filter((x) => x.method !== 'GET').map((x) => x.body);
