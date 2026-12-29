@@ -49,9 +49,17 @@ SCORES = {"0001": 180.0, "0002": 200.0, "0003": 150.0, "0004": 170.0}
 ABSENT = object()
 
 
+BYES = {}   # week -> franchises MFL scores that week but puts in no matchup (weeklyResults.franchise)
+
+
 def weekly_results(week, flag_for):
     matchups = []
-    for a, b in PAIRS:
+    extras = [{"id": f, "score": "%.1f" % (SCORES[f] + week), "opt_pts": "%.1f" % (SCORES[f] + week + 10),
+               "starters": "p%s" % f, "player": [{"id": "p%s" % f, "status": "starter", "score": "%.1f" % (SCORES[f] + week)}]}
+              for f in BYES.get(week, [])]
+    byes = BYES.get(week, [])
+    pairs = PAIRS if not byes else [tuple(f for f in FIDS if f not in byes)]
+    for a, b in pairs:
         fr = []
         for me, them in ((a, b), (b, a)):
             s = SCORES[me] + week
@@ -64,25 +72,34 @@ def weekly_results(week, flag_for):
         if flag is not ABSENT:
             m["regularSeason"] = flag
         matchups.append(m)
-    return {"weeklyResults": {"week": str(week), "matchup": matchups}}
+    out = {"week": str(week), "matchup": matchups}
+    if extras:
+        out["franchise"] = extras
+    return {"weeklyResults": out}
+
+
+LAST_REG = 14
 
 
 def league_standings(played):
-    """MFL's own leagueStandings over every played week, computed independently of the script
-    (the sync refuses to write when its standings disagree with MFL's)."""
+    """MFL's own leagueStandings, computed independently of the script (the sync refuses to write when its
+    standings disagree with MFL's). As MFL counts them (checked live, 2026 Week 16): H2H, Points For and potential
+    points over the regular season only; All-Play over every played week, playoff weeks and byes included."""
     out = []
     for f in FIDS:
         w = l = apw = apl = 0
         pf = 0.0
+        reg = [wk for wk in played if wk <= LAST_REG]
         for wk in played:
             sc = {g: SCORES[g] + wk for g in FIDS}
-            pf += sc[f]
-            opp = [b if a == f else a for a, b in PAIRS if f in (a, b)][0]
-            w += sc[f] > sc[opp]; l += sc[f] < sc[opp]
+            if wk <= LAST_REG:
+                pf += sc[f]
+                opp = [b if a == f else a for a, b in PAIRS if f in (a, b)][0]
+                w += sc[f] > sc[opp]; l += sc[f] < sc[opp]
             for g in FIDS:
                 if g != f:
                     apw += sc[f] > sc[g]; apl += sc[f] < sc[g]
-        pp = pf + 10 * len(played)
+        pp = pf + 10 * len(reg)
         out.append({"id": f, "h2hw": str(w), "h2hl": str(l), "divw": "0", "divl": "0", "pf": "%.2f" % pf,
                     "pp": "%.2f" % pp, "eff": "%.1f" % (pf / pp * 100), "all_play_wlt": "%d-%d-0" % (apw, apl),
                     "salary": "$300000.00"})
@@ -163,6 +180,48 @@ for table in ("src_schedule", "src_franchise_weekly_score"):
     flags = {(r["week"], r["is_playoff"]) for r in rows.get(table, [])}
     check(f"{table}: weeks 1-14 is_playoff 0, week 15 is_playoff 1",
           flags == {(w, 0) for w in range(1, 15)} | {(15, 1)}, str(sorted(flags)))
+
+print("2c. playoff weeks with byes: every team's score kept, All-Play over all weeks, H2H/PF regular season")
+BYES.update({15: ["0001", "0002"], 16: ["0003", "0004"]})
+W16 = set(range(1, 17))
+rc, executed, rows = run_main(W16, lambda wk, a: "0" if wk >= 15 else "1")
+check("exit 0 (matches MFL's leagueStandings)", rc in (0, None), f"rc={rc!r}")
+ws = rows.get("src_franchise_weekly_score", [])
+check("src_franchise_weekly_score: all 4 teams in Weeks 15 and 16",
+      sorted((r["week"], r["franchise_id"]) for r in ws if r["week"] >= 15) == [(w, f) for w in (15, 16) for f in FIDS],
+      str(sorted((r["week"], r["franchise_id"]) for r in ws if r["week"] >= 15)))
+check("the bye teams' rows are playoff rows", all(r["is_playoff"] == 1 for r in ws if r["week"] >= 15))
+sched = rows.get("src_schedule", [])
+check("src_schedule: no game invented for a bye team",
+      sorted((r["week"], r["franchise_id"]) for r in sched if r["week"] >= 15) ==
+      [(15, "0003"), (15, "0004"), (16, "0001"), (16, "0002")],
+      str(sorted((r["week"], r["franchise_id"]) for r in sched if r["week"] >= 15)))
+st = {r["franchise_id"]: r for r in rows.get("src_standings", [])}
+# 0002 has the top score every week: 3-0 All-Play a week, 48-0 over 16 weeks, 42-0 over the 14 regular weeks.
+s2 = st.get("0002", {})
+check("All-Play counts every week: 0002 48-0, regular 42-0, playoff 6-0",
+      (s2.get("allplay_w"), s2.get("allplay_l"), s2.get("allplay_regseason_w"), s2.get("allplay_playoff_w"),
+       s2.get("allplay_full_w")) == (48, 0, 42, 6, 48), str({k: v for k, v in s2.items() if "allplay" in k}))
+check("H2H and PF stay regular season: 0002 14-0",
+      (s2.get("h2h_w"), s2.get("h2h_l")) == (14, 0), str((s2.get("h2h_w"), s2.get("h2h_l"))))
+BYES.clear()
+
+print("2d. a franchise both in a matchup and listed without one: REFUSE, nothing written")
+BYES.update({15: ["0001", "0002"]})
+real_wr = weekly_results
+def doubled(week, flag_for):
+    p = real_wr(week, flag_for)
+    if week == 15:
+        p["weeklyResults"]["matchup"].append({"regularSeason": "0", "franchise": [
+            {"id": "0001", "score": "1.0", "opt_pts": "1.0", "result": "W", "isHome": "1", "starters": "", "player": []},
+            {"id": "0003", "score": "0.5", "opt_pts": "1.0", "result": "L", "isHome": "0", "starters": "", "player": []}]})
+    return p
+weekly_results = doubled
+rc, executed, rows = run_main(set(range(1, 16)), lambda wk, a: "0" if wk == 15 else "1")
+check("refused", rc not in (0, None) and "REFUSE" in str(rc), str(rc)[:200])
+check("zero D1 writes", executed == [], str(executed))
+weekly_results = real_wr
+BYES.clear()
 
 print("2b. one Week-3 matchup without a usable flag: REFUSE, nothing written")
 for label, bad in (("missing", ABSENT), ("None", None), ('""', ""), ('"x"', "x"), ('"2"', "2"), ('"00"', "00")):
