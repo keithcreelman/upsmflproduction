@@ -131,8 +131,10 @@ test('no answer: everyone tagged this season is held, unless MFL’s log shows h
  // what can't be told is held: the auction still running, no dates, dates out of order, no log
  assert.equal(state([pool],{read:'2026-08-04'}),'check');assert.equal(state([pool],{opens:null}),'check');assert.equal(state([pool],{ends:null}),'clear','the contract deadline comes after it');assert.equal(state([pool],{ends:null,deadline:null}),'check');assert.equal(state([pool],{ends:'2026-07-01'}),'check');assert.equal(state([pool],{read:null}),'check');
  assert.equal(tagLimit(id,'WW',2026,null).state,'check');assert.equal(tagLimit(id,'Vet-FAA',2026,copy(id,[])).state,'check','the word on a contract isn’t a win on record');assert.equal(tagLimit(id,'Tag',2026,copy(id,[pool,['on','freeAgentAuction','2026-07-27']])).state,'locked');
- // the next season's copy
- const next={season:2027,opens:'2027-07-31',ends:null,deadline:'2027-09-05'};for(const [read,type,want] of [['2027-03-01','WW','check'],['2027-03-01','Vet-FAA','clear'],['2027-09-05','WW','check'],['2027-09-06','WW','clear']])assert.equal(tagLimit(id,type,2027,copy(id,[],{...next,read}))?.state??'clear',want,read+type);
+ // the next season's copy: its auction's date going by, or the word "FAA", says nothing about him; his own moves do
+ const next={season:2027,opens:'2027-07-31',ends:'2027-08-10',deadline:'2027-09-05'},then=(moves,read,type='WW')=>tagLimit(id,type,2027,copy(id,moves,{...next,read}))?.state??'clear';
+ for(const [read,type] of [['2027-03-01','WW'],['2027-03-01','Vet-FAA'],['2027-12-01','WW'],['2027-12-01','Vet-FAA']])assert.equal(then([],read,type),'check',read+type);
+ assert.equal(then([['off','freeAgent','2027-07-20']],'2027-08-11'),'clear','unsold');assert.equal(then([['off','freeAgent','2027-07-20']],'2027-08-10'),'check','still running');assert.equal(then([['on','freeAgentAuction','2027-08-02']],'2027-08-03'),'clear','won');assert.equal(then([['off','freeAgent','2027-09-20']],'2027-12-01'),'check','cut after it');
  assert.match(tagLimit(id,'WW',2026,copy(id,[])).why,/^Needs a commissioner check/);assert.equal(tagLimit(id.padStart(6,'0'),'WW',2026,copy(id,[])).state,'check');assert.equal(tagLimit(PLAIN,'WW',2026,copy(PLAIN,[])),null);
  league({});for(const x of TAGGED)assert.equal(tagLimit(x,'WW',2026),null,'the league says he is clear');league({[id]:entry('locked')});assert.equal(state(yes['won there']),'locked');setLeagueAnswers(null);
 });
