@@ -7,6 +7,7 @@
   "Franchise ids were reused and swapped. Between 2010 and 2011 most ids changed hands: 0008 was Tom Roussin's R-11 in 2010 and has been Keith Creelman's only since 2011.",
   "When a franchise changes hands around a season, the owner who auctioned the roster gets that season (docs/league_context_v1.md D.2).",
   "A season or franchise that is missing here is an error. Never fall back to the current owner.",
+  "A season two people ran together is credited to the pair as its own owner, and joint_owners names them. It counts in neither person's own career.",
   "Change a row only with a documented source and Keith's approval."
  ],
  "dates_note": "Ownership is recorded by season. Exact handover dates are given only where a source has them.",
@@ -18,7 +19,8 @@
   "MFL league and playoff-bracket exports, 2010-2025",
   "Franchise owner and team timeline, 2026-11-22 (approved historical evidence base)",
   "Season records kept by hand by the commissioner, 2010-2016 (2016: first two weeks only)",
-  "docs/league_context_v1.md D.2 (takeover seasons)", "Commissioner's confirmation of every ownership change since 2016, 2026-12-24"
+  "docs/league_context_v1.md D.2 (takeover seasons)", "Commissioner's confirmation of every ownership change since 2016, 2026-12-24",
+  "Commissioner's ruling on franchise 0002's 2018 season record: joint (#1329, 2026-12-06)"
  ],
  "rows": [
   {"season": 2010, "franchise_id": "0001", "team_name": "D-Town Diddlers", "owner": "Jeff LaChapelle"},
@@ -118,7 +120,7 @@
   {"season": 2017, "franchise_id": "0011", "team_name": "Cleon Ca$h", "owner": "Eric Mannila"},
   {"season": 2017, "franchise_id": "0012", "team_name": "White Power", "owner": "Chris Klingenberg"},
   {"season": 2018, "franchise_id": "0001", "team_name": "Ulterior Warrior", "owner": "Ryan Bousquet"},
-  {"season": 2018, "franchise_id": "0002", "team_name": "The Bash Bros", "owner": "AJ Balderelli"},
+  {"season": 2018, "franchise_id": "0002", "team_name": "The Bash Bros", "owner": "AJ & Rico Balderelli", "joint_owners": ["AJ Balderelli", "Rico Balderelli"], "note": "Run jointly from the 2017 takeover to the 2019 split. Keith ruled on 2026-12-06 that this season record belongs to the pair, not to AJ alone (#1329)."},
   {"season": 2018, "franchise_id": "0003", "team_name": "Gride", "owner": "Matt Gerardi"},
   {"season": 2018, "franchise_id": "0004", "team_name": "Pure Greatness", "owner": "Brian Cutting"},
   {"season": 2018, "franchise_id": "0005", "team_name": "C'mon Son", "owner": "John Richard, Jarrade Nieber"},
@@ -232,7 +234,8 @@
   {"franchise_id": "0002", "owner": "Kyle Creelman", "first_season": 2010, "last_season": 2010},
   {"franchise_id": "0002", "owner": "Jeff LaChapelle", "first_season": 2011, "last_season": 2011},
   {"franchise_id": "0002", "owner": "Derrick Whitman", "first_season": 2012, "last_season": 2017},
-  {"franchise_id": "0002", "owner": "AJ Balderelli", "first_season": 2018, "last_season": 2022},
+  {"franchise_id": "0002", "owner": "AJ & Rico Balderelli", "first_season": 2018, "last_season": 2018},
+  {"franchise_id": "0002", "owner": "AJ Balderelli", "first_season": 2019, "last_season": 2022},
   {"franchise_id": "0002", "owner": "Derrick Whitman", "first_season": 2023, "last_season": null},
   {"franchise_id": "0003", "owner": "Brian Grigas", "first_season": 2010, "last_season": 2010},
   {"franchise_id": "0003", "owner": "Jon Jacques", "first_season": 2011, "last_season": 2011},
