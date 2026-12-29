@@ -1,4 +1,4 @@
 // The two private files made from the contract history (scripts/contract_history_private.py). A new history version is a new pin, reviewed on its own.
 // 3.4-rc8 is the APPROVED baseline (Dec 28, 2026): 3.3-rc11 with the changes filed together, made with a trade or worked out from a filing told in full. Going back to 3.3-rc11 is this file, src/data/contract_history.js and scripts/contract_history_private.py as they were at 8aece234c.
 // Dec 29, 2026: the same baseline and the same values; only the words for where each season's pay comes from changed, so MFL showing an amount isn't told as MFL being its source.
-export const CONTRACT_HISTORY_PIN=Object.freeze({version:'3.4-rc8',book:'cd32747d81474c9f8e67dcc1e43d102f9eac4689d975d3b1893a39838d202329',review:'bdae23659150eb9bba148fdf8f9bffe3dc4a2886e0f65c2f41a807126a720371'});
+export const CONTRACT_HISTORY_PIN=Object.freeze({version:'3.4-rc8',book:'a2d4ddde7988a637d3667b95c11a664591319b20ecfa4338258817bd07cd7d5f',review:'bdae23659150eb9bba148fdf8f9bffe3dc4a2886e0f65c2f41a807126a720371'});
