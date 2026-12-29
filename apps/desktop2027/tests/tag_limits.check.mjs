@@ -18,6 +18,8 @@ import {tagStatus} from '../src/data/tag_status.js';
 import {acquisitionOf} from '../src/data/browse_model.js';
 import {auctionContracts} from '../src/data/auction_contracts.js';
 import {tagChoices} from '../src/data/tag_choice.js';
+import {CONTRACT_LOG} from '../src/data/contract_log_2026.js';
+import {unpackRow} from '../src/data/contract_log.js';
 import {openSession} from '../src/live/session.js';
 import {createReads} from '../src/live/reads.js';
 import {askTagLimits,tagLimitsNote,setLive} from '../src/components/kit/act.js';
@@ -109,6 +111,12 @@ test('the note that limits couldn’t be read stays through every new try, goes 
   assert.deepEqual(await look(),[false,true]);for(let i=0;i<3;i++){ahead+=3e5;assert.deepEqual(await look(),[true,true],'try '+(i+2));}status=200;ahead+=3e5;assert.deepEqual(await look(),[true,false],'read again: the note goes');
   let heard=0;ask('schedule',{},()=>{throw new Error('made up');});ask('schedule',{},()=>{heard++;});await new Promise(r=>setTimeout(r,40));assert.equal(heard,1);
  }finally{Date.now=real;console.error=quiet;setLive(null);}
+});
+test('no answer: anyone the league’s own contract record has as tagged this season is held for the commissioner, unless he was won at auction since; an answer always decides',()=>{
+ const tagged=[...new Set(CONTRACT_LOG.rows.map(unpackRow).filter(r=>r.kind==='tag'&&!r.void).map(r=>r.player))];assert.equal(tagged.length,10,'all ten 2026 tags');setLeagueAnswers(null);
+ for(const id of tagged){for(const type of [undefined,null,'WW','Vet-WW','EXT1'])assert.equal(tagLimit(id,type,2026)?.state,'check',id+' '+type);assert.match(tagLimit(id,'WW',2027).why,/^Needs a commissioner check/);assert.equal(tagLimit(id,'Vet-FAA',2026),null);assert.equal(tagLimit(id,'Vet-FAA-BL',2026),null);assert.equal(tagLimit(id,'Tag',2026).state,'locked');}
+ assert.equal(tagLimit('15001'.padStart(6,'0'),'WW',2026).state,'check');assert.equal(tagLimit(PLAIN,'WW',2026),null);
+ league({});for(const id of tagged)assert.equal(tagLimit(id,'WW',2026),null,'the league says he is clear');league({[tagged[0]]:entry('locked')});assert.equal(tagLimit(tagged[0],'WW',2026).state,'locked');
 });
 test('past contracts never decide a limit, and nobody else decides one by the word on a contract',()=>{
  assert.doesNotMatch(fs.readFileSync(path.join(APP,'src/data/tag_limits.js'),'utf8'),/import[^;]*contract_history|tag_past/);

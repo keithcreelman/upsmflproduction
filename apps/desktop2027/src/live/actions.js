@@ -19,7 +19,7 @@ import { offseasonOf, notOpenYet } from '../data/cap_season.js';
 import { restructure as moveSalary, restructuredText, loadedKind, LIMITS } from '../data/restructure.js';
 import { tagBoard, tagEstimate } from '../data/tag_plan.js';
 import { tagSide, tagText } from '../data/tag_prices.js';
-import { limitFrom, noExtension, noTag } from '../data/tag_limits.js';
+import { limitNow, noExtension, noTag } from '../data/tag_limits.js';
 import { penaltyFrom, optionsFrom, waiversFrom } from './answers.js';
 import { listStarters } from './reads.js';
 import { marketActions } from './market_actions.js';
@@ -91,7 +91,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
   };
   /** A player under a tag's limits stops here. -> what the review says when nobody could check, or null. The league's last answer is used while a new one can't be read. */
   const tagLimits = async (p, words = noExtension) => {
-    const r = await reads.load('tagLocks'), limit = limitFrom(r?.data ?? null, p.id, p.type); if (limit) stop(words(limit));
+    const r = await reads.load('tagLocks'), limit = limitNow(r?.data ?? null, p.id, p.type, Number(league()?.season)); if (limit) stop(words(limit));
     return r?.data ? null : 'Tag limits couldn’t be checked here.';
   };
   const unpriced = (S, id) => S.apart.get(String(id))?.priced === false;

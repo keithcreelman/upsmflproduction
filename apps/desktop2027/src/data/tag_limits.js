@@ -2,7 +2,10 @@
 // Auction (league_context_v1.md C8). A trade, a cut, a new pickup and a new season change nothing, so the word "Tag" on a contract doesn't show all of them.
 // The league server keeps the one answer (GET /api/tag-locks) and this page repeats it. Nothing here works a tag out from past contracts: history is only for reading.
 // Three rules: a contract that says "Tag" is always limited; a player the server is unsure about isn't offered anything; and no answer never means no limits.
+// While there is no answer, anyone the league's own contract record has as tagged this season is held for the commissioner, unless he was won at auction since.
 import {leagueWide} from './league_answers.js';
+import {changesThisSeason} from './contract_facts.js';
+import {CONTRACT_SEASON} from './contract_log.js';
 export const CHECK='Needs a commissioner check';
 const KEEP='A tagged player can’t be extended.',AGAIN='He was tagged last time, so he goes to the auction.',UNSURE=CHECK+'. The league can’t tell whether his tag limits still apply.';
 export const idOf=v=>String(v??'').replace(/^0+(?=\d)/,'');
@@ -25,7 +28,9 @@ export function limitFrom(answer,id,status){
 }
 /** The same, by what the league last said. An answer about another season isn't used. */
 export const tagAnswer=season=>{const d=leagueWide('tagLocks');return d&&(season===undefined||d.season===season)?d:null;};
-export const tagLimit=(id,status,season)=>limitFrom(tagAnswer(season),id,status);
+export const tagLimit=(id,status,season)=>limitNow(tagAnswer(season),id,status,season);
+/** limitFrom, and what the contract record says when there is no answer. A contract won at the Free Agent Auction ("FAA") is after his tag, so it clears him. */
+export const limitNow=(answer,id,status,season)=>limitFrom(answer,id,status)??(!answer&&season>=CONTRACT_SEASON&&!/\bFAA\b/.test(String(status??''))&&changesThisSeason(idOf(id)).some(r=>r.kind==='tag')?{state:'check',why:UNSURE,tagged:false}:null);
 /** Why he can't be extended, or tagged, in the words each page already uses for a contract that says "Tag". */
 export const noExtension=l=>l.why;
 export const noTag=l=>l.tagged?AGAIN:l.why;
