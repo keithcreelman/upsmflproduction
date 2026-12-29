@@ -35,6 +35,7 @@ def whole(v): return None if v in (None, '') else int(float(v))
 
 
 terms = {(r['contract_id'], r['season']): r for r in rows('select * from contract_terms')}
+LIFE = {r['contract_id']: r for r in rows('select contract_id, entry_type, price_paid from contract_lifecycle')}
 weeks, events, filed, agreed, steps = by('contract_week', order='order by season, week'), by('contract_event', order='order by earliest_et, latest_et'), by('submitted_terms'), by('agreed_terms'), by('contract_step', order='order by step')
 ask = by('tag_history', order='order by season, tag_id'); NOW = dict(rows('select v32_contract_id, v33_contract_id from contract_id_map_v33')); standing = {(r['contract_id'], r['season']): r for r in rows('select * from season_standing')}
 STATE = {'Confirmed against MFL’s record': 'C', 'Commissioner resolved': 'S', 'Reconstructed from other records': 'R', 'Disputed': 'D', 'Unknown': 'U'}
@@ -92,15 +93,38 @@ def same_on_mfl(r, y, v):
     if K(v) != (K(t['mfl_salary']) if t and t['mfl_salary'] is not None else listed and listed['salary']): return False
     after = [w for x in steps[r['contract_id']] if x['step'] > r['step'] for w in [json.loads(x['salaries'] or '{}').get(str(y))] if w is not None]
     away = next((n for n, w in enumerate(after) if w != v), None); return away is None or v not in after[away:]
+def filings_of(r):
+    day_ = (r['filed_et'] or r['at_et'] or '')[:10]
+    return [f for f in filed[r['contract_id']] if day_ and (f['filed_et'] or '')[:10] == day_ and f['outcome'] == 'Successfully interpreted']
+def said_in_filing(r):
+    """The seasons whose pay the filing's own words state. Only every amount, in the seasons' own order, counts: a filing that says it another way is left as not matched."""
+    pay = {int(y): K(v) for y, v in json.loads(r['salaries'] or '{}').items() if v is not None}; years, out = sorted(pay), set()
+    for f in filings_of(r):
+        words = re.sub(r'^\S*\s*post \d+:?', '', f['source_ref'] or '') if ' post ' in (f['source_ref'] or '') else ''
+        for run in re.findall(r'\$?\d+(?:\.\d+)?k?(?:\s*[/,\-]\s*\$?\d+(?:\.\d+)?k?)+|\d+k(?: +\d+k)+', words, re.I):
+            said = [float(x) for x in re.findall(r'\d+(?:\.\d+)?', run)]
+            for span in (years, years[1:]):
+                if len(span) > 1 and said == [pay[y] for y in span]: out |= set(span)
+        for n, each in re.findall(r'(\d)\s*(?:yrs?|years?)\W*(?:deal|extension|ext)?\s*(?:at|@|for)\s*\$?(\d+)k?\s*(?:each|per|/ ?yr|a year|flat)', words, re.I) + [(b, a) for a, b in re.findall(r'(\d+)k\s*x\s*(\d)\s*(?:yrs?|years?)', words, re.I)]:
+            for span in (years, years[1:]):
+                if len(span) == int(n) and all(pay[y] == float(each) for y in span): out |= set(span)
+        for y, v in json.loads(f['salaries_asked'] or '{}').items():
+            if v is not None and pay.get(int(y)) == K(v): out.add(int(y))
+    return out
 def rests(r, y, v, how):
-    """Where one season's pay on one step comes from: m MFL's record, the only one of the amount; a an agreement carried out; f a team's own filing or post; c a ruling; r a rule; x MFL's contract text;
+    """Where one season's pay on one step comes from: m MFL's record; g MFL's record, not yet matched to the filing on hand; b his winning bid; a an agreement carried out; f a team's own filing or post; c a ruling; r a rule; x MFL's contract text;
     d his draft slot; n this season's MFL record, not reviewed yet; p what he was already due; w worked out. A capital says MFL's record shows the same amount: it backs the figure up, and isn't where it comes from."""
-    code = origin(r, y, v, how); return code.upper() if code in 'afcrdpw' and v is not None and same_on_mfl(r, y, v) else code
+    code = origin(r, y, v, how); return code.upper() if code in 'afcrdpwb' and v is not None and same_on_mfl(r, y, v) else code
 def origin(r, y, v, how):
     if how != 'record': return FROM[how]
     t = terms.get((r['contract_id'], y)) or refuse(f"{r['contract_id']}: a {y} salary with no season row")
     if K(t['agreed_salary']) == K(v) and t['agreed_salary_status'] is not None: return AGREED[t['agreed_salary_status']]
-    if t['mfl_salary'] is not None and K(t['mfl_salary']) == K(v): return 'm'
+    if t['mfl_salary'] is not None and K(t['mfl_salary']) == K(v):
+        if y in said_in_filing(r): return 'f'
+        if any(json.loads(x['salaries'] or '{}').get(str(y)) == v for x in steps[r['contract_id']] if x['step'] < r['step']): return 'p'      # told on the step that set it
+        pays, won = list(json.loads(r['salaries']).values()), LIFE[r['contract_id']]
+        if won['entry_type'] in ('Auction', 'Blind-Bid Pickup', 'Tag/Expired Rookie Auction') and won['price_paid'] not in (None, '') and float(won['price_paid']) == v and (all(x == v for x in pays) or str(y) == min(json.loads(r['salaries']))): return 'b'
+        return 'g' if r['kind'] != 'Tag' and filings_of(r) else 'm'
     if t['mfl_salary'] is None and t['salary_terms'] == 'MFL record only' and same_on_mfl(r, y, v): return 'm'      # MFL's own charge for the cut has it
     if K(t['contract_salary']) != K(v): return 'p' if any(json.loads(x['salaries'] or '{}').get(str(y)) == v for x in steps[r['contract_id']] if x['step'] < r['step']) else 'w'      # a later step changed that season's pay
     return 'n' if y > LAST else 'w'
