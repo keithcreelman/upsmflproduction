@@ -6,6 +6,7 @@ import { depthParams, readDepth, readDepthAll, newsParams, readNews, newsCache }
 import { scoreboardParams, readScoreboard, gameParams, readGame } from "./nfl_scoreboard.js";
 import { rulesParams, readRules } from "./scoring_rules.js";
 import { reportedParams, readReported } from "./nfl_reported.js";
+import { storiesParams, readStories } from "./nfl_stories.js";
 import { handleHallRequest } from "./hall.js";
 import { taxiEligibility, taxiPermanent, taxiCutVerdict, TAXI_LEGACY_SEASON, TAXI_TRACKED_FROM_SEASON } from "./taxi_rule.js";
 import { applyRankPending } from "./rank_pending.js";
@@ -9629,6 +9630,7 @@ const upsWorker = {
         path !== "/api/nfl-news" &&
         path !== "/api/nfl-depth" &&
         path !== "/api/nfl-reported" &&
+        path !== "/api/nfl-stories" &&
         // NFL scores and box scores for the 2.0 app: public ESPN data with no league in it, so no ?L= is sent
         path !== "/api/nfl-scoreboard" &&
         path !== "/api/nfl-game" &&
@@ -17460,6 +17462,15 @@ const upsWorker = {
         const p = rulesParams(url.searchParams, _rdhLeagueId());
         if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
         const out = await readRules(p, { cache: newsCache(url.host), fetchImpl: fetch });
+        return jsonOut(out.ok ? 200 : 502, out);
+      }
+
+      // GET /api/nfl-stories?season=[&days=7|14|28]: ESPN's public RSS and reporters' Bluesky posts, matched to players and grouped, for Desktop
+      // and Mobile alike (docs/NFL_STORIES.md). New beside the two news routes below, which are unchanged. No D1, no cookie. No app reads it yet.
+      if (path === "/api/nfl-stories" && request.method === "GET") {
+        const p = storiesParams(url.searchParams);
+        if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
+        const out = await readStories(p, { cache: newsCache(url.host), fetchImpl: fetch });
         return jsonOut(out.ok ? 200 : 502, out);
       }
 
