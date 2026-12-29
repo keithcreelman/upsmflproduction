@@ -279,7 +279,7 @@ export const OFFICIAL=Object.freeze({
     },
     {
      "depth": 1,
-     "text": "Tagged-player exception: if the player you cut was on a TAG, the prohibition does NOT apply. You CAN bid on a tagged player you cut. (Tags effectively \"open\" the player back into the FA pool with no carryover restrictions.)"
+     "text": "Tagged-player exception: if the player you cut was on a TAG, the prohibition does NOT apply. You CAN bid on a tagged player you cut."
     },
     {
      "depth": 1,
@@ -471,7 +471,7 @@ export const OFFICIAL=Object.freeze({
      "text": "Tagged players: cannot be extended by the acquiring team in trade. Tag overrides extension eligibility."
     },
     {
-     "text": "Tagged players: cannot be extended by the acquiring team after a trade (tag locks them out of extension that season)."
+     "text": "Tagged players: cannot be extended by the acquiring team after a trade."
     },
     {
      "depth": 0,
@@ -1171,18 +1171,111 @@ export const OFFICIAL=Object.freeze({
     },
     {
      "depth": 1,
-     "text": "Once tagged, the player CANNOT be extended OR MYM'd by ANY team — period. No 1-year tag → re-extension path. The tagged year is a 1-year contract; the player MUST enter next summer's FA Auction. The team that tagged them retains the player for that one season only (no extension option afterward)."
+     "text": "Once tagged, the player CANNOT be tagged again, extended, MYM'd or given a preseason multi-year deal (MYAC) by ANY team until he completes an FA Auction. No 1-year tag → re-extension path. A tag his team keeps adds a one-year tagged term to the contract he already has; it doesn't create a separate contract. The player MUST enter next summer's FA Auction. The team that tagged them retains the player for that one season only (no extension option afterward)."
     },
     {
      "depth": 1,
-     "text": "Exception: if cut before FA Auction starts, normal rules resume — they're treated like any other free agent."
+     "text": "What clears it: completing the FA Auction, and nothing else. It doesn't matter whether anyone buys him. The point of the rule is to put him back on the open market and give every owner a chance at him, so a player who goes unsold is cleared too. After the auction, the normal contract rules apply to him."
+    },
+    {
+     "depth": 2,
+     "text": "A cut ends his contract, and an in-season waiver pickup is a new contract, but neither one clears the tag limits. A tagged player who is cut during the season and claimed can't be tagged, extended, MYM'd or given a preseason multi-year deal by the team that claims him."
+    },
+    {
+     "depth": 2,
+     "text": "A tagged player cut before the FA Auction goes into that auction, and completing it clears him. The cut itself doesn't. There are no waivers before the FA Auction, so no case falls in between."
+    },
+    {
+     "depth": 1,
+     "text": "The contract and the limits are separate. A contract continues until the player is back in the available pool and is acquired again. A tag his team keeps adds a one-year tagged term, at the tag salary, to that contract; it isn't a separate contract. Tags kept in consecutive seasons, where the rules of the time allowed them, each add their own year to the same contract, and an ordinary trade continues it too. When teams could still bid on tags, another team winning him that way began a new contract. A cut ends the contract, before or after the auction. A later waiver or FA Auction pickup is a new one, even by the same team."
+    },
+    {
+     "depth": 1,
+     "text": "The rule, and what the software stops today (checked 2026-12-28). Everything above is the rule. The live software doesn't stop every move the rule bars, and a move the software shows or accepts is still barred by the rule."
+    },
+    {
+     "depth": 2,
+     "text": "Stopped today: an owner's extension or MYM for a player the league's tag record shows as tagged this season, including after a cut, a claim or a trade; and another tag while his contract still says Tag, unless the commissioner allows it with a reason."
+    },
+    {
+     "depth": 2,
+     "text": "Not stopped yet: an extension, MYM or preseason multi-year deal entered by the commissioner; and limits carried into a new season once his contract no longer says Tag. Pages can also show choices he doesn't have."
+    },
+    {
+     "depth": 2,
+     "text": "Stopped by mistake: an owner's extension or MYM for a player who has completed the FA Auction since his tag. The rule allows it; the software refuses it until the season changes."
+    },
+    {
+     "text": "Tag rules by season. Judge a past tag by the rules of its own season, never by today's."
+    },
+    {
+     "cells": [
+      "Seasons",
+      "System",
+      "Could other teams bid?",
+      "Lowest price",
+      "Tagging again or extending"
+     ],
+     "head": true
+    },
+    {
+     "cells": [
+      "2012–2017",
+      "Franchise and Transition tags",
+      "Yes, on the league forum",
+      "Top-5 (Franchise) or Top-10 (Transition) average at the position, or $1K more than he made",
+      "Allowed"
+     ]
+    },
+    {
+     "cells": [
+      "2018–2019",
+      "Franchise and Transition tags",
+      "Yes, in MFL's auction (72 hours in 2018, five full days in 2019)",
+      "Same averages, or $1K more than his prior AAV",
+      "One tag by the same team on a contract. Extending allowed"
+     ]
+    },
+    {
+     "cells": [
+      "2020",
+      "Franchise and Transition tags, revised",
+      "Yes",
+      "Position rate, or 10% more (first tag) or 20% more (second)",
+      "Two tags at most, counted from 2020, never twice by the same team. Extending allowed"
+     ]
+    },
+    {
+     "cells": [
+      "2021–2024",
+      "Position tiers, 1 offense + 1 defense/ST",
+      "Yes. The tier set the opening bid and the compensation, not a cap on bids",
+      "Tier rate, or AAV × 1.10",
+      "Not until he completes an FA Auction"
+     ]
+    },
+    {
+     "cells": [
+      "2025 on",
+      "Position tiers, 1 offense + 1 defense/ST",
+      "No. The team that tags him keeps him",
+      "Tier rate, or AAV × 1.10",
+      "Not until he completes an FA Auction"
+     ]
+    },
+    {
+     "depth": 0,
+     "text": "Tiers and the end of bidding were separate changes. The tier system was approved August 13, 2020, for the 2021 tags. Bidding ended with the 2025 tags. … Compensation in 2018 and 2019: a bidder needed at least two first-round picks for a Franchise player, or a second- and a third-round pick for a Transition player, and the two teams could agree on other terms (commissioner messages of April 28, 2018 and April 29, 2019). No 2020 message restates it."
+    },
+    {
+     "text": "Tags that weren't carried out. Past unsuccessful nominations are visible to the commissioner only. From now on, an official nomination's status (completed, withdrawn or rejected) is public to all owners. Private drafts and private bids stay private. Only completed tags count in tag statistics, and an unsuccessful nomination changes no contract."
     },
     {
      "depth": 0,
      "text": "Tag salary fallback (unranked players): max(lowest-tier salary for the position, prior-season AAV × 1.10 rounded up to $1K)"
     }
    ],
-   "left": 11
+   "left": 13
   },
   {
    "at": "s1-d1",
@@ -1839,7 +1932,7 @@ export const OFFICIAL=Object.freeze({
    "retired": false,
    "lines": [
     {
-     "text": "Eligibility: Player acquired via FA Auction, Expired Rookie Auction, or pre-deadline waivers, currently on 1-year default. Submitted by September contract deadline."
+     "text": "Eligibility: Player acquired via FA Auction, Expired Rookie Auction, or pre-deadline waivers, currently on 1-year default, and not under a tag's limits. Submitted by September contract deadline."
     },
     {
      "text": "Cap effect: Year 1 salary reset per loading rules; future-year salaries set per declaration. Total TCV = sum of declared per-year salaries."
@@ -1991,10 +2084,10 @@ export const OFFICIAL=Object.freeze({
     },
     {
      "depth": 1,
-     "text": "NOT tagged in the prior season."
+     "text": "Not still under an earlier tag's limits. Completing an FA Auction clears them, sold or unsold."
     },
     {
-     "text": "Contract impact: Creates 1-year tagged contract. Tagged players cannot be extended OR MYM'd by ANY team until they enter FA Auction. Mid-season drop does NOT reset this. Exception: if cut before FA Auction starts, normal rules resume."
+     "text": "Contract impact: Adds a one-year tagged term, at the tag salary, to the player's existing contract. It doesn't create a separate contract. Tagged players cannot be tagged again, extended, MYM'd or given a preseason multi-year deal by ANY team until they complete an FA Auction, sold or unsold. No cut resets this by itself, whenever it happens."
     },
     {
      "text": "Limit: 1 offensive tag per team per year."
@@ -2644,6 +2737,9 @@ export const OFFICIAL=Object.freeze({
      "text": "Auction acquisition, dropped after Week 9 completes: 9/17 = ~53% of year's actual salary earned."
     },
     {
+     "text": "WW pickup in Week 9, dropped after Week 13 completes (5 completed weeks, Weeks 9–13, in a 9-week eligible window): 5/9 ≈ 56% earned. The pickup week counts once it completes: the vote's own example reads \"picked up in Week 9 … Week 9 → 1/9 · Week 10 → 2/9\" (passed 7-0-0, 2026-05-08)."
+    },
+    {
      "text": "Auction acquisition, dropped at season end (Week 17 complete): 17/17 = 100%."
     },
     {
@@ -2656,7 +2752,7 @@ export const OFFICIAL=Object.freeze({
      "text": "\"Active for the week\" follows the same definition as the taxi-squad rule: rosters and lineups locked, player appears in weekly results."
     }
    ],
-   "left": 2
+   "left": 1
   },
   {
    "at": "s6-b3",
@@ -2752,7 +2848,7 @@ export const OFFICIAL=Object.freeze({
     {
      "cells": [
       "Tag cut BEFORE FA Auction starts",
-      "$0 (tag nullified)"
+      "$0"
      ]
     },
     {
@@ -2802,15 +2898,48 @@ export const OFFICIAL=Object.freeze({
      "text": "WW $4K-and-under stays cap-free"
     },
     {
+     "text": "Worked WW examples under the new rule (picked up in Week W, dropped after Week D completes: completed weeks = D − W + 1, because the pickup week counts; eligible weeks = 18 − W):"
+    },
+    {
      "cells": [
       "Pickup",
       "Drop after",
-      "Active weeks",
+      "Completed weeks",
       "Eligible weeks",
       "Earned",
       "Penalty"
      ],
      "head": true
+    },
+    {
+     "cells": [
+      "WW $25K, Week 5 pickup",
+      "Week 9 (Weeks 5–9)",
+      "5",
+      "13",
+      "(5/13) × $25K = $9,615",
+      "$18,750 − $9,615 = $9,135"
+     ]
+    },
+    {
+     "cells": [
+      "WW $25K, Week 9 pickup",
+      "Week 12 (Weeks 9–12)",
+      "4",
+      "9",
+      "(4/9) × $25K = $11,111",
+      "$18,750 − $11,111 = $7,639"
+     ]
+    },
+    {
+     "cells": [
+      "WW $50K, Week 1 pickup",
+      "Week 8 (Weeks 1–8)",
+      "8",
+      "17",
+      "(8/17) × $50K = $23,529",
+      "$37,500 − $23,529 = $13,971"
+     ]
     },
     {
      "cells": [
@@ -2824,7 +2953,7 @@ export const OFFICIAL=Object.freeze({
     },
     {
      "cells": [
-      "WW under $4K, any time",
+      "WW $4K and under, any time",
       "any",
       "n/a",
       "n/a",
@@ -2833,7 +2962,7 @@ export const OFFICIAL=Object.freeze({
      ]
     }
    ],
-   "left": 7
+   "left": 9
   },
   {
    "at": "s6-c4",
@@ -2857,6 +2986,18 @@ export const OFFICIAL=Object.freeze({
      "text": "Hits current season cap (bucket 1 — offseason before FA Auction)."
     },
     {
+     "text": "C4.2: Same 3-yr $30K, cut after Week 5 completes, before Week 6 does (Y1 in-season) — recomputed 2026-12-28 for the per-week rule"
+    },
+    {
+     "text": "Earned: 5/17 × $30K = $8,824"
+    },
+    {
+     "text": "Penalty = (75% × $90K) − $8,824 = $67,500 − $8,824 = $58,676"
+    },
+    {
+     "text": "Hits following season cap (bucket 2 — between FA Auction start and season end)."
+    },
+    {
      "text": "C4.3: 3-year Front-Loaded ($40K Y1 / $30K Y2 / $20K Y3, TCV $90K), cut March of Y2 (offseason, Y1 sunk)"
     },
     {
@@ -2870,6 +3011,27 @@ export const OFFICIAL=Object.freeze({
     },
     {
      "text": "Hits current season cap."
+    },
+    {
+     "text": "C4.4: 1-yr Veteran $20K, cut late in the season — recomputed 2026-12-28 for the per-week rule"
+    },
+    {
+     "text": "After Week 12 completes: 12/17 × $20K = $14,118 earned → $15,000 − $14,118 = $882."
+    },
+    {
+     "text": "After Week 13 completes: 13/17 × $20K = $15,294 earned, more than the $15,000 guarantee → $0. A full-season one-year deal costs nothing to cut from here on."
+    },
+    {
+     "text": "C4.5: 1.01 Rookie ($15K flat × 3yr = $45K TCV), cut in Y2 after Week 5 completes (Y1 sunk) — recomputed 2026-12-28 for the per-week rule"
+    },
+    {
+     "text": "Earned: $15K (Y1 sunk) + 5/17 × $15K (Y2) = $15,000 + $4,412 = $19,412"
+    },
+    {
+     "text": "Penalty = (75% × $45K) − $19,412 = $33,750 − $19,412 = $14,338"
+    },
+    {
+     "text": "Hits following season cap."
     },
     {
      "text": "C4.6: 1-yr contract $25K extended Ext1 (+$10K → ext year AAV $35K). At time of extension: TCV = $25K + $35K = $60K. Cut March of extension year (offseason, original Y1 sunk)."
@@ -2893,25 +3055,23 @@ export const OFFICIAL=Object.freeze({
      "text": "Hits current season cap."
     },
     {
-     "text": "C4.7: WW $25K pickup picked up Oct 5, dropped Nov 5"
+     "text": "C4.7: WW $25K pickup picked up Oct 8, 2026 (Week 5), dropped Nov 5"
     },
     {
-     "text": "Pickup week ≈ Week 5 (early Oct 2026; Week 1 Thursday is Sept 10). Eligible weeks = 18 − 5 = 13 (Weeks 5–17)."
+     "depth": 0,
+     "text": "Week 1 Thursday is Sept 10, so Thursday Oct 8 is Week 5. Eligible weeks = 18 − 5 = 13 (Weeks 5–17)."
     },
     {
-     "text": "Drop ~Nov 5 ≈ end of Week 8 / start of Week 9. Active weeks completed = 4 (Weeks 5, 6, 7, 8)."
+     "text": "Nov 5 is the Thursday Week 9 begins, so Week 9 has not completed. Completed weeks = 4 (Weeks 5, 6, 7, 8)."
     },
     {
      "text": "Earned = (4 / 13) × $25K = $7,692."
     },
     {
-     "text": "Penalty = (75% × $25K) − $7,692 = $18,750 − $7,692 = $11,058."
-    },
-    {
      "text": "Hits following season cap (in-season cut bucket)."
     },
     {
-     "text": "C4.8: WW $4K pickup Oct 5, dropped Nov 5 (under $5K threshold)"
+     "text": "C4.8: WW $4K pickup Oct 8, dropped Nov 5 (under $5K threshold)"
     },
     {
      "text": "Penalty = $0 (1-yr Veteran/WW under $5K cap-free)"
@@ -2920,13 +3080,25 @@ export const OFFICIAL=Object.freeze({
      "text": "C4.9: Tagged player ($30K tag), cut May before FA Auction starts"
     },
     {
-     "text": "Penalty = $0 (tag-cut-pre-auction special case — tag nullified)"
+     "text": "Penalty = $0"
     },
     {
      "text": "NOTE: the team that cut the tagged player CAN bid on / nominate them in the FA Auction (tagged-player exception to cut-then-rebid prohibition)."
+    },
+    {
+     "text": "C4.10: Tagged player ($30K tag), cut in-season after Week 5 completes — recomputed 2026-12-28 for the per-week rule"
+    },
+    {
+     "text": "Earned: 5/17 × $30K = $8,824"
+    },
+    {
+     "text": "Penalty = (75% × $30K) − $8,824 = $22,500 − $8,824 = $13,676"
+    },
+    {
+     "text": "Hits following season cap."
     }
    ],
-   "left": 18
+   "left": 6
   },
   {
    "at": "s6-c5",

@@ -5,14 +5,14 @@
 //
 // The words are copied, never reworded. A note in brackets that only says who confirmed a line or when is taken off, and British spelling becomes American.
 // The rules document is also a workbench: many of its lines are notes for whoever maintains it, and some were changed by a later ruling. So each cited
-// rule's text was read line by line on 2026-12-25. A line left out is counted and the page says how many. READ is the fingerprint of what was read:
+// rule's text was read line by line on 2026-12-25, and the tag and penalty rules again on 2026-12-28. A line left out is counted and the page says how many. READ is the fingerprint of what was read:
 // when a rule changes, the build stops until somebody reads it again. A formula loses its code marks, and nothing else.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {american,NOT_FOR_THE_PAGE,RULES_FILE} from './rulebook_snapshot.mjs';
-export const READ='a3b54080d953841e';
+export const READ='565d3ccc4e22adfd';
 /** Lines a later ruling changed, or that another part of the same rules says differently: [rule, start of the line, or … and words inside it]. They are never shown as the rule. */
 export const NEWER=Object.freeze([
  ['s1-a1','Round 6 — Must be used'],['s1-a1','Historical precedent'],['s1-a1','6.01 – 6.12'],
@@ -24,8 +24,6 @@ export const NEWER=Object.freeze([
  ['s1-b2','On the 4th activation'],['s1-b2','Counter scope'],['s1-b2','Once permanently promoted'],['s1-b3','IR + guarantee earning'],
  // The trade ruling of September 28, 2026: a team over the cap is shown and may accept. A trade is never blocked for it.
  ['s1-a6','The salary cap is a hard stop'],
- // Older ways of earning a salary, replaced May 8, 2026, and examples that count their weeks another way than the rule does.
- ['s6-b1','WW pickup in Week 9'],['s6-c3','WW $25K, Week 5'],['s6-c3','WW $25K, Week 9'],['s6-c3','WW $50K, Week 1'],
  // Every round from 2 on may sit on taxi, and a call-up doesn't end a cap-free cut.
  ['s6-c5','Taxi rookie (R3+'],['s6-c5','Promoted taxi rookie'],
  ['s2-t3-2','Also: expired rookies'],['s7-g4','In-season (transaction-triggered)'],['s7-g5','From the 2011'],['s7-g5','"As stipulated'],['s7-g3','"If there\'s a MNF game'],
@@ -42,6 +40,8 @@ export const NOTES=Object.freeze([
  ['s1-c1','FA Auction → 1, 2'],['s1-c5','What a restructure changes'],['s1-c5','This is not a'],['s1-c5','Enforcement posture'],
  ['s1-c8','This cuts both ways'],['s1-c8','A late waiver claim cannot inflate'],['s1-d1','What does NOT change'],['s1-d1','Sub-$5K TCV rule'],['s1-d1','This overrides'],['s1-d1','Traded-player example, and'],
  ['s1-d2','Paid: $10,000'],['s1-d2','Settlement: $20,000'],['s1-d2','Retires after Year 2'],['s1-d2','Original worked example'],['s1-d2','Provenance'],['s1-d2','The credit direction'],
+ // How a penalty came to be corrected, the monthly schedule replaced May 8, 2026, and how a charge is proven, are for whoever keeps the rules.
+ ['s1-c8','Corrections are built but'],['s6-c3','Corrected 2026-12-28'],['s6-c3','A calculated penalty is not'],['s6-c3','Calculated ·'],['s6-c3','Scheduled for a future'],['s6-c3','Actually charged'],['s6-c3','Recorded wrongly'],['s6-c4','Retired monthly schedule'],
  ['s2-t2-4','See B2 for'],['s1-c5','Client surfaces'],['s6-e1','Enforcement: this'],
  ['s3-5-f-1-1-division-winners','Applied: 2012'],['s3-5-f-1-1-division-winners','Not established'],['s3-5-f-1-1-division-winners','how H2H'],
  ['s3-5-f-1-2-wild-cards','2011 practice'],['s3-5-f-1-2-wild-cards','Applied: 2017'],['s3-5-f-1-2-wild-cards','…PF 2121.3'],['s3-5-f-1-2-wild-cards','Ulterior Warrior'],['s3-5-f-1-2-wild-cards','Gride'],['s3-5-f-1-2-wild-cards','MFL\'s bracket has'],
@@ -54,6 +54,7 @@ export const CUT=Object.freeze([
  ['sa-bot-grounding-clar-vote-change-grace-window-after-auto-close-hall-bot-rule','When an item auto-closes','after the close timestamp.'],
  ['s1-a2','Min roster: 27','roster floats during).'],['s1-b1','QB starter cap','does not create a violation.'],['s1-b1','27-active minimum applies','not only at auction close.'],
  ['s1-b2','Eligibility: Players selected','for first 3 LEAGUE years'],['s1-c4','Player in final year of contract','final year of contract'],['s1-c5','Window: OFFSEASON','Mid-season restructures are BANNED'],
+ ['s1-c8','Tiers and the end of bidding','Bidding ended with the 2025 tags.','Compensation in 2018'],['s6-c4','Week 1 Thursday is Sept 10','(Weeks 5–17).'],
  ['s1-c8','DEFENSE/ST tag side','PK, PN.'],['s1-c8','Tag salary fallback','rounded up to $1K)'],['s1-d1','Cap penalty formula','Salary Earned'],['s2-t2-4','Permanent promotion','NEVER re-eligible for taxi.'],['s1-d2','Taxi-eligible players','has not ended his eligibility.'],['s1-d2','Retired Players Rule','no relief if kept.'],
  ['s1-a6','Roster compliance: trades','within 24 hours for contract limits.'],
  // Kickers and punters count for Round 6 (December 16, 2026), so T1.8 stops before the older words, as A1 leaves its two lines out.
@@ -68,8 +69,6 @@ export const CUT=Object.freeze([
  ['s3-5-f-1-3-seeds-3-6','Who: the','gives no priority here.'],
  ['s3-5-f-1-1-division-winners','Qualify automatically','Qualify automatically.'],['s3-5-f-1-2-wild-cards','Who: the','regular-season All-Play %.'],['s3-5-f-1-2-wild-cards','Ladder: regular-season','→ coin flip.'],
 ]);
-/** Worked examples that use the calendar-month earning replaced on May 8, 2026: from the example's own line to the next one. [rule, start, what the next one starts with] */
-export const OLD_EXAMPLES=Object.freeze(['C4.2:','C4.4:','C4.5:','C4.10:'].map(x=>['s6-c4',x,/^C4\.\d+:/]));
 /** Rules whose wording can't be shown as it stands, and why, as the page says it. */
 export const NO_TEXT=Object.freeze({
  's2-t5-6':'The rulebook marks this rule as under review, so its older wording isn’t shown as the current rule. Ask the commissioner before you count on it.',
@@ -151,13 +150,10 @@ export function buildOfficial(rules,{read=READ}={}){
    out.push(rule);
    const parts=joined([r,...(r.children??[]).filter(c=>!c.internal)].flatMap(x=>[...(x===r?[]:[{depth:0,text:text(x.title)}]),...x.blocks.flatMap(b=>lines(b.html))])).filter(l=>whole||!l.internal).map(l=>l.text?{...l,text:plainFormula(l.text)}:l);
    print.update(JSON.stringify([key,r.title,parts]));
-   const kept=[];let left=0,old=null;
+   const kept=[];let left=0;
    if(NO_TEXT[key]){rule.lines=[];rule.left=0;rule.why=NO_TEXT[key];return;}
    for(const l of parts){
     const raw=(l.cells?.join(' · ')??l.text).replaceAll('`','');
-    if(old?.[2].test(raw))old=null;
-    old??=find(OLD_EXAMPLES,key,raw);
-    if(old){left++;continue;}
     const cut=find(CUT,key,raw),drop=find(NEWER,key,raw)||find(NOTES,key,raw);
     if(cut){const end=raw.indexOf(cut[2]);if(end<0)throw new Error('Official rules: '+key+' no longer says “'+cut[2]+'”.');const on=cut[3]?raw.indexOf(cut[3],end):0;if(on<0)throw new Error('Official rules: '+key+' no longer says “'+cut[3]+'”.');const words=raw.slice(0,end+cut[2].length)+(cut[3]?' … '+raw.slice(on):'');kept.push(l.cells?{cells:l.cells.map((_,i)=>clean(words.split(' · ')[i]??''))}:{depth:l.depth,text:clean(words)});left++;continue;}
     const line=clean(raw);
@@ -166,7 +162,7 @@ export function buildOfficial(rules,{read=READ}={}){
    }
    rule.lines=kept.filter((l,i)=>!l.head||kept[i+1]?.cells&&!kept[i+1].head);rule.left=left;
  }
- const unused=[...NEWER,...NOTES,...CUT,...OLD_EXAMPLES].filter(x=>!used.has(x)),now=print.digest('hex').slice(0,16);
+ const unused=[...NEWER,...NOTES,...CUT].filter(x=>!used.has(x)),now=print.digest('hex').slice(0,16);
  if(unused.length)throw new Error('Official rules: these lines are no longer in the rules file, so check them again: '+unused.map(u=>u.slice(0,2).join(' / ')).join('; '));
  if(read!==now)throw new Error('Official rules: a rule changed. Read its lines again, bring the lists in this file up to date, then set READ to '+now+'.');
  const byAt=new Map(out.map(r=>[r.at,r])),excerpts=Object.fromEntries(EXCERPTS.map(([topic,rule,starts])=>[topic,{rule,lines:starts.map(s=>{const i=byAt.get(rule).lines.findIndex(l=>l.text?.startsWith(s));if(i<0)throw new Error('Official rules: the excerpt for '+topic+' is missing “'+s+'”.');return i;})}]));

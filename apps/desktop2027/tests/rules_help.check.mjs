@@ -63,8 +63,15 @@ test('a line a later ruling changed, or that disagrees with the official rule, i
 test('every numbered rule has its own words, or says why not',()=>{
  const without=OFFICIAL.rules.filter(r=>!r.lines.length);assert.deepEqual(without.map(r=>r.at),['s2-t5-6','s2-t6-1','s6-f2']);for(const r of without)assert.ok(r.why.length>40,r.at);
  assert.equal(ruleAt('s6-b1').lines.some(l=>l.text==='Salary Earned (year\'s actual salary basis) = (completed eligible weeks / total eligible weeks) × year\'s actual salary'),true);
- for(const r of OFFICIAL.rules)for(const l of r.lines)assert.doesNotMatch(l.text??l.cells.join(' '),/\*\*|LOCKED v|calendar month|Oct bucket|10\/1–|C4\.(?:2|4|5|10):|Billy|friggin|smart phone/i,r.at);
+ for(const r of OFFICIAL.rules)for(const l of r.lines)assert.doesNotMatch(l.text??l.cells.join(' '),/\*\*|LOCKED v|calendar month|Oct bucket|10\/1–|Retired monthly|not approved for release|A calculated penalty|Billy|friggin|smart phone/i,r.at);
  const all=source.sections.flatMap(s=>s.groups).flatMap(g=>g.rules);assert.equal(all.length+all.flatMap(r=>r.children??[]).length,source.counts.rules);
+});
+test('tags and penalties read as Canon does since December 28, 2026: what a kept tag adds, what clears its limits, the rule apart from the software, and the corrected examples',()=>{
+ const said=a=>ruleAt(a).lines.map(l=>l.text??l.cells.join(' · ')).join('\n'),tag=said('s1-c8');assert.equal(RULEBOOK.textDate,'2026-12-28');
+ assert.match(tag,/adds a one-year tagged term to the contract he already has; it doesn't create a separate contract/);assert.match(tag,/What clears it: completing the FA Auction, and nothing else\. It doesn't matter whether anyone buys him/);
+ assert.match(tag,/The rule, and what the software stops today/);assert.match(tag,/2021–2024 · Position tiers.*Yes\./);assert.match(tag,/2025 on · Position tiers.*No\./);assert.doesNotMatch(JSON.stringify([OFFICIAL,RULEBOOK]),/until they enter FA Auction|normal rules resume|tag nullified|There is no tag-then-extend and no second tag\./);
+ for(const [salary,from,through,earned] of [[25000,5,9,9615],[25000,9,12,11111],[50000,1,8,23529]]){const weeks=through-from+1,left=18-from;assert.equal(Math.round(salary*weeks/left),earned);assert.ok(said('s6-c3').includes('$'+(salary*.75-earned).toLocaleString('en-US')),'WW from Week '+from);}
+ for(const [total,sunk,salary,weeks,cost] of [[90000,0,30000,5,58676],[20000,0,20000,12,882],[45000,15000,15000,5,14338],[30000,0,30000,5,13676]]){assert.equal(Math.round(total*.75-sunk-salary*weeks/17),cost);assert.ok(said('s6-c4').includes('$'+cost.toLocaleString('en-US')),'example '+cost);}
 });
 test('the two rules outside the numbered lists are here in their own words: who gets a season when a team changes hands, and changing a vote',()=>{
  const season=ruleAt('s3-5-d-2-mid-season-mid-auction-takeover-ownership-rule'),vote=OFFICIAL.rules.find(r=>r.id==='Appendix'),said=r=>r.lines.map(l=>l.text).join(' ');

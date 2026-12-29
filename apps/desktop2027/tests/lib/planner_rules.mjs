@@ -93,7 +93,7 @@ export const CASES=[
  {id:'TAG-10',where:'§2.G8',quote:'Tag events per team per season ≤ 2 (1 offense + 1 defense/ST).',math:'one on each side',team:[vet('1',[9]),vet('2',[9],{pos:'LB'})],moves:[tag('1'),tag('2')],want:{ok:[true,true],stop:[]}},
  {id:'TAG-11',where:'§1.C8',quote:'OFFENSE tag side: QB, RB, WR, TE.',math:'two on offense is one too many',team:[vet('1',[9]),vet('2',[9],{pos:'QB'})],moves:[tag('1'),tag('2')],want:{stop:[/2 offense tags/]}},
  {id:'TAG-12',where:'§1.C8',quote:'they count against the single Defense/ST tag, not Offense',math:'a kicker and a linebacker share one tag',team:[vet('1',[3],{pos:'PK'}),vet('2',[9],{pos:'LB'})],moves:[tag('1'),tag('2')],want:{stop:[/2 defense tags/]}},
- {id:'TAG-13',where:'§1.C8',quote:'Once tagged, the player CANNOT be extended OR MYM’d by ANY team — period.',math:'the 2026 tag ends the contract; 2027 stays empty',team:[vet('1',[20],{type:'Tag'})],moves:[ext('1',1),mym('1',2),tag('1')],want:{ok:[false,false,false],room:[300000,300000,300000]}},
+ {id:'TAG-13',where:'§1.C8',quote:'Once tagged, the player CANNOT be tagged again, extended, MYM’d or given a preseason multi-year deal (MYAC) by ANY team until he completes an FA Auction.',math:'the 2026 tag ends the contract; 2027 stays empty',team:[vet('1',[20],{type:'Tag'})],moves:[ext('1',1),mym('1',2),tag('1')],want:{ok:[false,false,false],room:[300000,300000,300000]}},
  {id:'TAG-14',where:'§1.C8',quote:'Tag candidates are players whose contract is set to expire heading into the upcoming season',math:'a contract that runs through 2027 isn’t expiring',team:[vet('1',[9,9])],moves:[tag('1')],want:{ok:[false],why:/contract is ending/,room:[291000,300000,300000]}},
 
  // the rookie option
