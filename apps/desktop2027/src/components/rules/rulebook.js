@@ -38,7 +38,7 @@ const topicText=t=>withDates(words([t.title,t.summary,t.today,t.numbers,t.table,
 export function searchRules(query,book=RULEBOOK){
  const terms=query.toLowerCase().split(/\s+/).filter(Boolean);
  if(!terms.length)return book.topics.map(topic=>({topic,line:null}));
- const has=text=>terms.every(w=>text.toLowerCase().includes(w));
+ const tests=terms.map(w=>w.length>2?t=>t.includes(w):t=>t.startsWith(w)||new RegExp('[^a-z0-9]'+w.replace(/[^a-z0-9]/g,'\\$&')).test(t)),has=text=>{const t=text.toLowerCase();return tests.every(f=>f(t));};   // one or two letters have to start a word
  return book.topics.filter(t=>has(topicText(t))).map(topic=>{
   const lines=[topic.summary,...topic.today,...topic.gotchas,...topic.numbers.map(([k,v])=>k+': '+v),...(topic.table?.rows.map(r=>r.join(' · '))??[]),...topic.timeline.map(e=>[e.what,e.when,e.detail].filter(Boolean).join(' · ')),...topic.examples.map(e=>e.title+': '+e.lines.join('. '))].map(x=>withDates(x));
   return {topic,line:lines.find(has)??null,title:has(topic.title)};

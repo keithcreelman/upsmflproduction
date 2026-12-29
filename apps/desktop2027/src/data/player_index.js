@@ -208,7 +208,11 @@ const NFL_NAMES=Object.freeze({ARI:'Arizona Cardinals',ATL:'Atlanta Falcons',BAL
  PHI:'Philadelphia Eagles',PIT:'Pittsburgh Steelers',SEA:'Seattle Seahawks',SF:'San Francisco 49ers',TB:'Tampa Bay Buccaneers',TEN:'Tennessee Titans',WAS:'Washington Commanders'});
 export const nflTeamName=code=>NFL_NAMES[code]??null;
 const upsNames=id=>{const name=franchiseById(id)?.name;return name?[name,initialsOf(name)]:[];};
-const keyOf=p=>{if(!keys.has(p))keys.set(p,{name:searchKey(p.name),rest:searchKey([p.team,NFL_NAMES[p.team],p.pos,...upsNames(p.franchiseId)].filter(Boolean).join(' '))});return keys.get(p);};
+const keyOf=p=>{if(!keys.has(p))keys.set(p,{name:searchKey(p.name),rest:searchKey([p.team,NFL_NAMES[p.team],p.pos,...upsNames(p.franchiseId)].filter(Boolean).join(' ')),initials:initialsIn(p.name),code:searchKey(upsNames(p.franchiseId)[1])});return keys.get(p);};
+/** True when every word is in the text. One or two letters have to start a word: "RD" isn't every name with an r and a d side by side. words: searchKey'd. */
+export function holds(words,...text){const k=searchKey(text.filter(Boolean).join(' '));return words.every(w=>w.length>2?k.includes(w):k.startsWith(w)||k.includes(' '+w));}
+/** "cmc" for Christian McCaffrey, "jj" for J.J. Smith: the first letters, with a capital inside a name counted, and without it. */
+const initialsIn=name=>{const w=String(name??'').normalize('NFD').replace(/[^A-Za-z .-]/g,'').split(/[ .-]+/).filter(Boolean).filter(x=>!/^(?:jr|sr|i{2,3}|iv|v)$/i.test(x));return w.length<2?[]:[w.map(x=>x[0]).join('').toLowerCase(),w.map(x=>x[0]+(/^(?:Mc|Mac|De|Di|La|Le|Van|St)[A-Z]/.test(x)?x.slice(1).replace(/[^A-Z]/g,''):'')).join('').toLowerCase()];};
 /** True when every word of the query starts a word of the name, team, position or UPS franchise. */
 export function matchesPlayer(p,query){
  const words=searchKey(query).split(' ').filter(Boolean);
@@ -220,8 +224,10 @@ export function matchesPlayer(p,query){
 export function searchPlayers(index,query,limit=8){
  const q=searchKey(query);
  if(!index||q.length<2)return {players:[],total:0};
- const score=p=>{const n=keyOf(p).name;return n===q?0:n.startsWith(q)?1:n.split(' ').some(w=>w.startsWith(q))?2:3;};
- const found=index.players.filter(p=>p.name&&matchesPlayer(p,query)).map(p=>[score(p),p]);
+ const score=p=>{const {name:n,initials}=keyOf(p);return n===q?0:n.startsWith(q)?1:n.split(' ').some(w=>w.startsWith(q))?2:initials.includes(q)?3:4;};
+ // a franchise's initials alone find the franchise, not everyone on it
+ const team=p=>keyOf(p).code===q&&score(p)===4&&!searchKey([p.team,NFL_NAMES[p.team],p.pos].filter(Boolean).join(' ')).split(' ').some(w=>w.startsWith(q))&&!searchKey(franchiseById(p.franchiseId)?.name).split(' ').some(w=>w.startsWith(q));
+ const found=index.players.filter(p=>p.name&&(matchesPlayer(p,query)&&!team(p)||keyOf(p).initials.includes(q))).map(p=>[score(p),p]);
  found.sort(([a,p],[b,r])=>a-b||(r.franchiseId?1:0)-(p.franchiseId?1:0)||(r.points??-Infinity)-(p.points??-Infinity)||p.name.localeCompare(r.name));
  return {players:found.slice(0,limit).map(([,p])=>p),total:found.length};
 }

@@ -9,7 +9,7 @@ export const takeStatisticsAsk=()=>{const w=waiting;waiting=null;return w;};
 export function findStatistics(query,most=6){
  const words=query.toLowerCase().split(/\s+/).filter(Boolean);if(!words.length||query.trim().length<2)return [];
  const out=new Map();
- for(const pos of STATS_ORDER)for(const {group,label} of statNames(pos)){const text=(label+' '+group).toLowerCase();if(!words.every(w=>text.includes(w)))continue;const key=group+'|'+label;if(!out.has(key))out.set(key,{label,group,positions:[]});out.get(key).positions.push(pos);}
+ for(const pos of STATS_ORDER)for(const {group,label} of statNames(pos)){const text=(label+' '+group).toLowerCase();if(!words.every(w=>w.length>2?text.includes(w):text.startsWith(w)||text.includes(' '+w)))continue;const key=group+'|'+label;if(!out.has(key))out.set(key,{label,group,positions:[]});out.get(key).positions.push(pos);}
  const first=x=>x.label.toLowerCase().startsWith(words[0])?0:1;
  return [...out.values()].sort((a,b)=>first(a)-first(b)).slice(0,most);
 }

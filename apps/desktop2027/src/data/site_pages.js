@@ -2,6 +2,7 @@
 // label is what is shown, name is what it is called, also holds other words people use for it, deep hides it until something is typed.
 import { sectionHref, sectionSlug } from '../components/kit/kit.js';
 import { SIM_FRANCHISES } from './sim_franchises.js';
+import { codeFor } from '../components/identity/identity.js';
 const AREAS = [
   ['Front Office', 'front-office', [['Roster & Contracts', 'salary salaries cap bye byes'], ['Cap Plan', 'cap room what if off-season seasons compare teams spending by position'], ['Contract Actions', 'cut drop extend extension mid-year MYM tag IR injured reserve taxi call up rookie option'], ['Draft Picks', 'traded picks'], ['Adjustments & Penalties', 'dead money cut penalty fines rulings owed picks'], ['Activity & History', 'moves transactions contract log submissions']]],
   ['Game Day', 'game-day', [['My Matchups', 'matchup score opponent'], ['Lineup', 'starters bench set lineup'], ['Scoreboard', 'scores live'], ['Playoffs', 'bracket championship champion Hawktuah Bowl']]],
@@ -16,7 +17,7 @@ const AREAS = [
 export function sitePages(main) {
   const deep = (label, href, name, also) => ({ label, href, name, also, deep: true });
   return [...main, ...AREAS.flatMap(([area, id, sections]) => sections.map(([s, also]) => deep(`${s} · ${area}`, sectionHref(id, s), s, also))),
-    ...SIM_FRANCHISES.map((f) => deep(`${f.name} · Franchise`, `${sectionHref('league', 'Franchises')}/${f.id}`, f.name, `${f.abbrev ?? ''} team`)),
+    ...SIM_FRANCHISES.map((f) => deep(`${f.name} · Franchise`, `${sectionHref('league', 'Franchises')}/${f.id}`, f.name, `${codeFor(f.name)} ${f.name.replace(/\$/g, 's')} team`)),
     ...[['Owner careers', 'all-time record titles owners'], ['Records', 'all-time highest score eras'], ['Rivalries', 'head to head'], ['Division cycles', 'division power'], ['Season archive', 'past seasons standings finishes'], ['Reports Library', 'league reports']].map(([v, also]) => deep(`${v} · History`, `${sectionHref('league', 'History')}/${sectionSlug(v)}`, v, also)),
     ...[['Weekly issues', 'archive', 'articles wire magazine'], ['Preseason previews', 'previews', 'team previews season forecast'], ['Search issues', 'search', 'find articles']].map(([v, at, also]) => deep(`${v} · UPS Center`, `#/ups-center/${at}`, v, also)),
     ...[['Rulebook', 'rules'], ['Proposals and changes', 'vote rule proposal'], ['How-to guides', 'help how do I'], ['Messages and polls', 'message board chat email owner poll vote'], ['Classic MFL', 'myfantasyleague'], ['Glossary', 'words meaning']].map(([v, also]) => deep(`${v} · Rules & Help`, sectionHref('rules-help', v), v, also)),

@@ -12,7 +12,8 @@ export const SLOT_FAMILY=Object.freeze({headerLogo:'large',accountMark:'large',t
 // The short codes on the approved boards, each tied to the name it was drawn for: after a rename the plain initials show until a new code is approved.
 const CODES = Object.freeze({ 'C-Town Chivalry': 'CTC', HammerTime: 'HT', 'Blake Bombers': 'BB', 'Pure Greatness': 'PG', 'Real Deal Creel': 'RDC', Hawks: 'HWK', CBP: 'CBP', 'Cleon Ca$h': 'CC', 'L.A. Looks': 'LAL', 'Sex Manther': 'SM', Gride: 'GRI', 'The Long Haulers': 'LH' });
 const LIME = 'Real Deal Creel';   // its approved colors; no other franchise has any yet
-const codeFor = (name) => (Object.hasOwn(CODES, name) ? CODES[name] : initialsOf(name));
+/** A franchise's short code, as its mark shows it where there is no artwork. */
+export const codeFor = (name) => (Object.hasOwn(CODES, name) ? CODES[name] : initialsOf(name));
 let manifest = { version: 0, franchises: {} };
 /** Reads the optional identity manifest from window.__UPS_IDENTITY__ (a script the page loads; never a request). Missing or invalid means
  *  "no artwork": never an error. The stamped review mode is explicitly not V12 approval. */
