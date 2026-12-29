@@ -14,6 +14,10 @@ export const closesAt=(s,week)=>resultStanding(s,week).closes;
 export function closesText(s,week){const r=resultStanding(s,week);return leagueNow()/1000<r.closes?'corrections close '+day(r.closes):'read before corrections closed '+day(r.closes);}
 /** The mark beside a result that can still change. null when it is confirmed, or there is no result yet. */
 export const Unofficial=(s,week)=>isUnofficial(s,week)?h('span',{class:'u-unoff',title:'Not official: '+closesText(s,week)},'Unofficial'):null;
+/** A playoff game still to be played whose two teams come from results that aren't confirmed. Round 1 comes from the seeds, so it never is one. */
+export const matchupOpen=(s,g)=>Boolean(g)&&g.status!=='final'&&!['g1','g2'].includes(g.id)&&isUnofficial(s,g.week-1);
+/** Said before the two teams, never after them. null when the matchup is settled. */
+export const MatchupOpen=(s,g)=>matchupOpen(s,g)?h('p',{class:'u-if'},h('span',{class:'u-unoff'},'Matchup not official'),' ',h('span',null,'It stands if the Week '+(g.week-1)+' results hold ('+closesText(s,g.week-1)+').')):null;
 /** One sentence for the top of a page of results, or null when every result up to this week is confirmed. */
 export function unofficialLine(s,through=lastFinalWeek(s)){
  const weeks=Array.from({length:through},(_,i)=>i+1).filter(w=>isUnofficial(s,w));if(!weeks.length)return null;

@@ -29,11 +29,13 @@ const RESULT={championship:{1:'UPS champion',2:'Runner-up'},hawktuah:{1:'Hawktua
 export const rankName=(key,n)=>RESULT[key][n]??ord(n)+(key==='hawktuah'?' in the Hawktuah Bowl':'');
 export const ranksText=(key,places)=>{const r=places.map(p=>RANK[p]).sort((a,b)=>a-b);return r.length===1?rankName(key,r[0]):joined(r,ord)+(key==='hawktuah'?' in the Hawktuah Bowl':'');};
 export const gameName=g=>g.id==='final'?SIDES[g.side].final:{g1:'Round 1',g2:'Round 1',g3:'Semifinal',g4:'Semifinal',placement:'5th-place game',third:'3rd-place game'}[g.id]??'Bracket game';
+/** A game still to be played whose teams come from results that can still change. Round 1 comes from the seeds. */
+export const matchupOpen=(view,g)=>['set','noScores'].includes(g.status)&&g.week>view.weeks[0]&&!['g1','g2'].includes(g.id)&&(s=>s.closes&&s.state!=='official')(resultStanding(view.snapshot,g.week-1));
 /** Where a game stands, in words. */
 export function statusText(view,g){
  if(g.status==='final')return g.official==='official'?'Official':'Unofficial';
  if(g.status==='wait')return 'Set after Week '+(g.week-1);
- return {proj:'If it ended today',live:'Live',noScores:g.week===view.week?'In progress':'Scores not available',set:'Not started'}[g.status];
+ return {proj:'If it ended today',live:'Live',noScores:g.week===view.week?'In progress':'Scores not available',set:'Not started'}[g.status]+(matchupOpen(view,g)?' · matchup not official':'');
 }
 export const Status=(view,g)=>h('span',{class:'po-status po-is-'+(g.status==='final'?g.official:g.status)},statusText(view,g));
 /** One line when every finished week is official; otherwise a line a week. */

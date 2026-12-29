@@ -159,6 +159,8 @@ import './league_history.check.mjs';
 import './center_front.check.mjs';
 import './home_utilities.check.mjs';
 import './home_season.check.mjs';
+import './home_offseason.check.mjs';
+import './nfl_stories.check.mjs';
 import './home_alerts.check.mjs';
 import './exceptions_and_league.check.mjs';
 import './shell_panels.check.mjs';

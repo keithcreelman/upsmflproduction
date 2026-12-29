@@ -17,6 +17,7 @@ import {Unofficial} from '../league/result_label.js';
 import {weekBegun,weekFor,whenRead} from './season_view.js';
 import {lineupGap} from './home_league.js';
 import {espnStory} from '../../data/league_links.js';
+import {newsFor,timeWord,missingFrom} from '../../data/nfl_stories.js';
 import {outside} from '../rules/help_more.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {todayOr,nowOr} from '../../data/today.js';
@@ -124,10 +125,20 @@ export function DepthNow(snapshot,id,{own=true}={}){
 /** One line that opens: a roster can have a dozen of these, and most don't change from day to day (Dec 29, 2026). */
 const Behind=(names,time)=>names.length?h('details',{class:'h-more','data-more':'depth'},h('summary',null,'Behind others on the depth chart: '+plural(names.length,'player')),h('div',{class:'h-more-b'},h('p',{class:'cap'},names.join(', ')+'.',time))):h('p',{class:'cap'},'Nobody is behind others on the depth chart.',time);
 const depthTime=(d,state)=>h('small',null,' ESPN, '+(d.at?'as of '+dateTimeLabel(d.at):'time not known')+(state==='stale'?'. They couldn’t be read again':'')+'.');
+/** News about these players, one card for each piece of news; stories that only mention one of them wait behind a press. shared: newsFor(). */
+const SHOWN=5,KIND={injury:'Injury',availability:'Availability',role:'Role',transaction:'Move',other:null};
+export function NewsCards(shared,named,{own=true,missing=[]}={}){
+ const card=c=>h('li',null,h('span',null,KIND[c.kind]?[h('span',{class:'hchip'},KIND[c.kind]),' ']:null,outside({href:c.href},c.headline),h('small',null,c.players.map(named).join(', ')+' · '+c.outlet+(c.source==='bluesky'?' on Bluesky':'')+' · '+timeWord(c)+' '+dateTimeLabel(Date.parse(c.at))+(c.more?' · '+plural(c.more,'more report'):'')))),list=xs=>h('ul',{class:'ulist'},xs.map(card));
+ return [shared.about.length?list(shared.about.slice(0,SHOWN)):h('p',null,own?'No recent story is about one of your players.':'No recent story is about a player on this team.'),
+  shared.about.length>SHOWN?h('details',{class:'h-more','data-more':'news'},h('summary',null,plural(shared.about.length-SHOWN,'more story','more stories')),h('div',{class:'h-more-b'},list(shared.about.slice(SHOWN)))):null,
+  shared.mentioned.length?h('details',{class:'h-more','data-more':'mentions'},h('summary',null,'Only mentioned: '+plural(shared.mentioned.length,'story','stories')),h('div',{class:'h-more-b'},list(shared.mentioned))):null,
+  missing.length?h('p',{class:'muted cap'},missing.join(' and ')+' couldn’t be read, so there may be more.'):null];
+}
 export function Stories(snapshot,id,{news=null,depth=null,depthState='off',retry=null,own=true}={}){
  const index=playerIndex(snapshot);if(!index)return null;
  const mine=index.players.filter(p=>p.franchiseId===id),ids=mine.map(p=>p.id),list=storiesAbout(news,ids),places=depthPlaces(depth,ids),named=x=>playerName(index.byId.get(x));
- return h('div',{class:'h-stories'},list===null?h('p',{class:'muted cap'},h('span',{class:'state not-verified'},'Not connected'),' News stories don’t reach this site yet.')
+ const shared=newsFor(news,ids);
+ return h('div',{class:'h-stories'},shared?NewsCards(shared,named,{own,missing:missingFrom(news)}):list===null?h('p',{class:'muted cap'},h('span',{class:'state not-verified'},'Not connected'),' News stories don’t reach this site yet.')
    :list.length?h('ul',{class:'ulist'},list.slice(0,5).map(s=>h('li',null,h('span',null,s.href?outside({href:s.href},s.headline):h('b',null,s.headline),h('small',null,s.players.map(named).join(', ')+' · ESPN')))))
    :h('p',null,own?'No recent story names one of your players.':'No recent story names a player on this team.'),
   places===null?depthState==='loading'?h('p',{class:'muted cap'},'Reading the depth charts…'):depthState==='failed'||depth?h('p',{class:'cap'},'Depth charts couldn’t be read. ',retry?h('button',{type:'button',class:'ubtn sm',id:'h-depth-again',on:{click:retry}},'Try again'):null)

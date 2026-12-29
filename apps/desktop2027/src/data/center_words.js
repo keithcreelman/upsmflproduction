@@ -234,6 +234,20 @@ export function readPublished(html,entry,{crest=null}={}){
  wrap.children.forEach(walk);
  checkIssue(out);return out;
 }
+/** An issue's own picture: the first one built into its page that isn't a team's logo, as { src, alt }, or null. A picture kept somewhere else is never asked for. */
+export const ART_MOST=300000;
+export function pictureOf(html,crest=()=>null){
+ for(const [tag] of String(html).replace(SCRIPTS,'').matchAll(/<img\b[^>]*>/g)){
+  const src=/\bsrc="(data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+)"/.exec(tag)?.[1],alt=/\balt="([^"<>]*)"/.exec(tag)?.[1]?.trim()??'';
+  if(src&&alt&&src.length<=ART_MOST&&!/ logo$/i.test(alt)&&!crest(alt))return {src,alt};
+ }
+ return null;
+}
+/** The teams an issue pictures by their logos, in its own order, each once. */
+export function teamsPictured(article){
+ const out=[],walk=n=>{if(!Array.isArray(n))return;if(n[0]==='crest'){if(!out.includes(n[1]))out.push(n[1]);}else if(!['graph','axis','br'].includes(n[0]))n.slice(2).forEach(walk);};
+ for(const s of article?.sections??[])s.body.forEach(walk);return out;
+}
 /** What the published list may call an issue. ISSUE_ID is the narrower set a build's own copy holds. */
 export const PUBLISHED_ID=/^[a-z0-9][a-z0-9-]{2,60}$/;
 export const ISSUE_ID=/^\d{4}-(?:wk\d\d-ups-center|team-00(?:0[1-9]|1[0-2])|season-forecast)$/;

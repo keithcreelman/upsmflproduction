@@ -2,7 +2,7 @@
 // league's published list and for any issue newer than that copy, so an issue shows here the same day with no new build. Drafts never get past that server.
 // When the list can't be read, the last one that could stays, with its time. An issue's words name owners, so nobody signed in means no words.
 import {CENTER_ARTICLES} from './center_articles.js';
-import {readPublished,checkIssue} from './center_words.js';
+import {readPublished,checkIssue,pictureOf,ART_MOST} from './center_words.js';
 import {SIM_FRANCHISES} from './sim_franchises.js';
 import {whose} from '../core/whose.js';
 import {etDay} from '../live/when.js';
@@ -17,6 +17,9 @@ export function centerArticles(){
 }
 /** The picture on UPS Center's own front page, once read. Signed-in members only: it shows owners' names. */
 export const centerPicture=()=>whose()===''?null:art;
+/** One issue's own picture, { src, alt }, when it has one and it has been read here. Signed-in members only, like its words. */
+export const articlePicture=id=>whose()===''?null:read.get(id)?.picture??null;
+const safePicture=p=>p&&typeof p.alt==='string'&&typeof p.src==='string'&&p.src.length<=ART_MOST&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p.src)?{src:p.src,alt:p.alt}:null;
 /** Which team a logo in an issue belongs to, by today's team name. */
 export const crestOf=alt=>{const name=/^(.+?) logo$/i.exec(String(alt).trim())?.[1].toLowerCase();return SIM_FRANCHISES.find(f=>f.name.toLowerCase()===name)?.id??null;};
 const DATE=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))?Date.parse(v):null;
@@ -43,14 +46,14 @@ export function createLiveCenter({ask=null,keep=null,built=null,onNew=()=>{},now
  let list=null,readAt=null,asked=-Infinity,failed=false,running=null,again=false,shown=null;const tried=new Map();
  const known=new Map((built?.issues??[]).map(i=>[i.id,i])),center=()=>shown??built;
  const put=(rows,at)=>{const next=listOver(built,rows,at);if(!next)return false;list=rows;readAt=at;shown=next;return true;};
- const held=(id,stamp,article)=>{read.set(id,{stamp,article});joined=null;};
+ const held=(id,stamp,article,picture=null)=>{read.set(id,{stamp,article,picture:safePicture(picture)});joined=null;};
  const wants=()=>center().issues.filter(i=>i.stamp!==undefined&&(known.get(i.id)?known.get(i.id).updatedOn!==i.updatedOn||known.get(i.id).publishedOn!==i.publishedOn:true)&&read.get(i.id)?.stamp!==i.stamp&&tried.get(i.id)!==i.stamp).sort((a,b)=>b.at-a.at);
- function save(){if(!keep||!whose()||!list)return;const at=id=>center().issues.find(i=>i.id===id)?.at,newest=[...read].filter(([id])=>at(id)!==undefined).sort(([a],[b])=>at(b)-at(a)).slice(0,KEEP);keep.set({readAt,list,read:newest.map(([id,r])=>[id,r.stamp,r.article])});}
+ function save(){if(!keep||!whose()||!list)return;const at=id=>center().issues.find(i=>i.id===id)?.at,newest=[...read].filter(([id])=>at(id)!==undefined).sort(([a],[b])=>at(b)-at(a)).slice(0,KEEP);keep.set({readAt,list,read:newest.map(([id,r])=>[id,r.stamp,r.article,r.picture])});}
  function restore(){
   if(!keep||!whose())return;let k=null;try{k=keep.get();}catch{/* nothing usable */}
   if(!k||!Array.isArray(k.list)||!Number.isFinite(k.readAt))return;
   const had=read.size;let fresh=false;if(readAt===null||k.readAt>readAt)fresh=put(k.list,k.readAt);
-  for(const r of Array.isArray(k.read)?k.read:[])try{checkIssue(r[2]);if(r[2].id===r[0]&&!read.has(r[0]))held(r[0],r[1],r[2]);}catch{/* read again below */}
+  for(const r of Array.isArray(k.read)?k.read:[])try{checkIssue(r[2]);if(r[2].id===r[0]&&!read.has(r[0]))held(r[0],r[1],r[2],r[3]);}catch{/* read again below */}
   if(fresh||read.size>had)onNew();
  }
  async function run(force){
@@ -66,7 +69,7 @@ export function createLiveCenter({ask=null,keep=null,built=null,onNew=()=>{},now
     try{
      const got=await ask.issue(i.id);if(got===null)break;             // no answer: tried again next time
      if(got.ok!==true||got.entry?.id!==i.id){tried.set(i.id,i.stamp);continue;}
-     try{held(i.id,i.stamp,readPublished(got.html,got.entry,{crest:crestOf}));}catch{tried.set(i.id,i.stamp);}
+     try{held(i.id,i.stamp,readPublished(got.html,got.entry,{crest:crestOf}),pictureOf(got.html,crestOf));}catch{tried.set(i.id,i.stamp);}
      onNew();
     }catch{break;}
    }

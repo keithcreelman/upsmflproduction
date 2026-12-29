@@ -54,7 +54,7 @@ export function ShareLink(issue){
 }
 export const published=i=>'Published '+weekdayDateLabel(i.publishedOn)+(i.updatedOn?' · Updated '+weekdayDateLabel(i.updatedOn):'')+(i.readMinutes?' · '+i.readMinutes+' min read':'');
 /** UPS Center's own front page picture, when it has been read. Never a stand-in for one. */
-export const Picture=()=>{const src=centerPicture();return src?h('img',{class:'cf-picture',src,alt:'UPS Center, with the logo of every team',width:'1600',height:'900'}):null;};
+export const Picture=(cls='cf-picture')=>{const src=centerPicture();return src?h('img',{class:cls,src,alt:cls==='cf-picture'?'UPS Center, with the logo of every team':'',width:'1600',height:'900'}):null;};
 /** Said only when the newest list couldn't be read: how old the one on screen is. */
 export const FeedAge=center=>!['kept','built'].includes(center?.feed)?null:h('p',{class:'cf-age',role:'status'},'UPS Center couldn’t be reached. These are the issues published by '+(center.feed==='kept'?etDayClock(center.readAt):snapshotDateLabel(center.snapshotDate))+'.');
 function Lead(center){

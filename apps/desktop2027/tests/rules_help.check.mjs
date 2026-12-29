@@ -67,7 +67,7 @@ test('every numbered rule has its own words, or says why not',()=>{
  const all=source.sections.flatMap(s=>s.groups).flatMap(g=>g.rules);assert.equal(all.length+all.flatMap(r=>r.children??[]).length,source.counts.rules);
 });
 test('tags and penalties read as Canon does since December 28, 2026: what a kept tag adds, what clears its limits, the rule apart from the software, and the corrected examples',()=>{
- const said=a=>ruleAt(a).lines.map(l=>l.text??l.cells.join(' · ')).join('\n'),tag=said('s1-c8');assert.equal(RULEBOOK.textDate,'2026-12-28');
+ const said=a=>ruleAt(a).lines.map(l=>l.text??l.cells.join(' · ')).join('\n'),tag=said('s1-c8');assert.equal(RULEBOOK.textDate,'2026-12-29');
  for(const a of ['s1-c8','s2-t3-5'])assert.equal(ruleAt(a).changed,'2026-12-28');
  assert.match(tag,/adds a one-year tagged term to the contract he already has; it doesn't create a separate contract/);assert.match(tag,/What clears it: completing the FA Auction, and nothing else\. It doesn't matter whether anyone buys him/);
  assert.match(tag,/The rule, and what the software stops today/);assert.match(tag,/2021–2024 · Position tiers.*Yes\./);assert.match(tag,/2025 on · Position tiers.*No\./);assert.doesNotMatch(JSON.stringify([OFFICIAL,RULEBOOK]),/until they enter FA Auction|normal rules resume|tag nullified|There is no tag-then-extend and no second tag\./);

@@ -16,7 +16,7 @@ import {lineupToFix} from '../game_day/lineup_state.js';
 import {leagueNow} from '../../live/league_clock.js';
 import {weekFor,firstLock} from './season_view.js';
 import {phaseOf,homeNow} from './phase.js';
-const HOUR=3600000,NO_MORE=new Set();
+const HOUR=3600000,NO_MORE=new Set(),OWN_CHOICE='Answering is your choice.';   // the box on Home already says so beside its name
 /** The five words of the urgency key (board 13) in three treatments. No known time, no word: a date nobody has confirmed never escalates. */
 export function levelOf(ms){
  if(typeof ms!=='number'||!Number.isFinite(ms))return null;
@@ -50,7 +50,7 @@ export function alertItems(snapshot,facts,id,{dismissed=NO_MORE}={}){
  // a starter already in a required item or a warning isn't said again as an injury update
  const said=new Set([...(view&&facts.playing&&required.some(a=>a.key.startsWith('out:'))?(lineupToFix(snapshot,id,week,reads(snapshot))?.out??[]).map(p=>p.id):[]),...(view?.warnings??[]).flatMap(w=>w.players??[])]),hurt=facts.hurtStarters?.filter(p=>!said.has(p.id))??null;
  const updates=(view?.deadlines??[]).map(d=>({key:'date:'+id+':'+d.key,kind:'Deadline',title:d.title+(d.expected?' expected ':' ')+(d.left===0?'today':d.left===1?'tomorrow':'in '+d.left+' days'),text:d.when+(d.expected?'. By league rule; the commissioner has not confirmed it.':''),link:d.link}));
- const offered=!offers?.waiting&&!offers?.unread?[]:[{key:'offers:'+id+':'+offers.key+':'+offers.unread,kind:'Trade offer',title:offers.waiting?plural(offers.waiting,'offer')+' waiting for your answer':plural(offers.unread,'offer')+' couldn’t be read',text:offers.unread?(offers.waiting?plural(offers.unread,'more offer')+' couldn’t be read. ':'')+'Check MFL.':'Answering is your choice.',link:['Open trades','market/trade-war-room']}];
+ const offered=!offers?.waiting&&!offers?.unread?[]:[{key:'offers:'+id+':'+offers.key+':'+offers.unread,kind:'Trade offer',title:offers.waiting?plural(offers.waiting,'offer')+' waiting for your answer':plural(offers.unread,'offer')+' couldn’t be read',text:offers.unread?(offers.waiting?plural(offers.unread,'more offer')+' couldn’t be read. ':'')+'Check MFL.':OWN_CHOICE,link:['Open trades','market/trade-war-room']}];
  updates.unshift(...(view?.warnings??[]).map(({players,...w})=>({...w,key:w.key+':'+id+(players?':'+[...players].sort().join(','):''),kind:'Lineup warning',warn:true})));   // someone new on it is a new warning
  if(hurt?.length)updates.push({key:'injury:'+id+':'+snapshot.season+':'+facts.starterWeek+':'+andKey(hurt),kind:'Injury update',title:plural(hurt.length,'starter')+' on the injury list',players:hurt,text:(facts.starterWeek===week?'':'From '+(facts.mine?'your':'this team’s')+' Week '+facts.starterWeek+' lineup; Week '+week+'’s couldn’t be read. ')+'MFL injury list, '+snapshotDateLabel(snapshot.injuries.snapshotDate),link:[facts.mine?'Review lineup':'See lineup','game-day/lineup']});
  const stays=u=>!dismissed.has(u.key),shown=updates.filter(stays),waiting=offered.filter(stays),all={required,failed:view?.failed??[],checks:view?.checks??[],offered:waiting,updates:shown,hidden:updates.length-shown.length+offered.length-waiting.length,offers:offers?.state??null};
@@ -106,8 +106,8 @@ const More=(key,summary,...body)=>h('details',{class:'h-more','data-more':key},h
 function Offers(v,opts){
  const u=v.offered[0];if(!u&&v.offers!=='failed')return null;
  return h('section',{class:'hgroup is-offers','aria-labelledby':'home-offers-h'},h('div',{class:'hgroup-h'},h('h3',{id:'home-offers-h'},'Trade offers'),h('span',{class:'muted cap'},'Your choice')),
-  h('p',null,h('b',null,u?u.title:'Couldn’t be read')),h('p',{class:'muted cap'},u?u.text:'Check MFL for offers.'),
-  h('div',{class:'hgroup-a'},h('a',{class:'ulink',href:'#/market/trade-war-room'},'Open trades ',icon('arrow-right')),u&&opts.onDismiss?h('button',{type:'button',class:'btnlink','aria-label':'Dismiss: '+u.title,on:{click:()=>opts.onDismiss(u.key)}},'Dismiss'):null));
+  h('div',{class:'hgroup-b'},h('p',null,h('b',null,u?u.title:'Couldn’t be read')),u&&u.text===OWN_CHOICE?null:h('p',{class:'muted cap'},u?u.text:'Check MFL for offers.')),
+  h('div',{class:'hgroup-a'},h('a',{class:'ulink',href:'#/market/trade-war-room'},'Open trades ',icon('arrow-right'))),u&&opts.onDismiss?h('button',{type:'button',class:'btnlink hgroup-d','aria-label':'Dismiss: '+u.title,on:{click:()=>opts.onDismiss(u.key)}},'Dismiss'):null);
 }
 /** The updates, folded under one line that names them all. Nothing here has to be done. */
 function Updates(v,opts){

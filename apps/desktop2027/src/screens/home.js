@@ -5,6 +5,7 @@ import {MyGame,MySeason,pathStage} from '../components/home/my_game.js';
 import {HomeAlerts} from '../components/home/alert_list.js';
 import {ClosingOnHome} from '../components/home/closing.js';
 import {Strip,Matchups,TradeDeadline,Champion,SeasonOver,DraftDay,AuctionNow,OffseasonList, NoCalendar,BeforeWeekOne} from '../components/home/season_view.js';
+import {OffseasonHome,offDesk,stageOf} from '../components/home/offseason_view.js';
 import {Snapshot,TeamNews,Market,bandFigures} from '../components/home/rail.js';
 import {PulseRows,Wire} from '../components/home/pulse.js';
 import {Section,openEditHome} from '../components/home/sections.js';
@@ -106,38 +107,47 @@ function seasonSpotlight(snapshot, facts, id, phase) {
   if (phase.id === 'deadline') return [TradeDeadline(snapshot, facts, id, phase), ...under(games())];
   if (phase.id === 'draft') return [DraftDay(snapshot, facts, id, phase)];
   if (phase.id === 'era' || phase.id === 'faa') return [AuctionNow(snapshot, facts, id, phase)];
+  if (phase.stage) return phase.id === 'champion' ? [OffseasonHome(snapshot, facts, id, phase), ...under([Champion(snapshot, phase), SeasonOver(snapshot, facts, id)])] : [OffseasonHome(snapshot, facts, id, phase)];
   if (phase.id === 'champion') return [Champion(snapshot, phase), SeasonOver(snapshot, facts, id)];
   if (phase.id === 'preseason') return [BeforeWeekOne(snapshot, facts, id, phase)];
   if (phase.id === 'unknown') return [NoCalendar(phase)];
   if (phase.id === 'offseason') return [OffseasonList(snapshot, facts, id, phase)];
   return games();
 }
+/** The offseason's two Homes, once the league has opened it and while the planner covers the season ahead. Otherwise the phase is left as it is. */
+function withStage(snapshot, id, phase) {
+  if (!['offseason', 'champion'].includes(phase.id)) return phase;
+  const d = offDesk(snapshot, id); return d?.team.off.open ? { ...phase, stage: stageOf(snapshot, phase.today) } : phase;
+}
 function leagueHome({ state, actions, franchise, viewer }, snapshot) {
-  const id = franchise.id, facts = homeFacts(snapshot, id), phase = phaseOf(snapshot, homeNow(snapshot)), { collapsed, pinned } = state.home;
+  const id = franchise.id, facts = homeFacts(snapshot, id), phase = withStage(snapshot, id, phaseOf(snapshot, homeNow(snapshot))), { collapsed, pinned } = state.home;
   const titles = facts.mine ? { snapshot: 'My team', news: 'My team news' } : { snapshot: 'This team', news: 'Team news' };
   const optional = (key, title, opts, children) => Section({ key, title, ...opts, collapsed: collapsed.includes(key), first: pinned === key, onOpen: () => actions.setHome({ collapsed: collapsed.filter((x) => x !== key) }), children: collapsed.includes(key) ? null : children() });
   const playing = PLAYING.includes(phase.id), lead = leadFacts(snapshot, { week: facts.week, open: playing && Boolean(facts.week) && !isFinal(snapshot, facts.week) }), live = ['draft', 'era', 'faa'].includes(phase.id);
   if (lead && live) lead.liveWithinHours = 0;
   const stage = !playing ? null : pathStage(facts) ?? (facts.games.length ? 'game' : null), editorial = stage === null && leadRuleHolds(lead), issue = snapshot.center && latestIssue(snapshot.center);
-  const edit = h('button', { type: 'button', class: 'btnlink hedit-open', 'data-fk': 'home-edit', on: { click: (e) => openEditHome({ opener: e.currentTarget, get: () => state.home, set: actions.setHome, reset: actions.resetHome, titles, kept: viewer?.me && savedAccount() ? 'Saved to your account and in this browser' : 'Kept in this browser' }) } }, 'Edit Home');
+  // in the offseason the lead already says what My team would, and nothing can be bid on: both wait for the season unless the owner puts one first
+  const away = phase.stage ? ['snapshot', 'market'].filter((k) => k !== pinned) : [];
+  const edit = h('button', { type: 'button', class: 'btnlink hedit-open', 'data-fk': 'home-edit', on: { click: (e) => openEditHome({ opener: e.currentTarget, get: () => state.home, set: actions.setHome, reset: actions.resetHome, titles, away, kept: viewer?.me && savedAccount() ? 'Saved to your account and in this browser' : 'Kept in this browser' }) } }, 'Edit Home');
   const parts = {
     alerts: HomeAlerts(snapshot, facts, id, { dismissed: state.dismissed, onDismiss: actions.dismiss, onRestore: actions.resetDismissed, closing: facts.mine ? () => ClosingOnHome(snapshot, id) : null }),
     spotlight: h('div', { id: 'home-lead', class: 'h-lead' }, seasonSpotlight(snapshot, facts, id, phase)),
     center: optional('center', TITLES.center, { head: issue ? Masthead(snapshot.center, { first: pinned === 'center' }) : null }, () => (issue ? FrontIssue(snapshot.center, { bare: true }) : h('p', null, 'No issue is available.'))),
     snapshot: optional('snapshot', titles.snapshot, {}, () => Snapshot(snapshot, facts, id, phase)),
-    news: optional('news', titles.news, { right: link('Players', 'players') }, () => TeamNews(snapshot, facts, id)),
+    news: optional('news', titles.news, { right: link('Players', 'players') }, () => TeamNews(snapshot, facts, id, { depth: !phase.stage })),
     dates: optional('dates', 'Coming up', { right: link('Calendar', 'calendar') }, () => ComingUp(snapshot.calendar, snapshot.season)),
     market: optional('market', 'Market', { right: link('Market', 'market') }, () => Market(snapshot, facts, id, phase)),
     pulse: optional('pulse', TITLES.pulse, {}, () => Wire(snapshot.center, PulseRows(snapshot.transactions, { rows: facts.moves }))),
   };
   // the rail holds the team's own sections; the one an owner puts first moves out of it, under the spotlight
-  const inRail = ['news', 'dates', 'snapshot', 'market'].filter((k) => k !== pinned), rail = h('aside', { id: 'home-rail', class: 'hrail', 'aria-label': facts.mine ? 'My team' : 'This team' }, inRail.map((k) => parts[k]));
+  const inRail = (phase.stage ? ['dates', 'news', 'snapshot', 'market'] : ['news', 'dates', 'snapshot', 'market']).filter((k) => k !== pinned && !away.includes(k)), rail = h('aside', { id: 'home-rail', class: 'hrail', 'aria-label': facts.mine ? 'My team' : 'This team' }, inRail.map((k) => parts[k]));
   // 'snapshot' stands for the rail in the order. The starters follow the week's game, and whatever the owner put first.
   const order = homeOrder({ lead, pinned: pinned === 'snapshot' ? null : pinned, stage }), nodes = order.map((k) => (k === 'snapshot' ? rail : parts[k]));
   if (pinned === 'snapshot') nodes.splice(nodes.indexOf(stage === 'done' ? parts.alerts : parts.spotlight) + 1, 0, parts.snapshot);
+  if (phase.stage && !pinned) { nodes.splice(nodes.indexOf(rail), 1); nodes.splice(nodes.indexOf(parts.spotlight) + 1, 0, rail); }   // deadlines come before the magazine on a phone
   if (playing) nodes.splice(nodes.indexOf(pinned && stage !== 'done' ? parts[pinned] : parts.spotlight) + 1, 0, MyPlayers(snapshot, id, facts.week, { own: facts.mine }));
-  return h('div', { class: 'pg home-page is-league' }, h('h1', { id: 'ups-h1', tabindex: '-1', class: 'sr-only' }, 'Home'), Strip(snapshot, phase, { facts, id, after: edit, figures: bandFigures(snapshot, facts) }),
-    h('div', { class: `hsections${pinned ? ' has-first' : ''}${editorial ? ' h-editorial-first' : ''}`, 'data-phase': phase.id, 'data-stage': stage }, nodes));
+  return h('div', { class: 'pg home-page is-league' }, h('h1', { id: 'ups-h1', tabindex: '-1', class: 'sr-only' }, 'Home'), Strip(snapshot, phase, { facts, id, after: edit, figures: phase.stage ? null : bandFigures(snapshot, facts) }),
+    h('div', { class: `hsections${pinned ? ' has-first' : ''}${editorial ? ' h-editorial-first' : ''}`, 'data-phase': phase.id, 'data-offseason': phase.stage ?? null, 'data-stage': stage }, nodes));
 }
 
 export const homeScreen = defineScreen({
