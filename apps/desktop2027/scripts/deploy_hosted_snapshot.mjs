@@ -22,10 +22,10 @@ import {checkLoggedOut,SNAPSHOT_PATHS} from './verify_private_deploy.mjs';
 
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const PIN=Object.freeze({
- commit:'05fea0bb975f1381fda5ed421eac9e2f0818dcfb',
- buildId:'t1c-05fea0bb-9972bc60',
- digest:'9972bc605dbc554c5a60a97f9dab0931dd2b83405e490d6bb83da37eabacfb63',
- manifest:'97c19631f6b946ac8b88c9c90678176b375a52b04fab2a9d16faf77d84e64697',
+ commit:'4db136d9e9841bd95d2f74f32108dc40e7e8bd09',
+ buildId:'t1c-4db136d9-795771f4',
+ digest:'795771f40d58232e370e7f29704e18c5637ecc3d343318b75d221078a2b72979',
+ manifest:'632982d34d86e8086a4651196793bd0df9cec87c6daec1a9d3a9511924cc1dec',
  snapshotSha256:'8c3431bb6dc1a8b5a089a8abecef5b24cff708f4acc58e89ded89de541fb3a2d',
  articlesSha256:'00bae17a3b9c7e2db2776276288334ae9efbf1cb90c7ad47b7a024825b0accd2',
  historySha256:'152cb3acc7a612701cef19442619dc409678516c90d9837fe9f5056c8f5cafa9',
@@ -33,7 +33,7 @@ export const PIN=Object.freeze({
  statisticsSha256:'d1df5d729be1a59d6625f1a51cb95f3337de57732ef582fe185d4a2d112068b8',
  roomsSha256:'11abaa61568c9ba11e28b32d847e6615d45d814e09d4eb75ef21bcb3925f2552',
  contractHistorySha256:'2662281edc767f82e6b78255cbd1161a766d61809f9ea8801bc70ea4394c81e0',
- sourceDate:'2026-12-24',pass:2420,network:'read-only'
+ sourceDate:'2026-12-24',pass:2421,network:'read-only'
 });
 const MAIN='https://ups-desktop2-test.pages.dev';
 const PREVIOUS='https://eeba6a80.ups-desktop2-test.pages.dev';
