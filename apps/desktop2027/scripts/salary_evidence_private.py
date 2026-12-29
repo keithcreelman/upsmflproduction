@@ -138,7 +138,7 @@ for code, year in LOGS:
             at = next((when(r[j]) for j, h in enumerate(H) if h.lower() == 'timestamp' and r[j]), '')
             if pays: n = norm(re.sub(r'^(.*?), (.*)$', r'\2 \1', name[1])); logged[TYPED.get(n, n)].append({'ref': f'{code}{year if code == "CA" else ""} {t} row {i}', 'at': at, 'kind': kind, 'year': year, 'pays': pays})
 def logged_amounts(q, ys):
-    """The row's amounts, set against the step's seasons from the last one back: some rows begin with the season before."""
+    """The row's amounts, set against the step's seasons from the last one back. A row gives the salary he was on, the years added and the raised salary for each; for a contract that had just run out, the first of those belongs to the season before."""
     n = min(len(ys), len(q['pays'])); return dict(zip(ys[-n:], q['pays'][-n:]))
 
 # ---- what owners sent through this site in 2026: the contract text says every year
