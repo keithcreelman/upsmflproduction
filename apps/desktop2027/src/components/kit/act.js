@@ -62,7 +62,7 @@ export function tagLimitsNote(read = heldRead('tagLocks')) {
   return lastNote = limitsWords(read);
 }
 function limitsWords(read) {
-  if (!read.data) return 'Tag limits couldn’t be checked, so anyone the league’s record shows was tagged this season is held for a commissioner check.';
+  if (!read.data) return 'Tag limits couldn’t be checked. A player tagged this season is held for a commissioner check unless MFL’s log shows he has been through the Free Agent Auction since, sold or unsold.';
   return nowOr(read.readAt) - read.readAt > LOCKS_OLD_MS ? `Tag limits were last read at ${timeLabel(read.readAt)} and may be out of date.` : null;
 }
 /** The one sentence under any group of action buttons. null when nothing needs saying. */
