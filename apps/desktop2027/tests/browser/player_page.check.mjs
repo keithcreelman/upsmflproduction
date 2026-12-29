@@ -204,7 +204,7 @@ test('today’s figures don’t change with the history there, missing, altered 
   try {
     for (const change of [(t) => t, () => 'export const CONTRACT_HISTORY_TEXT = null;', (t) => t.replace(/\b(?:5|8|12|15|20)\b(?=[,\]])/g, '99').replaceAll('2027', '2029'), () => 'export const CONTRACT_HISTORY_TEXT = "not a history";']) {
       const { page, full, to, done } = await site(browser, { before: withHistory(ids, change) }), got = [];
-      for (const at of PAGES) { await to(at); await page.waitForTimeout(250); assert.ok(page.url().endsWith('#/' + at), page.url()); got.push((await page.locator('main').innerText()).replace(/\s+/g, ' ')); }
+      for (const at of PAGES) { await to(at); await page.waitForTimeout(250); assert.ok(page.url().endsWith('#/' + at), page.url()); got.push((await page.locator('main').innerText()).replace(/\s+/g, ' ').replace(/\bas of (9:59|10:00) AM ET/, 'as of 10:00 AM ET')); }   // the made-up clock starts on the hour, so a page may be read a moment either side of it
       for (const id of [a, b, c]) { await to(`player/${id}/contract`); await full.locator('h1').waitFor(); await page.waitForTimeout(150); got.push(await page.evaluate(() => [...document.querySelectorAll('.pp-full section.pp-s')].filter((s) => !/^Contract history/.test(s.innerText)).map((s) => s.innerText.replace(/\s+/g, ' ')).join(' | '))); }
       seen.push(got); await done();
     }
