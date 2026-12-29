@@ -2,7 +2,7 @@
 // built on some day; MFL's record is read later. Each case below is a history, then what MFL says after it. Every player and deal here is made up.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { careerFrom, HISTORY_VERSION, sameContract } from '../src/data/contract_history.js';
+import { careerFrom, HISTORY_VERSION, moveDay, sameContract } from '../src/data/contract_history.js';
 
 const at = (day) => Date.parse(`${day}T12:00:00Z`) / 1000, ID = '900-202408031200-AUC';
 const book = (contracts, { last = 2025, asOf = '2026-12-26' } = {}) => [JSON.stringify({ version: HISTORY_VERSION, first: 2011, last, asOf, rulings: {} }), `900|Player, Made Up|WR|${JSON.stringify(contracts)}`].join('\n');
@@ -61,3 +61,10 @@ test('a contract begun this season keeps growing until its years are set, and is
   const begun = { k: '202608031200-AUC', h: 'a', t: 3, y: [2026], p: 10, s: [], n: [3, 2026] }, r = see(book([begun], { asOf: '2026-08-10' }), { now: mfl(2028, 'BL'), moves: [move('freeAgentAuction', '2026-08-03')] }); assert.deepEqual([r.current, r.unsure, r.contracts.length, shown(r)], ['new', null, 0, 1]);
 });
 test('the two inputs that decide it are never guessed: no record today means no answer', () => { assert.equal(sameContract({ now: null, running: null, season: 2026, info: { asOf: '2026-12-26' } }).is, 'new'); const r = see(book([deal()]), { now: null }); assert.deepEqual([r.current, r.unsure, shown(r)], [null, null, 1]); });
+test('a move’s day and year are the league’s, Eastern, all year: an evening move isn’t the next day’s, and New Year’s Eve isn’t next year',async()=>{
+ const {readFileSync}=await import('node:fs'),at=iso=>Date.parse(iso)/1000,running={first:2025,running:{franchiseId:'0004',final:2027}},info={asOf:'2026-12-26'};
+ assert.deepEqual(['2026-08-31T04:23:58Z','2026-12-27T04:59:00Z','2027-01-01T03:30:00Z','2026-03-08T06:59:00Z','2026-11-01T05:30:00Z'].map(x=>moveDay(Date.parse(x)/1000)),['2026-08-31','2026-12-26','2026-12-31','2026-03-08','2026-11-01']);
+ const won=x=>sameContract({now:{endSeason:2027,franchiseId:'0004'},running,season:2026,info,moves:[{kind:'freeAgent',side:'added',at:at(x),franchiseId:'0004'}]}).why;
+ assert.notEqual(won('2026-12-27T02:00:00Z'),'won since','9 PM Eastern on the day the history was read');assert.equal(won('2026-12-27T14:00:00Z'),'won since');
+ for(const f of ['components/player/contract_past.js','data/contract_history.js'])assert.doesNotMatch(readFileSync(new URL('../src/'+f,import.meta.url),'utf8'),/\* 1000\)\.(?:toISOString|getUTC)/,f);
+});

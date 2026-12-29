@@ -2,7 +2,7 @@
 // it ran and how it ended. A card opens to its timeline and its salary for every season. What isn't confirmed says so beside that very figure, and what isn't on record
 // is said to be missing, never guessed. History only: today's figures come from MFL, and no other part of the site reads this (data/contract_history.js).
 import { h } from '../../lib/dom.js';
-import { careerFrom, coverage, grouped, historyInfo, MOVES, seasonOf, tradesIn } from '../../data/contract_history.js';
+import { careerFrom, coverage, grouped, historyInfo, moveDay, MOVES, seasonOf, tradesIn } from '../../data/contract_history.js';
 import { changesThisSeason } from '../../data/contract_facts.js';
 import { pastTeamName } from '../../data/past_team_names.js';
 import { contractType, dateLabel, moneyExact, snapshotDateLabel } from '../../format/index.js';
@@ -21,7 +21,7 @@ const plural = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`, spa
 /** 2011, 2012, 2015 -> '2011–12, 2015' */
 const runs = (years) => { const out = []; for (const y of years) { const last = out.at(-1); if (last?.[1] === y - 1) last[1] = y; else out.push([y, y]); } return out.map(([a, b]) => span(a, b)).join(', '); };
 /** A moment this season, with its year like every other date here. */
-const stamp = (at) => `${dateLabel(at * 1000).replace(/^\w+ /, '')}, ${new Date(at * 1000).getUTCFullYear()}`;
+const stamp = (at) => `${dateLabel(at * 1000).replace(/^\w+ /, '')}, ${moveDay(at).slice(0, 4)}`;
 const inside = (t) => t.replace(/^Between/, 'between').replace(/^(?=\d{4} tag)/, 'in the ');
 /** The day another team won him belongs to his next contract, so the one that ended names only the auction (the commissioner, December 28, 2026). */
 const day = (e) => (e.kind === 'wonAway' ? `${String(e.date ?? e.from ?? e.season).slice(0, 4)} tag auction` : e.date ? snapshotDateLabel(e.date) : e.from ? `Between ${snapshotDateLabel(e.from)} and ${snapshotDateLabel(e.to)}` : String(e.season));
@@ -42,7 +42,7 @@ const worst = (all) => ['unknown', 'disputed', 'reconstructed', 'ruled'].find((k
 export function ContractHistory(x, { Section, table, cells, teamName, playerName, level, upsPick }) {
   const { p, index } = x, c = p.contract, season = index.season; let info = null; try { info = historyInfo(); } catch { /* careerFrom says so below */ }
   /** This season's changes, from the live log. An older year's entries aren't today's. */
-  const changed = changesThisSeason(p.id).filter((r) => seasonOf(new Date(r.at * 1000).toISOString().slice(0, 10)) === season);
+  const changed = changesThisSeason(p.id).filter((r) => seasonOf(moveDay(r.at)) === season);
   const read = info && season - 1 > info.last ? x.facts.contracts() : null, career = careerFrom({ playerId: p.id, now: c, season, moves: p.moves, extended: changed.some((r) => r.kind === 'extension'), league: dataOf(read)?.seasons ?? null });
   const { contracts, later, ownLater } = career, teamThen = (y, id) => (!id ? 'Team not on record' : y >= season ? teamName(id) : pastTeamName({ season: y, franchiseId: id, name: null }) ?? 'Team name not on record');
   if (!c && !contracts.length && !later.length && career.state !== 'failed') return null;
@@ -77,7 +77,7 @@ export function ContractHistory(x, { Section, table, cells, teamName, playerName
   /** Yearly pay against the price he was won for. The price is only what he was won for: the agreement decides what each season pays. */
   const shapeOf = (pay, price) => (pay.length < 2 ? null : new Set(pay).size === 1 ? 'flat' : !price ? null : pay[0] > price ? 'frontLoaded' : pay[0] < price ? 'backLoaded' : 'uneven');
   /** This season's changes, from the live record. A tag the history already tells is told once. */
-  const liveSteps = (rows, price = null) => rows.map((r) => { const pay = r.now.years, end = season + pay.length - 1, agreed = r.kind === 'myac'; return step(new Date(r.at * 1000).toISOString().slice(0, 10), `${stamp(r.at)}${by(season, r.team)}`, agreed ? 'Contract agreement' : r.kind === 'extension' ? `Extended through ${end}` : r.kind === 'mym' ? `Mid-Year Multi through ${end}` : r.kind === 'tag' ? `Tagged for ${season}` : KINDS[r.kind] ?? 'Changed',
+  const liveSteps = (rows, price = null) => rows.map((r) => { const pay = r.now.years, end = season + pay.length - 1, agreed = r.kind === 'myac'; return step(moveDay(r.at), `${stamp(r.at)}${by(season, r.team)}`, agreed ? 'Contract agreement' : r.kind === 'extension' ? `Extended through ${end}` : r.kind === 'mym' ? `Mid-Year Multi through ${end}` : r.kind === 'tag' ? `Tagged for ${season}` : KINDS[r.kind] ?? 'Changed',
     [agreed ? terms(shapeOf(pay, price), end, pay.length) : r.kind === 'restructure' ? terms(null, end) : null], { act: actionKey(r.kind), pay: pay.map((salary, i) => ({ season: season + i, salary })), team: r.team }); });
   /** What became of a tag while he was on this contract. Who got him after it belongs to his next contract, and to the league's list of tags. */
   function tagLines(e) {
@@ -116,10 +116,10 @@ export function ContractHistory(x, { Section, table, cells, teamName, playerName
       return step(at, `${on}${who}`, what, [...more, note, nobody, guessed(e)], { act: e.kind === 'tagMatched' ? 'tag' : e.kind === 'agreement' ? actionKey('myac') : actionKey(e.kind), proof: e.proof, team: e.franchiseId, pay: e.salaries, behind: behind(e) });
     }).filter(Boolean);
     if (!isNow(k)) return past;
-    const told = k.events.some((e) => e.kind === 'tag' && e.season === season), since = [...liveSteps(changed.filter((r) => !(told && r.kind === 'tag'))), ...tradesIn(p.moves).filter(([at]) => new Date(at * 1000).toISOString().slice(0, 10) > info.asOf).map(([at, id]) => step(new Date(at * 1000).toISOString().slice(0, 10), stamp(at), `Traded to ${teamName(id)}`, [], { logo: [season, id] }))];
+    const told = k.events.some((e) => e.kind === 'tag' && e.season === season), since = [...liveSteps(changed.filter((r) => !(told && r.kind === 'tag'))), ...tradesIn(p.moves).filter(([at]) => moveDay(at) > info.asOf).map(([at, id]) => step(moveDay(at), stamp(at), `Traded to ${teamName(id)}`, [], { logo: [season, id] }))];
     return since.length ? [...past, ...since].sort(inOrder) : past;
   }
-  const trades = (k) => [...k.events.filter((e) => MOVES.has(e.kind)).map((e) => e.kind), ...(isNow(k) ? tradesIn(p.moves).filter(([at]) => new Date(at * 1000).toISOString().slice(0, 10) > info.asOf).map(() => 'trade') : [])];
+  const trades = (k) => [...k.events.filter((e) => MOVES.has(e.kind)).map((e) => e.kind), ...(isNow(k) ? tradesIn(p.moves).filter(([at]) => moveDay(at) > info.asOf).map(() => 'trade') : [])];
   function ended(k) {
     const e = k.end; if (!e) return isNow(k) ? null : `He was still under this contract on ${snapshotDateLabel(info.asOf)}, when this history was last checked. ${c ? 'How it ended isn’t in it yet' : 'MFL’s copy here doesn’t have him on a team'}`; const last = final(k), left = last !== null && last >= e.season, more = left && last > e.season ? `, with a contract through ${last}` : '';
     return { cut: `Cut${more}`, expired: `Contract ended after ${last ?? 'the'}${last ? '' : ' season'}`, unlogged: left && last > e.season ? `Off the roster${more}. How isn’t on record` : `Contract ended after ${last}`, commissioner: `Removed by the commissioner${more}`, freeUndated: 'Off the league’s rosters at no cost', expiredEarly: `Released as expired${more}`, newOwner: 'Cut at no cost by the team’s new owner', tagDropped: 'Dropped at no cost before the auction', replaced: 'Replaced by a new contract', wonAway: 'Contract ended. Another team won him in the tag auction' }[e.kind];
@@ -200,7 +200,7 @@ export function ContractHistory(x, { Section, table, cells, teamName, playerName
   const came = career.current === 'new' ? p.moves.find((m) => m.side === 'added' && ['freeAgentAuction', 'expiredRookieAuction', 'blindBid', 'freeAgent'].includes(m.kind)) : null, CAME = { freeAgentAuction: 'auction', expiredRookieAuction: 'springAuction', blindBid: 'blindBid', freeAgent: 'firstCome' };
   const pick = came || career.current !== 'new' ? null : [upsPick(x)].find((d) => d?.year === season) ?? null, fresh = career.current === 'new', joined = contracts.find(isNow) ?? null;
   const begunNow = Boolean(came || pick) || season === seasonOf(info.asOf), moved = fresh ? tradesIn(p.moves, came?.at) : [], tagged = came || pick || !fresh ? null : changed.find((r) => r.kind === 'tag') ?? null, since = fresh ? changed.filter((r) => (['mym', 'extension', 'restructure'].includes(r.kind) || r.kind === 'myac') && (!came || r.at > came.at)) : [];
-  const iso = (at) => new Date(at * 1000).toISOString().slice(0, 10), isTag = /tag/i.test(c?.contractStatus ?? '');
+  const iso = (at) => moveDay(at), isTag = /tag/i.test(c?.contractStatus ?? '');
   function Current() {
     const how = joined ? short(joined) : came ? BEGAN[CAME[came.kind]][0] : pick ? 'Rookie Draft' : tagged || isTag ? 'Tag' : typeNow(c.contractStatus), when = joined ? snapshotDateLabel(joined.start) : came ? stamp(came.at) : tagged ? stamp(tagged.at) : null;
     const steps = fresh ? [came ? step(iso(came.at), stamp(came.at), `${BEGAN[CAME[came.kind]][1]}${came.amount ? ` for ${moneyExact(came.amount)}` : ''} by ${teamName(came.franchiseId)}`, [], { logo: [season, came.franchiseId] }) : pick ? step(`${season}-05`, String(season), `Drafted ${pick.round}.${String(pick.slot).padStart(2, '0')} in the ${season} UPS Rookie Draft${pick.teamName ? ` by ${pick.teamName}` : ''}`) : tagged ? step(iso(tagged.at), stamp(tagged.at), `Tagged by ${teamName(tagged.team)} for ${moneyExact(tagged.now.years[0])}`, [], { act: 'tag' }) : null, ...liveSteps(since, came?.amount ?? null), ...moved.map(([at, id]) => step(iso(at), stamp(at), `Traded to ${teamName(id)}`, [], { logo: [season, id] }))].filter(Boolean).sort(inOrder) : [];

@@ -4,6 +4,7 @@
 // Every value says what it rests on: confirmed (MFL's own record states it), ruled (the commissioner set it, whatever MFL shows), reconstructed (worked out from
 // other records), disputed (two records disagree and it isn't settled) or unknown. Unknown is null, never zero. Players and contracts are matched by their permanent IDs, never by name. Pure.
 import { CONTRACT_HISTORY_TEXT } from './contract_history_book.js';
+import { etParts } from '../format/format.js';
 
 export const HISTORY_VERSION = '3.4-rc5';
 const HOW = { a: 'auction', b: 'blindBid', f: 'firstCome', d: 'draft', x: 'springAuction', w: 'claim', c: 'commissioner' };
@@ -89,7 +90,9 @@ export function tagHistory(text = CONTRACT_HISTORY_TEXT) {
     opening: usd(t.o), price: usd(t.m), asked: t.q ? iso(t.q) : null, decided: t.d ? iso(t.d) : null, wonBy: team(t.w), back: t.b ? iso(t.b) : null, next: t.x ? { date: iso(t.x[0]), how: known(HOW, t.x[1]), franchiseId: team(t.x[2]), price: usd(t.x[3]) } : null, inARow: t.a ?? 1, sameContract: t.c == null ? null : t.c === 1, note: t.i ?? null, proof: t.s ? known(PROOF, t.s) : null }; });
 }
 
-const WINS = new Set(['freeAgentAuction', 'expiredRookieAuction', 'blindBid', 'freeAgent']), dayOf = (seconds) => new Date(seconds * 1000).toISOString().slice(0, 10);
+const WINS = new Set(['freeAgentAuction', 'expiredRookieAuction', 'blindBid', 'freeAgent']);
+/** A move's day as the league counts days, Eastern, like the history's own: 'YYYY-MM-DD'. seconds: MFL's time. */
+export const moveDay = (seconds) => { const { y, m, day } = etParts(seconds * 1000); return [y, m, day].map((n) => String(n).padStart(2, '0')).join('-'); };
 /** This season's trades of one player, oldest first: [when, the team that got him]. The league keeps each trade once, told from either team's side. */
 export const tradesIn = (moves, after = 0) => moves.filter((m) => m.kind === 'trade' && m.at > after).map((m) => [m.at, m.side === 'added' ? m.franchiseId : m.partnerId]).filter(([, id]) => id).sort(([a], [b]) => a - b);
 /** A few weeks on one team, with nothing else to tell. A season that isn't reviewed has no weeks to count, so its days are. */
@@ -102,7 +105,7 @@ const isShort = (c) => c.end && c.how !== 'draft' && !c.tagged && !c.events.leng
  */
 export function sameContract({ now, running, moves = [], season, info, through = running?.running.final ?? null, extended = false, between = [] }) {
   if (!now || !running) return { is: 'new', why: 'nothing was running' };
-  const checked = seasonOf(info.asOf), since = moves.filter((m) => dayOf(m.at) > info.asOf), won = since.some((m) => m.side === 'added' && WINS.has(m.kind)); if (won) return { is: 'new', why: 'won since' };
+  const checked = seasonOf(info.asOf), since = moves.filter((m) => moveDay(m.at) > info.asOf), won = since.some((m) => m.side === 'added' && WINS.has(m.kind)); if (won) return { is: 'new', why: 'won since' };
   const ends = now.endSeason ?? null, grew = extended || /ext/i.test(now.contractStatus ?? ''), sure = (is, why) => (is === 'same' ? agrees(why) : { is, why });
   // the same contract has to be where the trades since then put it, and nobody may have let him go
   const agrees = (why) => { if (since.some((m) => m.side === 'removed' && m.kind !== 'trade' && (WINS.has(m.kind) || m.kind === 'commissioner'))) return { is: 'unsure', why: 'let go since, with no new signing on record' }; const team = tradesIn(since).at(-1)?.[1] ?? running.running.franchiseId; return now.franchiseId && team && now.franchiseId !== team ? { is: 'unsure', why: 'on another team, with no trade on record' } : { is: 'same', why }; };
@@ -135,7 +138,7 @@ export function careerFrom({ playerId, now = null, season, moves = [], league = 
   const fresh = joined && running.first === season; if (fresh) contracts = contracts.filter((c) => c !== running);
   // MFL's copy can be a day or two older than the history: when it still has him on the contract the history says has ended, that one contract is told once, as MFL's copy has it
   const won = now && !joined ? moves.filter((m) => m.side === 'added' && WINS.has(m.kind)).sort((x, y) => y.at - x.at)[0] : null, same = won ? contracts.at(-1) : null;
-  if (same?.unreviewed && same.end && same.franchiseId === won.franchiseId && Math.abs(Date.parse(same.start) - Date.parse(dayOf(won.at))) <= 864e5) contracts = contracts.slice(0, -1);
+  if (same?.unreviewed && same.end && same.franchiseId === won.franchiseId && Math.abs(Date.parse(same.start) - Date.parse(moveDay(won.at))) <= 864e5) contracts = contracts.slice(0, -1);
   const teams = new Map(), held = (id, y) => { if (!id) return; if (!teams.has(id)) teams.set(id, new Set()); teams.get(id).add(y); };
   for (const c of contracts) for (const s of c.seasons) for (const p of s.parts) held(p.franchiseId, s.season);
   return { state: 'ready', info, contracts, current: joined && !fresh ? running.id : now ? 'new' : null, unsure: match.is === 'unsure' ? { id: running.id, why: match.why } : null, ownLater: own, later: later.filter((r) => r !== own), teams: [...teams].map(([franchiseId, seasons]) => ({ franchiseId, seasons: [...seasons].sort() })) };
