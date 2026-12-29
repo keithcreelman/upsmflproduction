@@ -13,7 +13,7 @@ const END = { c: 'cut', e: 'expired', u: 'unlogged', m: 'commissioner', f: 'free
 const SURE = { C: 'confirmed', S: 'ruled', R: 'reconstructed', D: 'disputed', U: 'unknown' };
 const PROOF = { s: 'requested', d: 'disputed', i: 'reconstructed', u: 'unknown' };
 const SHAPE = { f: 'flat', h: 'frontLoaded', b: 'backLoaded', v: 'uneven' }, TAG_TYPE = { f: 'franchise', t: 'transition', o: 'offense', d: 'defense' }, WITH = { o: 'offer', f: 'seller', n: 'buyer', b: 'before' };
-const RESHAPED = { f: 'flipped', e: 'spread evenly', h: 'front-loaded', b: 'back-loaded', r: 'restructured' }, RESTS = { m: 'mfl', g: 'mflOpen', b: 'bid', k: 'reply', n: 'thisSeason', p: 'due', x: 'mflText', f: 'filing', w: 'worked', d: 'draftSlot', r: 'rule', c: 'ruling' };
+const RESHAPED = { f: 'flipped', e: 'spread evenly', h: 'front-loaded', b: 'back-loaded', r: 'restructured' }, RESTS = { m: 'mfl', g: 'mflOpen', b: 'bid', k: 'reply', l: 'log', n: 'thisSeason', p: 'due', x: 'mflText', f: 'filing', w: 'worked', d: 'draftSlot', r: 'rule', c: 'ruling' };
 const OUTCOME = { k: 'kept', w: 'lost', d: 'dropped' };      // a tag that was asked for and never carried out isn't the owners' to see: a file that has one is refused
 export const MOVES = new Set(['trade', 'dispersal', 'split', 'unlogged', 'commissionerMove']);
 

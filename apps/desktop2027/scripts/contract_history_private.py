@@ -127,15 +127,19 @@ def set_before(r, y):
 def rests(r, y, v, how):
     """Where one season's pay on one step comes from: m MFL's record; g MFL's record, not yet matched to the filing on hand; b his winning bid; f a team's own filing or post; k the commissioner's reply at the time; c a ruling; r a rule; x MFL's contract text;
     d his draft slot; n this season's MFL record, not reviewed yet; p what he was already due; w worked out. A capital says MFL's record shows the same amount: it backs the figure up, and isn't where it comes from.
-    The first record to state the amount gets the credit, in this order: the step's own filing, the commissioner's reply, a ruling, what the step before left it at, his winning bid. Only then what MFL shows, and last what had to be worked out."""
+    The first record to state the amount gets the credit, in this order: the step's own filing, the commissioner's reply, a ruling, what the step before left it at, his winning bid, the commissioner's log (l). Only then what MFL shows, and last what had to be worked out."""
     if v is None: return origin(r, y, v, how)
     k, code, won = K(v), origin(r, y, v, how), evidence_of(r)
     if y in said_in_filing(r): code = 'f'
     elif in_reply(r, y, k): code = 'k'
-    elif code != 'c' and won['due'].get(str(y)) == k: code = 'p'      # told on the step that set it
+    elif won['agreed'].get(str(y), [None])[:2] == [k, 'Ruling']: code = 'c'
+    elif won['due'].get(str(y)) == k: code = 'p'      # told on the step that set it
     elif code not in 'cd' and r['kind'] in ('Contract agreement', 'Mid-Year Multi', 'Preseason Pickup Multi', 'Extension') and won['bid'] == k and y == won['first'] == min(map(int, won['pay'])): code = 'b'      # the bid is on record, whether or not MFL kept a season row
-    elif code in 'fk': code = 'w'      # a filing gets the credit only for what it says
-    return code.upper() if code in 'fckrdpwb' and same_on_mfl(r, y, v) else code
+    elif code not in 'cb' and any(o['amounts'].get(str(y)) == k for o in won['sheet']): code = 'l'      # the commissioner's log worked it out from the filing
+    elif code in 'fk': code = 'g' if won['mfl'].get(str(y)) == k else 'w'      # a filing gets the credit only for what it says
+    if code == 'w' and same_on_mfl(r, y, v): code = 'g' if won['own'] or won['filing'] else 'm'      # MFL shows it, so nothing had to be worked out
+    if code == 'w' and r['kind'] == 'Mid-Year Multi' and any(h == 'rule' and won['pay'][z] == k for z, h in won['from'].items()): code = 'r'      # the rule pays every year of it the same
+    return code.upper() if code in 'fckrdpwbl' and same_on_mfl(r, y, v) else code
 def origin(r, y, v, how):
     if how in ('register', 'approved package'): return 'x' if K(v) in evidence_of(r)['text'] else 'w'      # a correction we made isn't a ruling: what it was made from gets the credit
     if how != 'record': return FROM[how]

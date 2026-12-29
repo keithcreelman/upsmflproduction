@@ -34,8 +34,16 @@ test('what he was already due is credited to the step that set it, and his winni
   const due = step({ kind: 'Extension', due: { 2012: 12 } }); right('due', due, 2012); wrong('worked', due, /already due states it/, 2012); wrong('due', due, /no such record/, 2013);
   const flat = step({ pay: { 2012: 17, 2013: 17 } }); right('bid', flat, 2012); wrong('worked', flat, /his winning bid states it/, 2012); right('worked', flat, 2013); wrong('bid', flat, /no such record/, 2013); right('bid', { ...flat, mfl: { 2013: 17 } }, 2013, true);
 });
+test('what the commissioner’s log worked out from a filing is the log’s, never the team’s, and MFL’s record comes after it', () => {
+  const log = step({ own: [{ ref: 'form', at: '', amounts: {} }], sheet: [{ ref: 'log', at: '', amounts: { 2012: 12, 2013: 22 } }], mfl: { 2013: 22 }, from: { 2012: 'filed', 2013: 'record' } });
+  right('log', log, 2013, true); right('log', log, 2012); wrong('filing', log, /no such record states it.*the commissioner’s log states it/, 2013, true); for (const on of ['mflOpen', 'worked']) wrong(on, log, /the commissioner’s log states it/, 2012); wrong('log', step(), /no such record/);
+  right('filing', { ...log, own: [{ ref: 'form', at: '', amounts: { 2013: 22 } }] }, 2013, true); right('due', { ...log, due: { 2012: 12 } }, 2012);      // the row's own number, or the step before, still comes first
+});
+test('worked out is the last word: not when MFL shows it, and not when the rule pays every year of a Mid-Year Multi the same', () => {
+  wrong('worked', step({ mfl: { 2013: 22 } }), /no such record/, 2013, true); const mym = step({ kind: 'Mid-Year Multi', pay: { 2012: 1, 2013: 1, 2014: 1 }, from: { 2012: 'record', 2013: 'worked out', 2014: 'rule' } }); right('rule', mym, 2013); wrong('worked', mym, /no such record/, 2013);
+});
 test('MFL gets the credit only when nothing else states it, and is said to agree only when it does', () => {
-  const only = step({ mfl: { 2013: 22 }, from: { 2013: 'record' } }); right('mfl', only); wrong('worked', only, /no such record/, 2013, true); wrong('mflOpen', only, /no such record/); right('mflOpen', { ...only, own: [post('2 years, back loaded')] }); wrong('mfl', step(), /no such record/); wrong('mflText', step(), /no such record/); right('mflText', step({ text: [22] }));
+  const only = step({ mfl: { 2013: 22 }, from: { 2013: 'record' } }); right('mfl', only); wrong('mfl', { ...only, filing: true }, /as if no filing were on hand/); wrong('worked', only, /no such record/, 2013, true); wrong('mflOpen', only, /no such record/); right('mflOpen', { ...only, own: [post('2 years, back loaded')] }); wrong('mfl', step(), /no such record/); wrong('mflText', step(), /no such record/); right('mflText', step({ text: [22] }));
   const both = step({ own: [post('12, 22')], mfl: { 2013: 22 } }); wrong('filing', both, /doesn’t say so/); wrong('filing', step({ own: [post('12, 22')] }), /and it doesn’t/, 2013, true); wrong('mfl', only, /agrees with itself/, 2013, true);
   right('filing', both, 2013, false, [30, 22]); right('filing', both, 2013, true, [30]);      // a later change came back to the amount, so MFL's season row may be the later one
   wrong('something new', step(), /doesn’t know/);
@@ -46,7 +54,7 @@ if (dir) test('the real history: every salary credits the record that states it,
   const book = fs.readFileSync(path.join(dir, 'owner_book.txt'), 'utf8'), evidence = JSON.parse(fs.readFileSync(path.join(dir, 'salary_evidence.json'), 'utf8')), { checked, wrong: found } = checkSalarySources(book, evidence);
   assert.deepEqual(found, []); assert.equal(checked, 4723); assert.equal(proveSalarySources(dir, book, CONTRACT_HISTORY_PIN.evidence), checked);
   // every credit in turn given to a record that isn't its own: a filing to MFL's record, a bid to a calculation, a ruling to a filing, and so on
-  const moved = { f: 'g', F: 'g', k: 'c', K: 'C', c: 'f', C: 'F', p: 'w', P: 'W', b: 'f', B: 'F', d: 'f', D: 'F' }; let steps = 0;
+  const moved = { f: 'g', F: 'g', k: 'c', K: 'C', c: 'f', C: 'F', p: 'w', P: 'W', l: 'f', L: 'F', b: 'f', B: 'F', d: 'f', D: 'F' }; let steps = 0;
   const bent = book.replace(/("g":\{[^{}]*?"h":")([a-zA-Z]+)"/g, (all, before, h) => { const out = [...h].map((c) => moved[c] ?? c).join(''); if (out !== h) steps++; return `${before}${out}"`; }), after = checkSalarySources(bent, evidence), owned = [...book.matchAll(/"g":\{[^{}]*?"h":"([a-zA-Z]+)"/g)].flatMap((m) => [...m[1]]).filter((c) => moved[c]).length;
   assert.ok(steps > 1000, String(steps)); assert.ok(after.wrong.filter((w) => !/marked reconstructed/.test(w)).length >= owned, `${after.wrong.length} of ${owned}`);
   assert.throws(() => proveSalarySources(dir, bent, CONTRACT_HISTORY_PIN.evidence), /credit the wrong record/); assert.throws(() => proveSalarySources(dir, book, 'f'.repeat(64)), /isn’t the approved one/);

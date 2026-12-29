@@ -1,5 +1,6 @@
 // Does every salary in the contract history credit the record it really came from? A check of its own: it shares nothing with the code that writes the credits (scripts/contract_history_private.py).
 // It takes the history the pages read and the private evidence for each step (scripts/salary_evidence_private.py), and works both ways: a credit needs its record, and a record that states a salary has to get the credit.
+// What the commissioner’s log sheets worked out from a filing is the log’s, never the team’s: the evidence keeps the two apart (own, sheet).
 // The build stops on any answer. A line names a contract ID and a step, never a person or a word of what anyone wrote.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,7 +8,7 @@ import {createHash} from 'node:crypto';
 import {contractsOf} from '../../src/data/contract_history.js';
 
 const KIND={agreement:'Contract agreement',extension:'Extension',restructure:'Restructure',mym:'Mid-Year Multi',loaded:'Contract loaded',pickupMulti:'Preseason Pickup Multi',salaryNow:'Current-year salary change',paused:'Season paused (suspension)',tag:'Tag',tagMatched:'Tag matched'};
-const NAMED={filing:'the team’s filing',reply:'the commissioner’s reply',ruling:'a ruling',due:'what he was already due',bid:'his winning bid',mflText:'MFL’s contract text',mfl:'MFL’s record',mflOpen:'MFL’s record, not matched to the filing',thisSeason:'this season’s MFL record',rule:'the league’s rule',draftSlot:'his draft slot',worked:'worked out'};
+const NAMED={filing:'the team’s filing',reply:'the commissioner’s reply',ruling:'a ruling',due:'what he was already due',bid:'his winning bid',log:'the commissioner’s log',mflText:'MFL’s contract text',mfl:'MFL’s record',mflOpen:'MFL’s record, not matched to the filing',thisSeason:'this season’s MFL record',rule:'the league’s rule',draftSlot:'his draft slot',worked:'worked out'};
 const NEW_DEAL=new Set(['Contract agreement','Mid-Year Multi','Preseason Pickup Multi','Extension']);
 
 /** Is this amount written in these words? "3 years", "2016" and "1st" are lengths, seasons and places, not pay. */
@@ -21,17 +22,18 @@ export function recordsFor(e,season,later=[]){
  const words=team.some(o=>o.words&&!o.read&&says(o.words,v)),bidOn=e.bid!=null&&e.bid===v,first=Number(y)===e.first&&Number(y)===Math.min(...Object.keys(e.pay).map(Number));
  const gone=later.findIndex(x=>x!==v),same=is(e.mfl)&&(gone<0||!later.slice(gone).includes(v));
  return {stated:team.some(o=>is(o.amounts)||is(o.read)),words,settledByEye:read||Boolean(e.not_said),reply:(e.own??[]).some(o=>o.by==='reply'&&is(o.read)),ruling:agreed[0]===v&&agreed[1]==='Ruling',ruled:agreed[0]===v&&agreed[1]==='Rule',due:is(e.due),
-  bid:bidOn&&(first||is(e.mfl)),opening:bidOn&&first&&NEW_DEAL.has(e.kind),mfl:is(e.mfl),same,text:(e.text??[]).includes(v),now:is(e.now),from:e.from?.[y]??null,filed:team.length>0||e.filing===true};
+  bid:bidOn&&(first||is(e.mfl)),opening:bidOn&&first&&NEW_DEAL.has(e.kind),mfl:is(e.mfl),same,text:(e.text??[]).includes(v),now:is(e.now),from:e.from?.[y]??null,byRule:e.from?.[y]==='rule'||(e.kind==='Mid-Year Multi'&&Object.entries(e.from??{}).some(([z,h])=>h==='rule'&&e.pay[z]===v)),log:(e.sheet??[]).some(o=>is(o.amounts)),filed:team.length>0||e.filing===true};
 }
 /** One season's credit against its records. -> null when it is right, or what is wrong. */
 export function wrongCredit(on,mflSame,e,season,later){
  const r=recordsFor(e,season,later),bad=[],filing=r.stated||(r.words&&!r.settledByEye);
- const backed={filing:r.stated||r.words,reply:r.reply,ruling:r.ruling,due:r.due,bid:r.bid,mflText:r.text,mfl:r.mfl||r.now,mflOpen:r.mfl&&r.filed,thisSeason:r.now,rule:r.ruled||r.from==='rule',draftSlot:r.from==='draft slot',worked:!(r.from==='record'&&r.mfl)};
+ const backed={filing:r.stated||r.words,reply:r.reply,ruling:r.ruling,due:r.due,bid:r.bid,log:r.log,mflText:r.text,mfl:r.mfl||r.now,mflOpen:r.mfl&&r.filed,thisSeason:r.now,rule:r.ruled||r.byRule,draftSlot:r.from==='draft slot',worked:!r.same&&!(r.from==='record'&&r.mfl)&&!r.byRule};
  if(!Object.hasOwn(backed,on))return 'credits something this check doesn’t know';
  if(!backed[on])bad.push('credits '+NAMED[on]+', and no such record states it');
  // the first record that states it gets the credit, in this order
- const owed=filing?'filing':r.reply?'reply':r.ruling?'ruling':r.due?'due':r.opening?'bid':null;
+ const owed=filing?'filing':r.reply?'reply':r.ruling?'ruling':r.due?'due':r.opening?'bid':r.log&&on!=='bid'?'log':null;
  if(owed&&on!==owed)bad.push('credits '+NAMED[on]+', and '+NAMED[owed]+' states it');
+ if(on==='mfl'&&r.filed&&e.kind!=='Tag')bad.push('credits '+NAMED.mfl+' as if no filing were on hand');
  // MFL showing the same amount is said beside the credit, and only when it does
  const own=['mfl','mflOpen','mflText','thisSeason'].includes(on);
  if(!own&&Boolean(mflSame)!==r.same)bad.push(mflSame?'says MFL shows the same, and it doesn’t':'MFL shows the same, and it doesn’t say so');
