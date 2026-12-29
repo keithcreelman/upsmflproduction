@@ -215,8 +215,28 @@ def determine_played_weeks(season, league_id, server, max_week):
         )
         if not any_real:
             break
-        played.append((wk, matchups))
+        played.append((wk, matchups + no_game_entries(wk, payload, matchups)))
     return played
+
+
+def no_game_entries(wk, payload, matchups):
+    """Franchises MFL scored this week but put in no matchup (playoff byes, and the teams already out of both
+    brackets). MFL lists them in weeklyResults.franchise, beside the matchups. They still score, and MFL's own
+    All-Play counts them, so they are carried as one-team entries marked _no_game: a weekly score, no H2H game.
+    The entry takes the week's regularSeason flag only when every matchup that week states the same flag;
+    otherwise it gets none and build_from_weeks refuses the week (never a guessed flag)."""
+    extras = as_list((payload.get("weeklyResults") or {}).get("franchise"))
+    if not extras:
+        return []
+    flags = {safe_str(m.get("regularSeason")) for m in matchups}
+    flag = flags.pop() if len(flags) == 1 else None
+    out = []
+    for f in extras:
+        e = {"franchise": [f], "_no_game": True}
+        if flag in ("0", "1"):
+            e["regularSeason"] = flag
+        out.append(e)
+    return out
 
 
 def scores_fingerprint(played_weeks):
@@ -274,6 +294,16 @@ def build_from_weeks(season, played_weeks, fmeta, owner_map):
                 unflagged.append(f"week {wk} {'-'.join(pad4(f.get('id')) for f in frs)}: "
                                  f"regularSeason={m.get('regularSeason', '<missing>')!r}")
                 continue
+            if m.get("_no_game"):
+                f = frs[0] if len(frs) == 1 else None
+                fid = pad4(f.get("id")) if f else ""
+                if not fid:
+                    continue
+                if (wk, fid) in weekly_score:
+                    sys.exit(f"REFUSE: week {wk} {fid} is both in a matchup and listed without one -- nothing written")
+                weekly_score[(wk, fid)] = {"score": safe_float(f.get("score")), "opt_pts": safe_float(f.get("opt_pts")),
+                                           "is_playoff": 0 if reg == 1 else 1, "no_game": True}
+                continue
             if len(frs) != 2:
                 sys.stderr.write(f"week {wk}: skipping non-2-team matchup ({len(frs)} franchises)\n")
                 continue
@@ -301,8 +331,10 @@ def build_from_weeks(season, played_weeks, fmeta, owner_map):
                     "team_score": fs, "opponent_score": osc,
                     "is_divisional": is_div, "is_playoff": is_playoff,
                 })
-            weekly_score[(wk, aid)] = {"score": a_score, "opt_pts": a_opt, "is_playoff": is_playoff}
-            weekly_score[(wk, bid)] = {"score": b_score, "opt_pts": b_opt, "is_playoff": is_playoff}
+            for fid, sc, op in ((aid, a_score, a_opt), (bid, b_score, b_opt)):
+                if (weekly_score.get((wk, fid)) or {}).get("no_game"):
+                    sys.exit(f"REFUSE: week {wk} {fid} is both in a matchup and listed without one -- nothing written")
+                weekly_score[(wk, fid)] = {"score": sc, "opt_pts": op, "is_playoff": is_playoff}
     if unflagged:
         # Fail closed BEFORE any D1 write: the playoff flag decides which games count
         # toward the regular-season standings, all-play and seeding, so a matchup
@@ -314,9 +346,13 @@ def build_from_weeks(season, played_weeks, fmeta, owner_map):
 
 def build_standings(season, franchise_ids, schedule_rows, weekly_score, fmeta, owner_map, salary_map):
     by_fid = {fid: {"h2h": [0, 0, 0], "div": [0, 0, 0]} for fid in franchise_ids}
+    # MFL's leagueStandings counts H2H, division, Points For and potential points over the REGULAR season only, and
+    # All-Play over every week played, playoff weeks included (2026 Week 16: C-Town 30-7 H2H and 3579.7 PF, both the
+    # Week 14 figures, beside 143-33 All-Play = 16 weeks x 11). The columns follow MFL's meaning so the check below
+    # compares like with like; the All-Play split (regular / playoff / full) goes in the allplay_* columns.
     for r in schedule_rows:
         fid = r["franchise_id"]
-        if fid not in by_fid:
+        if fid not in by_fid or r.get("is_playoff"):
             continue
         res = safe_str(r["result"]).upper()
         idx = 0 if res == "W" else (1 if res == "L" else 2)
@@ -326,6 +362,7 @@ def build_standings(season, franchise_ids, schedule_rows, weekly_score, fmeta, o
 
     weeks = sorted(set(wk for (wk, _fid) in weekly_score.keys()))
     allplay = {fid: [0, 0, 0] for fid in franchise_ids}
+    allplay_reg = {fid: [0, 0, 0] for fid in franchise_ids}
     pf_sum = {fid: 0.0 for fid in franchise_ids}
     pp_sum = {fid: 0.0 for fid in franchise_ids}
     for wk in weeks:
@@ -334,20 +371,20 @@ def build_standings(season, franchise_ids, schedule_rows, weekly_score, fmeta, o
             for fid in franchise_ids
             if (wk, fid) in weekly_score
         }
-        for fid, sc in week_scores.items():
-            pf_sum[fid] += sc
-            pp_sum[fid] += weekly_score[(wk, fid)]["opt_pts"]
+        regular = not any(weekly_score[(wk, fid)]["is_playoff"] for fid in week_scores)
+        if regular:
+            for fid, sc in week_scores.items():
+                pf_sum[fid] += sc
+                pp_sum[fid] += weekly_score[(wk, fid)]["opt_pts"]
         fids = list(week_scores.keys())
         for fid in fids:
             for oid in fids:
                 if fid == oid:
                     continue
-                if week_scores[fid] > week_scores[oid]:
-                    allplay[fid][0] += 1
-                elif week_scores[fid] < week_scores[oid]:
-                    allplay[fid][1] += 1
-                else:
-                    allplay[fid][2] += 1
+                k = 0 if week_scores[fid] > week_scores[oid] else (1 if week_scores[fid] < week_scores[oid] else 2)
+                allplay[fid][k] += 1
+                if regular:
+                    allplay_reg[fid][k] += 1
 
     rows = []
     for fid in franchise_ids:
@@ -366,6 +403,7 @@ def build_standings(season, franchise_ids, schedule_rows, weekly_score, fmeta, o
             "h2h_w": h2h_w, "h2h_l": h2h_l, "h2h_t": h2h_t, "h2h_pct": pct_from_wlt(h2h_w, h2h_l, h2h_t),
             "allplay_w": ap_w, "allplay_l": ap_l, "allplay_t": ap_t,
             "allplay_pct": pct_from_wlt(ap_w, ap_l, ap_t),
+            "_allplay_reg": tuple(allplay_reg[fid]),
             "pf": pf, "pp": pp, "pwr": None, "eff": eff,
             "salary": salary_map.get(fid),
         })
@@ -701,13 +739,17 @@ def main():
         args.season, franchise_ids, schedule_rows, weekly_score, fmeta, owner_map, salary_map
     )
     for r in standings_rows:
-        for trip in ("regseason", "full", "historical"):
+        # allplay_w/l/t (and _full, _historical) = every week played, as MFL counts it; _regseason = regular-season
+        # weeks only; _playoff = the difference. Before the playoffs all three full/regular figures are the same.
+        rw, rl, rt = r.pop("_allplay_reg")
+        for trip in ("full", "historical"):
             r[f"allplay_{trip}_w"] = r["allplay_w"]
             r[f"allplay_{trip}_l"] = r["allplay_l"]
             r[f"allplay_{trip}_t"] = r["allplay_t"]
-        r["allplay_playoff_w"] = 0
-        r["allplay_playoff_l"] = 0
-        r["allplay_playoff_t"] = 0
+        r["allplay_regseason_w"], r["allplay_regseason_l"], r["allplay_regseason_t"] = rw, rl, rt
+        r["allplay_playoff_w"] = r["allplay_w"] - rw
+        r["allplay_playoff_l"] = r["allplay_l"] - rl
+        r["allplay_playoff_t"] = r["allplay_t"] - rt
 
     # Correctness check against MFL's own leagueStandings numbers.
     ls_by_fid = {pad4(r.get("id")): r for r in ls_rows}
