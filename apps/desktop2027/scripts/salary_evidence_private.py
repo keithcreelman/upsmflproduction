@@ -110,7 +110,7 @@ for f in ('S049', 'S048', 'S055', 'S056'):      # 2019 to 2022: the team picked 
         m = re.match(r'(.*?) [A-Z]{2,3}\*? [A-Za-z]{1,3}(?: \(R\))? - ([\d,.]+)$', str(r[j])) or refuse(f'{f} row {i}: a player this can\'t read')
         ask(m[1], {'ref': f'{f} row {i}', 'at': when(r[0]), 'kind': kind, 'years': int(number(r[31] if kind in 'ER' else r[29]) or 0), 'shape': shaped(r[32] if kind in 'ER' else r[30]), 'salary': number(m[2].replace(',', '')), 'typed': [v for g in ((35, 36, 37), (38, 39, 40), (41, 42)) for c in g if (v := cell(r[c]))]})
 in_term = lambda c, t: (c['start_et'] or '')[:10] <= t[:10] <= (c['end_et'] or '9999')[:10]
-FITS = {'Contract agreement': 'A', 'Mid-Year Multi': 'YA', 'Preseason Pickup Multi': 'AYE', 'Extension': 'ER', 'Restructure': 'ER', 'Contract loaded': 'AER'}
+FITS = {'Contract agreement': 'A', 'Mid-Year Multi': 'YA', 'Preseason Pickup Multi': 'AYE', 'Extension': 'ER', 'Restructure': 'ER', 'Contract loaded': 'AER', 'Tag': 'G'}
 def asked_amounts(q, s, pay, loaded_after):
     """What the row itself states: a flat contract's price in every year, each amount typed for a loaded one, and the salary he had when he was extended. Never the raise, which the row doesn't give."""
     ys, T = sorted(pay), q['typed']; typed = {} if not T else dict(zip(ys, T)) if len(T) == len(ys) else dict(zip(ys[-len(T):], T)) if q['kind'] == 'E' and len(T) == q['years'] < len(ys) else {}
@@ -124,7 +124,7 @@ LOGS = [('S049', 2019), ('S048', 2020), ('S055', 2021), ('S056', 2022), ('CA', 2
 for code, year in LOGS:
     f = glob.glob(str(FORMS / (code + '_*.xlsx')))[0] if code != 'CA' else sorted(glob.glob(str(FORMS.parents[1] / f'04_contracts/contract_activity/{year}_Contract_Activity.xls*')))[0]      # .xlsm, the fuller copy, sorts first
     for sheet in openpyxl.load_workbook(f, read_only=True, data_only=True).worksheets:
-        t = sheet.title; kind = 'E' if re.search('Extension', t) else 'R' if re.search('(?i)restructure', t) else 'Y' if re.search('MYM|Mid_Year', t) else 'A' if re.search('Auction[ _](Contracts|Expired)', t) else None
+        t = sheet.title; kind = 'G' if re.search('(?i)tagged', t) else 'E' if re.search('Extension', t) else 'R' if re.search('(?i)restructure', t) else 'Y' if re.search('MYM|Mid_Year', t) else 'A' if re.search('Auction[ _](Contracts|Expired)', t) else None
         if not kind: continue
         H = None
         for i, r in enumerate(sheet.iter_rows(values_only=True), 1):
@@ -134,7 +134,7 @@ for code, year in LOGS:
                 continue
             name = re.match(r"([^,]+, [^-]+?) (?:[A-Z]{2,3}\*?)(?: [A-Za-z]{1,3})?(?: \(R\))?(?: - [\d,.]+)?$", str(r[H.index('Player')] or '').strip())
             if not name: continue
-            pays = [v for j, h in enumerate(H) if (re.fullmatch(r'20\d\d|Year\d', h) or code == 'CA' and year == 2020 and re.match(r'Year \d Contract', h)) and (v := number(r[j]))]
+            pays = [v for j, h in enumerate(H) if (re.fullmatch(r'20\d\d|Year\d', h) or kind == 'G' and 'opening bid' in h.lower() or code == 'CA' and year == 2020 and re.match(r'Year \d Contract', h)) and (v := number(r[j]))]
             at = next((when(r[j]) for j, h in enumerate(H) if h.lower() == 'timestamp' and r[j]), '')
             if pays: n = norm(re.sub(r'^(.*?), (.*)$', r'\2 \1', name[1])); logged[TYPED.get(n, n)].append({'ref': f'{code}{year if code == "CA" else ""} {t} row {i}', 'at': at, 'kind': kind, 'year': year, 'pays': pays})
 def logged_amounts(q, ys):
