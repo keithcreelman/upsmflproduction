@@ -6,14 +6,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {CONTRACT_HISTORY_PIN} from './contract_history_pin.mjs';
+import {proveSalarySources} from './salary_sources.mjs';
 export const CONTRACT_HISTORY_PATH='js/data/contract_history_book.js';
 const refuse=why=>{throw Error('Contract history refused: '+why);},sha=b=>createHash('sha256').update(b).digest('hex');
-/** dir: the private folder that holds both files. -> {book, review}, as text. */
+/** dir: the private folder that holds both files, and the evidence for where each salary comes from. -> {book, review}, as text. */
 export function readContractHistory(dir,pin=CONTRACT_HISTORY_PIN){
  if(!dir)refuse('the private folder is required; use UPS_CONTRACT_HISTORY');
  const read=(name,want)=>{let b;try{b=fs.readFileSync(path.join(dir,name));}catch{refuse(name+' isn’t there');}if(sha(b)!==want)refuse(name+' isn’t the approved one');return b.toString('utf8');};
  const book=read('owner_book.txt',pin.book),review=read('commissioner_review.json',pin.review);
  if(JSON.parse(book.slice(0,book.indexOf('\n'))).version!==pin.version||JSON.parse(review).version!==pin.version)refuse('version');
+ proveSalarySources(dir,book,pin.evidence);      // every salary credits the record that states it, or nothing is built
  return {book,review};
 }
 /** Text inside single quotes: nothing in it can end the string or the line. */

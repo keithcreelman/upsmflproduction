@@ -69,7 +69,7 @@ test('years added with a trade: the trade’s time, the paperwork’s time, and 
 test('an extension and the restructure filed with it: two terms, one filing, and what each season’s pay rests on', () => {
   const [, ext, end] = of('501')[4].events; assert.deepEqual([ext.joined, end.joined, end.reshaped, ext.now, end.now], ['extension', 'final', 'flipped', 2027, 2027]);
   assert.deepEqual([ext, end].map((e) => e.salaries.map((x) => [x.salary, x.worked ?? false])), [[[15000, false], [5000, false], [20000, true]], [[15000, false], [20000, false], [5000, false]]], 'only the figure nobody wrote down is marked as worked out');
-  assert.deepEqual(ext.behind, { records: ['the league’s contract forms'], filed: '2025-09-01', filedAt: '22:52', rests: [{ season: 2025, on: 'filing', mflSame: true }, { season: 2026, on: 'agreement' }, { season: 2027, on: 'worked' }], why: 'The final terms add up to $25,000, and a restructure keeps the total: $5,000 + $20,000 = $25,000', mfl: [], mflSame: false }); assert.deepEqual(end.behind.mfl, [{ season: 2025, salary: 16000 }], 'what MFL charged stays beside it');
+  assert.deepEqual(ext.behind, { records: ['the league’s contract forms'], filed: '2025-09-01', filedAt: '22:52', rests: [{ season: 2025, on: 'filing', mflSame: true }, { season: 2026, on: 'reply' }, { season: 2027, on: 'worked' }], why: 'The final terms add up to $25,000, and a restructure keeps the total: $5,000 + $20,000 = $25,000', mfl: [], mflSame: false }); assert.deepEqual(end.behind.mfl, [{ season: 2025, salary: 16000 }], 'what MFL charged stays beside it');
   for (const half of ['"j":1,', '"j":2,']) assert.throws(() => contractsOf('501', TEXT.replace(half, '')), /half of a filing/); assert.throws(() => contractsOf('501', TEXT.replace('"rs":"f"', '"rs":"q"')), /a code it doesn't know/); assert.throws(() => contractsOf('501', TEXT.replace('"y":2}', '"y":9}')), /no words/);
 });
 test('a ruling sets the contract’s figure and isn’t MFL’s record: it is counted apart, with MFL’s own beside it', () => {
@@ -123,7 +123,7 @@ if (process.env.UPS_CONTRACT_HISTORY) test('the real history, every player: each
     for (const c of all) if (c.tagged) assert.notEqual(c.tagged.franchiseId, c.franchiseId, `${c.id}: a tag his own team kept is never a contract of its own`);
     for (const c of all) if (c.continues) assert.ok(ids.has(c.continues), `${c.id} continues one that isn’t here`);
   }
-  assert.deepEqual([players, ids.size, seasons, nobody, worked, pairs, told], [2900, 10968, 11653, 5, 906, 82, 2123]);
+  assert.deepEqual([players, ids.size, seasons, nobody, worked, pairs, told], [2900, 10968, 11653, 5, 548, 82, 2123]);
   const tags = tagHistory(book), done = tags, n = (r) => tags.filter((t) => t.result === r).length; assert.deepEqual([tags.length, new Set(tags.map((t) => t.playerId)).size], [132, 107]);
   assert.deepEqual(['expired', 'running', 'again', 'cut', 'extended', 'lost', 'dropped'].map(n), [65, 5, 9, 21, 4, 13, 15]); assert.equal(done.filter((t) => t.inARow > 1).length, 12); assert.ok(tags.every((t) => t.inARow <= 2)); assert.ok(!done.some((t) => t.season > 2021 && t.inARow > 1), 'none in back-to-back seasons after 2021');
 });
