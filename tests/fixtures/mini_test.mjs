@@ -1,6 +1,7 @@
 // Tiny counting test harness (the repo's tests are plain `node tests/x.test.mjs`
 // scripts with no framework). Counts every assertion so a run can report exact
 // test + assertion totals, and exits non-zero on any failure.
+import "../../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import assert from "node:assert/strict";
 
 let tests = 0, passed = 0, failed = 0, assertions = 0;

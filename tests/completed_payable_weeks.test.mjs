@@ -16,6 +16,7 @@
 // Text extraction (not import), same technique as tests/cap_penalty_canon.test.mjs
 // and tests/front_office_earned_authority.test.mjs — index.js is a Workers
 // module with top-level env bindings.
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import fs from 'fs';
 import assert from 'assert';
 

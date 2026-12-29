@@ -3,6 +3,7 @@
 //
 // Fail-closed is the point: a missing or out-of-order boundary must return
 // "unresolved" so callers offer nothing, never a guessed rung.
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import assert from 'assert';
 import { contractLadderStage } from '../worker/src/league_events_ladder.js';
 

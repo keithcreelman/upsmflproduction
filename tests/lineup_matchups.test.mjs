@@ -4,6 +4,7 @@
 // Wks 1–5, read 2026-10-12 23:12 UTC with Monday night BUF @ LAR not yet played, and
 // (b) a tiny hand-made league for what real data can't pin down.
 //   node tests/lineup_matchups.test.mjs
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import fs from "fs";
 import assert from "assert";
 import * as F from "../worker/src/fpa_engine.js";

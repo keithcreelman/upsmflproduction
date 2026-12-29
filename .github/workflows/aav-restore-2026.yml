@@ -87,6 +87,7 @@ jobs:
           import json, sys
           d = json.load(open("data/contract_repairs/aav_restore_2026.json"))
           d["dry_run"] = (sys.argv[1] == "true")
+          d["reason"] = "Restore the AAV text from the reviewed file data/contract_repairs/aav_restore_2026.json"
           json.dump(d, open("/tmp/post.json", "w"))
           print("posting", len(d["rows"]), "rows, dry_run =", d["dry_run"])
           PY

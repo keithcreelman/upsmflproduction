@@ -12,10 +12,10 @@ quiet();
 const realTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (fn, ms, ...args) => realTimeout(fn, Math.min(Number(ms) || 0, 20), ...args);
 const SRC = fs.readFileSync(new URL("../site/m/front_office_mym_owner.js", import.meta.url), "utf8");
-const LG = "74598";
 const ORIG = { id: "15000", salary: "1000", contractYear: "1", contractStatus: "Rookie-WW", contractInfo: "CL 1| TCV 1K| AAV 1K" };
 
-function setup(envOver) {
+const LEAGUE = "74598";
+function setup(envOver, LG = LEAGUE) {
   const env = makeWorkerEnv({ LEAGUE_ID: LG, YEAR: "2026", OWNER_MYM_LEAGUES: LG, ...(envOver || {}) });
   applyMigrations(env.UPS_MFL_DB, ["0074_mym_submissions.sql"]);
   const mfl = makeMfl();
@@ -23,6 +23,7 @@ function setup(envOver) {
   mfl.st.salaries = [{ ...ORIG }];
   mfl.st.transactions = [{ type: "BBID_WAIVER", franchise: "0003", transaction: "15000,|1000|", timestamp: String(Math.floor(Date.now() / 1000) - 3 * 86400) }];
   mfl.st.exportBody = { nflSchedule: { nflSchedule: { matchup: [{ kickoff: String(Math.floor(Date.parse("2026-09-11T00:20:00Z") / 1000)) }] } }, players: { players: { player: [{ id: "15000", name: "Rookie, Test", position: "WR", status: "R" }] } } };
+  mfl.st.deployedLeague = LG;
   mfl.install();
   const log = [];
   const wf = workerFetch(env, log);
@@ -51,7 +52,7 @@ test("the page loads the worker's options and sends the owner's session; the 3-y
 });
 
 test("a reply lost on the way back (test deployment fault): the page gets no answer, reads status, and finds it applied — one write", async () => {
-  const { mfl, OM, a } = setup({ UPS_ENV: "test", OWNER_EXT_TEST_FAULTS: "1" });
+  const { mfl, OM, a } = setup({ UPS_ENV: "test", OWNER_EXT_TEST_FAULTS: "1" }, "25625");
   const m2 = (await OM.loadOptions(a)).options.find((o) => o.key === "mym2");
   const r = await OM.submit({ ...a, option: "mym2", expected: m2.terms.contract_info, testFault: "lose_reply" });
   t.equal(r.status, "no_answer");
@@ -68,10 +69,10 @@ test("switched off, or an older worker without the route: the page keeps today's
   const notFound = async () => ({ status: 404, text: async () => JSON.stringify({ ok: false, error: "not_found" }) });
   const ctx = vm.createContext({ window, fetch: notFound, URLSearchParams, JSON, Math, Number, String, Object, Promise, console });
   vm.runInContext(SRC, ctx);
-  t.equal((await window.UPS_OWNER_MYM.loadOptions({ workerBase: "https://x", leagueId: LG, year: "2026", pid: "1", fid: "3" })).enabled, false);
+  t.equal((await window.UPS_OWNER_MYM.loadOptions({ workerBase: "https://x", leagueId: LEAGUE, year: "2026", pid: "1", fid: "3" })).enabled, false);
   const down = vm.createContext({ window: {}, fetch: async () => { throw new Error("offline"); }, URLSearchParams, JSON, Math, Number, String, Object, Promise, console });
   vm.runInContext(SRC, down);
-  const sub = await down.window.UPS_OWNER_MYM.submit({ workerBase: "https://x", leagueId: LG, year: "2026", pid: "1", fid: "3", option: "mym2", expected: "x" });
+  const sub = await down.window.UPS_OWNER_MYM.submit({ workerBase: "https://x", leagueId: LEAGUE, year: "2026", pid: "1", fid: "3", option: "mym2", expected: "x" });
   t.equal(sub.status, "no_answer");
 });
 

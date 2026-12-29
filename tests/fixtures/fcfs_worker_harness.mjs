@@ -2,6 +2,7 @@
 //   - D1 = node:sqlite behind a D1-shaped adapter (real SQLite semantics)
 //   - the ONLY things faked are the network edges: a small stateful MFL, Discord, GitHub — any other outbound call throws
 // It depends on nothing but the worker, so it runs on a plain `origin/main` checkout.
+import "../../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import { DatabaseSync } from "node:sqlite";
 await import("./register_md_loader.mjs");
 const worker = (await import("../../worker/src/index.js")).default;

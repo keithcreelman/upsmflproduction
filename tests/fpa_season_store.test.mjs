@@ -10,6 +10,7 @@
 //      (and a failed MFL read there is still a 502);
 //   4. a different engine version's copy is ignored.
 //   node tests/fpa_season_store.test.mjs
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import fs from "fs";
 import assert from "assert";
 import * as F from "../worker/src/fpa_engine.js";

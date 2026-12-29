@@ -23,6 +23,10 @@ on:
         default: dry_run
         type: choice
         options: [dry_run, apply]
+      reason:
+        description: "Why (goes on the record of every row; required to apply)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -36,8 +40,10 @@ jobs:
       - uses: actions/checkout@v4
       - run: '[ -n "$COMMISH_API_KEY" ] || { echo "::error::COMMISH_API_KEY not set"; exit 1; }'
       - name: restore
+        env:
+          REASON: ${{ github.event.inputs.reason }}
         run: |
           FLAG=""
           [ "${{ github.event.inputs.mode }}" = "apply" ] && FLAG="--apply"
           python3 scripts/ci_restore_salaries.py \
-            "data/recovery/${{ github.event.inputs.payload }}" $FLAG
+            "data/recovery/${{ github.event.inputs.payload }}" $FLAG --reason="$REASON"

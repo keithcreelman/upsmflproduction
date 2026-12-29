@@ -113,7 +113,8 @@ jobs:
               print("\nDRY RUN — nothing written. Re-run with mode=APPLY to apply.")
               print(json.dumps({"rows": rows_to_write}, indent=2)); sys.exit(0)
 
-          body = json.dumps({"season": SEASON, "league_id": LEAGUE, "rows": rows_to_write}).encode()
+          body = json.dumps({"season": SEASON, "league_id": LEAGUE, "rows": rows_to_write,
+                             "reason": "Repair the three waiver salaries of 2026-08-07 (workflow ww-salary-repair-2026-08-07)"}).encode()
           url = f"{WORKER}/admin/import-salaries?L={LEAGUE}&YEAR={SEASON}&APIKEY={urllib.parse.quote(KEY)}"
           req = urllib.request.Request(url, data=body, method="POST",
                                        headers={"Content-Type": "application/json", "User-Agent": "ups-repair"})

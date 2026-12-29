@@ -292,7 +292,7 @@ const STORE_DOWN = "The Mid-Year Multi couldn't be recorded, so nothing was chan
  *   review()            → { ownerFid, rosterStatus, live, isRookie, guard, acquisition, priorStatus, threeYear } | null   (MFL + D1, now)
  *   readPlayer()        → { salary, contractYear, contractStatus, contractInfo } | null   (MFL salaries export, uncached)
  *   sleep(ms), readbackWaitsMs   optional
- *   postImport(xml)     → { status, text }   (throws when no answer arrives)
+ *   postImport(xml, prior) → { status, text }   (throws when no answer arrives)
  *   recordHistory(terms, prior, k) → writes the history row with mymHistoryMark() in one batch, guarded by MYM_HISTORY_GUARD; then announces
  *   fault               "" | "lose_mfl_answer"   (test deployments only)
  * }
@@ -383,12 +383,13 @@ export async function submitOwnerMym(deps, input) {
   }
   let answer = { threw: true };
   try {
-    const r = await deps.postImport(salariesXml(k.playerId, terms));
+    const r = await deps.postImport(salariesXml(k.playerId, terms), prior);
     answer = deps.fault === "lose_mfl_answer" ? { threw: true } : { threw: false, status: r && r.status, text: r && r.text };
   } catch (_) { answer = { threw: true }; }
   const verdict = classifyImportAnswer(answer);
   let seen = null;   // his contract as it was last read back, for the commissioner if the result stays unknown
   const out = await settle({ ...deps, readPlayer: async () => (seen = null, seen = await deps.readPlayer()) }, k, terms, prior, verdict, deps.fault === "lose_mfl_answer");
+  if (typeof deps.onSent === "function") await deps.onSent({ status: answer.status, seen });   // closes the salary record
   await turn.settle(out.body.status === "mfl_refused" ? "refused" : out.body.status, { cause: causeOf({ lost: answer.threw, seen, accepted: verdict === "ok" }), status: answer.status, text: answer.text, seen });
   return out;
 }

@@ -25,6 +25,7 @@ import json
 import os
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -51,6 +52,9 @@ def _post(endpoint_type: str, params: dict, year: int = CURRENT_YEAR,
     MFL's convention: TYPE goes in the query string; payload goes in the body.
     Some endpoints accept GET with identical params — POST is safer for writes.
     """
+    # A test never reaches the real league, however it was started (docs/SAFE_TESTS.md).
+    if Path(sys.argv[0] or "").name.startswith("test_") or "pytest" in sys.modules:
+        raise RuntimeError("refused: a test tried to write to the real UPS league")
     base = f"{MFL_HOST}/{year}/import"
     qs = {"TYPE": endpoint_type, "L": LEAGUE_ID, "APIKEY": apikey, "JSON": "1"}
     url = f"{base}?{urlencode(qs)}"

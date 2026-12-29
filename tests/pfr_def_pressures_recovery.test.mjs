@@ -9,6 +9,7 @@
 //   - a player with no pressure value in any game is "none" (null sum), not 0.
 // The full replay (real loader, coverage verdict, stamp wording, rank counts) is
 // pipelines/etl/scripts/replay_pfr_recovery.py; this file keeps the Worker half honest in the safe suite.
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import assert from "assert";
 import { buildGroups } from "../worker/src/position_season_stats.js";
 

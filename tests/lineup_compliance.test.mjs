@@ -8,6 +8,7 @@
 //
 // Every scenario below was walked through with Keith and confirmed before it
 // was written, which is why the assertions quote him rather than canon alone.
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import {
   evaluateStarter, evaluateLineup, statusAsOf, statusEntryAsOf, normalizeInjuryStatus, filterTrustedPolls,
   lineupLadderRung, lineupLadderLabel, composeLineupDm,

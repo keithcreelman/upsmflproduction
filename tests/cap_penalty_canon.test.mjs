@@ -7,6 +7,7 @@
 // Extract _parseContractData + _computeDropPenalty from the worker and exercise
 // them against canon's own worked examples. Text extraction (not import) because
 // index.js is a Workers module with top-level env bindings.
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import fs from 'fs';
 import { taxiEligibility } from '../worker/src/taxi_rule.js';
 const src = fs.readFileSync('worker/src/index.js','utf8');

@@ -465,7 +465,7 @@ export async function applyPlan(plan, io, { key, dryRun = true, season = CURRENT
       // (the plan stamps a salary-only award ONLY when the salary is exactly $1,000 — decidePeriod; a different salary is a person's call, then and now)
       if (cls.state === "award_salary_only" && num(live && live.salary) !== FCFS_SALARY) { results.push({ ...a, result: "precondition_failed", detail: `award salary ${s(live && live.salary)} is not the canonical $${FCFS_SALARY}` }); continue; }
       const c = a.after;
-      const res = await io.post("/admin/import-salaries?L=" + LEAGUE_ID + "&YEAR=" + CURRENT_SEASON, { season: String(CURRENT_SEASON), league_id: LEAGUE_ID, dry_run: false, rows: [{ id: a.player_id, salary: c.salary, contractStatus: c.contractStatus, contractYear: c.contractYear, contractInfo: c.contractInfo }] }, key);
+      const res = await io.post("/admin/import-salaries?L=" + LEAGUE_ID + "&YEAR=" + CURRENT_SEASON, { season: String(CURRENT_SEASON), league_id: LEAGUE_ID, dry_run: false, reason: "First-come add left without a contract: the standard contract from the reviewed plan", rows: [{ id: a.player_id, salary: c.salary, contractStatus: c.contractStatus, contractYear: c.contractYear, contractInfo: c.contractInfo }] }, key);
       const after = await io.mfl(CURRENT_SEASON, "salaries");
       const now = asArr(after && after.salaries && after.salaries.leagueUnit && after.salaries.leagueUnit.player).find((p) => digits(p.id) === a.player_id);
       const ok = classifyFcfsContract(rowOf(now), { season: CURRENT_SEASON }).state === "correct";

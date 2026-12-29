@@ -14,6 +14,7 @@
 //   - §C4 extension: Dallas Goedert's exact regression fixture (traded
 //     2025-11-27, final year of a Veteran deal, Sept 2026 deadline passed)
 //     plus boundary seconds for the veteran/rookie/WW/trade branches.
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import fs from "fs";
 import assert from "assert";
 import { checkRestructureWindow } from "../worker/src/restructure_cap.js";

@@ -1,5 +1,6 @@
 // mfl_session_guard.js — where the worker's stored MFL credentials may travel,
 // and what /api/mfl-export may do with them. Pure apart from the injected fetch.
+import { assertMflWriteAllowed } from "./salary_write_guard.js";
 
 const MFL_HOST_RE = /^(api|www\d{0,2})\.myfantasyleague\.com$/;
 const MAX_HOPS = 4;
@@ -57,8 +58,10 @@ const hasCookie = (headers) => {
  * through fetchMflOnly: MFL hosts only, and redirects followed here, never by the runtime (which keeps the header on a
  * redirect to another host). Every module that can send a session imports this as `fetch`
  * (tests/write_door.test.mjs checks that). Anything else goes to the platform fetch untouched.
+ * A salaries import that wasn't opened through salary_write_guard.js is refused here, with or without a Cookie.
  */
-export function credentialSafeFetch(input, init) {
+export async function credentialSafeFetch(input, init) {
+  assertMflWriteAllowed(input && typeof input === "object" && input.url ? input.url : input, init);
   const carries = hasCookie(init && init.headers) || hasCookie(input && typeof input === "object" ? input.headers : null);
   if (!carries) return globalThis.fetch(input, init);
   const url = input && typeof input === "object" && input.url ? input.url : input;

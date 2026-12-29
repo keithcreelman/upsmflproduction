@@ -111,7 +111,8 @@ def main():
             bits.append(f"contractInfo `{c['contractInfo'] or '(blank)'}` → `{new_ci}`")
         diff.append(f"- **{name}** [{pos}] — " + "; ".join(bits))
 
-    payload = {"season": YEAR, "league_id": LEAGUE, "dry_run": (not a.write), "rows": rows}
+    payload = {"season": YEAR, "league_id": LEAGUE, "dry_run": (not a.write),
+               "reason": "Contract text unification from the reviewed diff (build_unification_write_payload.py)", "rows": rows}
     Path(a.payload).write_text(json.dumps(payload, indent=2))
     diff.sort()
     md = [f"# Contract unification — WRITE dry-run preview", "",

@@ -29,6 +29,7 @@
 //   end-to-end async behavior: await ordering, top-level response fields,
 //   uniform failure across all rows, preview/scanner parity, and the
 //   "omitted completedPayableWeeks" defense.
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import fs from 'fs';
 import assert from 'assert';
 

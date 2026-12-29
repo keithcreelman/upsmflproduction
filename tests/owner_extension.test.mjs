@@ -18,7 +18,7 @@ quiet();
 const realTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (fn, ms, ...args) => realTimeout(fn, Math.min(Number(ms) || 0, 20), ...args);
 
-const LG = "74598";
+let LG = "74598";   // (one test below is a test deployment, which holds the test league)
 // Gride (0003) holds 15000, a WR in his final year: $30K, AAV $30K. Schedule 1: Ext1 → $40K, Ext2 → $50K.
 const ORIG = { id: "15000", salary: "30000", contractYear: "1", contractStatus: "Veteran", contractInfo: "CL 2| TCV 60K| AAV 30K| Y1-30K, Y2-30K| GTD: 45K" };
 let outbound = [], mode = "", salFail = false, modeOnce = false, salReads429 = 0, salReadsStale = 0, staleSalaries = null;
@@ -31,6 +31,7 @@ function fresh(over) {
   mfl.st.rosters = { "0001": [{ id: "14056", salary: 5000, contractYear: 1, contractStatus: "Veteran", contractInfo: "CL 1|TCV 5K|AAV 5K" }],
     "0003": [{ id: "15000", salary: 30000, status: "ROSTER", contractYear: 1, contractStatus: "Veteran", contractInfo: ORIG.contractInfo }] };
   mfl.st.salaries = [{ ...ORIG }, { id: "14056", salary: "5000", contractYear: "1", contractStatus: "Veteran", contractInfo: "CL 1|TCV 5K|AAV 5K" }];
+  mfl.st.deployedLeague = LG;
   mfl.install();
   const inner = globalThis.fetch;
   mode = ""; modeOnce = false; outbound = []; salReads429 = 0; salReadsStale = 0; staleSalaries = null;
@@ -489,6 +490,7 @@ test("TEST FAULTS are ignored outside a test deployment; in one, 'lose_mfl_answe
   const p = await submit(prod.env, { option: "ext1", expected_contract_info: e1, test_fault: "lose_mfl_answer" });
   t.equal(p.json.status, "applied", "production ignores the fault");
   prod.mfl.restore();
+  LG = "25625";
   const tst = fresh({ UPS_ENV: "test", OWNER_EXT_TEST_FAULTS: "1" }); mode = "ok";
   const e2 = (await shown(tst.env, "ext1")).terms.contract_info;
   const r = await submit(tst.env, { option: "ext1", expected_contract_info: e2, test_fault: "lose_mfl_answer" });
@@ -500,6 +502,7 @@ test("TEST FAULTS are ignored outside a test deployment; in one, 'lose_mfl_answe
   t.equal(lr.status, 504, "the reply is dropped");
   t.equal((await statusOf(tst.env)).json.status, "applied"); t.equal(salImports().length, 1);
   tst.mfl.restore();
+  LG = "74598";
 });
 
 test("CONTAINMENT UNCHANGED: the old contract route still turns an owner's extension into a receipt, even where owner extensions are on", async () => {
