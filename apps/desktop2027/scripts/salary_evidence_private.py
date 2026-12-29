@@ -93,7 +93,7 @@ def cell(x):
 def when(x):
     n = number(x); return (dt.datetime(1899, 12, 30) + dt.timedelta(days=n)).isoformat(' ')[:16] if n and 42000 < n < 47000 else str(x or '')[:16]
 WHAT = (('Extension', 'E'), ('Restructure', 'R'), ('Mid-Season', 'Y'), ('Free Agent Auction', 'A'), ('Pre-Season WW', 'A'), ('Expired Rookie', 'A'), ('Tag', 'T')); asked = C.defaultdict(list); shaped = lambda t: 'load' if re.search('Loaded|Restructure', str(t or '')) else 'even'
-TYPED = {'sdiggs': 'stefondiggs', 'philliprivers': 'philiprivers', 'bentley': 'jawhaunbentley', 'raekwonmcmillian': 'raekwonmcmillan', 'jaylenramsey': 'jalenramsey', 'jakeelliot': 'jakeelliott', 'zackertz': 'zachertz', 'hassonreddick': 'haasonreddick', 'brady': 'tombrady', 'godwin': 'chrisgodwin', 'dariusleonard': 'shaquilleleonard', 'scottmiller': 'scottymiller', 'robbyanderson': 'robbieanderson'}      # as the forms have them
+TYPED = {'sdiggs': 'stefondiggs', 'philliprivers': 'philiprivers', 'bentley': 'jawhaunbentley', 'raekwonmcmillian': 'raekwonmcmillan', 'jaylenramsey': 'jalenramsey', 'jakeelliot': 'jakeelliott', 'zackertz': 'zachertz', 'hassonreddick': 'haasonreddick', 'brady': 'tombrady', 'godwin': 'chrisgodwin', 'dariusleonard': 'shaquilleleonard', 'scottmiller': 'scottymiller', 'robbyanderson': 'robbiechosen'}      # as the forms have them
 def ask(name, row): n = norm(re.sub(r'^(.*?), (.*)$', r'\2 \1', name.replace('_', '-'))); asked[TYPED.get(n, n)].append(row)
 def sheet_rows(f, title): return enumerate((list(r) + [None] * 50 for r in openpyxl.load_workbook(glob.glob(str(FORMS / (f + '_*.xlsx')))[0], read_only=True, data_only=True)[title].iter_rows(values_only=True)), 1)
 for i, r in sheet_rows('S220', 'Form Responses 1'):      # 2018 and the summer of 2019: the team typed the price or the current salary itself
@@ -116,8 +116,30 @@ def asked_amounts(q, s, pay, loaded_after):
     ys, T = sorted(pay), q['typed']; typed = {} if not T else dict(zip(ys, T)) if len(T) == len(ys) else dict(zip(ys[-len(T):], T)) if q['kind'] == 'E' and len(T) == q['years'] < len(ys) else {}
     if s['kind'] in ('Restructure', 'Contract loaded'): return typed
     if s['kind'] == 'Extension': return ({ys[0]: q['salary']} if q['kind'] == 'E' and q['salary'] and ys[0] == int(q['at'][:4]) else {}) | ({} if loaded_after else typed)
-    if q['kind'] in 'AY' and not T and q['shape'] == 'even' and q['years'] == len(ys): return {y: q['salary'] for y in ys}
+    if q['kind'] in 'AY' and not T and q['shape'] == 'even' and q['years']: return {y: q['salary'] for y in ys[:q['years']]}
     return typed
+
+# ---- the commissioner's log sheets themselves, one row for each player: what the workbook worked out from the form
+LOGS = [('S049', 2019), ('S048', 2020), ('S055', 2021), ('S056', 2022), ('CA', 2020), ('CA', 2021), ('CA', 2022)]; logged = C.defaultdict(list)
+for code, year in LOGS:
+    f = glob.glob(str(FORMS / (code + '_*.xlsx')))[0] if code != 'CA' else sorted(glob.glob(str(FORMS.parents[1] / f'04_contracts/contract_activity/{year}_Contract_Activity.xls*')))[0]      # .xlsm, the fuller copy, sorts first
+    for sheet in openpyxl.load_workbook(f, read_only=True, data_only=True).worksheets:
+        t = sheet.title; kind = 'E' if re.search('Extension', t) else 'R' if re.search('(?i)restructure', t) else 'Y' if re.search('MYM|Mid_Year', t) else 'A' if re.search('Auction[ _](Contracts|Expired)', t) else None
+        if not kind: continue
+        H = None
+        for i, r in enumerate(sheet.iter_rows(values_only=True), 1):
+            r = list(r)[:14]
+            if H is None:
+                if 'Player' in r: H = [re.sub(r'\.0$', '', str(h or '')) for h in r]
+                continue
+            name = re.match(r"([^,]+, [^-]+?) (?:[A-Z]{2,3}\*?)(?: [A-Za-z]{1,3})?(?: \(R\))?(?: - [\d,.]+)?$", str(r[H.index('Player')] or '').strip())
+            if not name: continue
+            pays = [v for j, h in enumerate(H) if (re.fullmatch(r'20\d\d|Year\d', h) or code == 'CA' and year == 2020 and re.match(r'Year \d Contract', h)) and (v := number(r[j]))]
+            at = next((when(r[j]) for j, h in enumerate(H) if h.lower() == 'timestamp' and r[j]), '')
+            if pays: n = norm(re.sub(r'^(.*?), (.*)$', r'\2 \1', name[1])); logged[TYPED.get(n, n)].append({'ref': f'{code}{year if code == "CA" else ""} {t} row {i}', 'at': at, 'kind': kind, 'year': year, 'pays': pays})
+def logged_amounts(q, ys):
+    """The row's amounts, set against the step's seasons from the last one back: some rows begin with the season before."""
+    n = min(len(ys), len(q['pays'])); return dict(zip(ys[-n:], q['pays'][-n:]))
 
 # ---- what owners sent through this site in 2026: the contract text says every year
 site = C.defaultdict(list)
@@ -158,6 +180,9 @@ for cid, S in steps.items():
         for q in asked.get(full, []):
             if q['kind'] in FITS.get(s['kind'], '') and (near(q['at'], day, 3) or vague and near(q['at'], day, 330) and q['at'][:4] == str(min(pay)) and in_term(life[cid], q['at'])):
                 own.append({'ref': q['ref'], 'at': q['at'], 'amounts': {y: K(v) for y, v in asked_amounts(q, s, pay, after).items() if v}})
+        for q in logged.get(full, []):
+            if q['kind'] in FITS.get(s['kind'], '') and (near(q['at'], day, 3) if q['at'] else day[:4] == str(q['year'])): sheet.append({'ref': q['ref'], 'at': q['at'], 'amounts': {y: K(v) for y, v in logged_amounts(q, sorted(pay)).items()}})
+        sheet += [{'ref': q['ref'], 'at': '', 'amounts': {y: v for y, v in q['states'].items()}} for q in READ.get('logged', {}).get(f"{cid} {s['step']}", [])]      # found by eye
         for q in site.get(who, []):
             if day == (dt.datetime.fromisoformat(q['at']) - dt.timedelta(hours=4)).strftime('%Y-%m-%d'): own.append({'ref': q['ref'], 'at': q['at'], 'amounts': {y: K(v) for y, v in q['amounts'].items() if y in pay}})
         read = [reading(q, own) for q in READ['read'].get(f"{cid} {s['step']}", [])]; own = [o for o in own if o['ref'] not in {q['ref'] for q in read}] + read
