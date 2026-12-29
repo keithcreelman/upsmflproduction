@@ -7,7 +7,8 @@ owner_book.txt          one line a player, by MFL player id: every UPS contract 
 commissioner_review.json  what is still open, what was settled, and the calculation errors (served only by the site's server, to the commissioner)
 
 It only reads the locked package. The package decides every value; this file only chooses what a page needs and refuses anything it can't place.
-Every corrected value is in the package itself, with its entry in the package's own correction register. This file changes no value and has no list of its own.
+Every corrected value is in the package itself, with its entry in the package's own correction register. This file changes no value.
+Its one list of its own, mfl_amounts_elsewhere.json in the private folder, only says where MFL shows an amount outside its season record; it can't change one.
 How sure a value is follows the package's own display rule, with one extra guard: a value that MFL's own field for that season contradicts is never "confirmed".
 """
 import collections as C, csv, hashlib, json, pathlib, re, sqlite3, sys
@@ -75,7 +76,8 @@ OUTCOME = {'Kept': 'k', 'Won by another franchise': 'w', 'Dropped before the auc
 MOVES, LIVE = set('TDSUM'), set('ERYPCL')
 RESHAPED = {'flipped': 'f', 'spread evenly': 'e', 'front-loaded': 'h', 'back-loaded': 'b', 'reshaped': 'r'}
 FROM = {'MFL text': 'x', 'filed': 'f', 'worked out': 'w', 'draft slot': 'd', 'rule': 'r', 'register': 'c', 'approved package': 'c'}      # what a season's pay rests on; 'record' only says the season's own row has it, so rests() asks what that row rests on
-SET_BY = {'Ruling': 'c', 'Set by the commissioner': 'c', 'Rule': 'r'}
+AGREED = {'Ruling': 'c', 'Set by the commissioner': 'c', 'Rule': 'r', 'Executed': 'a', 'Superseded': 'a', 'Declared': 'f', 'Filed': 'f'}      # what a team declared or filed is its own filing until it was carried out
+MFL_ELSEWHERE = json.loads((OUT / 'mfl_amounts_elsewhere.json').read_text())      # the few amounts MFL has for this contract outside its season record: a cut's charge, or the 2011 salary list; each checked by hand
 END = {'Cut': 'c', 'Expired, taken off the roster in spring': 'e', 'Expired or unlogged release': 'u', 'Commissioner Removal': 'm', 'Free offseason removal, date unknown': 'f', 'Released as expired with years left': 'l',
        "New owner's free cut": 'n', 'Tagged, then dropped free before the auction': 't', 'Superseded (no logged end)': 's', 'Termination with years left': 'c', 'Won by another team in the tag auction': 'g'}
 OFF_PAGE = re.compile(r'^(?:Filing |Placed on|Activated|Promoted|Sent |Moved |Eligibility violation|Cut undone)|taxi|injured|\bIR\b', re.I)
@@ -84,13 +86,22 @@ seen_events = C.Counter()
 # The records a step rests on, in words an owner knows. Our own file names stay here.
 RECORD = [(r'^(?:league )?forum\b|2011 Contract Thread|^owner post', 'the league’s forum'), (r'discord', 'the league’s Discord'), (r'slack', 'the league’s Slack'), (r'contract_activity_\d+_json|mym_submissions', 'this site’s contract log'), (r'\b(?:D3b?: ?)?S\d{3}\b|form[ _]responses|form answers|\d{4}_Responses|Contract[ _]Activity(?: - Forum)?\.xls|D3b: Extensions', 'the league’s contract forms'),
           (r'contract log:|xlsx_contract_log|restructures|Auction_Results', 'the commissioner’s contract log'), (r'^mfl\b|MFL shows|transactions_base|contract text|^snap:|^seen on|^ran past|and the terms before it', 'MFL’s record'), (r'verified terms', 'a commissioner ruling'), (r'logged extension', 'the commissioner’s contract log')]
+def same_on_mfl(r, y, v):
+    """MFL's own record of that season, on this contract, has this very amount, and not because a later change brought it back to that. A match on his other contracts, or on another season, is no match."""
+    t = terms.get((r['contract_id'], y)); listed = MFL_ELSEWHERE.get(f"{r['contract_id']} {y}")
+    if K(v) != (K(t['mfl_salary']) if t and t['mfl_salary'] is not None else listed and listed['salary']): return False
+    after = [w for x in steps[r['contract_id']] if x['step'] > r['step'] for w in [json.loads(x['salaries'] or '{}').get(str(y))] if w is not None]
+    away = next((n for n, w in enumerate(after) if w != v), None); return away is None or v not in after[away:]
 def rests(r, y, v, how):
-    """One season's pay on one step. MFL's record is named only where MFL's own record for that season has this very amount:
-    m MFL's record, b the agreement and MFL's record, a the agreement alone, n this season's MFL record, not reviewed yet, p what he was already due, w worked out"""
+    """Where one season's pay on one step comes from: m MFL's record, the only one of the amount; a an agreement carried out; f a team's own filing or post; c a ruling; r a rule; x MFL's contract text;
+    d his draft slot; n this season's MFL record, not reviewed yet; p what he was already due; w worked out. A capital says MFL's record shows the same amount: it backs the figure up, and isn't where it comes from."""
+    code = origin(r, y, v, how); return code.upper() if code in 'afcrdpw' and v is not None and same_on_mfl(r, y, v) else code
+def origin(r, y, v, how):
     if how != 'record': return FROM[how]
-    t = terms.get((r['contract_id'], y)) or refuse(f"{r['contract_id']}: a {y} salary with no season row"); agreed = K(t['agreed_salary']) == K(v) and t['agreed_salary_status'] is not None
-    if t['mfl_salary'] is not None and K(t['mfl_salary']) == K(v): return 'b' if agreed else 'm'
-    if agreed: return SET_BY.get(t['agreed_salary_status'], 'a')
+    t = terms.get((r['contract_id'], y)) or refuse(f"{r['contract_id']}: a {y} salary with no season row")
+    if K(t['agreed_salary']) == K(v) and t['agreed_salary_status'] is not None: return AGREED[t['agreed_salary_status']]
+    if t['mfl_salary'] is not None and K(t['mfl_salary']) == K(v): return 'm'
+    if t['mfl_salary'] is None and t['salary_terms'] == 'MFL record only' and same_on_mfl(r, y, v): return 'm'      # MFL's own charge for the cut has it
     if K(t['contract_salary']) != K(v): return 'p' if any(json.loads(x['salaries'] or '{}').get(str(y)) == v for x in steps[r['contract_id']] if x['step'] < r['step']) else 'w'      # a later step changed that season's pay
     return 'n' if y > LAST else 'w'
 SAID_AT = {}      # the reasons, each kept once: many contracts share one
@@ -180,7 +191,7 @@ def contract(l):
             row['t'] = team(r['by_franchise'])
             if row['t'] and r['by_basis'] != 'filed' and code not in 'XZ': row['b'] = 1
         if code not in MOVES: row |= {'y': whole(r['final_season']), 'm': K(r['amount']), 'l': SHAPE.get(r['structure'])}
-        if r['salaries'] and json.loads(r['salaries']): how = json.loads(r['salaries_from'] or '{}'); row['s'] = [[int(y), K(v)] + [1] * (how.get(y) in ('worked out', 'record') and v is not None and rests(r, int(y), v, how[y]) == 'w') for y, v in json.loads(r['salaries']).items()]
+        if r['salaries'] and json.loads(r['salaries']): how = json.loads(r['salaries_from'] or '{}'); row['s'] = [[int(y), K(v)] + [1] * (how.get(y) in ('worked out', 'record') and v is not None and rests(r, int(y), v, how[y]) in 'wW') for y, v in json.loads(r['salaries']).items()]
         if r['note'] and r['note'] not in TAG_KIND: row['i'] = r['note']
         # an extension and the restructure or load asked for with it: 1 the extension by itself, 2 the terms it ended with
         if r['package_id']: row['j'] = 1 if r['package_role'] == 'extension' else 2
@@ -188,7 +199,8 @@ def contract(l):
         if r['package_role'] == 'extension': row['jp'] = 1 if 'post' in r['package_basis'] else None
         if code not in MOVES and code != 'G':
             # behind the page's own fold: which records say so, when the paperwork came in, what each season's pay rests on, why, and what MFL charged
-            g = {'r': record_names(r['source']), 'f': None if r['with_trade_et'] or not r['filed_et'] else [day(r['filed_et'])] + ([r['filed_et'][11:16]] if r['filed_et'][11:] != '00:00:00' else []), 'h': ''.join(rests(r, int(y), json.loads(r['salaries'])[y], v) for y, v in sorted(json.loads(r['salaries_from'] or '{}').items())) if r['salaries'] and 'null' not in r['salaries'] else None, 'y': SAID_NO(r['proof']) if r['proof'] else None, 'm': [[int(y), K(v)] for y, v in json.loads(r['mfl_paid']).items()] if r['mfl_paid'] and r['mfl_paid_agrees'] == 'no' else None, 'k': 1 if r['mfl_paid_agrees'] == 'yes' else None}
+            g = {'r': record_names(r['source']), 'f': None if r['with_trade_et'] or not r['filed_et'] else [day(r['filed_et'])] + ([r['filed_et'][11:16]] if r['filed_et'][11:] != '00:00:00' else []), 'h': ''.join(rests(r, int(y), json.loads(r['salaries'])[y], v) for y, v in sorted(json.loads(r['salaries_from'] or '{}').items())) if r['salaries'] and 'null' not in r['salaries'] else None, 'y': SAID_NO(r['proof']) if r['proof'] else None, 'm': [[int(y), K(v)] for y, v in json.loads(r['mfl_paid']).items()] if r['mfl_paid'] and r['mfl_paid_agrees'] == 'no' else None, }
+            if g['h'] is None and r['mfl_paid_agrees'] == 'yes': g['k'] = 1
             row['g'] = {k: v for k, v in g.items() if v not in (None, [], '')} or None
         if code == 'G':
             g = tags_of[int(r['at_et'][:4])]; row |= {'z': OUTCOME[g['outcome']], 'k': TAG_KIND.get(g['tag_type']), 'm': K(g['final_price']) if g['outcome'] != LOST else None, 'o': K(g['opening_price']) if g['opening_price'] != g['final_price'] or g['outcome'] == LOST else None, 'i': g['note'] if g['outcome'] != LOST else None}
