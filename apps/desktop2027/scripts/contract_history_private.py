@@ -113,6 +113,10 @@ def said_in_filing(r):
         for y, v in json.loads(f['salaries_asked'] or '{}').items():
             if v is not None and pay.get(int(y)) == K(v): out.add(int(y))
     return out
+def said_flat(r):
+    """A Mid-Year Multi filed as "2yrs @ 1k": that many seasons, all at that amount. Asked only where the league's rule would get the credit and the same filing already has it for another season."""
+    pay, how = [K(v) for v in json.loads(r['salaries'] or '{}').values()], json.loads(r['salaries_from'] or '{}')
+    return any(origin(r, int(y), json.loads(r['salaries'])[y], w) == 'f' for y, w in how.items()) and any(int(n) == len(pay) and all(v == float(k) for v in pay) for f in filings_of(r) if ' post ' in (f['source_ref'] or '') for n, k in re.findall(r'\b(\d) ?(?:yrs?|years?) ?(?:at|@) ?\$?(\d+)k\s*$', f['source_ref'], re.I))
 def set_before(r, y):
     """What the last step before this one left that season at; None when none of them says."""
     earlier = [w for x in sorted(steps[r['contract_id']], key=lambda x: x['step']) if x['step'] < r['step'] for w in [json.loads(x['salaries'] or '{}').get(str(y))] if w is not None]
@@ -120,7 +124,7 @@ def set_before(r, y):
 def rests(r, y, v, how):
     """Where one season's pay on one step comes from: m MFL's record; g MFL's record, not yet matched to the filing on hand; b his winning bid; a an agreement carried out; f a team's own filing or post; c a ruling; r a rule; x MFL's contract text;
     d his draft slot; n this season's MFL record, not reviewed yet; p what he was already due; w worked out. A capital says MFL's record shows the same amount: it backs the figure up, and isn't where it comes from."""
-    code = origin(r, y, v, how); code = 'f' if code in 'wx' and v is not None and y in said_in_filing(r) else code; return code.upper() if code in 'afcrdpwb' and v is not None and same_on_mfl(r, y, v) else code
+    code = origin(r, y, v, how); code = 'f' if v is not None and (code in 'wxr' and y in said_in_filing(r) or code == 'r' and said_flat(r)) else code; return code.upper() if code in 'afcrdpwb' and v is not None and same_on_mfl(r, y, v) else code
 def origin(r, y, v, how):
     if how != 'record': return FROM[how]
     t = terms.get((r['contract_id'], y)) or refuse(f"{r['contract_id']}: a {y} salary with no season row")

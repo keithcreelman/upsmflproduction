@@ -1,4 +1,5 @@
 // The two private files made from the contract history (scripts/contract_history_private.py). A new history version is a new pin, reviewed on its own.
 // 3.4-rc8 is the APPROVED baseline (Dec 28, 2026): 3.3-rc11 with the changes filed together, made with a trade or worked out from a filing told in full. Going back to 3.3-rc11 is this file, src/data/contract_history.js and scripts/contract_history_private.py as they were at 8aece234c.
 // Dec 29, 2026: the same baseline and the same values; only the words for where each season's pay comes from changed, so MFL showing an amount isn't told as MFL being its source.
-export const CONTRACT_HISTORY_PIN=Object.freeze({version:'3.4-rc8',book:'8930dfed4e0ec1c00a53e6b0400576ee17d956096f96459e11ae21005f251336',review:'bdae23659150eb9bba148fdf8f9bffe3dc4a2886e0f65c2f41a807126a720371'});
+// Later on Dec 29: six Mid-Year Multis credit the team's filing, not the league's rule, for the later years the filing states (approved that day). No value changed.
+export const CONTRACT_HISTORY_PIN=Object.freeze({version:'3.4-rc8',book:'4e359e4180f23b697df009f2bd9fa0a5bb4b899fbea256cd863be0f6c13ed972',review:'bdae23659150eb9bba148fdf8f9bffe3dc4a2886e0f65c2f41a807126a720371'});
