@@ -2978,8 +2978,10 @@
       var name = nameOf(rowsBy[f]);
       if (aw !== t.currentApWins || al !== t.currentApLosses || at !== t.currentApTies) out.push(name + ": All-Play " + rec(aw, al, at) + " here, " + rec(t.currentApWins, t.currentApLosses, t.currentApTies) + " in the forecast");
       if (Math.abs(by[W][f] - simScore[f]) > 0.051) corr.push(name + " Week " + W + ": " + simScore[f].toFixed(1) + " → " + by[W][f].toFixed(1));
-      var r = rowsBy[f];
-      if (current && (r.allplay_w !== aw || r.allplay_l !== al || r.allplay_t !== at)) out.push(name + ": Full League All-Play " + rec(r.allplay_w, r.allplay_l, r.allplay_t) + ", weekly scores " + rec(aw, al, at));
+      // The Full League table's All-Play is the regular-season record (rows[].regular_season.all_play). The row's
+      // allplay_w/l/t count playoff weeks too once they are played, so they are only the fallback.
+      var r = rowsBy[f], rap = (regOf(r) && regOf(r).all_play) || { w: r.allplay_w, l: r.allplay_l, t: r.allplay_t };
+      if (current && (Number(rap.w) !== aw || Number(rap.l) !== al || Number(rap.t) !== at)) out.push(name + ": Full League All-Play " + rec(rap.w, rap.l, rap.t) + ", weekly scores " + rec(aw, al, at));
     });
     // Week W's H2H results under the forecast's scores must be the standings' results.
     resp.weekly.forEach(function (g) {
@@ -3569,6 +3571,11 @@
     }
     c("AP", null, false, function (r) { return recStr(r._ap); }, "Regular-season All-Play W-L-T: your score against every other team, every week", W);
     c("AP %", "_apPct", true, function (r) { return fmtPct(r._ap && r._ap.pct); }, "Regular-season All-Play %: the share of the league you beat each week");
+    if (ctx.apAll) {
+      var thru = "thru Wk " + ctx.apAll.throughWeek;
+      c("AP " + thru, null, false, function (r) { return recStr(r._apAll); }, "All-Play W-L-T through Week " + ctx.apAll.throughWeek + ", playoff weeks included: every team’s score against every other team, every week so far. Not used for seeding", "ap-all");
+      c("AP % " + thru, "_apAllPct", true, function (r) { return fmtPct(r._apAllPct); }, "All-Play % through Week " + ctx.apAll.throughWeek + ", playoff weeks included. Not used for seeding", "ap-all");
+    }
     if (ctx.current && !ctx.scoped && ctx.hist) c("All-Time AP Rank", "_histRank", true, function (r) { return r._hist ? (r._hist.tied ? "T-" : "") + ordinal(r._hist.rank) + " of " + r._hist.of : "—"; }, "This season’s All-Play % ranked against every team-season since 2010 through the same week (ties share a rank)", W);
     c("PF/Wk", "_pfw", true, function (r) { return fmtPts(r._pfw); }, "Points For per completed scoring week (total Points For ÷ weeks played)", W);
     return cols;
@@ -3609,6 +3616,10 @@
     var sfOk = sf.status === "ok";
     var M0 = window.UPS_STANDINGS_RACE;
     var wcm = (current && !scoped && M0 && M0.wildCardMargins) ? M0.wildCardMargins(resp.rows || []) : null;
+    // All-Play through the latest week, playoff weeks included: shown beside the regular-season figures once a playoff
+    // week has been played (the shared module checks every team's score every week, or shows nothing).
+    var apAllRaw = (current && !scoped && state.show === "overall" && M0 && M0.allWeeksAllPlay) ? M0.allWeeksAllPlay(resp) : null;
+    var apAll = apAllRaw && apAllRaw.status === "ok" && apAllRaw.playoffWeeks.length ? apAllRaw : null;
     var histRanks = (current && !scoped && state.apHistory) ? allTimeRanks(resp, state.apHistory) : null;
     var od = (!scoped && (state.show === "scored" || state.show === "overall")) ? mflScoringOf((state.offDef || {})[String(state.year)]) : null;
     var poRaw = (state.show === "overall" && current && !scoped && magicSeasonOf(resp) && state.po && state.po.key === state.year + "|" + Number((resp.regular_season || {}).through_week)) ? state.po : null;
@@ -3634,6 +3645,8 @@
 
       r._ap = reg ? reg.all_play : { w: r.allplay_w, l: r.allplay_l, t: r.allplay_t, pct: r.allplay_pct };
       r._apPct = r._ap && r._ap.pct != null ? Number(r._ap.pct) : null;
+      r._apAll = apAll ? apAll.byFid[fid] || null : null;
+      r._apAllPct = r._apAll && r._apAll.pct != null ? r._apAll.pct : null;
       r._wcm = (current && !scoped && wcm) ? wcm[fid] : null;
       r._back = r._wcm ? r._wcm.margin : null;
       // Division W-L / GB (the 2010 division standings are withheld: under review, #1329 C6/C9 and #1378)
@@ -3685,7 +3698,7 @@
     // they can never mislead when the table is sorted some other way.
     var canonicalSeedOrder = sortHdrs.sortKey === "seed" && sortHdrs.sortDir === "asc";
     var showRace = !scoped && !!raceData && current;
-    var ctx = { resp: resp, raceData: raceData, showRace: showRace, finished: finished, current: current, scoped: scoped, wk: wk, hist: !!histRanks, od: od, po: po };
+    var ctx = { resp: resp, raceData: raceData, showRace: showRace, finished: finished, current: current, scoped: scoped, wk: wk, hist: !!histRanks, od: od, po: po, apAll: apAll };
     var bar = viewBarHtml(resp, showControlHtml());
     var noteBits = [];
     // Scored needs every regular-season week: anything short of 'ok' is an explanation, never a table.
@@ -3724,6 +3737,7 @@
           + (showRace && raceData.projected && !resp.preseason ? ' Seeds and BYE / DIV / WC are projected (if the season ended today) until the regular season ends.' : ''));
     if (scoped) noteBits.push('<div class="note"><strong>' + scopeLabel() + '</strong> — weeks ' + rng[0] + '–' + rng[1] + ' (computed from weekly results; expected wins and luck cover the whole regular season and are hidden here). Seeds are the full-season ones. Click any header to sort.</div>');
     else noteBits.push('<div class="note">' + (meta.last_regular_season_week ? 'Regular season: weeks 1–' + meta.last_regular_season_week + ' (' + state.year + ').' : '') + seedNote + '</div>');
+    if (apAll) noteBits.push('<div class="note"><strong>AP thru Wk ' + apAll.throughWeek + '</strong>: All-Play over every week so far, Weeks 1–' + apAll.throughWeek + ' with the playoff weeks included. It is for comparison only; seeds use the regular season.</div>');
     if (!scoped && state.show === "overall" && finished) noteBits.push('<div class="note">W-L-T, All-Play and PF are the season’s recorded totals; PF/week, PA/game, expected wins and luck cover the regular season.</div>');
     if (!scoped && state.show === "overall" && !sfOk && sf.status !== "preseason") noteBits.push('<div class="note">Expected wins and luck show —: ' + escapeHtml(sfReason(sf)) + '.</div>');
     var odDiffs = 0;

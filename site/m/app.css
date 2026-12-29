@@ -5273,3 +5273,7 @@ a.ups-m-bid-btn {
 .ups-m-bk-champ .lbl { display: block; font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-muted); margin-bottom: 2px; }
 .ups-m-bk-champ .sub { color: var(--fg-muted); font-size: 12px; }
 .ups-m-standings-table tr.unavailable td.sub { color: var(--fg-muted); font-size: 12px; white-space: normal; }
+
+/* All-Play through the latest week (playoff weeks included), beside the regular-season AP% (Keith 2026-12-29) */
+.ups-m-standings-table th .th-sub { display: block; font-size: 10px; letter-spacing: 0; text-transform: none; font-weight: 600; }
+.ups-m-seeds-table td.ap-all { font-weight: 600; }

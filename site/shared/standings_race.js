@@ -242,6 +242,58 @@
     });
     return { status: 'ok', byFid: byFid };
   }
+  // All-Play over EVERY week played so far, playoff weeks included (Keith 2026-12-29: "AllPlay through current week,
+  // not just regular season"). It is a descriptive figure, never a seeding input: seeds, magic numbers and GB keep the
+  // regular-season table above. From /api/standings' weeklyScores, which carries every franchise's score every week
+  // (playoff byes and teams already out included). Fails closed like the regular-season table: an unreadable or
+  // unflagged row, a conflicting duplicate, or a week missing any franchise → no figures at all (never a partial count).
+  //   → { status: 'ok', throughWeek, lastRegularWeek, playoffWeeks: [..], byFid: { fid: { w, l, t, pct } } }
+  //     | { status: 'incomplete' | 'conflict' | 'preseason', byFid: null }
+  function allWeeksAllPlay(resp) {
+    var rows = resp && Array.isArray(resp.rows) ? resp.rows : [];
+    var ws = resp ? resp.weeklyScores : null;
+    if (!Array.isArray(ws) || (resp.weekly_errors && Object.keys(resp.weekly_errors).length)) return { status: 'incomplete', byFid: null };
+    var expected = {};
+    rows.forEach(function (r) { if (r && hasId(r.franchise_id)) expected[pad4(r.franchise_id)] = true; });
+    var expectedList = Object.keys(expected);
+    if (!expectedList.length) return { status: 'incomplete', byFid: null };
+    var byWeek = {}, poWeek = {}, bad = false, conflict = false;
+    ws.forEach(function (r) {
+      if (!isRowObject(r) || !hasId(r.fid)) { bad = true; return; }
+      var fid = pad4(r.fid);
+      if (!expected.hasOwnProperty(fid)) return;
+      var isPo = normalizePo(r.po), w = strictNum(r.w), ts = strictNum(r.ts);
+      if (isPo === null || !isWeekNum(w) || !isFiniteNum(ts)) { bad = true; return; }
+      var b = byWeek[w] || (byWeek[w] = {});
+      if (b.hasOwnProperty(fid) && b[fid] !== ts) conflict = true;
+      b[fid] = ts;
+      if (poWeek.hasOwnProperty(w) && poWeek[w] !== isPo) bad = true;   // one week is all regular or all playoff
+      poWeek[w] = isPo;
+    });
+    if (bad) return { status: 'incomplete', byFid: null };
+    if (conflict) return { status: 'conflict', byFid: null };
+    var weeks = Object.keys(byWeek).map(Number).sort(function (a, b) { return a - b; });
+    if (!weeks.length) return { status: 'preseason', byFid: {} };
+    for (var i = 0; i < weeks.length; i++) {
+      if (weeks[i] !== i + 1) return { status: 'incomplete', byFid: null };   // a gap: Week N missing entirely
+      if (Object.keys(byWeek[weeks[i]]).length !== expectedList.length) return { status: 'incomplete', byFid: null };
+    }
+    var byFid = {};
+    expectedList.forEach(function (fid) { byFid[fid] = { w: 0, l: 0, t: 0 }; });
+    weeks.forEach(function (w) {
+      var b = byWeek[w];
+      expectedList.forEach(function (fid) {
+        expectedList.forEach(function (o) {
+          if (o === fid) return;
+          if (b[fid] > b[o]) byFid[fid].w++; else if (b[fid] < b[o]) byFid[fid].l++; else byFid[fid].t++;
+        });
+      });
+    });
+    expectedList.forEach(function (fid) { var x = byFid[fid], n = x.w + x.l + x.t; x.pct = n ? (x.w + 0.5 * x.t) / n : null; });
+    var reg = weeks.filter(function (w) { return poWeek[w] === false; });
+    return { status: 'ok', throughWeek: weeks[weeks.length - 1], lastRegularWeek: reg.length ? reg[reg.length - 1] : null,
+      playoffWeeks: weeks.filter(function (w) { return poWeek[w] === true; }), byFid: byFid };
+  }
   // Resolves ONE row's AP record against an already-derived table,
   // applying tiers 1-2 first (seed_ap, then allplay_regseason_*) before
   // ever consulting the table (tier 3). This is the shared resolver
@@ -2555,6 +2607,7 @@
     wildCardMargins: wildCardMargins,
     apWinsEquiv: apWinsEquiv,
     deriveRegSeasonApTable: deriveRegSeasonApTable,
+    allWeeksAllPlay: allWeeksAllPlay,
     resolveApRecordWithTable: resolveApRecordWithTable,
     apRecordForRow: apRecordForRow,
     apPctFromRecord: apPctFromRecord,

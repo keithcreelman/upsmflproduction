@@ -1281,6 +1281,10 @@
       return;
     }
     var final = seasonState(resp) !== "in_season";
+    // All-Play through the latest week, playoff weeks included (shared module; every team's score every week, or none).
+    // Shown beside the regular-season AP% once a playoff week has been played; seeds still use the regular season.
+    var apAllRaw = RACE() && RACE().allWeeksAllPlay ? RACE().allWeeksAllPlay(resp) : null;
+    var apAll = apAllRaw && apAllRaw.status === "ok" && apAllRaw.playoffWeeks.length ? apAllRaw : null;
     var trs = [];
     rows.forEach(function (r, i) {
       var fid = U.pad4(r.franchise_id);
@@ -1295,11 +1299,12 @@
         '<td class="rank">' + seedCell + '</td>' +
         '<td class="team"><span class="name-text">' + U.escapeHtml(nm(r)) + '</span>' + moveHtml(r) + statusChipHtml(st, !final) + '</td>' +
         '<td class="num">' + fmtPct(ap.pct) + '</td>' +
+        (apAll ? '<td class="num ap-all">' + (apAll.byFid[fid] ? fmtPct(apAll.byFid[fid].pct) : "—") + '</td>' : "") +
         '<td class="num">' + recStr(rec) + '</td>' +
         '<td class="num">' + (wcBack(r) == null ? "—" : U.escapeHtml(String(wcBack(r)))) + '</td>' +
         (showMagic ? '<td class="num magic">' + (r.playoff_seed != null ? (magicCell(mg, fid) || "—") : "") + '</td>' : "") +
       '</tr>');
-      var span = showMagic ? 6 : 5;
+      var span = (showMagic ? 6 : 5) + (apAll ? 1 : 0);
       if (Number(r.playoff_seed) === 2) trs.push('<tr class="seed-divider"><td colspan="' + span + '">First-round byes above</td></tr>');
       if (Number(r.playoff_seed) === 6) trs.push('<tr class="seed-divider hawk-divider"><td colspan="' + span + '">Playoff line · H1–H6 play the Hawk Tuah Bowl</td></tr>');
     });
@@ -1307,8 +1312,14 @@
       '<button type="button" class="ups-m-jump hawk" data-jump-side="hawk">Hawk Tuah Bowl</button></div>';
     mount.innerHTML = shell + info + jumps +
       '<div class="ups-m-card"><div class="ups-m-card-title">' + U.escapeHtml(y) + (final ? ' · final seeds' : ' · seeds if the season ended today') + '</div>' +
-      '<table class="ups-m-standings-table ups-m-seeds-table"><thead><tr><th>Seed</th><th class="team">Team</th><th class="num">AP%</th><th class="num">H2H</th><th class="num">Back</th>' + (showMagic ? '<th class="num magic" title="Magic number">M#</th>' : '') + '</tr></thead>' +
-      '<tbody>' + trs.join("") + '</tbody></table>' + factsHtml(resp, rows) + '</div>';
+      '<table class="ups-m-standings-table ups-m-seeds-table"><thead><tr><th>Seed</th><th class="team">Team</th>' +
+      (apAll ? '<th class="num" title="Regular-season All-Play %, Weeks 1–' + apAll.lastRegularWeek + '">AP%<span class="th-sub">Reg</span></th>' +
+               '<th class="num ap-all" title="All-Play % through Week ' + apAll.throughWeek + ', playoff weeks included">AP%<span class="th-sub">Wk ' + apAll.throughWeek + '</span></th>'
+             : '<th class="num">AP%</th>') +
+      '<th class="num">H2H</th><th class="num">Back</th>' + (showMagic ? '<th class="num magic" title="Magic number">M#</th>' : '') + '</tr></thead>' +
+      '<tbody>' + trs.join("") + '</tbody></table>' +
+      (apAll ? '<div class="ups-m-facts"><b>AP% Wk ' + apAll.throughWeek + ':</b> All-Play through Week ' + apAll.throughWeek + ', playoff weeks included. Seeds use the regular season (Reg).</div>' : '') +
+      factsHtml(resp, rows) + '</div>';
     bindShell(mount);
     bindSeedsInfo(mount, resp, rows, final, mg);
     bindJumps(mount);
