@@ -346,6 +346,19 @@ test("NOT SENT: when the change can't be recorded, MFL is never asked, the owner
   mfl.restore();
 });
 
+test("NOT SENT, and the database stays down: nothing can be tidied up, yet it never reads as sent, and it goes through once the database is back", async () => {
+  const { env, mfl } = fresh(), db = env.UPS_MFL_DB, prepare = db.prepare.bind(db);
+  const e = (await shown(env, "mym3")).terms.contract_info;
+  db.prepare = (sql) => { if (/INSERT INTO salary_change_log/.test(sql)) db.opts.failWrites = true; return prepare(sql); };
+  const r = await submit(env, { option: "mym3", expected_contract_info: e }); t.deepEqual([r.status, r.json.status, r.json.reason], [503, "refused", "not_recorded"]);
+  db.prepare = prepare; db.opts.failWrites = false;
+  t.equal(db.raw.prepare("SELECT state FROM ups_owner_mym_runs").all().map((x) => x.state).join(), "claimed", "never marked as sending");
+  const again = await submit(env, { option: "mym3", expected_contract_info: e }); t.doesNotMatch(again.text, /was sent to MFL/); t.equal(salImports().length, 0);
+  db.raw.prepare("UPDATE ups_owner_mym_runs SET updated_at_utc = '2020-01-01T00:00:00.000Z'").run();
+  t.equal((await submit(env, { option: "mym3", expected_contract_info: e })).json.status, "applied"); t.equal(salImports().length, 1);
+  mfl.restore();
+});
+
 test("MFL REFUSES: nothing applied; the owner may try again. An unconfirmed send released by the commissioner is never sent again", async () => {
   const { env, mfl } = fresh();
   mode = "error_4xx"; modeOnce = true;

@@ -30518,7 +30518,7 @@ const mflToSleeper = {};
       const openSalaryForm = async (season, formFields, requestOptions) => {
         if (safeStr(formFields && formFields.TYPE) !== "salaries") return null;
         const why = (requestOptions && requestOptions.salaryWrite) || {};
-        const write = await openSalaryWrite(salaryWriteDeps(env, activeSeason), { season, leagueId: formFields.L, xml: formFields.DATA, ...why });
+        const write = why.opened || await openSalaryWrite(salaryWriteDeps(env, activeSeason), { season, leagueId: formFields.L, xml: formFields.DATA, ...why });   // opened: by a caller that had to know first
         if (write.ok) return { write };
         return { refused: { ok: false, requestOk: false, definite_reject: true, not_sent: true, code: write.code, status: 0, text: "", upstreamPreview: write.message, targetImportUrl: "", formFields: { TYPE: "salaries", L: formFields.L }, error: write.message } };
       };
@@ -43324,10 +43324,16 @@ const mflToSleeper = {};
           });
         }
 
-        // before the cap money: MFL adds an adjustment each time it is sent, so none goes out for a trade whose contracts can't
+        // The contracts are checked and recorded before the cap money goes: MFL adds an adjustment each time it is sent, so none goes
+        // out for a trade whose contracts can't.
+        let replayWrite = null;
         if (extensionXml) {
-          const replayNo = await refuseFinishedSeason(salaryWriteDeps(env, activeSeason), { season, leagueId });
-          if (replayNo) return jsonOut(replayNo.http, { ok: false, error_type: replayNo.code, error: replayNo.message });
+          const beforeRes = await mflExportJson(season, leagueId, "salaries", {}, { useCookie: true });
+          replayWrite = await openSalaryWrite(salaryWriteDeps(env, activeSeason), {
+            season, leagueId, xml: extensionXml, source: "trade-extension-replay", reason: `Extension agreed in trade ${safeStr(row.trade_id || tradeId)}, replayed by the commissioner.`,
+            before: beforeRes.ok ? parseSalariesExportByPlayer(beforeRes.data) : null,
+          });
+          if (!replayWrite.ok) return jsonOut(replayWrite.http, { ok: false, error_type: replayWrite.code, error: replayWrite.message });
         }
         if (salaryAdjXml) {
           await runReplayImport(
@@ -43343,14 +43349,12 @@ const mflToSleeper = {};
             { TYPE: "salaryAdj", L: leagueId }
           );
         }
-        let replayWrite = null;
         if (extensionXml) {
-          const beforeRes = await mflExportJson(season, leagueId, "salaries", {}, { useCookie: true });
           const sent = await runReplayImport(
             "extensions",
             { TYPE: "salaries", L: leagueId, APPEND: "1", DATA: extensionXml },
             { TYPE: "salaries", L: leagueId, APPEND: "1" },
-            { salaryWrite: { source: "trade-extension-replay", reason: `Extension agreed in trade ${safeStr(row.trade_id || tradeId)}, replayed by the commissioner.`, before: beforeRes.ok ? parseSalariesExportByPlayer(beforeRes.data) : null } }
+            { salaryWrite: { opened: replayWrite } }
           );
           replayWrite = sent.salaryWrite || null;
         }
@@ -61974,10 +61978,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           const p = byId[oxPid];
           return p ? { salary: p.salary, contractYear: p.contractYear, contractStatus: p.contractStatus, contractInfo: p.contractInfo } : null;
         };
-        let oxWrite = null;
-        const oxPostImport = async (xml, prior) => {
-          oxWrite = await openSalaryWrite(salaryWriteDeps(env, activeSeason), { season: oxSeason, leagueId: oxLeague, source: "owner-extension", reason: "Extension submitted by the owner.", xml, before: prior ? [{ id: oxPid, ...prior }] : null });
-          if (!oxWrite.ok) return { notSent: { http: oxWrite.http, code: oxWrite.code, message: oxWrite.message } };
+        const oxOpenRecord = (xml, prior) => openSalaryWrite(salaryWriteDeps(env, activeSeason), { season: oxSeason, leagueId: oxLeague, source: "owner-extension", reason: "Extension submitted by the owner.", xml, before: prior ? [{ id: oxPid, ...prior }] : null });
+        const oxPostImport = async (xml) => {
           const importUrl = `https://api.myfantasyleague.com/${encodeURIComponent(oxSeason)}/import?TYPE=salaries&L=${encodeURIComponent(oxLeague)}&APPEND=1`;
           let target = importUrl;
           const probe = await fetch(importUrl, { method: "GET", redirect: "manual", headers: { Cookie: cookieHeader, "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 0, cacheEverything: false } });
@@ -61988,7 +61990,6 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           return { status: res.status, text: await res.text() };
         };
         const oxDeps = { db: oxDb, nowMs: () => Date.now(), readPlayer: oxReadPlayer };
-        oxDeps.onSent = async ({ status, seen }) => { if (oxWrite && oxWrite.ok) await oxWrite.finish({ status, after: seen ? [{ id: oxPid, ...seen }] : null }); };
         oxDeps.recordHistory = async (terms, prior) => {
           const run = await getRun(oxDb, { leagueId: oxLeague, season: oxSeason, playerId: oxPid }).catch(() => null);
           const fid = padFranchiseId((run && run.franchise_id) || oxFid);
@@ -62085,7 +62086,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         }
         // SUBMIT
         const oxFault = String(env.UPS_ENV || "") === "test" && String(env.OWNER_EXT_TEST_FAULTS || "") === "1" ? String(oxBody.test_fault || "") : "";
-        const out = await submitOwnerExtension({ ...oxDeps, review: () => oxReview([String(oxBody.option || "").toLowerCase() === "ext1" ? "1YR" : "2YR"]).catch(() => null), loaded: oxLoaded, threeYear: oxThreeYear, postImport: oxPostImport, fault: oxFault === "lose_mfl_answer" ? oxFault : "" },
+        const out = await submitOwnerExtension({ ...oxDeps, review: () => oxReview([String(oxBody.option || "").toLowerCase() === "ext1" ? "1YR" : "2YR"]).catch(() => null), loaded: oxLoaded, threeYear: oxThreeYear, openRecord: oxOpenRecord, postImport: oxPostImport, fault: oxFault === "lose_mfl_answer" ? oxFault : "" },
           { leagueId: oxLeague, season: oxSeason, franchiseId: oxFid, playerId: oxPid, option: oxBody.option, y2: oxBody.y2, expected: oxBody.expected_contract_info });
         // couldn't be checked, so nothing was sent: what was asked, and when, is kept for the commissioner
         if (out.http === 503) out.body = await keepUncheckedRequest(env, out.body, { leagueId: oxLeague, season: oxSeason, franchiseId: oxFid, playerId: oxPid, kind: "extension", path, body: oxBody, nowMs: oxArrived });
@@ -62202,10 +62203,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           const p = parseSalariesExportByPlayer(await r.json())[omPid];
           return p ? { salary: p.salary, contractYear: p.contractYear, contractStatus: p.contractStatus, contractInfo: p.contractInfo } : null;
         };
-        let omWrite = null;
-        const omPostImport = async (xml, prior) => {
-          omWrite = await openSalaryWrite(salaryWriteDeps(env, activeSeason), { season: omSeason, leagueId: omLeague, source: "owner-mym", reason: "Multi-year contract submitted by the owner.", xml, before: prior ? [{ id: omPid, ...prior }] : null });
-          if (!omWrite.ok) return { notSent: { http: omWrite.http, code: omWrite.code, message: omWrite.message } };
+        const omOpenRecord = (xml, prior) => openSalaryWrite(salaryWriteDeps(env, activeSeason), { season: omSeason, leagueId: omLeague, source: "owner-mym", reason: "Multi-year contract submitted by the owner.", xml, before: prior ? [{ id: omPid, ...prior }] : null });
+        const omPostImport = async (xml) => {
           const importUrl = `https://api.myfantasyleague.com/${encodeURIComponent(omSeason)}/import?TYPE=salaries&L=${encodeURIComponent(omLeague)}&APPEND=1`;
           let target = importUrl;
           const probe = await fetch(importUrl, { method: "GET", redirect: "manual", headers: { Cookie: cookieHeader, "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 0, cacheEverything: false } });
@@ -62216,7 +62215,6 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           return { status: res.status, text: await res.text() };
         };
         const omDeps = { db: omDb, nowMs: () => Date.now(), readPlayer: omReadPlayer };
-        omDeps.onSent = async ({ status, seen }) => { if (omWrite && omWrite.ok) await omWrite.finish({ status, after: seen ? [{ id: omPid, ...seen }] : null }); };
         omDeps.recordHistory = async (terms, prior) => {
           // the run's own team, sub-type and time: without the row nothing is written (the mark stays 0; a later status read retries)
           const run = await getMymRun(omDb, omKey);
@@ -62316,7 +62314,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         if (omRun === undefined) return omOut(503, notSavedAnswer({ ok: false, status: "refused", reason: "store_unavailable", message: "The Mid-Year Multi couldn't be checked, so nothing was changed. Try again in a moment.", enabled: true }));
         if (omRunIsOthers) return omOut(403, { ok: false, status: "refused", reason: "not_your_player", message: "This player isn't on your team.", enabled: true });
         const omFault = String(env.UPS_ENV || "") === "test" && String(env.OWNER_EXT_TEST_FAULTS || "") === "1" ? String(omBody.test_fault || "") : "";
-        const out = await submitOwnerMym({ ...omDeps, review: () => omReview().catch(() => null), postImport: omPostImport, fault: omFault === "lose_mfl_answer" ? omFault : "" },
+        const out = await submitOwnerMym({ ...omDeps, review: () => omReview().catch(() => null), openRecord: omOpenRecord, postImport: omPostImport, fault: omFault === "lose_mfl_answer" ? omFault : "" },
           { leagueId: omLeague, season: omSeason, franchiseId: omFid, playerId: omPid, option: omBody.option, expected: omBody.expected_contract_info });
         if (out.http === 503) out.body = await keepUncheckedRequest(env, out.body, { leagueId: omLeague, season: omSeason, franchiseId: omFid, playerId: omPid, kind: "mym", path, body: omBody, nowMs: omArrived });
         if (out.body.status === "unconfirmed" || out.body.reason === "another_change_sent") await tellCommissioner(omDb, { leagueId: omLeague, playerId: omPid }, Date.now(), (said) => dmCommish(env, said));

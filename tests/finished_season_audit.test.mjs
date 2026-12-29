@@ -71,9 +71,13 @@ test("the baseline is held to the one first committed: a rewritten file with a m
     fs.writeFileSync(file, "as captured\n"); fs.writeFileSync(list, ""); t.match(A.historyProblems(dir).join(), /history couldn't be read/); g("init", "-q"); t.match(A.historyProblems(dir).join(), /history couldn't be read|never committed/);
     commit("first"); t.deepEqual(A.historyProblems(dir), []);
     fs.writeFileSync(list, "one\n"); commit("a correction"); fs.writeFileSync(list, "one\ntwo\n"); commit("another"); t.deepEqual(A.historyProblems(dir), []);
+    // a pull request that rewords its own draft correction, and recaptures its own new season, before it is merged with a merge commit
+    const main = g("rev-parse", "--abbrev-ref", "HEAD").trim(), next = path.join(dir, "2026.json"); g("checkout", "-q", "-b", "draft"); fs.writeFileSync(list, "one\ntwo\nthre\n"); fs.writeFileSync(next, "early\n"); commit("draft"); fs.writeFileSync(list, "one\ntwo\nthree\n"); fs.writeFileSync(next, "final\n"); commit("reworded");
+    g("checkout", "-q", main); g("merge", "-q", "--no-ff", "--no-edit", "draft"); t.deepEqual(A.historyProblems(dir), [], "a merged pull request's own drafts don't count");
+    fs.writeFileSync(next, "early\n"); t.match(A.historyProblems(dir).join(), /2026\.json isn't the one first committed/, "what landed does"); fs.writeFileSync(next, "final\n");
     fs.writeFileSync(file, "rewritten\n"); t.match(A.historyProblems(dir).join(), /2025\.json isn't the one first committed/); commit("with its digest"); t.match(A.historyProblems(dir).join(), /2025\.json isn't the one first committed/, "committed or not");
     g("rm", "-q", "2025.json"); g("commit", "-qm", "gone"); fs.writeFileSync(file, "rewritten\n"); commit("added again"); t.match(A.historyProblems(dir).join(), /2025\.json isn't/, "removed and added again");
-    fs.writeFileSync(file, "as captured\n"); fs.writeFileSync(list, "changed\ntwo\n"); commit("edited"); t.match(A.historyProblems(dir).join(), /edited or removed/);
+    fs.writeFileSync(file, "as captured\n"); fs.writeFileSync(list, "changed\ntwo\nthree\n"); commit("edited"); t.match(A.historyProblems(dir).join(), /edited or removed/);
     fs.writeFileSync(path.join(dir, ".git", "shallow"), g("rev-parse", "HEAD")); t.match(A.historyProblems(dir).join(), /no history/, "a copy made without its history can't say");
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   const out = await go(live(), { problems: ["2025.json isn't the one first committed"] }); t.equal(out.code, 2); t.match(A.report(out, "now"), /NOT FULLY CHECKED[\s\S]*can't be trusted[\s\S]*2025\.json/);

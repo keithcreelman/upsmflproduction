@@ -114,12 +114,12 @@ const git = (dir, args) => execFileSync("git", args, { cwd: dir, encoding: "utf8
 /**
  * Is what is on file what was first committed? The digests above can be rewritten along with a file; the repository's history can't without
  * replacing it. Every season file must equal the version it was first added as, and every earlier version of the list of corrections must be
- * the start of today's. → [] or what is wrong. A copy without its history can't say, and that is a problem too.
+ * the start of today's. Only what landed counts (--first-parent): a draft reworded inside its own pull request was never the baseline. → [] or what is wrong. A copy without its history can't say, and that is a problem too.
  */
 export function historyProblems(dir = BASELINE_DIR) {
   try {
     if (s(git(dir, ["rev-parse", "--is-shallow-repository"])) !== "false") return ["this copy of the repository has no history, so the baseline can't be compared with the one first committed"];
-    const commits = (file, ...more) => s(git(dir, ["log", "--full-history", "--format=%H", ...more, "--", file])).split("\n").filter(Boolean);
+    const commits = (file, ...more) => s(git(dir, ["log", "--first-parent", "--full-history", "--format=%H", ...more, "--", file])).split("\n").filter(Boolean);
     const at = (sha, file) => git(dir, ["show", `${sha}:./${file}`]), out = [];
     for (const file of fs.readdirSync(dir).filter((f) => /^\d{4}\.json$/.test(f)).sort()) {
       const first = commits(file, "--diff-filter=A").pop();

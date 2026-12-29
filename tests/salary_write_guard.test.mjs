@@ -111,6 +111,8 @@ test("a test deployment can't write anything to a real UPS league, any season; i
     for (const type of ["salaries", "salaryAdj", "lineup", "tradeProposal", "calendarEvent"]) for (const [L, y] of [["74598", "2026"], ["40832", "2011"], ["", "2026"]]) t.match(refusedAt(`https://www48.myfantasyleague.com/${y}/import?TYPE=${type}${L ? `&L=${L}` : ""}`, { method: "POST", body: "DATA=x" }), /test deployment never writes/);
     t.match(refusedAt("https://www48.myfantasyleague.com/2026/csetup", { method: "POST", body: "L=74598" }), /test deployment/); t.equal(refusedAt("https://www48.myfantasyleague.com/2026/import?TYPE=lineup&L=25625", { method: "POST", body: "W=1" }), "");
     t.equal(refusedAt("https://www48.myfantasyleague.com/2026/export?TYPE=league&L=74598", {}), ""); t.equal(refusedAt("https://api.myfantasyleague.com/2026/login", { method: "POST" }), "");
+    // MFL takes a draft pick as a GET
+    const pick = (L) => refusedAt(`https://www48.myfantasyleague.com/2026/live_draft?L=${L}&CMD=DRAFT&PLAYER_PICK=1&JSON=1`); t.match(pick("74598"), /never writes to MFL league 74598/); t.equal(pick("25625"), ""); t.equal(refusedAt("https://www48.myfantasyleague.com/2026/live_draft?L=74598"), "", "looking at the board");
     let sent = 0, said = ""; try { await fetchMflOnly("https://www48.myfantasyleague.com/2026/csetup", { method: "POST", body: "L=74598" }, async () => { sent += 1; return new Response("ok"); }); } catch (e) { said = e.message; } t.match(said, /test deployment/); t.equal(sent, 0);
     t.match(refusedAt("https://www48.myfantasyleague.com/2026/import?TYPE=lineup&L=25625", { method: "POST", body: "L=74598" }), /25625 and 74598|74598 and 25625/);
   } finally { G.setDeployment({}); }

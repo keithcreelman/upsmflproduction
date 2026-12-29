@@ -133,7 +133,8 @@ export function assertMflWriteAllowed(input, init, nowMs = Date.now()) {
   let where = u.pathname; try { where = decodeURIComponent(u.pathname); } catch (_) { /* judged as written */ }
   const method = s((init && init.method) || (asObject && asObject.method)).toUpperCase() || "GET", reads = method === "GET" || method === "HEAD";
   const isImport = /\/import\/*$/i.test(where);
-  if (reads && !isImport) return;                                                  // a page or an export
+  const isPick = /\/live_draft\/*$/i.test(where) && [...u.searchParams.keys()].some((k) => k.toLowerCase() === "cmd");   // MFL takes a draft pick, or a clock change, as a GET
+  if (reads && !isImport && !(isPick && testDeployment)) return;                   // a page or an export
   if (/\/(export|login)\/*$/i.test(where)) return;                                 // a read, or an owner signing in
   if (asObject) throw new Error("refused: a write to MFL must be sent as a plain URL and form, so it can be checked");
   const body = init && init.body;

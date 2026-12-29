@@ -29,7 +29,8 @@ It can't write to MFL: it uses no key and makes one kind of request, a read. It 
 
 It also checks the baseline itself. Each season file must equal the version first committed, and each earlier version of the
 corrections list must be the start of today's. Rewriting a file together with its digest is therefore reported, even when it was
-pushed straight to `main`. Someone who can replace the repository's whole history could still defeat this.
+pushed straight to `main`. It compares what landed on `main`, so a pull request may still reword its own draft. Someone who can
+replace the repository's history, or push a hand-made merge straight to `main`, could still defeat this.
 
 **What the baseline is.** MFL's own tables as captured on December 29, 2026, after the restored record was verified. It is the
 reference for *later* changes, not a ruling that every value is right. How far each season was corroborated, against an older

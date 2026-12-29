@@ -292,7 +292,8 @@ const STORE_DOWN = "The Mid-Year Multi couldn't be recorded, so nothing was chan
  *   review()            → { ownerFid, rosterStatus, live, isRookie, guard, acquisition, priorStatus, threeYear } | null   (MFL + D1, now)
  *   readPlayer()        → { salary, contractYear, contractStatus, contractInfo } | null   (MFL salaries export, uncached)
  *   sleep(ms), readbackWaitsMs   optional
- *   postImport(xml, prior) → { status, text }   (throws when no answer arrives), or { notSent: { http, code, message } } when it was stopped before MFL
+ *   openRecord(xml, prior) → { ok: true, finish({ status, after, note }) } or { ok: false, http, code, message }   (salary_write_guard.js: no record, no send)
+ *   postImport(xml, prior) → { status, text }   (throws when no answer arrives)
  *   recordHistory(terms, prior, k) → writes the history row with mymHistoryMark() in one batch, guarded by MYM_HISTORY_GUARD; then announces
  *   fault               "" | "lose_mfl_answer"   (test deployments only)
  * }
@@ -366,12 +367,20 @@ export async function submitOwnerMym(deps, input) {
     await moveMymRun(deps.db, k, ["claimed"], "expired", { settled_at_utc: nowIso, detail: why.reason }, nowIso).catch(() => false);
     return refused(why.http, why.reason, why.detail);
   }
+  // The season check and the record of this change come first: until they are down, nothing says a send began, so a database that
+  // fails here can't leave behind a contract that looks sent.
+  const xml = salariesXml(k.playerId, terms), write = await deps.openRecord(xml, prior);
+  if (!write.ok) {
+    await moveMymRun(deps.db, k, ["claimed"], "expired", { settled_at_utc: nowIso, detail: write.code }, nowIso).catch(() => false);
+    return refused(write.http, write.code, write.message);
+  }
   // the same place in line as the commissioner's entries for this player, then his contract once more (contract_send_once.js)
   const turn = await ownerClaim(deps.db, { ...k, path: "owner-mym", terms, prior, began, readPlayer: deps.readPlayer, about: { kind: "mym", franchise_id: fid } });
   const late = turn.ok && limited && deps.nowMs() - Date.parse(nowIso) >= SEND_WITHIN_MS;
   if (!turn.ok || late) {
     const why = turn.ok ? { http: TOO_SLOW.http, reason: TOO_SLOW.reason, message: TOO_SLOW.detail } : turn;
     if (turn.ok) await turn.drop();
+    await write.finish({ note: `not_sent: ${why.reason}` });
     // nothing was sent: it can be asked again
     await moveMymRun(deps.db, k, ["claimed"], "expired", { settled_at_utc: nowIso, detail: why.reason }, nowIso).catch(() => false);
     return refused(why.http, why.reason, why.message);
@@ -379,24 +388,18 @@ export async function submitOwnerMym(deps, input) {
   // from here the import may reach MFL: mark it before sending
   if (!(await moveMymRun(deps.db, k, ["claimed"], "sending", { sent_at_utc: nowIso }, nowIso).catch(() => false))) {
     await turn.drop();
+    await write.finish({ note: "not_sent: store_unavailable" });
     return refused(503, "store_unavailable", STORE_DOWN);
   }
   let answer = { threw: true };
   try {
-    const r = await deps.postImport(salariesXml(k.playerId, terms), prior);
+    const r = await deps.postImport(xml, prior);
     answer = deps.fault === "lose_mfl_answer" ? { threw: true } : { threw: false, status: r && r.status, text: r && r.text };
-    if (r && r.notSent) answer = { notSent: r.notSent };
   } catch (_) { answer = { threw: true }; }
-  if (answer.notSent) {
-    // the salary guard stopped it here (salary_write_guard.js): MFL was never asked, so nothing is left to confirm
-    await turn.drop();
-    await moveMymRun(deps.db, k, ["sending"], "expired", { settled_at_utc: nowIso, detail: answer.notSent.code }, nowIso).catch(() => false);
-    return refused(answer.notSent.http, answer.notSent.code, answer.notSent.message);
-  }
   const verdict = classifyImportAnswer(answer);
   let seen = null;   // his contract as it was last read back, for the commissioner if the result stays unknown
   const out = await settle({ ...deps, readPlayer: async () => (seen = null, seen = await deps.readPlayer()) }, k, terms, prior, verdict, deps.fault === "lose_mfl_answer");
-  if (typeof deps.onSent === "function") await deps.onSent({ status: answer.status, seen });   // closes the salary record
+  await write.finish({ status: answer.status, after: seen ? [{ id: k.playerId, ...seen }] : null });   // closes the salary record
   await turn.settle(out.body.status === "mfl_refused" ? "refused" : out.body.status, { cause: causeOf({ lost: answer.threw, seen, accepted: verdict === "ok" }), status: answer.status, text: answer.text, seen });
   return out;
 }
