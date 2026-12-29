@@ -24,12 +24,12 @@ The restored values are the ones saved from MFL on June 5, 2026. The database's 
 ## The cause
 Not found. What is known:
 - It happened between June 5 and October 21, 2026. A copy saved October 21 already had the test values.
-- `salary_change_log` has no other 2025 entry. The two routes that take a season from the request both write to that log, so this write most likely went straight to MFL, not through them. That is an inference.
+- `salary_change_log` has no other entry for his 2025 row. The routes that take contract values as typed (`/admin/import-salaries` and the commissioner contract update) both write to that log. So the write most likely went straight to MFL. That is an inference: other salary-writing routes do not use that log, and although they are meant to build values from auction, waiver, draft or trade records, they were not each ruled out.
 - No code, workflow or commit contains it. No saved working session does either, but few sessions were kept for June, July and August 20 to 22.
 - The October 7 contract-route check was a separate event. It used player 99999999 and season 2026, and nothing reached MFL.
-- No other test values were found in any season from 2011 to 2026.
+- No other test values were found in MFL's salary tables for any season from 2011 to 2026 (checked December 29, 2026: the words "probe", "test", "dummy" or "placeholder", a status of "x", or a salary between $0 and $100). This would not catch a wrong value that looks real.
 
 ## Preventing it (proposed, not built)
 1. **Watch finished seasons.** Compare each finished season's MFL salary table with a saved copy every day, read only, and flag any difference. This is the only step that also catches a write sent straight to MFL.
-2. **Refuse finished seasons by default.** The two routes that take a season would refuse one that is over unless the commissioner names it and gives a reason.
+2. **Refuse finished seasons by default.** Every route that writes salaries would refuse a season that is over unless the commissioner names it and gives a reason, and would log the write. The owner extension route already accepts only the active season.
 3. **Test only in the test league.** Never against league 74598, in any season.
