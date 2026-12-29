@@ -7,6 +7,7 @@ import {plural,dateTimeLabel} from '../../format/index.js';
 import {openPlayerProfile} from '../player/profile.js';
 import {playerIndex,playerName} from '../../data/player_index.js';
 import {EVENT_NAMES,whenLabel} from '../standings/calendar_verified.js';
+import {bidsStop} from '../../data/market_facts.js';
 import {daysAhead,dayName,OPENS,unsetDates} from '../../data/league_days.js';
 import {searchIssues} from '../standings/center_front.js';
 import {latestIssue} from '../standings/center_verified.js';
@@ -24,9 +25,10 @@ import {connected,heldRead,liveRead} from '../kit/act.js';
 const DAY=86400000,days=(from,to)=>Math.round((Date.parse(to)-Date.parse(from))/DAY);
 export const daysLeft=n=>n===0?'Today':n===1?'Tomorrow':'In '+n+' days';
 /** The next dates, soonest first, each with the days left counted from today (Eastern). An auction already under way says so. */
-export function upcoming(calendar,count=4){
+export function upcoming(calendar,count=4,more=[]){
  const today=todayOr(calendar.snapshotDate),{next}=daysAhead(calendar);
- return {rows:next.slice(0,count).map(r=>({key:r.key,name:dayName(r),when:whenLabel(r),expected:r.basis==='rule',start:r.start,left:days(today,r.start),text:r.start<today?'Under way':daysLeft(days(today,r.start))})),unset:unsetDates(calendar,today).map(u=>u.season+' '+EVENT_NAMES[u.key])};
+ const rows=[...next,...more.filter(r=>r.start>=today)].sort((a,b)=>a.start<b.start?-1:a.start>b.start?1:0);
+ return {rows:rows.slice(0,count).map(r=>({key:r.key,name:r.name??dayName(r),when:whenLabel(r),expected:r.basis==='rule',start:r.start,left:days(today,r.start),text:r.start<today?'Under way':daysLeft(days(today,r.start))})),unset:unsetDates(calendar,today).map(u=>u.season+' '+EVENT_NAMES[u.key])};
 }
 /** Dates nobody has set: the next two by name, the rest as a count that opens the Calendar. */
 export const UNSET_SHOWN=2;
@@ -34,9 +36,14 @@ export function unsetLine(unset){
  const more=unset.length-UNSET_SHOWN;return unset.length?h('p',{class:'muted cap h-unset'},'No date set yet: '+unset.slice(0,UNSET_SHOWN).join(more>0?', ':' and '),more>0?[' ',h('a',{class:'ulink',href:'#/calendar'},'and '+more+' more',h('span',{class:'sr-only'},' in the Calendar'))]:null,'.'):null;
 }
 const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-export function ComingUp(calendar){
+/** The day bids and adds stop for the season, from the same place Market says it. MFL's calendar rows don't carry it, so Home used to skip it. */
+export function lastBidDay(season){
+ const at=bidsStop(season);if(at===null)return [];const t=etParts(at*1000),two=n=>String(n).padStart(2,'0');
+ return [{key:'bidsStop',name:'Last day for bids and adds',start:t.y+'-'+two(t.m)+'-'+two(t.day),end:null,time:two(t.h)+':'+t.min,basis:'recorded'}];
+}
+export function ComingUp(calendar,season=null){
  if(!calendar)return h('p',null,'The league calendar isn’t available.');
- const {rows,unset}=upcoming(calendar);
+ const {rows,unset}=upcoming(calendar,4,season===null?[]:lastBidDay(season));
  return [rows.length?h('ul',{class:'ulist h-dates'},rows.map(r=>h('li',null,h('span',{class:'h-tile'+(r.left<=7?' is-soon':''),'aria-hidden':'true'},h('small',null,MONTHS[Number(r.start.slice(5,7))-1]),h('b',null,String(Number(r.start.slice(8,10))))),h('span',null,h('b',null,r.name),h('small',null,r.when+(r.expected?' · Expected by league rule':''))),h('span',{class:'h-left'+(r.left<=7?' is-soon':'')},r.text)))):h('p',null,calendar.rows.some(r=>r.start)?'Every date on the calendar has passed.':'No league date is set.'),
   unsetLine(unset)];
 }
@@ -114,6 +121,8 @@ export function DepthNow(snapshot,id,{own=true}={}){
  if(box&&!had&&connected()&&!justFailed())ask(false);
  return box;
 }
+/** One line that opens: a roster can have a dozen of these, and most don't change from day to day (Dec 29, 2026). */
+const Behind=(names,time)=>names.length?h('details',{class:'h-more','data-more':'depth'},h('summary',null,'Behind others on the depth chart: '+plural(names.length,'player')),h('div',{class:'h-more-b'},h('p',{class:'cap'},names.join(', ')+'.',time))):h('p',{class:'cap'},'Nobody is behind others on the depth chart.',time);
 const depthTime=(d,state)=>h('small',null,' ESPN, '+(d.at?'as of '+dateTimeLabel(d.at):'time not known')+(state==='stale'?'. They couldn’t be read again':'')+'.');
 export function Stories(snapshot,id,{news=null,depth=null,depthState='off',retry=null,own=true}={}){
  const index=playerIndex(snapshot);if(!index)return null;
@@ -123,5 +132,5 @@ export function Stories(snapshot,id,{news=null,depth=null,depthState='off',retry
    :h('p',null,own?'No recent story names one of your players.':'No recent story names a player on this team.'),
   places===null?depthState==='loading'?h('p',{class:'muted cap'},'Reading the depth charts…'):depthState==='failed'||depth?h('p',{class:'cap'},'Depth charts couldn’t be read. ',retry?h('button',{type:'button',class:'ubtn sm',id:'h-depth-again',on:{click:retry}},'Try again'):null)
     :h('p',{class:'muted cap'},h('span',{class:'state not-verified'},'Not connected'),' Depth charts don’t reach this site yet.')
-   :places.size?h('p',{class:'cap'},h('b',null,'Behind others on the depth chart: '),[...places].filter(([,p])=>p.place>1).map(([x,p])=>named(x)+' ('+p.slot+' '+p.place+')').join(', ')||'nobody',depthTime(depth,depthState)):h('p',{class:'muted cap'},own?'The depth charts list none of your players.':'The depth charts list nobody on this team.',depthTime(depth,depthState)));
+   :places.size?Behind([...places].filter(([,p])=>p.place>1).map(([x,p])=>named(x)+' ('+p.slot+' '+p.place+')'),depthTime(depth,depthState)):h('p',{class:'muted cap'},own?'The depth charts list none of your players.':'The depth charts list nobody on this team.',depthTime(depth,depthState)));
 }

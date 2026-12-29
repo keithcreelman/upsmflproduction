@@ -126,7 +126,7 @@ function leagueHome({ state, actions, franchise, viewer }, snapshot) {
     center: optional('center', TITLES.center, { head: issue ? Masthead(snapshot.center, { first: pinned === 'center' }) : null }, () => (issue ? FrontIssue(snapshot.center, { bare: true }) : h('p', null, 'No issue is available.'))),
     snapshot: optional('snapshot', titles.snapshot, {}, () => Snapshot(snapshot, facts, id, phase)),
     news: optional('news', titles.news, { right: link('Players', 'players') }, () => TeamNews(snapshot, facts, id)),
-    dates: optional('dates', 'Coming up', { right: link('Calendar', 'calendar') }, () => ComingUp(snapshot.calendar)),
+    dates: optional('dates', 'Coming up', { right: link('Calendar', 'calendar') }, () => ComingUp(snapshot.calendar, snapshot.season)),
     market: optional('market', 'Market', { right: link('Market', 'market') }, () => Market(snapshot, facts, id, phase)),
     pulse: optional('pulse', TITLES.pulse, {}, () => Wire(snapshot.center, PulseRows(snapshot.transactions, { rows: facts.moves }))),
   };

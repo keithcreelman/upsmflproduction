@@ -13,6 +13,8 @@ import {playerName} from '../../data/player_index.js';
 import {MFL_PAGES,leaguePlayerNews} from '../../data/league_links.js';
 import {outside} from '../rules/help_more.js';
 import {DepthNow} from './home_more.js';
+import {todayOr} from '../../data/today.js';
+import {returnOf} from '../../data/injury_list.js';
 import {homeNow,PLAYING} from './phase.js';
 import {nextBidRun} from '../../data/market_facts.js';
 import {tagStatus,eligibleWords,allowedWords} from '../../data/tag_status.js';
@@ -52,17 +54,22 @@ export function Snapshot(snapshot,facts,id,phase){
   h('p',null,link('Open Front Office','front-office'))];
 }
 
-/** Which listing comes first: a player close to coming back, then the ones who won't or may not play, then the long absences. A rule about MFL's words, not a judgment. */
+/** Which listing comes first (Dec 29, 2026): players on the active roster, this week's listings before long absences, then the most points a game this season. Between equals, MFL's
+ *  own words decide: close to coming back, out, doubtful, questionable. Every step is a fact, not a judgment. */
 const ORDER=['IR-R','Out','Doubtful','Questionable','Suspended','IR-PUP','IR-NFI','IR'],SHORT={Questionable:'Q',Doubtful:'D',Out:'O',Suspended:'Susp',RETIRED:'Ret'};
-export const newsOrder=(a,b)=>{const at=x=>{const i=ORDER.indexOf(x.injury.status);return i<0?ORDER.length:i;};return at(a)-at(b)||(playerName(a)<playerName(b)?-1:1);};
+const LONG=ORDER.indexOf('Suspended');
+export const newsOrder=(a,b)=>{const at=x=>{const i=ORDER.indexOf(x.injury.status);return i<0?ORDER.length:i;},away=x=>x.rosterStatus&&x.rosterStatus!=='ROSTER'?1:0,long=x=>at(x)>LONG?1:0;
+ return away(a)-away(b)||long(a)-long(b)||(b.ppg??-Infinity)-(a.ppg??-Infinity)||at(a)-at(b)||(playerName(a)<playerName(b)?-1:1);};
 const tone=s=>s==='Questionable'?'warn':['Out','Doubtful','Suspended','RETIRED'].includes(s)||/^IR/.test(s)?'bad':'';
 const where={ROSTER:'active roster',TAXI_SQUAD:'taxi squad',INJURED_RESERVE:'injured reserve'};
 const nameButton=p=>h('button',{type:'button',class:'btnlink hplayer',on:{click:e=>openPlayerProfile(p.id,e.currentTarget)}},playerName(p));
+/** ", expected back Jan 10, 2027". MFL leaves an old date on its list; one that has already passed says nothing about when he returns, so it isn't shown. */
+export function backText(injury,when){const r=returnOf(injury,when);return !r.date||r.passed?'':r.kind==='seasonEnd'?', through season end':', expected back '+r.date;}
 /** About three facts on this team's own players. A listed starter is already under Alerts, so he isn't said twice (R02-2). */
 export function TeamNews(snapshot,facts,id){
  const starters=new Set((facts.hurtStarters??[]).map(p=>p.id)),list=facts.hurt?.filter(p=>!starters.has(p.id)).sort(newsOrder)??null,shown=list?.slice(0,3)??[],rest=list?.slice(3)??[];
  return [list===null?h('p',null,'The injury list isn’t available.'):shown.length?h('ul',{class:'hnews'},shown.map(p=>h('li',null,h('span',{class:'hchip is-'+tone(p.injury.status),title:p.injury.status},SHORT[p.injury.status]??p.injury.status,SHORT[p.injury.status]?h('span',{class:'sr-only'},' ('+p.injury.status+')'):null),
-   h('div',null,h('p',null,h('b',null,nameButton(p)),' ',h('span',{class:'muted'},p.pos+' · '+(facts.mine?'your ':'')+(where[p.rosterStatus]??'roster')),' ',outside({href:leaguePlayerNews(p.id)},h('span',null,'News',h('span',{class:'sr-only'},' about '+playerName(p))))),h('p',{class:'muted cap'},'MFL injury list: '+p.injury.status+(p.injury.detail?' ('+p.injury.detail.toLowerCase()+')':'')+(p.injury.expectedReturn?', expected back '+p.injury.expectedReturn:'')+' · '+snapshotDateLabel(snapshot.injuries.snapshotDate))))))
+   h('div',null,h('p',null,h('b',null,nameButton(p)),' ',h('span',{class:'muted'},p.pos+' · '+(facts.mine?'your ':'')+(where[p.rosterStatus]??'roster')),' ',outside({href:leaguePlayerNews(p.id)},h('span',null,'News',h('span',{class:'sr-only'},' about '+playerName(p))))),h('p',{class:'muted cap'},'MFL injury list: '+p.injury.status+(p.injury.detail?' ('+p.injury.detail.toLowerCase()+')':'')+backText(p.injury,{season:snapshot.season,today:todayOr(snapshot.snapshotDate)})+' · '+snapshotDateLabel(snapshot.injuries.snapshotDate))))))
    :h('p',null,facts.hurt.length?'Only starters are on MFL’s injury list. They are under Alerts.':'Nobody on '+(facts.mine?'your':'this')+' roster is on MFL’s injury list.'),
   rest.length?h('p',{class:'muted cap'},'+'+rest.length+' more ('+rest.slice(0,3).map(playerName).join(', ')+(rest.length>3?' and '+(rest.length-3)+' others':'')+')'):null,
   DepthNow(snapshot,id,{own:facts.mine}),h('p',{class:'muted cap'},outside(MFL_PAGES.news,'All player news on MFL'))];

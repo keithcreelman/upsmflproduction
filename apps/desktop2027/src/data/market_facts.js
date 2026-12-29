@@ -33,6 +33,8 @@ export function runAfter(at) { for (let d = 0; ; d += 1) { const run = runOn(at 
 /** When blind bids and first-come adds stop for a season: the league calendar's own shut-off on MFL (read Dec 27, 2026: Mon, Jan 4, 2027, 9:00 PM ET). A season
  *  that isn't listed has none on record, and the usual schedule is then said to be only that. */
 const CLOSES = Object.freeze({ 2026: Date.parse('2027-01-04T21:00:00-05:00') / 1000 });
+/** When that season's bids and first-come adds stop, in seconds; null when no time is on record. */
+export const bidsStop = (season) => CLOSES[season] ?? null;
 /**
  * The next blind-bid run that will really happen: { run, last, closes, sure, why }. run: null when there is none on the calendar, and then why says when they
  * start again. last: nothing runs after it this season. sure: the season's shut-off is on record. Waivers open again on the first Thursday after the Free Agent

@@ -61,6 +61,6 @@ export function SignedOutHome(snapshot,{onSignIn,onChoose=null,checking=false,co
    h('section',{class:'hsec',id:'home-center','aria-labelledby':'home-center-h'},snapshot.center&&latestIssue(snapshot.center)?FrontIssue(snapshot.center,{signedOut:connected,onSignIn}):[h('h2',{id:'home-center-h'},'UPS Center'),h('p',null,'No issue is available.')]),
    h('div',{class:'h-lead',id:'home-lead'},middle),
    h('section',{class:'hsec',id:'home-pulse','aria-labelledby':'home-pulse-h'},h('div',{class:'hsec-h'},h('h2',{id:'home-pulse-h'},'UPS Wire')),Wire(snapshot.center,PulseRows(snapshot.transactions,{rows:snapshot.transactions?.rows}))),
-   h('aside',{class:'hrail',id:'home-snapshot','aria-label':'Around the league'},Records(snapshot),h('section',{class:'hsub','aria-labelledby':'home-dates-h'},h('div',{class:'hsec-h'},h('h3',{id:'home-dates-h'},'Coming up'),link('Calendar','calendar')),ComingUp(snapshot.calendar)),
+   h('aside',{class:'hrail',id:'home-snapshot','aria-label':'Around the league'},Records(snapshot),h('section',{class:'hsub','aria-labelledby':'home-dates-h'},h('div',{class:'hsec-h'},h('h3',{id:'home-dates-h'},'Coming up'),link('Calendar','calendar')),ComingUp(snapshot.calendar,snapshot.season)),
     onChoose?h('p',null,Button({label:'Look at a team',onClick:e=>onChoose(e.currentTarget)})):null,h('p',{class:'muted cap hnever'},NEVER_SIGNED_OUT))));
 }

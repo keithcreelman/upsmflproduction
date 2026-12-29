@@ -6,9 +6,10 @@ import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
 import {league as playoffs} from './lib/playoffs_league.mjs';
 import {league as regular} from './lib/regular_league.mjs';
 import {phaseOf,championOf,PLAYING} from '../src/components/home/phase.js';
+import {lastBidDay,upcoming} from '../src/components/home/home_more.js';
 import {pulseItems} from '../src/components/home/pulse.js';
 import {nextRival} from '../src/components/home/home_league.js';
-import {bidResults,draftCapital,newsOrder,offersText} from '../src/components/home/rail.js';
+import {backText,bidResults,draftCapital,newsOrder,offersText} from '../src/components/home/rail.js';
 import {bothSides,bracketGames} from '../src/components/league/season_model.js';
 import {playingNow} from '../src/data/alerts_league.js';
 import {alertItems,levelOf,summaryOf} from '../src/components/home/alert_list.js';
@@ -80,6 +81,9 @@ test('the rail: own wins only from the newest day, picks counted by round, and a
  const pick=(round,holderFranchiseId,year=2027)=>({year,round,holderFranchiseId}),inv={draft:{inventory:[pick(1,'0001'),pick(1,'0001'),pick(3,'0001'),pick(6,'0002'),pick(2,'0001',2028)]}};
  assert.equal(draftCapital(inv,'0001',2027),'2 × 1st, 3rd (rounds 1 to 6)');assert.equal(draftCapital(inv,'0005',2027),'No picks (rounds 1 to 6)');assert.equal(draftCapital(inv,'0001',2030),null);
  const sick=status=>({name:status,injury:{status}});assert.deepEqual(['IR','Questionable','IR-R','Out'].map(sick).sort(newsOrder).map(p=>p.injury.status),['IR-R','Out','Questionable','IR']);
+ const p=(name,status,ppg,rosterStatus='ROSTER')=>({name,injury:{status},ppg,rosterStatus}),order=[p('Stash','IR-R',9,'INJURED_RESERVE'),p('Backup','Out',null),p('Long gone','IR',20),p('Star','Questionable',22),p('Regular','Out',11)].sort(newsOrder).map(x=>x.name);
+ assert.deepEqual(order,['Star','Regular','Backup','Long gone','Stash'],'the players who matter most lead; one parked on injured reserve is last');
+ assert.deepEqual(['Dec 27, 2026','Dec 29, 2026','Jan 10, 2027','Feb 15, 2027',null].map(d=>backText({expectedReturn:d},{season:2026,today:'2026-12-29'})),['',', expected back Dec 29, 2026',', expected back Jan 10, 2027',', through season end',''],'a return date that has passed is not shown');
  assert.equal(offersText({data:{offers:[],unread:0}}),'None waiting');assert.doesNotMatch(offersText({data:{offers:[],unread:1}}),/None/);assert.equal(offersText(null),'Not available');
 });
 test('an owner may put one section first; Alerts stays first and the spotlight stays near the top',()=>{
@@ -130,4 +134,10 @@ test('Home follows only the league’s own clinched and eliminated list: without
 test('the season line points to one page while its event is on, and to nothing the rest of the year',()=>{
  const to=t=>{const x=suggestionFor(on(t));return x&&x.area+'/'+x.section;};
  assert.deepEqual(['2027-05-30T14:00:00-04:00','2027-05-31T05:30:00-04:00','2027-06-01T12:00:00-04:00','2027-08-02T12:00:00-04:00','2026-12-24T13:00:00-05:00','2027-03-10T12:00:00-05:00','2027-08-20T12:00:00-04:00'].map(to),['rookie-draft/Draft Room',null,'auctions/Room','auctions/Room','game-day/Playoffs',null,null]);
+});
+test('Dec 29: the last day for bids and adds is among the next dates, once, and only while it is ahead',()=>{
+ const cal=day=>({snapshotDate:day,rows:[{season:2026,key:'finals',basis:'recorded',start:'2026-12-31',end:null,time:null},{season:2027,key:'offseasonOpens',basis:'recorded',start:'2027-01-08',end:null,time:'20:00'}]}),at=(day,season=2026)=>upcoming(cal(day),4,lastBidDay(season)).rows;
+ assert.deepEqual(at('2026-12-29').map(r=>[r.key,r.left]),[['finals',2],['bidsStop',6],['offseasonOpens',10]]);
+ assert.deepEqual([at('2026-12-29')[1].name,at('2026-12-29')[1].when],['Last day for bids and adds','Mon, Jan 4, 2027 · 9:00 PM ET']);
+ assert.deepEqual(at('2027-01-05').map(r=>r.key),['offseasonOpens'],'gone once it has passed');assert.deepEqual(lastBidDay(2031),[],'a season with no time on record shows none, never a guess');
 });
