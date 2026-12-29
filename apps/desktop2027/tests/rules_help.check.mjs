@@ -45,7 +45,7 @@ test('old page names, guides and the nine places all lead to real pages',()=>{
 });
 test('addresses, dates and search in the rulebook',()=>{
  assert.equal(helpPlace('#/rules-help/all-rules').page,'all');assert.equal(helpPlace('#/rules-help/all-rules/s1-c8').rule.title,'Tags');assert.equal(helpPlace('#/rules-help/all-rules/nope').page,'all');assert.equal(helpPlace('#/rules-help/recent-changes').page,'changes');
- assert.equal(changedLabel(ruleAt('s1-c8')),'Changed May 8, 2026');assert.equal(changedLabel(ruleAt('s2-t3-5')),'Date not recorded');
+ assert.equal(changedLabel(ruleAt('s1-c8')),'Changed Dec 28, 2026');assert.equal(changedLabel(ruleAt('s6-c3')),'Changed May 8, 2026');assert.equal(changedLabel(ruleAt('s6-c4')),'Date not recorded');
  assert.equal(searchOfficial('C8')[0].rule.at,'s1-c8');assert.ok(searchOfficial('auto-lock deadline').some(f=>f.rule.at==='s1-c8'&&f.line));assert.equal(searchOfficial('').length,0);
  assert.equal(sentence('Dues & Prize Money'),'Dues & prize money');assert.equal(sentence('Tagging a Player'),'Tagging a player');
 });
@@ -68,6 +68,7 @@ test('every numbered rule has its own words, or says why not',()=>{
 });
 test('tags and penalties read as Canon does since December 28, 2026: what a kept tag adds, what clears its limits, the rule apart from the software, and the corrected examples',()=>{
  const said=a=>ruleAt(a).lines.map(l=>l.text??l.cells.join(' · ')).join('\n'),tag=said('s1-c8');assert.equal(RULEBOOK.textDate,'2026-12-28');
+ for(const a of ['s1-c8','s2-t3-5'])assert.equal(ruleAt(a).changed,'2026-12-28');
  assert.match(tag,/adds a one-year tagged term to the contract he already has; it doesn't create a separate contract/);assert.match(tag,/What clears it: completing the FA Auction, and nothing else\. It doesn't matter whether anyone buys him/);
  assert.match(tag,/The rule, and what the software stops today/);assert.match(tag,/2021–2024 · Position tiers.*Yes\./);assert.match(tag,/2025 on · Position tiers.*No\./);assert.doesNotMatch(JSON.stringify([OFFICIAL,RULEBOOK]),/until they enter FA Auction|normal rules resume|tag nullified|There is no tag-then-extend and no second tag\./);
  for(const [salary,from,through,earned] of [[25000,5,9,9615],[25000,9,12,11111],[50000,1,8,23529]]){const weeks=through-from+1,left=18-from;assert.equal(Math.round(salary*weeks/left),earned);assert.ok(said('s6-c3').includes('$'+(salary*.75-earned).toLocaleString('en-US')),'WW from Week '+from);}

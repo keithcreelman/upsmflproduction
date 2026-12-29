@@ -69,6 +69,8 @@ export const CUT=Object.freeze([
  ['s3-5-f-1-3-seeds-3-6','Who: the','gives no priority here.'],
  ['s3-5-f-1-1-division-winners','Qualify automatically','Qualify automatically.'],['s3-5-f-1-2-wild-cards','Who: the','regular-season All-Play %.'],['s3-5-f-1-2-wild-cards','Ladder: regular-season','→ coin flip.'],
 ]);
+/** Rules ruled on again after the date their heading in the rules document still carries: the ruling is in their own text. A later heading date wins. */
+export const RULED=Object.freeze({'s1-c8':'2026-12-28','s2-t3-5':'2026-12-28'});
 /** Rules whose wording can't be shown as it stands, and why, as the page says it. */
 export const NO_TEXT=Object.freeze({
  's2-t5-6':'The rulebook marks this rule as under review, so its older wording isn’t shown as the current rule. Ask the commissioner before you count on it.',
@@ -146,7 +148,7 @@ export function buildOfficial(rules,{read=READ}={}){
  }
  for(const {r,whole,...place} of alsoListed(rules))list(r,place,whole);
  function list(r,place,whole=false){
-   const key=at(r.anchor),rule={at:key,id:place.id,title:title(r.title),section:place.section,group:place.group,changed:[r.changed,r.updated].filter(Boolean).sort().at(-1)??null,retired:/RETIRED/.test(r.title)};
+   const key=at(r.anchor),rule={at:key,id:place.id,title:title(r.title),section:place.section,group:place.group,changed:[r.changed,r.updated,RULED[key]].filter(Boolean).sort().at(-1)??null,retired:/RETIRED/.test(r.title)};
    out.push(rule);
    const parts=joined([r,...(r.children??[]).filter(c=>!c.internal)].flatMap(x=>[...(x===r?[]:[{depth:0,text:text(x.title)}]),...x.blocks.flatMap(b=>lines(b.html))])).filter(l=>whole||!l.internal).map(l=>l.text?{...l,text:plainFormula(l.text)}:l);
    print.update(JSON.stringify([key,r.title,parts]));

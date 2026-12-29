@@ -1131,7 +1131,7 @@ export const OFFICIAL=Object.freeze({
    "title": "Tags",
    "section": "1",
    "group": "What happens to a player's contract while rostered",
-   "changed": "2026-05-08",
+   "changed": "2026-12-28",
    "retired": false,
    "lines": [
     {
@@ -2064,7 +2064,7 @@ export const OFFICIAL=Object.freeze({
    "title": "Tag — Offense",
    "section": "2",
    "group": "Contract events",
-   "changed": null,
+   "changed": "2026-12-28",
    "retired": false,
    "lines": [
     {
