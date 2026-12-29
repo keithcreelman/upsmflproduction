@@ -116,8 +116,8 @@ test('the note that limits couldn’t be read stays through every new try, goes 
 });
 const DAY=d=>Date.parse(d+'T16:00:00Z')/1000,TAGGED=[...new Set(CONTRACT_LOG.rows.map(unpackRow).filter(r=>r.kind==='tag'&&!r.void).map(r=>r.player))];
 /** A made-up league copy: MFL's log for one player, the auction's days, and the day the log was read. */
-const copy=(id,moves,{season=2026,read='2026-12-24',opens='2026-07-25',ends='2026-08-04',deadline='2026-09-06'}={})=>({season,snapshotDate:'2030-01-01',calendar:{rows:[{season,key:'freeAgentAuction',start:opens,end:ends},{season,key:'contractDeadline',start:deadline,end:null}]},
- transactions:{snapshotDate:read,rows:moves.map(([side,kind,at])=>({kind,at:typeof at==='number'?at:DAY(at),added:side==='on'?['p'+id]:[],removed:side==='off'?['p'+id]:[]}))}});
+const copy=(id,moves,{season=2026,read='2026-12-24',opens='2026-07-25',ends='2026-08-04',deadline='2026-09-06',held=true,team=[]}={})=>({season,snapshotDate:'2030-01-01',calendar:{rows:[{season,key:'freeAgentAuction',start:opens,end:ends},{season,key:'contractDeadline',start:deadline,end:null}]},
+ rosters:team&&{rows:team.map(playerId=>({playerId}))},transactions:{snapshotDate:read,rows:[...(held&&opens?[['on','freeAgentAuction',opens,'99999']]:[]),...moves].map(([side,kind,at,who=id])=>({kind,at:typeof at==='number'?at:DAY(at),added:side==='on'?['p'+who]:[],removed:side==='off'?['p'+who]:[]}))}});
 test('no answer: everyone tagged this season is held, unless MFL’s log shows he went through the Free Agent Auction after his tag, sold or unsold; an answer always decides',()=>{
  assert.equal(TAGGED.length,10,'all ten 2026 tags');setLeagueAnswers(null);const id=TAGGED[0],state=(moves,o,type='WW')=>tagLimit(id,type,2026,copy(id,moves,o))?.state??'clear';
  const pool=['off','freeAgent','2026-07-20'],yes={
@@ -126,11 +126,14 @@ test('no answer: everyone tagged this season is held, unless MFL’s log shows h
  const no={
   'never moved':[],'cut during the season':[['off','blindBid','2026-11-05']],'cut and picked up again before it':[['off','freeAgent','2026-06-20'],['on','freeAgent','2026-06-25']],'traded before it':[['off','trade','2026-07-20']],
   'off and on in one second':[['off','commissioner','2026-07-20'],['on','commissioner','2026-07-20']],'cut on its first day, no hour kept':[['off','freeAgent','2026-07-25']],'on its first day, cut before and picked up':[pool,['on','freeAgent','2026-07-25']],
-  'moved only before his tag':[['off','freeAgent',1000],['on','freeAgentAuction',2000]],'injured reserve':[['off','ir','2026-07-20']],'won in the other auction':[['on','expiredRookieAuction','2026-05-27']]};
+  'moved only before his tag':[['off','freeAgent',1000],['on','freeAgentAuction',2000]],'injured reserve':[['off','ir','2026-07-20']],'won in the other auction':[['on','expiredRookieAuction','2026-05-27']],
+  'added while it ran, no win':[pool,['on','freeAgent','2026-07-30']],'added on its last day':[pool,['on','freeAgent','2026-08-04']],'cut after it, so he was on a team':[pool,['off','freeAgent','2026-08-20']],'traded after it':[pool,['on','trade','2026-08-20']],'put on injured reserve after it':[pool,['on','ir','2026-08-20']]};
  for(const [name,moves] of Object.entries(yes))assert.equal(state(moves),'clear',name);for(const [name,moves] of Object.entries(no))assert.equal(state(moves),'check',name);
  // what can't be told is held: the auction still running, no dates, dates out of order, no log
  assert.equal(state([pool],{read:'2026-08-04'}),'check');assert.equal(state([pool],{opens:null}),'check');assert.equal(state([pool],{ends:null}),'clear','the contract deadline comes after it');assert.equal(state([pool],{ends:null,deadline:null}),'check');assert.equal(state([pool],{ends:'2026-07-01'}),'check');assert.equal(state([pool],{read:null}),'check');
- assert.equal(tagLimit(id,'WW',2026,null).state,'check');assert.equal(tagLimit(id,'Vet-FAA',2026,copy(id,[])).state,'check','the word on a contract isn’t a win on record');assert.equal(tagLimit(id,'Tag',2026,copy(id,[pool,['on','freeAgentAuction','2026-07-27']])).state,'locked');
+ // nothing shows it was held, he is on a team the log never put him on, or the rosters aren't there
+ assert.equal(state([pool],{held:false}),'check');assert.equal(state([pool],{team:[id]}),'check');assert.equal(state([pool,['on','blindBid','2026-09-10']],{team:[id]}),'clear');assert.equal(state([pool],{team:null}),'check');
+ assert.equal(tagLimit(id,'WW',2026,null).state,'check');assert.equal(tagLimit(id,'Vet-FAA',2026,copy(id,[])).state,'check','the word on a contract isn’t a win on record');assert.equal(tagLimit(id,'Vet-Tag',2026,copy(id,[])).state,'locked');assert.equal(tagLimit(id,'Tag',2026,copy(id,[pool,['on','freeAgentAuction','2026-07-27']])).state,'locked');
  // the next season's copy: its auction's date going by, or the word "FAA", says nothing about him; his own moves do
  const next={season:2027,opens:'2027-07-31',ends:'2027-08-10',deadline:'2027-09-05'},then=(moves,read,type='WW')=>tagLimit(id,type,2027,copy(id,moves,{...next,read}))?.state??'clear';
  for(const [read,type] of [['2027-03-01','WW'],['2027-03-01','Vet-FAA'],['2027-12-01','WW'],['2027-12-01','Vet-FAA']])assert.equal(then([],read,type),'check',read+type);

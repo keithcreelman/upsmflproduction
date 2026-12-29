@@ -26,7 +26,7 @@ export function readTagLocks(b,season){
 }
 /** One player against one answer. status: his contract's type, or null. -> null when nothing limits him, or {state: 'locked'|'check', why, tagged}. tagged: his contract itself says so. */
 export function limitFrom(answer,id,status){
- if(/^tag$/i.test(String(status??'').trim()))return {state:'locked',why:KEEP,tagged:true};
+ if(/tag/i.test(String(status??'')))return {state:'locked',why:KEEP,tagged:true};
  const p=answer?.players[idOf(id)];return p?{...p,tagged:false}:null;
 }
 /** The same, by what the league last said. An answer about another season isn't used. */
@@ -45,18 +45,21 @@ const POOL=['freeAgent','blindBid','commissioner','expiredRookieAuction','freeAg
  */
 export const wentThroughAuction=(league,id,taggedAt)=>[...new Set([league,BUILT_LEAGUE])].some(copy=>copy&&copy.season>=CONTRACT_SEASON&&showsAuction(copy,id,taggedAt));
 /**
- *   won     MFL's log has him won there after the tag
- *   unsold  his last move before the opening day put him in the pool, nothing of his is on that day (its hour isn't kept), and the auction is over
- * false = it doesn't show it, or it can't be told.
+ *   won     MFL's log has him won there, between its first and last day, after his tag
+ *   unsold  he was in the pool when it opened (his last move before it put him there, and nothing later says he was on a team), nobody added him while it ran, the log shows
+ *           it was held (it has wins in it), and it is over
+ * The log keeps the day and not the hour, so a move of his on the first or last day is left for the commissioner. false = it doesn't show it, or it can't be told.
  */
 function showsAuction(league,id,taggedAt){
  const row=key=>league.calendar?.rows?.find(r=>r.season===league.season&&r.key===key)??null,auction=row('freeAgentAuction'),opens=auction?.start,ends=auction?.end??row('contractDeadline')?.start,read=league.transactions?.snapshotDate;   // read: the day MFL's log was read
- const his=(league.transactions?.rows??[]).flatMap(r=>[r.added?.includes('p'+id)?{at:r.at,kind:r.kind,on:true}:null,r.removed?.includes('p'+id)?{at:r.at,kind:r.kind,on:false}:null]).filter(m=>m&&m.at>taggedAt&&!['ir','taxi'].includes(m.kind));
- if(his.some(m=>m.on&&m.kind==='freeAgentAuction'))return true;
- if(!opens||!ends||ends<opens||!read||read<=ends)return false;
- const day=m=>etDay(m.at*1000);if(his.some(m=>day(m)===opens))return false;
- const last=his.filter(m=>day(m)<opens).sort((a,b)=>a.at-b.at||Number(a.on)-Number(b.on)).at(-1);   // off and on in one second: on
- return Boolean(last&&!last.on&&POOL.includes(last.kind));
+ if(!opens||!ends||ends<opens)return false;
+ const log=league.transactions?.rows??[],day=m=>etDay(m.at*1000),won=m=>m.kind==='freeAgentAuction'&&day(m)>=opens&&day(m)<=ends;
+ const his=log.flatMap(r=>[['added',true],['removed',false]].filter(([side])=>r[side]?.includes('p'+id)).map(([,on])=>({at:r.at,kind:r.kind,on}))).filter(m=>m.at>taggedAt).sort((a,b)=>a.at-b.at||Number(a.on)-Number(b.on));   // off and on in one second: on
+ if(his.some(m=>m.on&&won(m)))return true;
+ if(!read||read<=ends||!log.some(won)||!league.rosters?.rows)return false;
+ const before=his.filter(m=>day(m)<opens&&!['ir','taxi'].includes(m.kind)).at(-1),after=his.find(m=>day(m)>=opens);
+ if(!before||before.on||!POOL.includes(before.kind))return false;
+ return after?after.on&&POOL.includes(after.kind)&&day(after)>ends:!league.rosters.rows.some(r=>idOf(r.playerId)===id);   // no move since, yet on a team: the records don't agree
 }
 /** Who is held under one answer, and why, as one string: two answers that hold the same players for the same reasons read the same on every page. */
 export const heldBy=answer=>JSON.stringify([...new Set([...Object.keys(answer?.players??{}),...taggedThisSeason()])].sort().map(id=>[id,limitNow(answer,id,null,CONTRACT_SEASON)]).filter(([,l])=>l));
