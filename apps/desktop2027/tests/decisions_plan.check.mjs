@@ -21,6 +21,7 @@ import { optionsOf, executeOf, openDecision, KINDS } from '../src/components/fro
 import { byDeadline, statesOf, PlanSide, DecisionsTab } from '../src/components/front_office/decisions_page.js';
 import { strengthOf, depthOf } from '../src/components/front_office/next_season_view.js';
 import { currentDraft, keepDraft, savedDrafts, removeSaved, blank } from '../src/components/market/trade_drafts.js';
+import { setWhose } from '../src/core/whose.js';
 import { fromPlan } from '../src/data/trade_core.js';
 import { rolled, turned } from './lib/rolled_league.mjs';
 import { bringTrade, openIt } from '../src/components/front_office/trade_plan.js';
@@ -91,6 +92,7 @@ test('a trade saved in an old plan is listed with its teams and players, opens i
     d.change(() => d.book.setMoves([t])); same(d.x.room, d.none.room); const text = read(PlanSide(d)); assert.match(text, /You send Player 1\. You get Player 7\./); assert.match(text, /Open in Trade War Room/); d.change(() => d.book.setMoves([])); });
 });
 test('opening an old trade never loses a draft that is already there', () => {
+  setWhose(null);   // whoever an earlier file signed in isn't here
   onPage(() => { const s = league([{ id: '1', pos: 'WR', type: 'Vet-FAA', left: [20000, 20000] }, { id: '2', pos: 'WR', type: 'Vet-FAA', left: [9000, 9000] }]), d = openDesk(s, officeTeam(s, MINE)), t = (id) => ({ k: 'trade', fid: OTHER, out: [id], in: [], po: [], pi: [], cs: 0, cg: 0 }), sends = (x) => Object.keys(x.gives[MINE].players)[0];
     keepDraft(MINE, fromPlan(MINE, t('1'))); for (let i = 0; i < 15; i++) openIt(d, t('2')); same(sends(currentDraft(MINE)), '2'); same(savedDrafts(MINE).map((x) => sends(x.draft)), ['1'], 'saved once, and never pushed out');
     const [first] = savedDrafts(MINE); keepDraft(MINE, { ...structuredClone(first.draft), note: 'Added later' }); openIt(d, t('2')); same(savedDrafts(MINE).map((x) => x.draft.note), ['Added later'], 'what was added to a saved one is kept too');
