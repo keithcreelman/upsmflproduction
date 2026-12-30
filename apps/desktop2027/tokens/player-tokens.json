@@ -740,6 +740,8 @@
   "halo": "3px"
  },
  "office": {
+  "side": "340px",
+  "sheet": "62vh",
   "bar": "52px",
   "barSmall": "48px",
   "barFigure": "25px",

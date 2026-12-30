@@ -7,11 +7,12 @@ globalThis.document?.addEventListener('click',e=>{if(open&&!e.composedPath().inc
 /**
  * Menu({label, value, items}) → {node, set(value), close()}
  *   items(): what is in the list, drawn each time it opens: {text, on?, pick()} is a choice, a string is a small heading, and a node is put in as it is.
+ *   key: names the button, so a page drawn again puts the keyboard back on it.
  *   value null: the button shows its label alone (Export).
  */
-export function Menu({label,value=null,items,name=label}){
+export function Menu({label,value=null,items,name=label,key=null}){
  const id=uid('pl-menu'),shown=h('strong',null,value??''),panel=h('div',{id,class:'pl-menu-list',role:'group','aria-label':name,hidden:true});
- const button=h('button',{type:'button',class:'pl-menu-button','aria-expanded':'false','aria-controls':id,on:{click:()=>{const was=open?.node===node;shut();if(was)return;draw();panel.hidden=false;button.setAttribute('aria-expanded','true');open={node,panel,button};
+ const button=h('button',{type:'button',class:'pl-menu-button',id:key,'data-fk':key,'aria-expanded':'false','aria-controls':id,on:{click:()=>{const was=open?.node===node;shut();if(was)return;draw();panel.hidden=false;button.setAttribute('aria-expanded','true');open={node,panel,button};
   panel.classList.toggle('is-end',panel.getBoundingClientRect().right>innerWidth);}}},value===null?h('strong',null,label):[h('span',null,label),' ',shown],h('span',{class:'pl-caret','aria-hidden':'true'},'▾'));
  const node=h('div',{class:'pl-menu'},button,panel);
  const draw=()=>panel.replaceChildren(...items().filter(Boolean).map(x=>typeof x==='string'?h('p',{class:'pl-menu-head'},x):x.nodeType?x:

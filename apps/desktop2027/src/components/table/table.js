@@ -82,7 +82,7 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
           grouping.onFold?.();
           render();
           table.querySelector(`.dt-group-toggle[data-group="${CSS.escape(group)}"]`)?.focus();
-        }}}, expanded?'Collapse':'Expand');
+        }}}, h('span',{class:'dt-chev','aria-hidden':'true'},expanded?'▾':'▸'));
         // An optional trailing summary starts at a named column. Remaining columns
         // retain their normal alignment; other grouped tables keep a single spanning header.
         const start=grouping.summaryFrom ? columns.findIndex(c=>c.key===grouping.summaryFrom) : -1;
