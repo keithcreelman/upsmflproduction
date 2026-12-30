@@ -14,7 +14,7 @@ import {say,spotName,lockAt,nextLock,kickText,nameOf,names,few,unsureOf,vague} f
 import {StartDialog} from './picker.js';
 import {lineupAttention} from './lineup_state.js';
 import {etClock} from '../../live/when.js';
-import {Who,noFinish,weekPlace,GameLine,Points,Section,Fold,one,signed,tone,plural} from './bits.js';
+import {Who,Lock,noFinish,weekPlace,GameLine,Points,Section,Fold,one,signed,tone,plural} from './bits.js';
 import {unlikelyToPlay,listedOut,outViolation,listingText,listingRule,noticeOf} from './rules.js';
 export {nextLock};
 
@@ -28,9 +28,9 @@ export function standing(edit){
  return edit.ctx.submitted.length?{key:'confirmed',words:edit.sent?.outcome==='confirmed'?'Confirmed by MFL at '+at:'This is the lineup MFL has'}:{key:'none',words:'No lineup at MFL yet'};
 }
 /** The line above the lineup: how many spots are set, what it adds up to, the next lock, and the two whole-lineup tools. */
-export function Tools({model,edit,redraw}){
+export function Tools({model,edit,redraw,title=null}){
  const {check}=edit,next=nextLock(edit),open=edit.ids.some(id=>['open','bye'].includes(edit.lock(id).state)),best=edit.may&&model.projections?edit.best():null,unsure=vague(edit);
- const facts=[h('b',{class:'gd-state is-'+standing(edit).key},standing(edit).words),h('b',null,check.filled+' of '+check.of+' set'),edit.later&&!best&&edit.may&&!model.projections?h('span',null,'Week '+model.week+' projections aren’t available, so Optimal Lineup is off'):edit.before.total===null?edit.later?null:h('span',null,model.projections?'Projected total not available':'Projections not available'):h('span',null,'Projected ',h('span',{class:'gd-projected'},one(edit.before.total)),
+ const facts=[title?h('span',{class:'gd-tool-title','aria-hidden':'true'},title):null,h('b',{class:'gd-state is-'+standing(edit).key},standing(edit).words),h('b',null,check.filled+' of '+check.of+' set'),edit.later&&!best&&edit.may&&!model.projections?h('span',null,'Week '+model.week+' projections aren’t available, so Optimal Lineup is off'):edit.before.total===null?edit.later?null:h('span',null,model.projections?'Projected total not available':'Projections not available'):h('span',null,'Projected ',h('span',{class:'gd-projected'},one(edit.before.total)),
    edit.changes&&edit.finish.total!==null?[' · ',h('b',{class:'gd-if-saved'},'if saved '+one(edit.finish.total)),unsure?'. The change isn’t known: a projection is missing':null]:null),next?h('span',null,(edit.later?'First lock ':'Next lock ')+kickText(edit,next)):model.games&&!check.empty.length?h('span',null,'All starters locked'):null];
  return h('div',{class:'gd-tools'},h('div',{class:'gd-tool-facts'},facts),edit.may?h('div',{class:'gd-tool-buttons'},
   Button({id:'gd-optimal',label:'Optimal Lineup',variant:'pri',disabled:!best,onClick:e=>OptimalDialog({model,edit,opener:e.currentTarget,redraw})}),
@@ -151,7 +151,7 @@ export function NotStarting({model,team,edit,pos,folds,allowed,adjusted=null,not
  const all=team.members.filter(p=>!now.has(p.id)&&(pos==='All'||p.pos===pos)).sort((a,b)=>order(a)-order(b)||best(b)-best(a)||a.name.localeCompare(b.name)),bench=all.filter(p=>p.status==='active'),away=all.filter(p=>p.status!=='active');
  const control=p=>{
   if(model.final||!edit)return null;if(p.status==='taxi')return PromoteButton({model,id:team.id,line:p});if(p.status!=='active')return h('span',{class:'gd-lock'},'IR');
-  const lock=edit.lock(p.id);if(lock.state!=='open')return h('span',{class:'gd-lock',title:lock.text},{locked:'Locked',bye:'Bye'}[lock.state]??'Can’t confirm');
+  const lock=edit.lock(p.id);if(lock.state==='locked')return Lock('Locked: '+lock.text);if(lock.state!=='open')return h('span',{class:'gd-lock',title:lock.text},lock.state==='bye'?'Bye':'Can’t confirm');
   return edit.may?h('button',{type:'button',class:'ubtn sm','data-fk':'gd-start:'+p.id,'aria-label':'Start '+p.name,on:{click:e=>StartDialog({model,edit,line:p,opener:e.currentTarget,allowed,adjusted,notes,redraw})}},'Start'):null;};
  const row=(p,i,list)=>h('li',{class:i>0&&list[i-1].pos!==p.pos?'is-first':null},Who(p,{under:model.final?weekPlace(p,model.week):GameLine(p)}),h('span',{class:'gd-num'},p.points!==null||model.final&&p.state!=='noGame'?Points(p):null,model.final||['noGame','final'].includes(p.state)||p.finish===null&&p.points!==null?null:h('small',null,p.finish===null?p.proj===null&&!p.injury?'No proj.':noFinish(p):['Proj ',h('span',{class:'gd-proj'},one(p.finish))])),h('span',{class:'gd-act'},control(p)));
  const list=l=>l.length?h('ul',{class:'gd-rows gd-bench-rows'},l.map(row)):h('p',{class:'gd-soft'},pos==='All'?'Nobody.':'No '+pos+' here.');

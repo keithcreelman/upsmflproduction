@@ -6,10 +6,12 @@ import {record} from '../../format/index.js';
 import {fname,otherTeam,has,seasonRows,bracketGame,gamesOf} from '../league/season_model.js';
 import {allPlay,against,divisions,placed,placedByScore,leftOutText,valueOf,round} from './week_model.js';
 import {seasonAllPlay,highScore,movement} from './season_all_play.js';
-import {Mark,Who,GameLine,Points,Section,chip,counts,one,signed,tone,ordinal,none} from './bits.js';
+import {Mark,Who,Lock,GameLine,Points,Section,chip,counts,one,signed,tone,ordinal,none} from './bits.js';
+import {AllPlayView} from './all_play_view.js';
+import {sectionHref} from '../kit/kit.js';
 import {etClock} from '../../live/when.js';
 import {halfUpText} from '../../data/half_up.js';
-export const BOARD_VIEWS=Object.freeze(['All teams','By game','By division']);
+export const BOARD_VIEWS=Object.freeze(['All teams','All-Play','By game','By division']);
 const wl=r=>r?record(r.w,r.l,r.t):null;
 const val=n=>n==null?none('Not available'):one(n);
 /** One team's starters under its row: who, where his game stands, and whether he is locked. */
@@ -17,7 +19,7 @@ function Starters(model,t){
  if(!t.known)return h('p',{class:'gd-soft'},'This lineup isn’t available right now.');
  const seats=(model.final?placedByScore:placed)(t),lines=[...seats.slots,...seats.others.map((line,i)=>({key:'o'+i,slot:'Starter',line}))],locked=lines.filter(s=>s.line?.started).length;
  return h('div',{class:'gd-open'},h('p',{class:'gd-foot'},(model.final?seats.slots.length+' of '+seats.slots.length+' starters locked.':model.games?locked+' of '+seats.slots.length+' starters locked.':'Kickoff times aren’t available, so locks aren’t shown.')+(!model.final&&leftOutText(t.finish)?' '+leftOutText(t.finish)+'.':'')),
-  h('ul',{class:'gd-rows gd-starter-list'},lines.map(s=>h('li',null,h('span',{class:'gd-spot'},s.slot),s.line?Who(s.line,{under:model.final?null:[GameLine(s.line),s.line.started?h('span',{class:'gd-lock'},' · Locked'):null]}):h('b',{class:'gd-empty'},'Empty spot'),
+  h('ul',{class:'gd-rows gd-starter-list'},lines.map(s=>h('li',null,h('span',{class:'gd-spot'},s.slot),s.line?Who(s.line,{under:model.final?null:[GameLine(s.line),s.line.started?[' ',Lock()]:null]}):h('b',{class:'gd-empty'},'Empty spot'),
    h('span',{class:'gd-num'},!s.line?null:s.line.points!==null?Points(s.line):s.line.finish!==null?[h('small',null,'proj '),h('span',{class:'gd-proj'},one(s.line.finish))]:Points(s.line))))));
 }
 export function Scoreboard({model,id,ui,set,size,league,notice=null}){
@@ -42,12 +44,13 @@ export function Scoreboard({model,id,ui,set,size,league,notice=null}){
  const games=gamesOf(snapshot,week),cards=()=>h('ul',{class:'gd-by-game'},[...games].sort((a,b)=>Number(has(b,id))-Number(has(a,id))).map(g=>{const [a,b]=has(g,id)?[id,otherTeam(g,id)]:[g.franchiseA,g.franchiseB],x=model.team(a),y=model.team(b),found=bracketGame(snapshot,week,a,b),p=valueOf(x,key),q=valueOf(y,key),by=p===null||q===null?null:round(p-q);
   const asked=ui.game?.every(t=>has(g,t));return h('li',{class:'gd-game-pair'+(has(g,id)?' gd-mine':'')+(asked?' is-asked':''),'data-pair':a+'-'+b,'aria-current':asked?'true':null},found?h('strong',null,found.side.name+' · '+found.name):null,line(x,y),line(y,x),by===null||before?null:h('small',{class:'gd-lead-by'},by===0?(model.final?'Tied':'Level'):fname(by>0?a:b)+(model.final?' won by ':' leads by ')+halfUpText(Math.abs(by))),
    h('button',{type:'button',class:'ubtn sm','data-fk':'gd-pair:'+a+'-'+b,'aria-expanded':String(ui.pair===a+'-'+b),on:{click:()=>set({pair:ui.pair===a+'-'+b?null:a+'-'+b},'gd-pair:'+a+'-'+b)}},ui.pair===a+'-'+b?'Hide lineups':'Both lineups'),
+   h('p',{class:'gd-pair-links'},model.state==='live'?h('a',{class:'gd-link',href:sectionHref('game-day','Prime Time')+'/week-'+week+'/game-'+a+'-'+b},'Scoring plays'):null,has(g,id)?h('a',{class:'gd-link',href:sectionHref('game-day','My Matchup')+'/week-'+week+'/vs-'+b},'My Matchup'):null,found?h('a',{class:'gd-link',href:sectionHref('game-day','Playoffs')},'Bracket'):null),
    ui.pair===a+'-'+b?h('div',{class:'gd-pair-open'},[x,y].map(t=>h('div',null,h('h4',null,fname(t.id)),Starters(model,t)))):null);}));
  const parts=view==='By division'?divisions(snapshot,league):null,side=()=>!parts?h('p',{class:'gd-soft'},'Divisions aren’t available here yet.'):h('div',{class:'gd-divisions'},parts.map(d=>{const list=teams.filter(t=>d.ids.includes(t.id)),r=list.map(t=>against(model,t.id,key)).filter(Boolean).reduce((n,x)=>({w:n.w+x.w,l:n.l+x.l,t:n.t+x.t}),{w:0,l:0,t:0});
   return h('section',{'aria-label':d.name},h('div',{class:'gd-group'},h('h4',null,d.name),h('span',null,before||!(r.w+r.l+r.t)?'':wl(r)+(model.final?' this week':' right now'))),h('ul',{class:'gd-rows'},list.map(t=>h('li',{class:t.id===id?'is-mine':null},h('span',{class:'gd-team-name'},Mark(t.id),h('b',null,fname(t.id))),h('span',{class:'gd-num'},t.points!==null?h('span',{class:'gd-pts'},one(t.points)):t.finish?.total!=null?[h('small',null,'proj '),h('span',{class:'gd-proj'},one(t.finish.total))]:none(t.started||model.scores.state==='none'?'Not available':'Not started'))))));}));
  return Section({id:'board',title:'Week '+week+' scoreboard',note:model.scores.state==='old'?'Scores read at '+etClock(model.scores.readAt):null},notice,tools,
   view==='All teams'&&mine?h('p',{class:'gd-lead'},fname(id)+': ',h('b',null,(mine.shared?'tied for ':'')+ordinal(mine.rank)+' of '+mine.of),', '+wl(mine)+' against everyone'+(key==='finish'?', projected':model.final?'':', right now')):null,
   view==='All teams'&&key==='points'&&race.length>1?h('p',{class:'gd-race'},h('b',null,model.final?'High score: ':'High score so far: '),fname(race[0].id)+' '+one(race[0].points),race.slice(1,4).map(x=>[' · ',fname(x.id)+' ',h('span',{class:'gd-soft'},x.behind?one(x.behind)+' behind':'level')]),moved?h('small',null,'Changes shown are since '+etClock(moved.since)+'.'):null):null,
-  !games.length&&!before?h('p',{class:'gd-soft'},'No games recorded for this week.'):view==='By game'?cards():view==='By division'?side():size==='phone'?phone():table(),
+  view==='All-Play'?AllPlayView({model,id,size}):!games.length&&!before?h('p',{class:'gd-soft'},'No games recorded for this week.'):view==='By game'?cards():view==='By division'?side():size==='phone'?phone():table(),
   view==='All teams'?h('p',{class:'gd-foot'},'Open a team to see its starters. All-Play compares one week’s score with '+(mine?.of===model.teams.length||!mine?'all '+(model.teams.length-1)+' other teams.':'every other team that has one.')):null);
 }

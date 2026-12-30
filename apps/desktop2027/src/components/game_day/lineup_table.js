@@ -3,14 +3,21 @@ import {h} from '../../lib/dom.js';
 import {nflTeam} from '../../format/index.js';
 import {fname} from '../league/season_model.js';
 import {icon,lockIcon} from '../icons.js';
-import {Chip} from '../front_office/matchup_view.js';
+import {Chip,givesUp} from '../front_office/matchup_view.js';
 import {changeLine,undoButton} from './editor.js';
 import {isShut} from './picker.js';
 import {GROUPS,sums,placed,placedByScore,finishTotal} from './week_model.js';
-import {Who,noFinish,weekPlace,GameLine,Points,Finish,Left,one,none,remaining,Beat,under} from './bits.js';
+import {Who,noFinish,weekPlace,GameLine,Progress,Points,Finish,Left,one,none,ordinal,remaining,Beat,under} from './bits.js';
 const Num=v=>v==null?none('Not available'):one(v);
 /** What the opponent's defense allows to his position, as a plain place: 1st gives up the most. */
 export const allowsOf=(p,allowed)=>p?.game&&p.pos?allowed?.teams?.[nflTeam(p.game.opp)]?.[p.pos]??null:null;
+/** The same place, allowing for who that defense has faced. */
+export const adjustedOf=(p,adjusted)=>p?.game&&p.pos?adjusted?.teams?.[nflTeam(p.game.opp)]?.[p.pos]??null:null;
+/** How strong his opponent is against his position: the plain place, and the one adjusted for that defense's schedule. */
+export function Strength(p,allowed,adjusted){
+ const raw=allowsOf(p,allowed),adj=adjustedOf(p,adjusted);if(!raw&&!adj)return none('Not available');
+ return h('span',{class:'gd-strength'},raw?Chip(raw,one(raw.perGame)+' per game to '+p.pos):none('Not available'),adj?h('small',{title:'Adjusted for who that defense has faced: '+ordinal(adj.rank)+' most of '+adj.of},'Adj. '+givesUp(adj)):null);
+}
 export const Empty=allowed=>h('span',{class:'gd-player'},h('span',{class:'gd-who'},h('b',{class:'gd-empty'},'Empty spot'),h('small',null,allowed.join(', '))));
 export const pickLabel=(s,p,shut=null)=>shut?s.slot+': '+p.name+', '+(shut==='locked'?'locked':'can’t be confirmed')+'. See why':p?s.slot+': change '+p.name:'Choose a player for '+s.slot;
 /** The spot itself: a button that opens who can go there; a lock once its player has started, which opens why. Plain words where nothing can be changed. */
@@ -41,10 +48,10 @@ function ranked(rows){
 }
 /**
  * Lineup({model, mine, theirs?, edit?, pos, size, allowed?, folded, show, onPick})
- *   order: 'spot' or 'points'     size: 'wide' | 'compact' | 'phone'     edit: from editing() in draft.js     onPick(slot, line, button): a press on a spot     show: phone only, 'both' has the opponent beside each spot     redraw: draws the page again after one change is taken back
+ *   allowed, adjusted: points given up to each position, plain and allowing for each defense's schedule   order: 'spot' or 'points'     size: 'wide' | 'compact' | 'phone'     edit: from editing() in draft.js     onPick(slot, line, button): a press on a spot     show: phone only, 'both' has the opponent beside each spot     redraw: draws the page again after one change is taken back
  *   A table of its own: the approved ledger sums a group's points in its heading row, and shares one heading row between both teams.
  */
-export function Lineup({model,mine,theirs=null,edit=null,pos='All',size='wide',order='spot',allowed=null,folded,show='both',onPick,redraw=null}){
+export function Lineup({model,mine,theirs=null,edit=null,pos='All',size='wide',order='spot',allowed=null,adjusted=null,folded,show='both',onPick,redraw=null}){
  const all=lineupRows(model,mine,theirs,edit);if(!all)return null;const kept=all.filter(r=>shows(r,pos)),rows=order==='points'?ranked(kept):kept;
  if(!rows.length)return h('p',{class:'gd-soft'},'No '+pos+' in '+(theirs?'either lineup':'this lineup')+'.');
  if(size==='phone')return PhoneLineup({model,mine,theirs:show==='both'?theirs:null,edit,rows,onPick,redraw});
@@ -52,10 +59,10 @@ export function Lineup({model,mine,theirs=null,edit=null,pos='All',size='wide',o
  const chooseHere=(r,own)=>own&&onPick&&edit?.may?EmptyButton(r,onPick):Empty(r.allowed),done=p=>['over','final'].includes(p.state)&&p.points!==null?h('span',{class:'gd-none'},'Done'):Finish(p);
  const who=(p,r,own)=>p?Who(p,{under:under(wide?final&&solo?weekPlace(p,model.week):null:final?null:GameLine(p),Beat(p,model.pregame))}):own?chooseHere(r,own):h('span',{class:'gd-none'},'Empty spot');
  const col=(key,label,render,more=num)=>({key,label,render,...more});
- const side=(k,own)=>{const get=r=>r[k],name=[col(k,solo?'Player':fname(own?mine.id:theirs.id),r=>own?[who(get(r),r,own),ChangeNote(r,edit,redraw)]:who(get(r),r,own),left),wide?col(k+'g','Game',r=>get(r)?GameLine(get(r)):null,left):null].filter(Boolean);
+ const side=(k,own)=>{const get=r=>r[k],name=[col(k,solo?'Player':fname(own?mine.id:theirs.id),r=>own?[who(get(r),r,own),ChangeNote(r,edit,redraw)]:who(get(r),r,own),left),wide?col(k+'g','Game',r=>get(r)?[GameLine(get(r)),Progress(get(r))]:null,left):null].filter(Boolean);
   const nums=[before?null:col(k+'p','Points',r=>get(r)?Points(get(r)):null),rest?col(k+'l','Projected remaining',r=>get(r)?Left(get(r)):null):null,final?null:col(k+'f',before?'Projection':'Projected finish',r=>get(r)?done(get(r)):null)].filter(Boolean);
   return own?[...name,...nums]:[...nums.reverse(),...name];};
- const allows=col('allows','Opponent allows',r=>{const x=allowsOf(r.a,allowed);return r.a?x?Chip(x,one(x.perGame)+' per game to '+r.a.pos):none('Not available'):null;}),ppg=col('avg','PPG',r=>r.a?Num(r.a.who?.ppg):null);
+ const allows=col('allows','Opponent allows',r=>r.a?Strength(r.a,allowed,adjusted):null),ppg=col('avg','PPG',r=>r.a?Num(r.a.who?.ppg):null);
  const form=!solo&&before&&wide&&edit?[ppg,allows]:solo&&!final?[ppg,col('last','Last 4',r=>r.a?Num(r.a.who?.lastFour):null),...(wide?[col('rank','Position rank',r=>r.a?r.a.who?.pointsRank?r.a.pos+' '+r.a.who.pointsRank.rank:none('Not ranked'):null),
   allows]:[])]:[];
  const columns=[col('slot','Spot',null,left),...side('a',true),...form,...(theirs?side('b',false):[])],lead=columns.findIndex(c=>!c.left);

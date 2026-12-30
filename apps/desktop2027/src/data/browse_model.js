@@ -82,6 +82,9 @@ export function periodIndex(index,book,choice){
  const out=Object.freeze({...past,players:Object.freeze(players),byId:new Map(players.map(p=>[p.id,p])),snapshotDate:index.snapshotDate});kept.set(key,out);return out;
 }
 
+/** The four NFL weeks recentPPG covers: the latest scored ones, playoff weeks included, or in a past season the end of its regular season. */
+export const recentWeeks=index=>{const to=index.past?index.regularThrough:index.through;return [Math.max(1,to-3),to];};
+
 // ---------- ranks with their ties ----------
 const ties=new WeakMap();
 /** "T-17" when someone else at the position has the very same figure, "20" when nobody has, null when he isn't ranked. */

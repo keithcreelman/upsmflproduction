@@ -7,11 +7,9 @@ import {openPointsEarned} from '../player/points_earned.js';
 import {connected} from '../kit/act.js';
 import {sectionHref} from '../kit/kit.js';
 import {Segmented} from '../controls/controls.js';
-import {Chip} from '../front_office/matchup_view.js';
-import {nflTeam} from '../../format/index.js';
 import {SPOTS,finishTotal,projectedPlace,round} from './week_model.js';
-import {Marks,gameText,one,signed,tone,plural,ordinal} from './bits.js';
-import {allowsOf} from './lineup_table.js';
+import {Marks,gameText,one,signed,tone,plural} from './bits.js';
+import {allowsOf,Strength} from './lineup_table.js';
 import {say,spotName,nameOf,names,nextLock,kickText,unsureOf} from './edit_words.js';
 
 let sortBy='proj';   // kept for the visit
@@ -29,9 +27,9 @@ const extra=(p,notes)=>{
 };
 const figure=(label,value,title=null)=>h('span',{class:'gd-opt-n',title},h('small',null,label),value);
 function Figures({model,p,allowed,adjusted}){
- const a=allowsOf(p,allowed),b=p.game&&p.pos?adjusted?.teams?.[nflTeam(p.game.opp)]?.[p.pos]??null:null,place=projectedPlace(model,p);
+ const place=projectedPlace(model,p);
  return [figure('Projected',p.proj===null?h('span',{class:'gd-none'},'None'):h('b',{class:'gd-proj'},one(p.proj)),place?p.pos+' '+place+' this week':null),figure('PPG',p.who?.ppg==null?'–':one(p.who.ppg)),
-  figure('Opponent allows',a?Chip(a,one(a.perGame)+' a game to '+p.pos):p.game?'–':'No game',b?'Adjusted for who that defense has faced: '+ordinal(b.rank)+' most of '+b.of:null)];
+  figure('Opponent allows',p.game?Strength(p,allowed,adjusted):'No game')];
 }
 /** A list to pick one from, what the pick would do, and one button that puts it in the draft. groups(): [{title, rows: [{p, small?, r, label}]}], r: what putPlayer answered. */
 function chooser({model,edit,title,lead,groups,opener,allowed,adjusted,notes,redraw,after=null,actions=[],sort=true,none:nobody}){

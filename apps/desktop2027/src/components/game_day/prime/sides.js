@@ -3,10 +3,11 @@ import {h} from '../../../lib/dom.js';
 import {Segmented} from '../../controls/controls.js';
 import {NflLogo} from '../../player/portrait.js';
 import {fname} from '../../league/season_model.js';
-import {seasonAllPlay} from '../season_all_play.js';
+import {seasonAllPlay,placesOf,Moved} from '../season_all_play.js';
 import {kickoffText,round} from '../week_model.js';
-import {Mark,one,plural,signed} from '../bits.js';
-import {NameButton} from './moment.js';
+import {Mark,one,ordinal,plural,signed} from '../bits.js';
+import {NameButton,Pic} from './moment.js';
+import {sectionHref} from '../../kit/kit.js';
 const score=n=>n===null?h('span',{class:'gd-none'},h('span',{'aria-hidden':'true'},'–'),h('span',{class:'sr-only'},'Score not known')):one(n),wl=r=>r?r.w+'–'+r.l+(r.t?'–'+r.t:''):'–',still=r=>[r.playing?r.playing+' playing':null,r.toPlay?r.toPlay+' to play':null].filter(Boolean).join(', ')||'All done';
 /** only: just this team's own matchup, for the top of a phone. */
 export function Matchups({world,ui,id,set,only=false}){
@@ -17,16 +18,17 @@ export function Matchups({world,ui,id,set,only=false}){
   alone.map(r=>h('li',null,h('div',{class:'pt-match'+(r.id===id?' is-mine':'')},h('small',null,'No opponent this week'),side(r,{points:Infinity}),h('small',null,still(r))))));
 }
 /** The two lineups of the matchup that was picked, best scorers first. */
-export function PairOpen({world,ui,onPoints}){
- if(!ui.pair)return null;return h('div',{class:'pt-pair'},ui.pair.split('-').map(t=>h('section',null,h('strong',null,Mark(t),' ',fname(t)),h('ul',null,[...world.startersOf(t)].sort((a,b)=>(world.points(b)??-1)-(world.points(a)??-1)).map(x=>Starter(world,x,onPoints))))));
+export function PairOpen({world,ui,id,onPoints,links=true}){
+ if(!ui.pair)return null;const [a,b]=ui.pair.split('-'),foe=a===id?b:b===id?a:null,to=(area,rest)=>sectionHref('game-day',area)+'/week-'+world.week+'/'+rest;
+ return h('div',{class:'pt-pair'},links?h('p',{class:'pt-pair-links'},h('a',{class:'gd-link',href:to('Scoreboard','game-'+ui.pair)},'Open on the Scoreboard'),foe?h('a',{class:'gd-link',href:to('My Matchup','vs-'+foe)},'Open My Matchup'):null,world.pairs.find(p=>p.a+'-'+p.b===ui.pair)?.label?h('a',{class:'gd-link',href:sectionHref('game-day','Playoffs')},'What it decides'):null):null,ui.pair.split('-').map(t=>h('section',null,h('strong',null,Mark(t),' ',fname(t)),h('ul',null,[...world.startersOf(t)].sort((a,b)=>(world.points(b)??-1)-(world.points(a)??-1)).map(x=>Starter(world,x,onPoints))))));
 }
-const Starter=(world,x,onPoints,{mark=false,mine=null}={})=>{const p=world.people[x],v=world.points(x);return h('li',{class:p.franchise===mine?'is-mine':null},mark?Mark(p.franchise):null,h('span',null,NameButton(world,x),h('small',null,[p.pos,mark?null:p.team].filter(Boolean).join(' '))),v===null?h('span',{class:'gd-none'},'–'):h('button',{type:'button',class:'pe-open pt-pts','data-fk':'pt-g:'+x,'aria-label':one(v)+' points for '+p.name+': how they were earned',on:{click:e=>onPoints(x,e.currentTarget)}},one(v)));};
-export function Race({world,ui,id,set,snapshot}){
- const rows=world.table(),top=rows[0]?.points,season=ui.year?seasonAllPlay({snapshot,week:world.week,teams:rows.map(r=>({id:r.id,points:r.points}))}):null;
+const Starter=(world,x,onPoints,{mark=false,mine=null}={})=>{const p=world.people[x],v=world.points(x);return h('li',{class:p.franchise===mine?'is-mine':null},mark?Mark(p.franchise):null,Pic(world,x),h('span',null,NameButton(world,x),h('small',null,[p.pos,mark?null:p.team].filter(Boolean).join(' '))),v===null?h('span',{class:'gd-none'},'–'):h('button',{type:'button',class:'pe-open pt-pts','data-fk':'pt-g:'+x,'aria-label':one(v)+' points for '+p.name+': how they were earned',on:{click:e=>onPoints(x,e.currentTarget)}},one(v)));};
+export function Race({world,ui,id,set,snapshot,links=true}){
+ const rows=world.table(),top=rows[0]?.points,season=ui.year?seasonAllPlay({snapshot,week:world.week,teams:rows.map(r=>({id:r.id,points:r.begun?r.points:null}))}):null,places=k=>placesOf(new Map([...season.teams].map(([t,r])=>[t,r[k]]))),now=season&&places('now'),was=season&&places('done');
  return h('section',{class:'pt-race','aria-labelledby':'pt-h-race'},h('h3',{id:'pt-h-race'},'High score and All-Play'),Segmented({name:'pt-year',label:'All-Play for',options:[{id:'week',label:'This week'},{id:'year',label:'Season'}],value:ui.year?'year':'week',onChange:v=>set({year:v==='year'},'pt-year:'+v)}),
   h('table',null,h('caption',{class:'sr-only'},'Every team’s score this week and its All-Play record'),h('thead',null,h('tr',null,h('th',{scope:'col'},h('span',{class:'sr-only'},'Place')),h('th',{scope:'col'},'Team'),h('th',{scope:'col'},'Score'),ui.year?[h('th',{scope:'col'},season.through?'Weeks 1–'+season.through:'Before'),h('th',{scope:'col'},'With this week')]:[h('th',{scope:'col'},'Behind'),h('th',{scope:'col'},'All-Play')])),
-   h('tbody',null,rows.map(r=>{const y=season?.teams.get(r.id);return h('tr',{class:r.id===id?'is-mine':null},h('td',null,r.rank===null?'–':String(r.rank)),h('th',{scope:'row'},Mark(r.id),h('span',{class:'fname'},fname(r.id)),h('small',null,still(r))),h('td',null,h('b',null,score(r.points)),r.gain?h('small',{class:r.gain>0?'gd-up':'gd-down',title:'In the last 10 minutes'},signed(r.gain),r.climb?h('span',null,r.climb>0?' ▲':' ▼',h('span',{class:'sr-only'},(r.climb>0?' up ':' down ')+plural(Math.abs(r.climb),'place'))):null):null),ui.year?[h('td',null,wl(y?.done)),h('td',null,h('b',null,wl(y?.now)))]:[h('td',null,r.points===null?'–':r.points===top?'High':one(top-r.points)),h('td',null,wl(r.allPlay))]);}))),
-  ui.year?h('p',{class:'gd-soft'},'The last column counts this week as it stands.'):null);
+   h('tbody',null,rows.map(r=>{const y=season?.teams.get(r.id);return h('tr',{class:r.id===id?'is-mine':null},h('td',null,r.rank===null?'–':String(r.rank)),h('th',{scope:'row'},Mark(r.id),h('span',{class:'fname'},fname(r.id)),h('small',null,still(r))),h('td',null,r.begun||r.points===null?h('b',null,score(r.points)):h('span',{class:'gd-soft'},'Not started'),r.gain?h('small',{class:r.gain>0?'gd-up':'gd-down',title:'In the last 10 minutes'},signed(r.gain),r.climb?h('span',null,r.climb>0?' ▲':' ▼',h('span',{class:'sr-only'},(r.climb>0?' up ':' down ')+plural(Math.abs(r.climb),'place'))):null):null),ui.year?[h('td',null,wl(y?.done)),h('td',null,h('b',null,wl(y?.now)),now.get(r.id)?h('small',null,ordinal(now.get(r.id)),' ',was.get(r.id)?Moved(was.get(r.id)-now.get(r.id)):null):null)]:[h('td',null,r.points===null||!r.begun?'–':r.points===top?'High':one(top-r.points)),h('td',null,wl(r.allPlay))]);}))),
+  ui.year?h('p',{class:'gd-soft'},'The last column counts this week as it stands. The arrow is places moved since Week '+season.through+'.'):null,links?h('p',{class:'pt-gfoot'},h('a',{class:'gd-link',href:sectionHref('game-day','Scoreboard')+'/week-'+world.week+'/all-play'},'All-Play in full')):null);
 }
 const STATES=[['all','All'],['on','On now'],['pre','To come'],['final','Final']];
 export function Games({world,ui,id,set,onPoints,onBox=null}){
@@ -40,5 +42,5 @@ export function Games({world,ui,id,set,onPoints,onBox=null}){
 /** What our count and MFL's still disagree on, for the commissioner. Owners never see this list. */
 export function ScoringChecks({world,onPoints}){
  const list=world.exceptions(),WORDS={late:e=>'MFL hasn’t shown '+one(Math.abs(e.by))+' of his points',different:e=>'MFL has '+one(e.official)+' and our count is '+one(e.ours),review:e=>e.official===null?'Final: MFL shows no score and our count is '+one(e.ours):'Final: MFL has '+one(e.official)+' and our count is '+one(e.ours)};
- return h('section',{class:'pt-checks','aria-labelledby':'pt-h-checks'},h('h3',{id:'pt-h-checks'},'Scoring checks'),list.length?h('ul',null,list.map(e=>h('li',null,h('span',null,NameButton(world,e.id),h('small',null,WORDS[e.kind](e))),h('button',{type:'button',class:'gd-link','data-fk':'pt-chk:'+e.id,on:{click:ev=>onPoints(e.id,ev.currentTarget)}},'Compare')))):h('p',{class:'gd-soft'},'Our count and MFL’s agree for every player. A difference that lasts shows up here.'));
+ return h('section',{class:'pt-checks','aria-labelledby':'pt-h-checks'},h('h3',{id:'pt-h-checks'},'Scoring checks'),list.length?h('ul',null,list.map(e=>h('li',null,h('span',null,NameButton(world,e.id),h('small',null,WORDS[e.kind](e))),h('button',{type:'button',class:'gd-link','data-fk':'pt-chk:'+e.id,on:{click:ev=>onPoints(e.id,ev.currentTarget)}},'Compare')))):h('p',{class:'gd-soft'},'Our count and MFL’s agree for every player. A difference that lasts shows up here.'),h('a',{class:'gd-link',href:'#/commissioner/system-health/scoring'},'Scoring accuracy, all season'));
 }

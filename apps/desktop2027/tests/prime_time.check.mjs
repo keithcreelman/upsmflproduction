@@ -12,6 +12,7 @@ import {drawingOf,drawingWords} from '../src/plays/drawing.js';
 import {featured,weigh,SIGNIFICANT} from '../src/plays/moments.js';
 import {playProblem,provider} from '../src/plays/provider.js';
 import {byKind} from '../src/plays/words.js';
+import {card} from '../src/plays/accuracy.js';
 import {gameDayWeek} from './browser/game_day_week.mjs';
 import {overlay} from '../src/live/overlay.js';
 import {weekModel} from '../src/components/game_day/week_model.js';
@@ -152,4 +153,44 @@ test('a score that moves because of MFL and not a play is listed as only that, o
  w.scores({1:2.6},500);i=w.items().at(-1);assert.deepEqual([i.kind,i.credits[0].points,w.points('1')],['change',.5,2.6]);assert.equal(sum(w,'1'),2.6);
  const v=four();v.scores({1:1.3},50);v.play(made('a',1,[['1','TK',1]]),70);v.tick(900);assert.deepEqual(v.items().map(i=>i.kind),['play'],'the play explained it');assert.equal(sum(v,'1'),1.3);
  const f=four();f.play(made('a',1,[['1','TK',1]]),50);f.finish('SF-KC',{1:.8},90);assert.deepEqual([f.items().at(-1).kind,f.items().at(-1).credits[0].points,f.points('1')],['change',-.5,.8]);assert.equal(teamOf(f,'0001').points,.8);
+});
+
+// ---------- found by the second independent review of December 30, 2026 ----------
+/** Adds up what the list says for a player; a change a play has since explained counts only for what is left of it. */
+const listSum=(w,id)=>Math.round(w.items().reduce((n,i)=>n+(i.kind==='correction'?i.what.map(x=>({id:x.id,points:x.total})):i.credits.map(c=>({id:c.id,points:c.left??c.points}))).filter(c=>c.id===id).reduce((m,c)=>m+c.points,0),0)*10)/10,SACKS=[...BONUS,{pos:['LB'],ev:'SK',lo:0,hi:99,pts:'*4',th:0}],week4=(base={})=>four(base,SACKS),at=(id,seq,when,credits,x={})=>({...made(id,seq,credits,x),at:when});
+test('MFL two plays ahead of the feed: the late play takes the place of points already shown, at once',()=>{
+ const w=week4(),seen=[];w.scores({1:0},0);w.scores({1:4},210);w.scores({1:6.6},330);w.tick(335);seen.push(w.points('1'));w.play(at('s',1,205,[['1','SK',1]]),425);seen.push(w.points('1'),teamOf(w,'0001').points);w.tick(460);w.play(at('t',2,300,[['1','TK',1]]),572);seen.push(w.points('1'));w.play(at('u',3,310,[['1','TK',1]]),573);seen.push(w.points('1'));assert.deepEqual(seen,[6.6,6.6,6.6,6.6,6.6]);assert.equal(listSum(w,'1'),6.6);
+ const v=week4(),got=[];v.scores({1:0},0);for(const [t,k,x] of [[240,'s',4],[300,'s',5.3],[310,'p',at('a',1,235,[['1','SK',1]])],[360,'s',6.1],[363,'p',at('b',2,290,[['1','TK',1]])],[406,'p',at('c',3,340,[['1','AS',1]])]]){v.tick(t);if(k==='s')v.scores({1:x},t);else v.play(x,t);got.push(v.points('1'));}assert.deepEqual(got,[4,5.3,5.3,6.1,6.1,6.1]);
+});
+test('two thousand made-up games with MFL ahead or behind: never too high, never dropping, and the list adds up',()=>{
+ const V={TK:1.3,AS:.8,SK:4},r1=n=>Math.round(n*10)/10;let seed;const rnd=()=>(seed=(seed*1103515245+12345)%2147483648)/2147483648;
+ for(const [feed,mfl] of [[[5,40],[60,300]],[[60,110],[5,60]],[[5,110],[5,110]]])for(let g=1;g<=667;g++){
+  seed=g*7919+17;for(let i=0;i<5;i++)rnd();const w=week4(),plays=[],n=3+Math.floor(rnd()*7);let t=100,last=0,vis=0;for(let i=0;i<n;i++){t+=30+Math.floor(rnd()*120);const ev=['TK','AS','SK','TK'][Math.floor(rnd()*4)];last=Math.max(last,t+feed[0]+Math.floor(rnd()*(feed[1]-feed[0])));vis=Math.max(vis,t+mfl[0]+Math.floor(rnd()*(mfl[1]-mfl[0])));plays.push({i,t,ev,v:V[ev],here:last,vis});}
+  const ev=[[50,0,0]];for(const p of plays)ev.push([p.here,1,p]);let was=0;for(let k=60;k<t+800;k+=30){const c=r1(plays.filter(p=>p.vis<=k).reduce((a,p)=>a+p.v,0));if(c!==was){ev.push([k,0,c]);was=c;}}ev.sort((a,b)=>a[0]-b[0]||b[1]-a[1]);let shown=0;
+  for(const [k,kind,x] of ev){w.tick(k);if(kind)w.play(at('p'+x.i,x.i,x.t,[['1',x.ev,1]]),k);else w.scores({1:x},k);const p=w.points('1'),truth=r1(plays.filter(q=>q.t<=k).reduce((a,q)=>a+q.v,0));assert.ok(p<=truth+.05&&p>=shown-.05,'game '+g+' at '+k+': '+p+' after '+shown+', truly '+truth);shown=p;}
+  for(let k=t;k<t+1500;k+=60)w.tick(k);const all=r1(plays.reduce((a,p)=>a+p.v,0));assert.equal(w.points('1'),all);assert.equal(listSum(w,'1'),all);assert.deepEqual(w.exceptions(),[]);
+ }
+});
+test('taking away a player’s only play takes its points away, whatever MFL has by then',()=>{
+ const td={td:true},gone={wiped:true,review:true},run=(before,after)=>{const w=week4({'0003':70});before(w);w.play(at('td',1,45,[['2','RS',5]],td),50);after(w);return w;};
+ const none=run(()=>{},w=>w.play(at('td',1,45,[],gone),95));assert.deepEqual([none.points('2'),teamOf(none,'0003').points],[0,70],'MFL has said nothing');
+ const had=run(w=>w.scores({2:0},0),w=>{w.scores({2:6},80);w.play(at('td',1,45,[],gone),95);w.tick(400);});assert.equal(had.points('2'),0,'MFL still has it');had.scores({2:0},420);had.tick(900);assert.equal(had.items().length,2,'MFL catching up is not a second change');
+ const late=run(w=>w.scores({2:0},0),w=>{w.play(at('td',1,45,[],gone),95);w.scores({2:6},120);w.tick(200);});assert.equal(late.points('2'),0,'MFL counts it after we know it is gone');
+ const other=run(()=>{},w=>w.play(at('td',1,45,[['4','RS',5]],{...td,review:true}),95));assert.deepEqual(['0003','0004'].map(t=>teamOf(other,t).points),[70,6],'and it is only one team’s');
+});
+test('a change is listed once: the play or correction behind it marks it explained, and what we started from is never news',()=>{
+ const w=week4();w.scores({1:0},0);w.scores({1:4},100);w.tick(225);assert.equal(w.items()[0].why,'matched');w.play(at('s',1,90,[['1','SK',1]]),230);assert.deepEqual(w.items()[0].explained.map(x=>[x.by,x.points]),[['s',4]]);assert.equal(listSum(w,'1'),4);
+ const b=week4();b.scores({1:9.3},1000);b.tick(1300);assert.deepEqual(b.items(),[],'where we came in');for(const [i,e] of [[1,'SK'],[2,'SK'],[3,'TK']])b.play(at('p'+i,i,i*100,[['1',e,1]]),1300+i);b.tick(2000);assert.deepEqual([b.items().length,b.points('1')],[3,9.3]);
+ const c=week4();c.play(at('a',1,80,[['1','SK',1]]),90);c.scores({1:4},200);c.finish('SF-KC',{1:4},300);c.play(at('a',1,80,[],{wiped:true,review:true}),400);assert.equal(c.points('1'),4,'final: MFL’s number');c.scores({1:0},500);assert.deepEqual([c.items().length,c.points('1')],[2,0]);
+ const y=week4();y.scores({2:0},0);y.play(at('a',1,80,[['2','RY',98]]),90);y.play(at('b',2,140,[['2','RY',4]]),150);y.scores({2:13.2},300);y.play(at('a',1,80,[['2','RY',95]],{review:true}),360);assert.equal(y.points('2'),9.9,'a bonus on a later play goes too');y.scores({2:9.9},500);y.tick(900);assert.equal(y.items().length,3);
+});
+test('a team that hasn’t started is not ranked and beats nobody, as on the Scoreboard; one left alone at the top is said to be',()=>{
+ const w=createWorld({week:16,teams:['0001','0002','0003','0004'],pairs:[],people:{1:FOUR[1],3:{...FOUR[3],team:'DEN'}},games:[{id:'SF-KC',away:'SF',home:'KC',kickoff:0},{id:'LV-DEN',away:'LV',home:'DEN',kickoff:9e9}],base:{'0001':150,'0002':0,'0003':null,'0004':150}});assert.deepEqual(['0001','0002','0003','0004'].map(t=>[teamOf(w,t).rank,teamOf(w,t).allPlay]),[[1,{w:0,l:0,t:1}],[null,null],[null,null],[1,{w:0,l:0,t:1}]]);
+ const h=week4({'0001':96,'0002':100,'0003':50,'0004':40});h.play(at('a',1,5,[['1','SK',1]]),10);const fix=h.play(at('a',1,5,[['1','TK',1]],{review:true}),60);assert.deepEqual([fix.impact.high.id,fix.impact.high.kept],['0002',true]);
+});
+
+test('when a game ends our own count is put away before MFL’s last number is used, and the saved week’s counts all match',()=>{
+ const w=end(),rows=w.record.rows('live'),c=card(rows);assert.ok(rows.length>300);assert.deepEqual([c.all.n,c.all.exact,c.noCount],[rows.length,rows.length,0]);
+ const people={2:{name:'Runner',pos:'RB',team:'SF',franchise:'0003',starter:true}},x=createWorld({week:16,teams:['0003'],people,games:[{id:'SF-KC',away:'SF',home:'KC',kickoff:0}],rules:RULES});
+ x.play({id:'a',game:'SF-KC',seq:1,at:10,kind:'run',off:'SF',away:'SF',home:'KC',credits:[['2','RY',40]]},50);x.finish('SF-KC',{2:9.4},9000);assert.equal(x.points('2'),9.4,'MFL’s is shown');assert.deepEqual(x.record.rows('live').map(r=>[r.ours,r.official]),[[4,9.4]],'and ours is still 4.0');
 });

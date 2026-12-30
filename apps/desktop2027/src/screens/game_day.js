@@ -26,6 +26,7 @@ function recordedGameDay(snapshot,franchise){
  const asked=/^week-(\d+)$/.exec(viewParts()[0]??'')?.[1];if(asked)state.week=Number(asked);
  const against=/^vs-(\d{4})$/.exec(viewParts()[1]??'')?.[1];if(asked&&against)state.opponent=against;
  const pair=/^game-(\d{4})-(\d{4})$/.exec(viewParts()[1]??'');if(asked&&active==='Scoreboard'&&pair)state={...state,view:'By game',game:[pair[1],pair[2]]};
+ if(asked&&active==='Prime Time'&&pair)state.primePair=pair[1]+'-'+pair[2];if(asked&&active==='Scoreboard'&&viewParts()[1]==='all-play')state.view='All-Play';
  state.replay=active==='Prime Time'&&viewParts()[0]==='replay';
  // an alert's link: fix goes to the first spot that needs fixing, ahead opens Weeks Ahead
  const part=active==='My Matchup'?viewParts()[0]:null;if(part==='fix'||part==='ahead'){state={...state,week:currentWeek(snapshot),later:null,tab:part==='ahead'?'ahead':'week',pos:'All',fix:part==='fix'};chosen.set(franchise.id,{...state,fix:false});}

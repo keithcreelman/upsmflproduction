@@ -10,7 +10,6 @@ export function suggestionFor(phase){
  if(phase.id==='draft')return {area:'rookie-draft',when:'Draft day',words:'open the Draft Room',section:'Draft Room'};
  if((phase.id==='faa'||phase.id==='era')&&phase.auction.opened!==false)return {area:'auctions',when:(phase.id==='faa'?'Free Agent Auction':'Expired Rookie Auction')+' under way',words:'open the Room',section:'Room'};
  if(phase.id==='deadline'&&phase.closed!==true)return {area:'market',when:'Trade deadline today',words:'open the Trade war room',section:'Trade war room'};
- if(phase.id==='playoffs')return {area:'game-day',when:'Playoffs',words:'open the brackets',section:'Playoffs'};
  return null;
 }
 const same=(a,b)=>String(a).trim().toLowerCase()===String(b).trim().toLowerCase();

@@ -183,3 +183,13 @@ test('the contract history review is a queue: his decisions first, every other k
   // refusals and a short answer are said, never shown as an empty list
   for (const [answer, words] of [[[403, { ok: false }], /didn’t accept your sign-in/], [[404, { ok: false }], /doesn’t hold the review/], [[503, {}], /Couldn’t load the review\..*This doesn’t mean there are no open items/], [[200, { ...MADE_UP_REVIEW, items: undefined }], /Couldn’t load the review/], [[200, { ...MADE_UP_REVIEW, corrections: undefined }], /Couldn’t load the review/]]) { L.review = () => answer; await D.signOut().catch(() => {}); await D.signIn(CM); await D.to('commissioner/contract-history-review'); await D.main.getByText(words).first().waitFor().catch(() => {}); assert.match(await body(), words); assert.deepEqual(await ids(), []); }
 }));
+
+test('scoring accuracy: the commissioner sees it by season, position, size and reason; an owner can’t reach it', { skip: !tools }, () => site(async ({ open, closed }) => {
+  const other = await open({ signIn: OWNER }); await other.to('commissioner/system-health/scoring'); await closed(other, 'an owner');
+  const D = await open({ signIn: CM }); await D.to('commissioner/system-health/scoring'); await D.page.waitForFunction(() => document.activeElement?.id === 'cm-scoring');
+  const text = async () => (await D.main.innerText()).replace(/\s+/g, ' '); assert.match(await text(), /Showing MFL’s number never counts as a match here\./); assert.match(await text(), /Not counting\. No live play feed is connected/);
+  await D.page.locator('#cm-sc-season').focus(); await D.page.locator('#cm-sc-season').selectOption('2025'); assert.match(await text(), /had never read this season before the check/); assert.equal(await D.page.evaluate(() => document.activeElement.id), 'cm-sc-season');
+  const rows = () => D.main.getByRole('table', { name: /^Player weeks that differ/ }).locator('tbody tr'), all = await D.main.getByRole('button', { name: /^Show all 160$/ }); assert.equal(await rows().count(), 12); await all.click(); assert.equal(await rows().count(), 160);
+  await D.page.locator('#cm-sc-pos').selectOption('QB'); await D.page.locator('#cm-sc-why').selectOption('mfl'); const list = await rows().allInnerTexts(); assert.ok(list.length > 0 && list.length < 20); assert.ok(list.every((t) => /QB · Week/.test(t) && /official play record gives our number too/.test(t)));
+  await D.main.getByRole('button', { name: /^Show all \d+$/ }).first().click(); assert.ok(await D.main.getByRole('table', { name: /^Kinds of scoring/ }).locator('tbody tr').count() > 30);
+}));

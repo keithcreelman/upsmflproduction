@@ -19,13 +19,14 @@ import {isCommissioner,forgetWith} from './access.js';
 import {ANSWERS,answer,askAll,answersConnected} from './answers.js';
 import {SECTIONS,nameOf,attention,countIn,commissionerMoves} from './model.js';
 import {SAVED_DATES,DATES_READ,leagueDates} from '../../data/league_dates_2027.js';
-import {Rail} from './frame.js';
+import {Rail,goTo} from './frame.js';
 import {Overview} from './overview.js';
 import {ExceptionalAccess,Weekly,DiscordRouting,Switches,Usage} from './more.js';
 import {Form,From,H,lines,mark,nothing,teamOptions,typedIn} from './parts.js';
 import {Transactions,Compliance} from './work.js';
 import {Seasonal} from './seasonal.js';
 import {ContractReview} from './contract_review.js';
+import {ScoringAccuracy} from './scoring.js';
 export const AREA='commissioner';
 const link=(text,href)=>h('a',{class:'ulink',href},text);
 let view={showAll:false,look:''},asked=false,dates=null,askDates=null;
@@ -67,14 +68,14 @@ function Communications(){
    review:x=>({title:'Send this message?',confirm:x.where==='board'?'Post it':'Send it',lines:['Goes to: '+(x.where==='board'?'the MFL message board. Every owner can read it':x.where==='all'?'all 12 owners, by email':nameOf(x.team)+', by email'),'Subject: '+x.subject,h('span',{class:'cm-body'},x.body)]})}),
   h('p',null,outside(MFL_PAGES.board),' · ',outside(MFL_PAGES.polls)),...Weekly(LEAGUE),...DiscordRouting()];
 }
-function Health(s){
+function Health(s,again){
  const live=Object.entries(s.live??{}).filter(([,v])=>Number.isFinite(v)),NAMES={teams:'Rosters, contracts and cap',injuries:'Injuries',adjustments:'Charges and credits',transactions:'Moves',scores:'Scores'};
  return [H('Data health','cm-health'),h('dl',{class:'ukv'},[['League data saved',snapshotDateLabel(s.snapshotDate)],...live.filter(([k])=>NAMES[k]).map(([k,v])=>[NAMES[k],'Updated '+etClock(v)]),['Sending to MFL','Off'],['Commissioner answers from the league server',answersConnected()?'Connected':'Not connected']].flatMap(([k,v])=>[h('dt',null,k),h('dd',null,v)])),
   H('League server'),From('health',(d,whole)=>[StackTable({caption:'Scheduled jobs',tableClass:'ut-table',rows:d.jobs,columns:[{key:'name',label:'Job',id0:true},{key:'at',label:'Last ran',render:r=>r.at===null?'Not available':etClock(r.at)},{key:'status',label:'Status',render:r=>r.status||'Not available'}]}),
    d.flags.length?StackTable({caption:'Switches',tableClass:'ut-table',rows:d.flags,columns:[{key:'name',label:'Switch',id0:true},{key:'on',label:'Now',render:r=>r.on===null?mark('unknown','Not available'):r.on?'On':'Off'}]}):nothing(whole,'No switches are listed.')]),
   ...Switches(),H('Settings the server is missing'),From('settings',(d,whole)=>d.missing.length?lines(d.missing.map(m=>m.key+(m.group?' ('+m.group+')':''))):nothing(whole,'None. Names are checked here, never values.')),
   H('Turn a switch on or off'),Form({id:'switch',label:'Review the change',fields:[{key:'name',label:'Switch',options:answer('health').state==='ready'&&answer('health').data.flags.length?[['','Choose one'],...answer('health').data.flags.map(f=>[f.key,f.name])]:undefined,max:80},{key:'to',label:'Change to',options:[['off','Off'],['on','On']]},{key:'why',label:'Reason',max:200}],check:v=>!v.name?'Name the switch.':!v.why?'Give a reason.':null,
-   review:v=>({title:'Turn “'+(answer('health').data?.flags.find(f=>f.key===v.name)?.name??v.name)+'” '+v.to,confirm:'Turn it '+v.to,lines:['It changes what owners can do right away.','Reason: '+v.why]})}),...Usage()];
+   review:v=>({title:'Turn “'+(answer('health').data?.flags.find(f=>f.key===v.name)?.name??v.name)+'” '+v.to,confirm:'Turn it '+v.to,lines:['It changes what owners can do right away.','Reason: '+v.why]})}),...Usage(),...ScoringAccuracy(again)];
 }
 function History(s){
  const moves=commissionerMoves(s),index=playerIndex(s),people=new Map((s.transactions?.players??[]).map(p=>[p.playerId,p.name])),shown=view.showAll?moves:moves?.slice(0,20);
@@ -84,7 +85,7 @@ function History(s){
   H('Entries that passed over a check','cm-passed'),From('submissions',(d)=>d.entries===null?h('p',{class:'muted'},'These couldn’t be read.'):d.entries.length?StackTable({caption:'Entries that passed over a check',tableClass:'ut-table',rows:d.entries,columns:[{key:'name',label:'Player',id0:true},{key:'team',label:'Team',render:r=>team(r.team)},{key:'passed',label:'Check passed over',render:r=>r.passed.join(', ')||'Not recorded'},{key:'reason',label:'Reason'},{key:'at',label:'When',render:r=>r.at===null?'Not available':etClock(r.at,0)}]}):h('p',{class:'muted'},'None recorded.'),'these entries'),
   H('Visits and exceptional access','cm-visits'),h('p',{class:'ut-off'},'Not connected. Neither has a record on the league server yet, so neither can open. Reading a league page is never listed: every owner can read those.')];
 }
-const DRAW={'Overview':(s,items)=>Overview(s,items,allAnswers(),TeamView),'League administration':Administration,'Transactions and repairs':Transactions,'Seasonal events':Seasonal,'Rules and compliance':Compliance,'Communications':Communications,'System health':Health,'Audit history':History,'Contract history review':(s,items,again)=>ContractReview(again)};
+const DRAW={'Overview':(s,items)=>Overview(s,items,allAnswers(),TeamView),'League administration':Administration,'Transactions and repairs':Transactions,'Seasonal events':Seasonal,'Rules and compliance':Compliance,'Communications':Communications,'System health':(s,items,again)=>Health(s,again),'Audit history':History,'Contract history review':(s,items,again)=>ContractReview(again)};
 const SUB={Overview:'What needs the commissioner today','League administration':'League dates, access and limits','Transactions and repairs':'Exceptions and repairs only. Owners’ ordinary moves never appear here','Seasonal events':'The Rookie Draft console and the Auctions workspace','Rules and compliance':'Checks, cases and rulings',Communications:'Nothing goes out on its own','System health':'What this site can and can’t check','Audit history':'What the commissioner did','Contract history review':'Open questions, evidence and rulings. Only you can see this'};
 let drawn=null;
 /** Draws the open section again in place, keeping the reader's spot. */
@@ -101,6 +102,7 @@ export function CommissionerPage(){
  if(!isCommissioner()||!LEAGUE)return null;
  if(!asked){asked=true;askAll().then(got=>{if(got)redraw();});
   const season=LEAGUE.season+1;askDates?.(season).then(b=>{if(isCommissioner()&&b?.ok===true&&String(b.season)===String(season)){dates=b;redraw();}}).catch(()=>{});}
+ if(location.hash.endsWith('/scoring'))setTimeout(()=>goTo('cm-scoring'),60);
  return drawn=build();
 }
 

@@ -8,6 +8,7 @@ import {connected,heldRead,liveRead} from '../../kit/act.js';
 import {PrimePage,freshUi} from './page.js';
 import {pairsOf} from './live.js';
 import {gameName,heading} from './moment.js';
+const seen={value:null,get(){return this.value;},set(v){this.value=v;}};   // the demonstration's own last look: only Skip an Hour leaves one behind
 const kept={ui:freshUi(),replay:null,at:null,on:false,speed:30},SPEEDS=[[1,'Real time'],[10,'10× speed'],[30,'30× speed'],[120,'120× speed']],asked=new Set();
 /** The places worth jumping to: each kickoff window, then the biggest moments of the week. */
 function jumps(r,world){
@@ -24,16 +25,17 @@ export function ReplayPage({id,snapshot,back}){
   const r=kept.replay,places=kept.places,finals=world=>world.games().every(g=>g.state==='final');
   const bios=ids=>{const need=['playerBios',{ids:ids.join(',')}];if(ids.length&&connected()&&!asked.has(ids.join())){asked.add(ids.join());liveRead(...need).then(()=>{if(host.isConnected)show();});}const got=ids.length?heldRead(...need)?.data?.players??null:null;return x=>bioOf(got?.[x]??null);};
   const onPoints=(x,opener)=>{const w=r.world,p=w.people[x];openPointsEarned({playerId:x,name:p.name,week:w.week,official:w.points(x),live:!finals(w),pos:p.pos,opener,replay:{plays:w.playsOf(x),ours:w.counted(x)}});};
-  const page=PrimePage({ui:kept.ui,id,snapshot,bios,onPoints,quiet:()=>'The week is about to begin.',empty:(w,ui)=>ui.game||ui.pair||ui.filter!=='all'||ui.big?'Nothing yet for this choice.':'Nothing has happened yet.'});
+  const page=PrimePage({visit:seen,links:false,ui:kept.ui,id,snapshot,bios,onPoints,quiet:()=>'The week is about to begin.',empty:(w,ui)=>ui.game||ui.pair||ui.filter!=='all'||ui.big?'Nothing yet for this choice.':'Nothing has happened yet.'});
   const show=()=>{const w=r.go(kept.at);w.checked=true;label.textContent=dateTimeLabel(kept.at*1000);range.value=String(Math.round(kept.at));range.setAttribute('aria-valuetext',label.textContent);play.textContent=kept.on?'Pause':'Play';page.show(w);};
   /** key: the moment that was asked for, which takes the big spot. */
-  const go=(t,key=null)=>{kept.at=Math.min(r.to,Math.max(r.from,t));Object.assign(kept.ui,{stage:key?{key,asked:true,since:performance.now()}:null,held:null});show();};
+  const go=(t,key=null,skipped=false)=>{if(!skipped){seen.value=null;kept.ui.away=null;}kept.at=Math.min(r.to,Math.max(r.from,t));Object.assign(kept.ui,{stage:key?{key,asked:true,since:performance.now()}:null,held:null,hold:null});show();};
   const play=h('button',{type:'button',class:'ubtn pri',id:'pt-play',on:{click:()=>{if(kept.at>=r.to)kept.at=r.from;kept.on=!kept.on;show();}}},'Play');
   const range=h('input',{type:'range',id:'pt-range','aria-label':'Time in the week',min:String(Math.round(r.from)),max:String(Math.ceil(r.to)),step:'60',on:{input:e=>go(Number(e.target.value))}});
   const next=h('button',{type:'button',class:'ubtn',id:'pt-next',on:{click:()=>{const b=places.big.find(b=>b.t>kept.at)??places.big[0];go(b.t,b.key);}}},'Next big moment');
+  const skip=h('button',{type:'button',class:'ubtn',id:'pt-skip',on:{click:()=>go(kept.at+3600,null,true)}},'Skip an hour');
   const jump=h('select',{id:'pt-jump','aria-label':'Go to',on:{change:e=>{const [t,key]=e.target.value.split('|');if(t)go(Number(t),key);e.target.value='';}}},h('option',{value:''},'Go to…'),h('optgroup',{label:'Kickoffs'},places.windows.map(p=>h('option',{value:p.t},p.label))),h('optgroup',{label:'Big moments'},places.big.map(p=>h('option',{value:p.t+'|'+p.key},p.label))));
   const speed=h('select',{id:'pt-speed','aria-label':'Speed',on:{change:e=>{kept.speed=Number(e.target.value);}}},SPEEDS.map(([v,t])=>h('option',{value:v,selected:v===kept.speed},t)));
-  host.replaceChildren(h('div',{class:'pt-deck'},h('p',{class:'pt-demo'},h('strong',null,'Demonstration'),' Week '+book.week+', played back. These scores are already final.'),back,h('div',{class:'pt-controls'},play,next,label,range,speed,jump)),page.node,
+  host.replaceChildren(h('div',{class:'pt-deck'},h('p',{class:'pt-demo'},h('strong',null,'Demonstration'),' Week '+book.week+', played back. These scores are already final.'),back,h('div',{class:'pt-controls'},play,next,skip,label,range,speed,jump)),page.node,
    h('details',{class:'gd-about',id:'pt-about'},h('summary',null,'About this demonstration'),h('p',null,'The plays are nflverse’s play-by-play for Week '+book.week+' (CC BY 4.0), which comes out the day after a game. Points are worked out from MFL’s scoring rules and compared with MFL’s own scores.'),h('p',null,'Each play shows here '+r.delay+' seconds after it happened. For '+gameName(r.go(kept.at),r.recorded)+' MFL’s scores were recorded every half minute that night, so its numbers arrive when they really did. For the other games only MFL’s final scores are compared.'),h('p',null,'One correction is shown the way it happened that night: Jahmyr Gibbs’s run late in the third quarter. The first version and both times come from the play feed our test recorded during the game.')));
   show();const beat=setInterval(()=>{if(!host.isConnected){clearInterval(beat);return;}if(!kept.on||document.visibilityState!=='visible')return;kept.at=Math.min(r.to,kept.at+kept.speed);if(kept.at>=r.to)kept.on=false;show();},1000);
  })().catch(()=>host.replaceChildren(back,h('p',{class:'gd-soft',role:'status'},'The saved week couldn’t be opened.')));

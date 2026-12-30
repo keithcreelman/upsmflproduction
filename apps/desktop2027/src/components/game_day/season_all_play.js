@@ -1,4 +1,5 @@
-// All-Play for the season beside the week being played, and what moved since the last time MFL was read. Arithmetic on recorded and live scores only.
+// All-Play for the season beside the week being played, where that leaves each team, and what moved since the last time MFL was read. Arithmetic on recorded and live scores only.
+import {h} from '../../lib/dom.js';
 import {seasonRows,lineupsOf,isFinal} from '../league/season_model.js';
 import {allPlay,valueOf,round} from './week_model.js';
 const add=(a,b)=>({w:a.w+b.w,l:a.l+b.l,t:a.t+b.t}),ZERO=Object.freeze({w:0,l:0,t:0});
@@ -18,6 +19,18 @@ export function seasonAllPlay(model,key='points'){
  return {through:weeks.length,teams:new Map(model.teams.map(t=>[t.id,{done:weeks.length?total.get(t.id):null,now:whole&&this_.get(t.id)?add(total.get(t.id),this_.get(t.id)):null}]))};
 }
 export const share=r=>r&&r.w+r.l+r.t?(r.w+r.t/2)/(r.w+r.l+r.t):null;
+/** Places by All-Play share, best first; teams level on it share a place. Null for a team without a record. */
+export const placesOf=of=>{const v=new Map([...of].map(([id,r])=>[id,share(r)]));return new Map([...v].map(([id,x])=>[id,x===null?null:1+[...v.values()].filter(y=>y!==null&&y>x+1e-9).length]));};
+/**
+ * Season All-Play as it stands: Map id → {done, now, ahead, was, place, moved, next}
+ *   done: finished weeks    now: with this week as it stands    ahead: with this week as projected    was, place, next: the place each of them gives    moved: places gained since the last finished week
+ */
+export function seasonPlaces(model){
+ const live=seasonAllPlay(model),then=model.final?null:seasonAllPlay(model,'finish'),pick=(s,k)=>new Map([...(s?.teams??[])].map(([id,r])=>[id,r[k]])),was=placesOf(pick(live,'done')),now=placesOf(pick(live,'now')),next=placesOf(pick(then,'now'));
+ return new Map([...live.teams].map(([id,r])=>[id,{...r,ahead:then?.teams.get(id)?.now??null,was:was.get(id)??null,place:now.get(id)??null,next:next.get(id)??null,moved:was.get(id)!=null&&now.get(id)!=null?was.get(id)-now.get(id):0}]));
+}
+/** ▲2: places gained since the last finished week. Nothing when it hasn't moved. */
+export const Moved=n=>n?h('span',{class:'gd-moved '+(n>0?'gd-up':'gd-down')},(n>0?'▲':'▼')+Math.abs(n),h('span',{class:'sr-only'},(n>0?' up ':' down ')+Math.abs(n)+(Math.abs(n)===1?' place':' places'))):null;
 /** The gap to the week's best score, best first. */
 export function highScore(model){
  const list=model.teams.filter(t=>t.points!==null).sort((a,b)=>b.points-a.points||(a.id<b.id?-1:1));

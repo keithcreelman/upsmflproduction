@@ -15,7 +15,7 @@ import { officeTeam } from '../../data/cap_team.js';
 import { reviewReason } from '../../data/contract_review.js';
 import { payFacts, bioOf, nextGames, opponentText, POSITION_WORDS, PER_THOUSAND, middle } from '../../data/player_stats.js';
 import { statisticsBook, bookSeasons, boxTotals } from '../../data/statistics_model.js';
-import { periodChoices, periodIndex, rankLabel } from '../../data/browse_model.js';
+import { periodChoices, periodIndex, rankLabel, recentWeeks } from '../../data/browse_model.js';
 import { GROUPS, LAYOUTS, readOpen, layoutOf, leaders, kindOf, firstFocus, difference, LEADS } from '../../data/compare_model.js';
 import { scoringText, formatText } from '../../data/scoring_seasons.js';
 import { recordedAav } from '../../data/contract_text.js';
@@ -114,7 +114,7 @@ export function PlayerCompare({ snapshot, franchiseId }) {
       free('Games', (c) => { const nfl = boxOf(c)?.games ?? null; return [h('b', null, `${c.p.games} · ${nfl ?? DASH}`), nfl === null ? h('span', { class: 'sr-only' }, 'NFL games not available') : null]; }, 'MFL score weeks · NFL games'),
       mixed ? null : against(),
       row('Last 4 games', form, one, { diff: true, under: (c) => { if (!c.p.games || form(c) === null || c.p.ppg === null) return null; const by = one(Math.abs(form(c) - c.p.ppg)); return by === '0.0' ? 'Same as his average' : `${form(c) > c.p.ppg ? '+' : '−'}${by} from his average`; } }),
-      row('Last 4 NFL weeks', (c) => c.p.recentPPG ?? null, one, { diff: true, under: (c) => (c.p.recentGames ? `${c.p.recentGames} ${c.p.recentGames === 1 ? 'game' : 'games'}` : null), of: weeksWords ? weeksText(Math.max(1, cols[0].index.regularThrough - 3), cols[0].index.regularThrough) : null }),
+      row('Last 4 NFL weeks', (c) => c.p.recentPPG ?? null, one, { diff: true, under: (c) => (c.p.recentGames ? `${c.p.recentGames} ${c.p.recentGames === 1 ? 'game' : 'games'}` : null), of: weeksWords ? weeksText(...recentWeeks(cols[0].index)) : null }),
       wide('Points by week', WeekLanes(cols.map(scored), { weeks: weeksWide, most }), 'One scale for everyone. The dotted line is his median'), kind.onePlayer ? null : wide('PPG by season', seasons(), 'UPS regular seasons, one scale. A dash is a season with no score')];
     const passers = cols.length > 0 && cols.every((c) => c.pos === 'QB');   // Top-12 Weeks is a quarterback's figure; for anyone else it is said in words
     const consistency = () => [wide('Every score', ScoreLanes(cols.map(scored), { most }), 'One dot a game, points along the bottom. The upright line is his median'), row(passers ? 'Top-12 Weeks' : 'Weeks in the top 12 at his position', share, (x) => `${Math.round(x * 100)}%`, { under: (c) => { const t = topWeeks(c.p, c.index); return t ? `${t.top} of ${t.games} games` : null; } }), row(passers ? 'Weeks in the top 24' : 'Weeks in the top 24 at his position', (c) => { const t = topWeeks(c.p, c.index, 24); return t ? t.top / t.games : null; }, (x) => `${Math.round(x * 100)}%`, { under: (c) => { const t = topWeeks(c.p, c.index, 24); return t ? `${t.top} of ${t.games} games` : null; } }),

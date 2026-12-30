@@ -5,7 +5,8 @@ import {h} from '../../lib/dom.js';
 import {Identity} from '../identity/identity.js';
 import {openPlayerProfile} from '../player/profile.js';
 import {PointsButton} from '../player/points_earned.js';
-import {Face,tablePhotos} from '../player/portrait.js';
+import {Face} from '../player/portrait.js';
+import {lockIcon} from '../icons.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {store} from '../../core/store.js';
 import {personal} from '../../core/whose.js';
@@ -25,6 +26,12 @@ export const none=words=>h('span',{class:'gd-none'},h('span',{'aria-hidden':'tru
 const own=personal(store);
 /** Whether the optional Projected remaining column is on. Off until the owner turns it on; remembered in this browser like the table photos. */
 export const remaining={get on(){return own.get('gameday.remaining',false)===true;},set on(v){own.set('gameday.remaining',v===true);}};
+
+/** Headshots beside the names on Game Day: on wherever there is room for them, until the owner hides them. Remembered in this browser, apart from the other tables' photos. */
+export const headshots={get on(){const v=own.get('gameday.headshots',null);return v===null?(globalThis.innerWidth??1440)>=700:v===true;},set on(v){own.set('gameday.headshots',v===true);}};
+export const HeadshotsOption=redraw=>h('label',{class:'fo-display-option'},h('input',{type:'checkbox',id:'gd-headshots',checked:headshots.on,on:{change:e=>{headshots.on=e.target.checked;redraw();}}}),'Headshots');
+/** A lock, and the reason in words for whoever can't see it. */
+export const Lock=(words='Locked')=>h('span',{class:'gd-lock is-icon',title:words},lockIcon(),h('span',{class:'sr-only'},words));
 
 /** A section: one heavy rule, its title, and a short note at the right. */
 export const Section=({id,title,note=null,className=''},...body)=>h('section',{class:('gd-sec '+className).trim(),'aria-labelledby':'gd-h-'+id},h('div',{class:'gd-sec-h'},h('h3',{id:'gd-h-'+id},title),note?h('span',{class:'gd-sec-note'},note):null),body);
@@ -46,10 +53,12 @@ export function gameText(p){
  return [against(p),at,p.ball].filter(Boolean).join(' · ');
 }
 export const GameLine=p=>h('span',{class:'gd-game'+(p.state==='playing'?' is-on':'')},gameText(p).split(' · ').flatMap((part,i,all)=>i?[h('span',{class:i===1&&/^(vs|at) /.test(all[0])?'gd-where':null},' · '),h('span',null,part)]:[h('span',{class:/^(vs|at) /.test(part)&&all.length>1?'gd-where':null},part)]));
+/** How much of his game has been played, while it is on. */
+export const Progress=p=>p.state==='playing'&&Number.isFinite(p.secondsLeft)?h('progress',{class:'gd-progress',max:'60',value:String(60-Math.ceil(p.secondsLeft/60)),'aria-label':minutesLeft(p.secondsLeft)}):null;
 /** His name (always the same button as everywhere else), his injury code and one line under it. */
 export function Who(p,{under=null,pos=true,team=true}={}){
  const small=pos||team&&p.team?[pos?h('b',{class:'gd-ps'},p.pos??'No position'):null,pos&&team&&p.team?' ':null,team?p.team:null]:null;
- return h('span',{class:'gd-player'},tablePhotos.on&&p.who?Face(p.who):null,h('span',{class:'gd-who'},h('span',{class:'gd-nm'},p.who?h('button',{type:'button',class:'ubtn fo-player','data-player':p.id,on:{click:e=>openPlayerProfile(p.id,e.currentTarget)}},p.name):h('span',{class:'gd-plain'},p.name),
+ return h('span',{class:'gd-player'},headshots.on&&p.who?Face(p.who):null,h('span',{class:'gd-who'},h('span',{class:'gd-nm'},p.who?h('button',{type:'button',class:'ubtn fo-player','data-player':p.id,on:{click:e=>openPlayerProfile(p.id,e.currentTarget)}},p.name):h('span',{class:'gd-plain'},p.name),
    Marks(p)),under||small?h('small',null,small,under?[small?' · ':null,under]:null):null));
 }
 /** 'RB 4 that week', once every player's scores for the week are here. */

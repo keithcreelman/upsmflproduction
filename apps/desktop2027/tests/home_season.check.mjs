@@ -131,9 +131,9 @@ test('Home follows only the league’s own clinched and eliminated list: without
  assert.equal(officialStatus({playoffStatus:{rows:[{franchiseId:id,status:'rebuilding'}]}},id),null,'a word the league list doesn’t use is not shown');
  assert.match(say('race'),/In the race/);assert.match(say('clinched'),/Clinched a playoff place.*Seeding/);assert.match(say('eliminated'),/Eliminated from the UPS Championship race.*first-round pick.*Rookie Draft/);
 });
-test('the season line points to one page while its event is on, and to nothing the rest of the year',()=>{
+test('the season line points to one page while its event is on, and to nothing the rest of the year; in the playoffs the Playoffs tab is already beside it',()=>{
  const to=t=>{const x=suggestionFor(on(t));return x&&x.area+'/'+x.section;};
- assert.deepEqual(['2027-05-30T14:00:00-04:00','2027-05-31T05:30:00-04:00','2027-06-01T12:00:00-04:00','2027-08-02T12:00:00-04:00','2026-12-24T13:00:00-05:00','2027-03-10T12:00:00-05:00','2027-08-20T12:00:00-04:00'].map(to),['rookie-draft/Draft Room',null,'auctions/Room','auctions/Room','game-day/Playoffs',null,null]);
+ assert.deepEqual(['2027-05-30T14:00:00-04:00','2027-05-31T05:30:00-04:00','2027-06-01T12:00:00-04:00','2027-08-02T12:00:00-04:00','2026-12-24T13:00:00-05:00','2027-03-10T12:00:00-05:00','2027-08-20T12:00:00-04:00'].map(to),['rookie-draft/Draft Room',null,'auctions/Room','auctions/Room',null,null,null]);
 });
 test('Dec 29: the last day for bids and adds is among the next dates, once, and only while it is ahead',()=>{
  const cal=day=>({snapshotDate:day,rows:[{season:2026,key:'finals',basis:'recorded',start:'2026-12-31',end:null,time:null},{season:2027,key:'offseasonOpens',basis:'recorded',start:'2027-01-08',end:null,time:'20:00'}]}),at=(day,season=2026)=>upcoming(cal(day),4,lastBidDay(season)).rows;
