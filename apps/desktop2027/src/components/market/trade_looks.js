@@ -102,8 +102,10 @@ export function Seasons({ snapshot, draft, through = null }) {
     const { years: every, why, over, cap, roster, limits } = all[t], years = every.filter((y) => !through || y.year <= through), past = most.limit === null || off ? 0 : roster.after - most.limit;
     const seasons = sums[t].seasons.filter((s) => !through || s.year <= through), [first] = seasons, broken = seasons.some((s) => s.adds === false), room = (key) => key === 'roomBefore' || key === 'roomAfter', keys = [...first.lines.map((l) => l.key).slice(0, -5), 'unposted', ...first.lines.map((l) => l.key).slice(-5)].filter((k) => k !== 'cash' || cash);
     const amount = (s, key) => { const l = s.lines.find((x) => x.key === key) ?? (key.startsWith('charge') ? s.lines.find((x) => x.key.startsWith('charge') && x.out) : null); return key === 'unposted' || !l ? null : l.out ? undefined : l.amount; };
+    const upTo = [season, season + 1].filter((y) => capRoom({ snapshot, franchiseId: t, season: y }).atMost), open = (year) => upTo.includes(year);   // charges may still be missing
     const cell = (s, key) => { const v = amount(s, key), later = s.year > every[1].year;
       if (v === undefined) return none('Not included'); if (v === null) return none((room(key) || key === 'limit') && later ? 'None yet' : 'Not known');
+      if (room(key) && open(s.year)) return roomMost(v, true);
       if (room(key)) return v < 0 ? h('span', { class: 'num money mk-bad' }, `−${moneyExact(-v)}`) : Money({ value: v }); return h('span', { class: 'num money' }, `${v < 0 ? '−' : key !== 'limit' && v > 0 ? '+' : ''}${moneyExact(Math.abs(v))}`); };
     const under = { ir: `Half counts in ${season}, all of it after`, taxi: first.taxi === null ? 'Never counts' : first.taxi ? `${moneyExact(first.taxi)} in salary, none of it counts` : 'Never counts', roomBefore: 'On MFL’s numbers, without the row above' };
     const label = (key) => { const name = key.startsWith('charge:') ? CHARGES[key.slice(7)] : LINES[key], strong = room(key); return [strong ? h('strong', null, name) : name, under[key] ? Dim(under[key]) : null]; };

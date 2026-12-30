@@ -32,16 +32,17 @@ export function cutsAhead(snapshot,franchiseId,dayOf){
 }
 
 /**
- * For the check when the league year turns: how many of a team's cuts since the auction began must have left a charge. {cut, sure: [player ids]}. Sure only when the price he was signed
+ * For the check when the league year turns: how many of a team's cuts since the auction began must have left a charge. {cut, sure: [player ids], when: {player id: when he was last cut}}. Sure only when the price he was signed
  * at this season is on record and even a one-year contract at that price still costs something on the day he was cut. Every other cut may have been free.
  */
 export function chargesDue(snapshot,franchiseId,dayOf){
- const cut=cutsAhead(snapshot,franchiseId,dayOf);if(!cut)return {cut:0,sure:[]};
+ const cut=cutsAhead(snapshot,franchiseId,dayOf);if(!cut)return {cut:0,sure:[],when:{}};
  const rows=snapshot.transactions.rows,season=snapshot.season;
  const sure=rows.filter(m=>m.franchiseId===franchiseId&&['freeAgent','blindBid'].includes(m.kind)&&dayOf(m.at)>=start(snapshot,season,'freeAgentAuction')).flatMap(m=>m.removed.filter(x=>x[0]==='p').map(x=>[x,m.at])).filter(([ref,at])=>{
   const got=rows.filter(m=>m.added.includes(ref)&&m.at<at).sort((a,b)=>b.at-a.at)[0];if(!got||!Number.isFinite(got.amount)||!['blindBid','freeAgentAuction'].includes(got.kind))return false;
   const p=got.amount,price=cutCost({contractStatus:'Vet-WW',currentSalary:p,tcv:p,term:1,remainingYears:1,salarySchedule:[p]},{completedWeeks:dayOf(at)<weekOneDay(season)?0:(weekOf(at,season)||SEASON_WEEKS),startWeek:weekOf(got.at,season)||1});
   return price.cost>0;
  });
- return {cut:cut.length,sure:[...new Set(sure.map(([ref])=>ref.slice(1)))]};
+ const when={};for(const m of rows)if(m.franchiseId===franchiseId&&['freeAgent','blindBid','commissioner'].includes(m.kind)&&dayOf(m.at)>=start(snapshot,season,'freeAgentAuction'))for(const x of m.removed)if(x[0]==='p')when[x.slice(1)]=Math.max(when[x.slice(1)]??-Infinity,m.at);
+ return {cut:cut.length,sure:[...new Set(sure.map(([ref])=>ref.slice(1)))],when};
 }

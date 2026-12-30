@@ -99,7 +99,7 @@ function follow(rows,moves){
  *   uncharged  {franchiseId: {cut, sure: [player ids]}} (chargesDue in cap_season.js): how many players each team cut after last season's auction began, whose charges fall on
  *            the new season, and which of those surely cost something. Only a cut penalty answers for them; a fine or a traded salary doesn't. With cuts and no cut penalty in
  *            MFL for anyone, or none for a team that surely owes one, the league hasn't carried its penalties over yet. A team without one whose cuts may all have been free,
- *            or missing one for a player who surely cost something, is in `unsure`: its room is the most it can be, never a settled number
+ *            or missing one for a player who surely cost something or whom the league's record shows signed past last season, is in `unsure`: its room is the most it can be, never a settled number
  *   charges  {franchiseId: [{amount, playerId, label}]}: what the league had already charged to the new season, for the teams it told us about
  * -> {ok, exceptions:[{franchiseId, playerId, player, expected, shows}], review:[the same], ended:[player ids], unsure:[franchise ids]}
  * review: a new contract, not a roll that went wrong: a tag, an extension or a restructure whose own numbers fit last season's contract, made since and not on a record this
@@ -115,6 +115,8 @@ export function checkRollover({before,books,moves,log=null,charges={},uncharged=
  if(!Number.isFinite(books?.salaryCap))put(null,null,'A '+season+' cap limit','No cap limit that can be read');
  else if(cap!==null&&books.salaryCap!==cap)put(null,null,'A cap limit of '+moneyExact(cap),'A cap limit of '+moneyExact(books.salaryCap));
  if(!Array.isArray(moves))put(null,null,'MFL’s list of '+season+' moves','A list that can’t be read');
+ // cut with a contract on the league's record that ran past last season
+ const longer=(id,when={})=>Object.keys(when).filter(p=>(log??[]).some(r=>r.player===p&&r.team===id&&!r.void&&r.now.years.length>1&&r.at<=when[p]));
  const cuts=Object.values(uncharged).reduce((n,u)=>n+u.cut,0),nobody=cuts>0&&Array.isArray(books?.teams)&&books.teams.every(t=>t.adjustments&&!t.adjustments.items?.some(i=>i.cut));
  if(nobody)put(null,null,season+' cut penalties for the '+cuts+' player'+(cuts===1?'':'s')+' cut since last season’s auction began','No '+season+' cut penalty for any team');
  const where=follow(before.rosters.rows,moves??[]),was=new Map(before.contracts.rows.map(c=>[c.playerId,c])),person=new Map(before.rosters.rows.map(r=>[r.playerId,r])),seen=new Map(),missing=new Set();
@@ -126,7 +128,7 @@ export function checkRollover({before,books,moves,log=null,charges={},uncharged=
   else{const had=(a.items??[]).map(i=>({...i}));for(const c of charges[id]??[]){const k=had.findIndex(i=>i.amount===c.amount&&(!c.playerId||!i.playerId||i.playerId===c.playerId));if(k<0)put(id,c.playerId?{id:c.playerId,name:person.get(c.playerId)?.name??c.label??null}:null,moneyExact(c.amount)+' charged to '+season+(c.label?' for '+c.label:''),'No charge for that amount');else had.splice(k,1);}
    const u=uncharged[id];const paid=(a.items??[]).filter(i=>i.cut);
    if(!nobody&&u?.cut&&!paid.length){if(u.sure.length)put(id,null,season+' cut penalties for the players cut since last season’s auction began','No '+season+' cut penalty');else unsure.push(id);}
-   else if(!nobody&&u){const owed=paid.some(i=>!i.playerId)?[]:u.sure.filter(p=>!paid.some(i=>i.playerId===p));for(const p of owed)note(id,{id:p},'A '+season+' cut penalty','No cut penalty for this player');if(owed.length)unsure.push(id);}}
+   else if(!nobody&&u){const owed=paid.some(i=>!i.playerId)?[]:[...new Set([...u.sure,...longer(id,u.when)])].filter(p=>!paid.some(i=>i.playerId===p));for(const p of owed)note(id,{id:p,name:person.get(p)?.name??null},'A '+season+' cut penalty','No cut penalty for this player');if(owed.length)unsure.push(id);}}
   for(const p of t.players){
    if(seen.has(p.id)){put(id,p,'On one team','Also on '+team(seen.get(p.id)));continue;}
    seen.set(p.id,id);

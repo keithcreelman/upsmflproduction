@@ -11,6 +11,7 @@ import {officeTeam} from '../src/data/cap_team.js';
 import {newDraft} from '../src/data/trade_core.js';
 import {playerIndex} from '../src/data/player_index.js';
 import {Outcome,Always} from '../src/components/market/trade_pick.js';
+import {Seasons} from '../src/components/market/trade_looks.js';
 import {capRoom} from '../src/data/cap_room.js';
 import {planBook} from '../src/data/plans.js';
 import {homeFacts} from '../src/components/home/home_league.js';
@@ -139,10 +140,15 @@ test('(d) every tag this site would price, on all 12 teams at once, passes the c
 test('(f) a team that owes a charge and has none in MFL keeps everyone on this season; one whose cuts may have been free turns, and its room is at most',async()=>{
  const bare=id=>{const m=rolled();m.salaryAdjustments.salaryAdjustments.salaryAdjustment=m.salaryAdjustments.salaryAdjustments.salaryAdjustment.filter(a=>a.franchise_id!==id);return m;};let held_=0,most=0;
  for(const id of IDS){const s=await turned(bare(id));if(contractSeason(s)===SEASON){held_++;assert.deepEqual(s.leagueYear.exceptions.map(e=>e.franchiseId),[id]);}
-  else{most++;assert.deepEqual([...s.leagueYear.unsure],[id]);const o=IDS.find(x=>x!==id),draft=newDraft([id,o]),index=playerIndex(s);onPage(()=>{for(const part of [Outcome({snapshot:s,index,draft,list:[],me:id,steps:[]}),Always({snapshot:s,index,draft,list:[],me:id,onReview(){}})])assert.match(read(part),/at (most|least) \$/,id+': a trade says it too');});assert.equal(capRoom({snapshot:s,franchiseId:id}).atMost,true);assert.ok(D(s,id).missing.some(t=>/shows no .* charge/.test(t)),id);assert.ok(Array.isArray(none(D(s,id)).room[1]),'a range, never one settled figure');}}
+  else{most++;assert.deepEqual([...s.leagueYear.unsure],[id]);const o=IDS.find(x=>x!==id),draft=newDraft([id,o]),index=playerIndex(s);onPage(()=>{for(const part of [Outcome({snapshot:s,index,draft,list:[],me:id,steps:[]}),Always({snapshot:s,index,draft,list:[],me:id,onReview(){}}),Seasons({snapshot:s,draft})])assert.match(read(part),/at (most|least) \$/,id+': a trade says it too');});assert.equal(capRoom({snapshot:s,franchiseId:id}).atMost,true);assert.ok(D(s,id).missing.some(t=>/shows no .* charge/.test(t)),id);assert.ok(Array.isArray(none(D(s,id)).room[1]),'a range, never one settled figure');}}
  assert.ok(held_>=1&&most>=1,held_+' held, '+most+' at most');
 });
 
+test('(f) a cut player the league’s record shows signed past last season, with no charge in MFL: listed, and that team’s room is at most',async()=>{
+ const id='0010',m=S.transactions.rows.filter(r=>r.franchiseId===id&&['freeAgent','blindBid'].includes(r.kind)&&r.removed.some(x=>x[0]==='p')).sort((a,b)=>b.at-a.at)[0],player=m.removed.find(x=>x[0]==='p').slice(1),row={player,team:id,at:m.at-86400,kind:'mym',void:false,was:null,now:{type:'Vet-MYM',years:[1000,1000]}};
+ const say=async log=>{const s=await turned(rolled(),{log});assert.equal(contractSeason(s),NEXT);return [[...(s.leagueYear.unsure??[])].includes(id),s.leagueYear.review.some(e=>e.playerId===player),capRoom({snapshot:s,franchiseId:id}).atMost===true];};
+ assert.deepEqual(await say([row]),[true,true,true]);for(const off of [{void:true},{team:'0011'},{at:m.at+86400},{now:{type:'Vet-MYM',years:[1000]}}])assert.deepEqual(await say([{...row,...off}]),[false,false,false],JSON.stringify(off));
+});
 test('a turn proven once in a visit isn’t taken back by a later read, and the difference is still listed',async()=>{
  const memory={},first=await turned(rolled(),{memory});assert.equal(contractSeason(first),NEXT);
  const m=rolled();playerIn(m,'13592').salary='17000';const second=await turned(m,{memory});assert.equal(contractSeason(second),NEXT);assert.equal(second.leagueYear.exceptions[0].playerId,'13592');assert.ok(second.notUpdated.leagueYear);
