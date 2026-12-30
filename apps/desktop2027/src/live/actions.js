@@ -93,7 +93,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
   /** A player under a tag's limits stops here. -> why nothing can be sent when nobody could check, or null. An older answer still stops a player it holds, but never lets anybody through. */
   const tagLimits = async (p, words = noExtension) => {
     const r = await reads.load('tagLocks'), limit = limitNow(r?.data ?? null, p.id, p.type, Number(league()?.season), league()); if (limit) stop(words(limit));
-    return r?.data && r.state === 'ready' ? null : 'This can’t be sent now: his tag limits couldn’t be checked. You can still add it to a scenario.';
+    return r?.data && r.state === 'ready' ? null : 'This can’t be sent now: his tag limits couldn’t be checked. You can still add it to a plan.';
   };
   const unpriced = (S, id) => S.apart.get(String(id))?.priced === false;
 
@@ -171,7 +171,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
       const type = contractType(r.status);
       const said = await leagueSays('restructures', {}, 'the league’s count of your restructures'); const used = said?.limit;
       if (said && !said.open) stop(`The ${season} contract deadline has passed.`);
-      if (!used) stop(`This can’t be sent now: how many of your ${LIMITS.restructures} restructures you have used couldn’t be read. You can still add it to a scenario.`);
+      if (!used) stop(`This can’t be sent now: how many of your ${LIMITS.restructures} restructures you have used couldn’t be read. You can still add it to a plan.`);
       if (used.left < 1) stop(`You have used all ${used.max} of your restructures this season.`);
       return { key: `${fid}:player:${p.id}`, fid, title: `Restructure ${p.name}`, confirm: 'Restructure him', danger: true,
         lines: [...r.schedule.map((v, i) => `${season + i}: ${money(v)}${v === from[i] ? '' : `, was ${money(from[i])}`}`), `Total ${money(r.total)}, guaranteed ${money(r.guaranteed)}`, `Contract: ${[type.label, ...type.modifiers.map((m) => m.toLowerCase())].join(', ')}`,
@@ -403,7 +403,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
     S[ext ? 'oxOn' : 'omOn'] = true; S[box] = rules.fresh();
     const what = ext ? 'extension' : 'MYM'; const older = ext ? U.submit.extensionOptions : U.submit.mymOptions; let answered = false, limit = null, counting = false;
     /** Why no MYM can be sent: how many are used couldn't be read, or none is left. Asked again when the terms are read right before sending. */
-    const noneLeft = () => (ext ? '' : !limit ? 'This can’t be sent now: how many of your 4 MYMs you have used couldn’t be read. You can still add it to a scenario.' : limit.used >= limit.max ? `You have used all ${limit.max} of your MYMs this season.` : '');
+    const noneLeft = () => (ext ? '' : !limit ? 'This can’t be sent now: how many of your 4 MYMs you have used couldn’t be read. You can still add it to a plan.' : limit.used >= limit.max ? `You have used all ${limit.max} of your MYMs this season.` : '');
     /** His options from the league's own answer, asked every time the phone's rules ask; the older read only when the league server doesn't have it. */
     const options = async (c, f, id) => {
       const said = await leagueSays(ext ? 'extension' : 'midYear', { playerId: id }, `his ${what} options`); if (!said) { limit = null; if (counting && noneLeft()) stop(noneLeft()); return older(c, f, id); }

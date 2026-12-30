@@ -35,7 +35,7 @@ export const useDates=f=>{askDates=f;};
 const allAnswers=()=>({...Object.fromEntries(Object.keys(ANSWERS).map(n=>[n,answer(n)])),now:leagueNow()});
 const datesFor=s=>leagueDates(dates??(s.season+1===Number(SAVED_DATES.season)?SAVED_DATES:null),s.calendar?.rows??[],s.season+1);
 export const itemsNow=()=>isCommissioner()&&LEAGUE?attention({snapshot:LEAGUE,dates:datesFor(LEAGUE),answers:allAnswers()}):[];
-const WITHHELD=['Blind bids that are waiting: players, amounts, order and drops','How many bids a team has in','Cap room after bids','Auction maximums and target prices','Scenarios and saved versions','Draft board and queue','Watchlist and notes','Private messages'];
+const WITHHELD=['Blind bids that are waiting: players, amounts, order and drops','How many bids a team has in','Cap room after bids','Auction maximums and target prices','Plans and saved versions','Draft board and queue','Watchlist and notes','Private messages'];
 
 /** What the whole league can already see about a team, with the private parts named and never fetched. */
 function TeamView(s){

@@ -43,7 +43,7 @@ test('a mixed plan: the trade is a warning, and the move that isn’t a trade is
  assert.deepEqual(about(go([up],IN_SEASON).stop),[]);assert.deepEqual(about(go([trade(),{k:'cut',id:'901',at:'now'}],IN_SEASON).stop),[]);
 });
 test('a team already over before the plan: a trade alone is not a broken rule, any other move still is',()=>{
- const r=go([trade()],IN_SEASON,-1000);assert.deepEqual(about(r.stop),[]);assert.match(about(r.warn).join(' '),/already \$1,000 over the cap before this scenario.*\$17,500 over/);
+ const r=go([trade()],IN_SEASON,-1000);assert.deepEqual(about(r.stop),[]);assert.match(about(r.warn).join(' '),/already \$1,000 over the cap before this plan.*\$17,500 over/);
  assert.match(about(go([trade(),{k:'up',id:'5'}],IN_SEASON,-1000).stop).join(),/already \$1,000 over/);
 });
 test('with the trade counted next season, this season is untouched',()=>{const r=go([trade({cs:2000})],IN_SEASON,4000,{afterSeason:{counts:'next'}});assert.equal(r.room[0],4000);assert.deepEqual([about(r.stop),about(r.warn),about(r.info)],[[],[],[]]);});

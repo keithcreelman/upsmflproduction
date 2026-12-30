@@ -26,4 +26,4 @@ export function bandFor(viewer, page) {
   return viewer.mode === 'out' && !viewer.checking && TEAM_PAGES.includes(page) ? 'out' : null;
 }
 /** What is private to an owner and is never on a page about their team for anyone else (UV1-Q2). */
-export const PRIVATE_TO_OWNER = Object.freeze(['Alerts and what they have to do', 'Watchlist', 'Cap plan scenarios and notes', 'Auction proxy maximums', 'Draft board, queue and mock drafts', 'Pending blind bids, and how many', 'Trade offers']);
+export const PRIVATE_TO_OWNER = Object.freeze(['Alerts and what they have to do', 'Watchlist', 'Cap plans and notes', 'Auction proxy maximums', 'Draft board, queue and mock drafts', 'Pending blind bids, and how many', 'Trade offers']);

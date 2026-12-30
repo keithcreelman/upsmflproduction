@@ -68,11 +68,11 @@ export function EffectTable(d, move, lines = []) {
   const rows = [['Contract now', ...S.map((i) => pay(e.now[i]))], [`Contract after${est}`, ...S.map((i) => (move.k === 'cut' && e.now[i] != null && e.after[i] == null ? 'None' : pay(e.after[i])))], ['Cap room now', ...room(0)], { class: 'fo-total', cells: [`Cap room after${est}`, ...room(1)] }];
   return h('section', { class: 'fo-effect', 'aria-label': 'What this changes' }, h('h3', null, 'What this changes'), table('Contract and cap by season', [['By season', 'l'], ...S.map((i) => String(d.Y[i]))], rows, { cls: 'fo-eff' }),
     h('dl', { class: 'fo-eff-d' }, e.penalty === null ? null : [h('dt', null, 'Cut penalty'), h('dd', null, penaltyWords(d, e.penalty, e.chargedTo ?? d.next))], e.limits.length ? e.limits.map((l) => [h('dt', null, l.name), h('dd', { class: over(l) }, limitWords(l))]) : [h('dt', null, 'Limits'), h('dd', null, 'None used')]),
-    e.moved.length ? h('p', null, e.moved.join(' ')) : null, e.stop.length ? h('ul', { class: 'fo-warn' }, e.stop.map((t) => h('li', null, t))) : null, h('p', { class: 'muted cap' }, `Counts today’s commitments, not your scenarios. ${d.next} room is before rookies and the auction.`));
+    e.moved.length ? h('p', null, e.moved.join(' ')) : null, e.stop.length ? h('ul', { class: 'fo-warn' }, e.stop.map((t) => h('li', null, t))) : null, h('p', { class: 'muted cap' }, `Counts today’s commitments, not your plans. ${d.next} room is before rookies and the auction.`));
 }
 /**
  * One move by season, for the window about that move alone. A cut reads as what comes off, the penalty and what is left of it; anything else as the salary now and after.
- * Every figure starts from today's commitments. with: next season's room with the rest of the scenario, said once and apart, or null.
+ * Every figure starts from today's commitments. with: next season's room with the rest of the plan, said once and apart, or null.
  */
 export function EffectSeasons(d, move, before = [], { scenario = null } = {}) {
   const e = effectOf(d, move, before); if (!e?.ok) return null; const cut = move.k === 'cut', c = d.E.cur, est = e.estimate ? small(' est.') : null, plus = (v) => (v == null ? 'Not known' : changeWords(v));

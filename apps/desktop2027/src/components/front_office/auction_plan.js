@@ -20,7 +20,7 @@ export const wonHere = (d, id) => d.book.plan.buys.find((b) => b.who === id) ?? 
 export function suppose(d, { id, pos, price }) {
   const had = wonHere(d, id), name = d.nameOf(id);
   if (had) return edit(d, (p) => { p.buys = p.buys.filter((b) => b.who !== id); }, `${name}: no longer counted as won.`);
-  if (d.book.plan.buys.length >= MOST) return d.change(() => {}, `${MOST} planned auction players is the most in one scenario.`);
+  if (d.book.plan.buys.length >= MOST) return d.change(() => {}, `${MOST} planned auction players is the most in one plan.`);
   const made = newId(); edit(d, (p) => { p.buys.push({ id: made, pos: pos ?? '', amt: price || STEP, years: 1, who: id }); }, () => (price ? `Supposing you win ${name} at ${usd(price)}. ${words(d.x.after[1])} is left. No bid is placed.` : `${name} is counted at ${usd(STEP)}. Set the price you expect. No bid is placed.`));
   if (!price) later(`[data-buy="${made}"]`);
 }
@@ -46,7 +46,7 @@ export function Spending(d) {
 /** The money line, what it still has to cover, and the split by position. bar: also which plan this is, with a way to try another. */
 export function AuctionPlan(d, { bar = false } = {}) {
   const { book } = d, rests = [whyAtMost(d), d.x.unplaced ? `${plural(d.x.unplaced, 'draft pick')} not placed on the active roster or taxi yet, so not counted among the players. Place ${d.x.unplaced === 1 ? 'it' : 'them'} on Rookie Draft, My picks.` : ''].filter(Boolean), n = book.plan.buys.length, full = book.plans.length >= book.most;
-  return [bar ? h('div', { class: 'fo-row fo-planbar' }, h('label', { class: 'fo-inline' }, 'Scenario ', PlanSelect(d, 'ap-plan')), button('Try another', () => { const { plan } = book; d.change(() => book.add(plan, unusedName(book.plans, `${plan.n.slice(0, 27)}, another way`)), () => `“${book.plan.n}” starts as a copy. “${plan.n}” stays as it is.`); }, { disabled: full, fk: 'ap-another', name: 'Try another scenario' }), h('span', { class: 'fo-gap' }), UndoRedo(d)) : null,
+  return [bar ? h('div', { class: 'fo-row fo-planbar' }, h('label', { class: 'fo-inline' }, 'Plan ', PlanSelect(d, 'ap-plan')), button('Try another', () => { const { plan } = book; d.change(() => book.add(plan, unusedName(book.plans, `${plan.n.slice(0, 27)}, another way`)), () => `“${book.plan.n}” starts as a copy. “${plan.n}” stays as it is.`); }, { disabled: full, fk: 'ap-another', name: 'Try another plan' }), h('span', { class: 'fo-gap' }), UndoRedo(d)) : null,
     MoneyLine(d), MoneyNeeds(d), rests.length ? h('details', { class: 'fo-how' }, h('summary', null, 'What these figures rest on'), rests.map((t) => h('p', null, t))) : null, Spending(d),
     n ? h('p', { class: 'muted' }, 'A plan, not a bid. Nothing is sent or held.') : h('p', { class: 'muted' }, 'Add money to a position, or press “If I win” beside a target.')];
 }
@@ -55,5 +55,5 @@ const GROUPS = [['QB', ['QB']], ['RB', ['RB']], ['WR', ['WR']], ['TE', ['TE']], 
 export function Strategies(d) {
   const { book, next } = d; if (book.plans.length < 2) return null;
   const rows = book.plans.map((p) => { const x = p.id === book.plan.id ? d.x : d.E.evaluate(p, { now: d.now }), of = (l) => p.buys.filter((b) => goodBuy(b) && l.includes(b.pos || '')).reduce((a, b) => a + b.amt, 0), on = p.id === book.plan.id; return { class: on ? 'is-on' : null, cells: [on ? h('b', null, p.n, ' ', Tag('Open', 'is-kept')) : button(p.n, () => d.change(() => book.open(p.id), `“${p.n}” is open.`), { variant: 'fo-nm', fk: `ap-open-${p.id}` }), ...GROUPS.map(([, l]) => (of(l) ? shortWords(of(l)) : '–')), known(x.after[1]) || hi(x.after[1]) !== null ? words(x.after[1]) : 'Not known', String(x.need), String(openStarts(x).reduce((a, t) => a + Number(t.split(' ')[0]), 0))] }; });
-  return [table(`Your scenarios for the ${next} auction`, [['Scenario', 'l'], ...GROUPS.map(([t]) => t), 'Left to spend', 'Players to add', 'Starting spots open'], rows, { stack: true }), h('p', null, Go('Compare whole scenarios', planHref('compare')))];
+  return [table(`Your plans for the ${next} auction`, [['Plan', 'l'], ...GROUPS.map(([t]) => t), 'Left to spend', 'Players to add', 'Starting spots open'], rows, { stack: true }), h('p', null, Go('Compare whole plans', planHref('compare')))];
 }

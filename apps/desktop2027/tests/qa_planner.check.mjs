@@ -82,7 +82,7 @@ test('Undo and redo: 400 random changes to several plans; going all the way back
     const end = now(); let steps = 0; while (book.undo()) steps++; assert.equal(now(), seen[0] ?? end); while (book.redo()) steps--; assert.equal(steps, 0); assert.equal(now(), end);
   }
 });
-test('Undo keeps a saved scenario’s copy as it was, whatever the plan does later', () => {
+test('Undo keeps a saved version’s copy as it was, whatever the plan does later', () => {
   const book = planBook(createStore(memory()), MINE, 2090), snap = { team: { 1: { y: [1000] } } }; book.setMoves([cut('1')]); book.keep('Before', { snap, txt: 'x', pk: {}, at: 1 }); snap.team[1].y[0] = 9; book.setMoves([]); book.rename('Other');
   assert.equal(book.saved[0].snap.team[1].y[0], 1000); assert.equal(book.saved[0].n, 'Before'); book.undo(); book.undo(); assert.equal(book.saved.length, 1); assert.deepEqual(book.plan.moves, [cut('1')]); book.undo(); assert.equal(book.saved.length, 0);
 });

@@ -39,7 +39,7 @@ test('before the playoff teams are set any spot could come up, but two picks sti
  const tried=plan([pick(MINE),pick(OTHER)],{firsts:null,pk:{[key(MINE)]:{slot:1}}}).x;assert.equal(cost(tried,MINE),15000);
  assert.deepEqual(taken([pick(MINE),pick(OTHER)],{firsts:null,pk:{[key(MINE)]:{slot:1}}}),[20000,29000]);
 });
-test('a saved scenario says when the playoffs narrowed a first-round cost, or ruled out the spot it tried',()=>{
+test('a saved version says when the playoffs narrowed a first-round cost, or ruled out the spot it tried',()=>{
  const picks=[pick(MINE)],before=make(world([],{D:{picks,firsts:[LOWER,UPPER]}})),after=make(world([],{D:{picks,firsts:[[{[MINE]:2,'0003':1,'0004':3}],UPPER]}}));
  const said=pk=>{return after.recheck(before.capture({moves:[],pk},{now:NOW}),{now:NOW}).found.map(f=>f.x).join(' ');};
  assert.match(said({}),/first-round pick could cost \$14,000 to \$15,000 a season\. Now \$14,000/);

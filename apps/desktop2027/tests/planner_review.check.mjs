@@ -12,7 +12,7 @@ import {Saved} from '../src/components/front_office/scenarios.js';
 import {deal,league,run,world,MINE,OTHER,OPENS,ROOKIE} from './lib/planner_world.mjs';
 import {onPage,buttons,drawn,read,leagueSays,leagueSilent} from './lib/planner_page.mjs';
 
-const K=n=>n*1000,THIRD='0003',START=/^Start a scenario from it$/,DOWN={pk:{'2027-6-0001':{taxi:true}}};
+const K=n=>n*1000,THIRD='0003',START=/^Start a plan from it$/,DOWN={pk:{'2027-6-0001':{taxi:true}}};
 const vet=(id,left,o={})=>({id,pos:'WR',type:'Vet-FAA',left:left.map(K),...o}),LOADED={type:'Vet-FAA-BL',average:K(12)};
 const trade=(fid,out,get,o={})=>({k:'trade',tid:`${fid}-${out}-${get}`,fid,out,in:get,po:[],pi:[],cs:0,cg:0,...o});
 /** The page on a made-up league, with a plan of these moves open. fn gets the desk, what the page last said, and the page again on another league. */
@@ -56,7 +56,7 @@ test('review: a plan that leaves the taxi squad with no defender breaks a rule, 
  assert.deepEqual(only(run(TAXI,[{k:'up',id:'T1'}],{taxi:0,filler:27,plan:DOWN,now:OPENS+1})),[]);
 });
 test('review: a taxi squad already without a defender is said that way, and no move is blamed for it',()=>{
- const x=run([TAXI[1],['1',deal([K(9),K(9)])]],[{k:'cut',id:'1',at:'end'}],{taxi:0,plan:DOWN});assert.deepEqual(only(x),['The taxi squad already had no defender before this scenario. It needs at least 1.']);
+ const x=run([TAXI[1],['1',deal([K(9),K(9)])]],[{k:'cut',id:'1',at:'end'}],{taxi:0,plan:DOWN});assert.deepEqual(only(x),['The taxi squad already had no defender before this plan. It needs at least 1.']);
  assert.deepEqual(only(run([TAXI[1]],[],{taxi:0,plan:DOWN})),[],'nothing planned, so nothing to say about a plan');
 });
 test('review: next season without a taxi defender is a note, not a broken rule',()=>{
@@ -72,19 +72,19 @@ test('review: defenders on the taxi squad are in the plan’s list of limits, bo
  const people=[{id:'5',pos:'LB',type:'Rookie-Draft',left:[K(2),K(2)],paid:[K(2)],st:'TAXI_SQUAD',draft:{year:2025,round:3}}];
  desk(people,[{k:'up',id:'5'}],d=>{const box=drawn(MyPlan(d)).all(p=>p.className==='fo-lims')[0],row=box.children.filter(c=>/Defenders on taxi/.test(c.textContent));assert.deepEqual(row.map(c=>[c.textContent,c.className??'']),[['0 at least 1Defenders on taxi, 2026 was 1','is-bad'],['0 at least 1Defenders on taxi, 2027 was 1','']]);},{taxi:0});
 });
-test('review: a taxi defender gone since a scenario was saved is reported',()=>{
+test('review: a taxi defender gone since a plan was saved is reported',()=>{
  const people=[['1',deal([K(9),K(9)])],...TAXI],E=o=>make(world(o,{taxi:0})),plan={moves:[],...DOWN},s=E(people).capture(plan),c=E(people.map(p=>p[0]==='T1'?[p[0],p[1],{...p[2],st:'ROSTER'}]:p)).recheck(s);
  assert.match(c.found.map(f=>f.x).join(' '),/The team has no defender on the taxi squad\. It needs at least 1\./);assert.doesNotMatch(E(people).recheck(s).found.map(f=>f.x).join(' '),/defender/);
 });
 
-// ---- a damaged move or cap limit in a saved scenario ----
+// ---- a damaged move or cap limit in a saved version ----
 const TWO=[vet('1',[20,20,20]),vet('3',[10,10])],KEPT=[{k:'cut',id:'1',at:'end'},{k:'ext',id:'3',years:1}];
-/** The page with one saved scenario, after hurt(snap) has been at it. */
+/** The page with one saved version, after hurt(snap) has been at it. */
 const saved=(hurt,fn,people=TWO)=>desk(people,KEPT,(d,said,at)=>{
  const id=d.book.keep('Kept',{snap:d.E.capture(d.book.plan,{now:d.now}),txt:[],pk:[],at:d.now});hurt(d.book.saved[0].snap,d);
  const open=(x=d)=>{x.view.scenario=id;x.view.check=null;return Saved(x);},press=(page=open())=>{const b=buttons(page,START);assert.equal(b.length,1);b[0].heard.click({currentTarget:b[0]});};return fn({d,said,at,id,open,press});
 });
-test('review: a scenario with a damaged move or cap limit reads as damaged and can’t be started',()=>{
+test('review: a plan with a damaged move or cap limit reads as damaged and can’t be started',()=>{
  for(const [hurt,words] of [[s=>{s.moves[1].years=9;},/its moves/],[s=>{s.moves[1].years='1';},/its moves/],[s=>{s.moves[0].id='x';},/its moves/],[s=>{s.cap={2028:'lots'};},/the cap limits it assumed/],[s=>{s.cap={2028:-5};},/the cap limits it assumed/],[s=>{s.buys=[{pos:'WR',amt:'lots',years:1}];},/its planned auction spending/],[s=>{s.buys=[{pos:'WR',amt:K(4),years:9}];},/its planned auction spending/],[s=>{s.pk={'2027-2-0001':'taxi'};},/what its picks cost/]])
   saved(hurt,({d,open})=>{const page=open(),text=read(page);assert.match(text,/can’t be compared with today/);assert.match(text,words);assert.equal(buttons(page,START).length,0);assert.equal(d.book.plans.length,1);});
  saved(s=>{s.cap={2028:K(310)};},({d,press,said})=>{press();assert.deepEqual([d.book.plans.length,d.book.plan.moves.length,d.book.plan.cap],[2,2,{2028:K(310)}]);assert.doesNotMatch(said(),/left out/i);});
@@ -110,10 +110,10 @@ test('review: an extension window that moved is reported for a player this plan 
  const s=E('2026-12-18T20:00:00-05:00').capture({moves:[trade(OTHER,['1'],['8']),{k:'ext',id:'8',years:1}],...DOWN}),c=E('2026-12-28T20:00:00-05:00').recheck(s);
  assert.match(c.found.map(f=>f.x).join(' '),/Player 8’s extension window closed Fri, Dec 18, 8:00 PM ET when you saved\. Now Mon, Dec 28, 8:00 PM ET\./);
 });
-test('review: a scenario saved under other rules says so; one that kept no rules says that',()=>{
+test('review: a plan saved under other rules says so; one that kept no rules says that',()=>{
  const E=make(world([['1',deal([K(9),K(9)])]])),s=E.capture({moves:[{k:'cut',id:'1',at:'end'}],...DOWN}),of=o=>E.recheck({...s,...o});
  assert.doesNotMatch(of({}).found.map(f=>f.x).join(' '),/rules/i);
- const other=of({rules:'UPS rules read Dec 1, 2026'}).found;assert.deepEqual(other,[{t:'rule',x:`It was saved under “UPS rules read Dec 1, 2026”. Scenarios now use “${RULES}”, so a move that counted then may not now.`}]);
+ const other=of({rules:'UPS rules read Dec 1, 2026'}).found;assert.deepEqual(other,[{t:'rule',x:`It was saved under “UPS rules read Dec 1, 2026”. Plans now use “${RULES}”, so a move that counted then may not now.`}]);
  for(const rules of [undefined,null,7])assert.match(of({rules}).gaps.join(' '),/The rules it was saved under weren’t kept/);
 });
 

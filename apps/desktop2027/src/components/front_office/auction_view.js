@@ -78,8 +78,8 @@ function Finish(d, { win, r, to, price, season, flat, v }) {
   if (win) return [h('div', { class: 'fo-tools-end' }, Button({ label: 'Review contract', variant: 'pri', disabled: !r.ok || !canStart(me), describedBy: 'fo-auction-note', onClick: (e) => startAction({ id: 'auction_contract', args: { playerId: win.row.id, season, years: to.slice() }, estimate: auctionLines({ name: win.row.name, season, price, schedule: to, r }), opener: e.currentTarget }) })),
     h('p', { class: 'muted cap', id: 'fo-auction-note' }, [actionNote(me), 'Setting the years isn’t connected to the league here yet, so nothing is sent.'].filter(Boolean).join(' '))];
   const full = book.plan.buys.length >= 30;
-  return [h('div', { class: 'fo-tools-end' }, Button({ label: 'Add to scenario', disabled: r.broken || !flat || full, describedBy: 'fo-auction-note', onClick: () => d.change(() => book.edit((_, p) => { p.buys.push({ id: newId(), pos: v.pos, amt: price, years: to.length }); }), `Added to “${book.plan.n}”: a player to win at ${usd(price)} a year for ${WORD[to.length].toLowerCase()}. A guess, not a bid.`) })),
-    h('p', { class: 'muted cap', id: 'fo-auction-note' }, full ? 'This scenario already holds the most planned auction buys.' : flat ? 'The scenario keeps it as money set aside. Nothing is sent.' : 'A scenario can only set aside the same salary every year, so a loaded one stays here.')];
+  return [h('div', { class: 'fo-tools-end' }, Button({ label: 'Plan this buy', disabled: r.broken || !flat || full, describedBy: 'fo-auction-note', onClick: () => d.change(() => book.edit((_, p) => { p.buys.push({ id: newId(), pos: v.pos, amt: price, years: to.length }); }), `Added to “${book.plan.n}”: a player to win at ${usd(price)} a year for ${WORD[to.length].toLowerCase()}. A guess, not a bid.`) })),
+    h('p', { class: 'muted cap', id: 'fo-auction-note' }, full ? 'This plan already holds the most planned auction buys.' : flat ? 'The plan keeps it as money set aside. Nothing is sent.' : 'A plan can only set aside the same salary every year, so a loaded one stays here.')];
 }
 
 /** Auction wins still on one year, and contracts whose years were set, this season. */

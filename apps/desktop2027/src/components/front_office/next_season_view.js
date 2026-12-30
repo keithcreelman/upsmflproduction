@@ -15,8 +15,8 @@ import { halfUpText } from '../../data/half_up.js';
 
 const ORDER = ['QB', 'RB', 'WR', 'TE', 'PK', 'PN', 'DL', 'LB', 'DB'], SOME = 3;
 /**
- * One position next season: who is signed, who is on the taxi squad, whose contract ends, and how many starters it needs. x: the team as committed, or a scenario worked out.
- * In a scenario: added are the players it keeps who weren't signed, and gone the signed ones it cuts.
+ * One position next season: who is signed, who is on the taxi squad, whose contract ends, and how many starters it needs. x: the team as committed, or a plan worked out.
+ * In a plan: added are the players it keeps who weren't signed, and gone the signed ones it cuts.
  */
 export function depthOf(d, x = d.none) {
   const { state, lineup } = x, pay = (r, s = state) => s.get(r.id)?.y?.[1] ?? null, best = (a, b) => (b.ppg ?? -1) - (a.ppg ?? -1), was = d.none.state;
@@ -42,7 +42,7 @@ export function Strength(d, r) {
 }
 /** Who could take the superflex. A quarterback, RB, WR or TE all can, so no second quarterback is ever called missing. */
 export function Superflex(d, rows, open) {
-  const { choices } = superflexChoices(rows.flatMap((r) => r.signed), Object.fromEntries(rows.map((r) => [r.pos, r.need])), d.index); if (open) return h('span', null, 'Nobody signed is left for it. A QB, RB, WR or TE can fill it.'); if (!choices.length) return h('span', null, 'A player this scenario adds fills it.');
+  const { choices } = superflexChoices(rows.flatMap((r) => r.signed), Object.fromEntries(rows.map((r) => [r.pos, r.need])), d.index); if (open) return h('span', null, 'Nobody signed is left for it. A QB, RB, WR or TE can fill it.'); if (!choices.length) return h('span', null, 'A player this plan adds fills it.');
   return choices.map((p, i) => h('span', { class: 'nx-qb' }, i ? small('or ') : null, NameLink(d, p.row.id), small(` ${p.row.pos}${p.ppg == null ? ', no games' : `, ${one(p.ppg)} PPG`}${p.top12 ? `, top-12 weeks ${pct(p.top12)}` : p.weeks ? `, startable ${pct(p.weeks)}` : ''}`)));
 }
 /** How many of a position's own starting spots are filled only by counting players on injured reserve now. Whether they will be healthy isn't known, so it is said, never assumed. */

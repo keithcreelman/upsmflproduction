@@ -1,4 +1,4 @@
-// A saved scenario opened after the league moved on. It must say what no longer fits, in words, and never quietly apply or drop anything. The saved copy itself is
+// A saved version opened after the league moved on. It must say what no longer fits, in words, and never quietly apply or drop anything. The saved copy itself is
 // never changed. Made-up players only; no network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,7 +13,7 @@ const WINDOW=[['extend',at('2027-01-03T09:00:00-05:00'),null]];
 const TEAM=()=>[['1',deal([17000],{e1:27000,e2:37000}),{win:WINDOW}],['2',deal([10000,10000],{end:5000})],['3',deal([10000,10000,10000])],['4',deal([6000,6000]),{fid:OTHER}]];
 const MOVES=[ext('1'),cut('2'),rs('3',8000,12000)],now=(D,id)=>D.players.find(p=>p.id===id);
 const saved=(moves=MOVES)=>make(world(TEAM())).capture({moves});
-/** Saves a scenario, changes the league, and checks it again. */
+/** Saves a plan, changes the league, and checks it again. */
 function later(change,{moves=MOVES,when=NOW}={}){
  const s=saved(moves),before=structuredClone(s),D=world(TEAM());change(D);const c=make(D).recheck(s,{now:when});
  assert.deepEqual(s,before,'the saved copy is only read');assert.deepEqual(c.res.items.map(i=>i.m),moves,'every move is still listed, in its place');
@@ -55,7 +55,7 @@ test('stale: a player nobody has heard of is left out, listed and explained',()=
  const c=make(world(TEAM())).recheck(make(world([...TEAM(),['7',deal([3000,3000]),{}]])).capture({moves:[cut('7')]}));assert.match(c.found.map(f=>f.x).join(' | '),/Player 7: Not on your roster anymore\..*Player 7 is no longer on your roster/);
 });
 test('stale: once the league data is for another season, no old contract is read into the wrong years and the saved plan says which season it was for',()=>{
- const s=saved(),D=plannerInputs({...league([]),season:2027},{franchiseId:MINE,now:OPENS});assert.deepEqual([D.season,D.plan],[2027,2028]);assert.match(make(D).recheck(s).gaps.join(),/saved for 2027, and scenarios are now for 2028/);
+ const s=saved(),D=plannerInputs({...league([]),season:2027},{franchiseId:MINE,now:OPENS});assert.deepEqual([D.season,D.plan],[2027,2028]);assert.match(make(D).recheck(s).gaps.join(),/saved for 2027, and plans are now for 2028/);
  const c=make(D).recheck(s);assert.deepEqual([c.res,c.found],[null,[]],'nothing is compared, so nothing is said to have changed');
 });
 test('stale: any trade, cut, new salary or new charge is found, on every made-up team',()=>{
@@ -94,9 +94,9 @@ test('stale: a limit already passed when it was saved is not news',()=>{
  const team=loadedTeam(5),r=again(team,()=>{},[rs('3',8000,12000)]);assert.match(r.s.res.stop.join(),/6 loaded contracts/);assert.deepEqual(r.c.found,[]);
 });
 
-// ---- a saved scenario that is damaged ----
+// ---- a saved version that is damaged ----
 const PARTS={moves:/its moves/,pk:/what its picks cost/,buys:/auction spending/,cap:/cap limits it assumed/,team:/the roster/,other:/other teams’ players/,held:/the draft picks/,lim:/the limits/,booked:/penalties already charged/,room:/2026 room/,res:/what it came to/};
-test('stale: a damaged scenario never throws, says which part is missing, and is not compared',()=>{
+test('stale: a damaged plan never throws, says which part is missing, and is not compared',()=>{
  for(const [part,said] of Object.entries(PARTS))for(const bad of [undefined,...(['booked','room'].includes(part)?[]:[null,7,'x'])]){
   const s=saved(),p=make(world(TEAM()));if(bad===undefined)delete s[part];else s[part]=bad;const kept=structuredClone(s),c=p.recheck(s);
   assert.equal(c.res,null,part+': nothing is worked out from a part that is gone');assert.deepEqual(c.found,[]);assert.match(c.gaps.join(' | '),said);assert.deepEqual(s,kept);
@@ -141,12 +141,12 @@ test('stale: anything left out or changed when plans are read back is said, by p
  assert.deepEqual(said({moves:[good,{k:'ext',id:'1',years:9},{k:'send',id:'1'}]},/2 moves/).plan.moves,[good]);said({moves:'all'},/moves/);
  const four=said({buys:[{id:'b',pos:'WR',amt:5000,years:4}]},/5,000.*one year/);assert.equal(four.plan.buys[0].years,1);
  said({buys:[{id:'b',pos:'WR',amt:'x',years:1}]},/1 planned auction buy/);said({pk:{'nonsense':{slot:1}}},/1 draft pick/);said({cap:{2028:-5}},/1 cap limit/);
- assert.match(open(new Map([[KEY,'7']])).lost.join(),/couldn’t be read/);assert.match(open(new Map([[KEY,JSON.stringify({v:1,cur:'a',list:[{id:'a',n:'A',moves:[]}],saved:[{snap:null}]})]])).lost.join(),/1 saved scenario/);
+ assert.match(open(new Map([[KEY,'7']])).lost.join(),/couldn’t be read/);assert.match(open(new Map([[KEY,JSON.stringify({v:1,cur:'a',list:[{id:'a',n:'A',moves:[]}],saved:[{snap:null}]})]])).lost.join(),/1 saved version/);
  const many=Array.from({length:61},(_,i)=>({k:'cut',id:String(i+1)}));assert.equal(said({moves:many},/1 move /).plan.moves.length,60);
  assert.deepEqual(open(new Map()).lost,[],'a first visit has lost nothing');
 });
 test('stale: plans the browser holds but can’t read at all are not passed off as a first visit',()=>{
- const b=planBook(createStore({[KEY]:1,getItem:k=>k===KEY?'{':null,setItem:()=>{},removeItem:()=>{}}),MINE,2027);assert.match(b.lost.join(),/saved scenarios couldn’t be read/);
+ const b=planBook(createStore({[KEY]:1,getItem:k=>k===KEY?'{':null,setItem:()=>{},removeItem:()=>{}}),MINE,2027);assert.match(b.lost.join(),/saved versions couldn’t be read/);
 });
 test('stale: “Got it” clears the note for good, and an edit that drops something says so too',()=>{
  const kept=new Map([[KEY,JSON.stringify({v:1,cur:'a',list:[{id:'a',n:'A',moves:[{k:'no'}]}],saved:[]})]]),b=open(kept);assert.equal(b.lost.length,1);b.seenLost();assert.deepEqual(b.lost,[]);assert.deepEqual(open(kept).lost,[]);

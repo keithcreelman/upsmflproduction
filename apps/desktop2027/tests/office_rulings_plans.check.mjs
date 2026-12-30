@@ -22,7 +22,7 @@ test('every team: a team that can’t be read has no count, never a zero; an exc
 });
 test('points kept, lost and added: by who is signed for next season, and a missing score is counted apart', () => {
   const state = new Map([['1', { y: [1, 5] }], ['2', { y: [1, null] }], ['4', { y: [0, 7] }], ['5', { y: [1, 9], ghost: true }]]), points = { 1: 100, 2: 40, 4: 60 };
-  assert.deepEqual(production({ state }, new Set(['1', '2', '3']), (id) => points[id] ?? null), { kept: 100, lost: 40, added: 60, unknown: 1 }); assert.equal(production({}, new Set(), () => 0), null, 'a saved scenario doesn’t hold who was signed');
+  assert.deepEqual(production({ state }, new Set(['1', '2', '3']), (id) => points[id] ?? null), { kept: 100, lost: 40, added: 60, unknown: 1 }); assert.equal(production({}, new Set(), () => 0), null, 'a saved version doesn’t hold who was signed');
 });
 test('a missing cut price says why, and is never free', () => {
   const r = { id: '1', franchiseId: '0008', cut: { cost: null } }, said = (price) => ({ franchiseId: '0008', players: { 1: { price } } });

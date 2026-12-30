@@ -14,7 +14,7 @@ const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v), PART 
 const COLUMNS = ['roster', 'league'].flatMap((k) => [`office.columns.${k}`, `office.layout.${k}`, `office.set.${k}`, `office.sets.${k}`, `office.sets.${k}.moved`]).concat('office.compact.roster', 'office.form.amount', 'office.form.figures', 'office.form.small', 'office.matchups', 'office.next.depth', 'office.roster.closed', 'players.views', 'players.presets', 'players.columns', 'players.leaders'), SETTINGS = ['prefs', 'home', 'gameday.remaining', 'player.tablePhotos'];
 /** The views an owner named on two other pages, each a list of its own. Trades and bids being put together, and mock drafts, stay in the browser they were made in. */
 const VIEWS_AT = Object.freeze({ views: 'statsViews', market: 'market.views' });
-export const NAMES = Object.freeze({ plan: 'Plan', scenario: 'Scenario', check: 'Check', watchlist: 'Watchlist', columns: 'Columns and saved views', settings: 'Settings', alerts: 'Alert choices' });
+export const NAMES = Object.freeze({ plan: 'Plan', scenario: 'Saved version', check: 'Check', watchlist: 'Watchlist', columns: 'Columns and saved views', settings: 'Settings', alerts: 'Alert choices' });
 const inOrder = (v) => (Array.isArray(v) ? v.map(inOrder) : isObject(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, inOrder(v[k])])) : v);
 /** A short mark of some contents, the same whatever order its fields are in. */
 export function markOf(name, data) {

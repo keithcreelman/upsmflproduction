@@ -22,7 +22,9 @@ import { topTwelveWeeks, startableWeeks } from '../../data/starter_level.js';
 import { openPlayerProfile } from '../player/profile.js';
 import { starts, splitStart, restructureStart } from './starts.js';
 import { notMine } from './plan_panel.js';
-import { endingOf, openDesk, table, button, small, usd, at, leftWords, moveWords, Tag, words, brief } from './desk.js';
+import { expiring } from '../../data/expiring.js';
+import { LIVE_WORDS } from '../kit/kit.js';
+import { endingOf, openDesk, table, button, small, usd, known, at, leftWords, moveWords, changeWords, Tag, words, brief } from './desk.js';
 import { halfUpText } from '../../data/half_up.js';
 import { moveKey } from '../../data/plans.js';
 
@@ -33,7 +35,7 @@ const NAMES = { mym: (m) => `MYM, ${m.years} years`, ext: (m) => `Extend ${m.yea
 export const KINDS = Object.freeze([['mym', 'MYM', ['mym']], ['extend', 'Extension', ['ext']], ['tags', 'Tag', ['tag']], ['restructure', 'Restructure', ['rs']], ['rookie-options', 'Rookie option', ['opt']], ['cut', 'Cut', ['cut']]]);
 const later = (r, k) => r.actions.find((a) => DOES[k].includes(a.key));
 const yearsNow = (d, id, before) => (before.length ? d.withMoves(before, { pk: {}, buys: [], cap: {} }).state.get(id)?.y : null) ?? d.terms(id).y;
-/** A move of the scenario that is on record already: his contract has it, so nothing waits for it. */
+/** A move of the plan that is on record already: his contract has it, so nothing waits for it. */
 const finished = (d, m) => d.x.items.some((z) => z.done && moveKey(z.m) === moveKey(m));
 /** Every choice for one contract: [{ key, k, kind, name, note, move, ok, why, on, cut, before, act, stage, when }]. One the rules don't allow today keeps its reason. */
 export function optionsOf(d, r) {
@@ -54,9 +56,9 @@ export function executeOf(d, r, o, move = o.move) {
   if (r.franchiseId !== d.me || notMine(d)) return { why: 'Only this team’s owner can do this.' };
   if (wait) return { why: `“${wait.title}” is pending. MFL has to show how it ended first.` };
   if (!o.ok) return { why: o.why };
-  if (o.k === 'cut' && move.at === 'end' && d.E.cur) return { why: 'Contracts have rolled over, so this needs a new choice. Take it out of the scenario, or use Cut now.' };
+  if (o.k === 'cut' && move.at === 'end' && d.E.cur) return { why: 'Contracts have rolled over, so this needs a new choice. Take it out of the plan, or use Cut now.' };
   if (o.k === 'cut' && move.at === 'end') return { why: `This opens when contracts roll over to ${d.next}. To cut today, use Cut now.` };
-  if (o.before.length) return { why: `The ${o.before.some((m) => m.k === 'mym') ? 'MYM' : 'extension'} in your scenario has to be completed first.` };
+  if (o.before.length) return { why: `The ${o.before.some((m) => m.k === 'mym') ? 'MYM' : 'extension'} in your plan has to be completed first.` };
   if (!a) return { why: 'This can’t be done today.' };
   if (a.state === 'closed') return { why: a.detail };
   if (a.state !== 'now') return { why: notYet(d, o, a) };
@@ -83,7 +85,7 @@ const setWhen = (d, o) => { const s = o.act; return o.stage === 'can' ? (o.k ===
 export function Chips(d, r, { options = optionsOf(d, r), kinds = null, sel = null, open, popup = false }) {
   const can = options.filter((o) => (o.ok || o.on) && (!kinds || kinds.includes(o.k))), cut = can.find((o) => o.cut && o.on) ?? can.find((o) => o.cut), sets = [...new Set(can.filter((o) => !o.cut).map((o) => o.k))].map((k) => can.filter((o) => o.k === k)), wait = pending.about(d.me, r.id);
   if (!can.length) return null;
-  const press = (o, cls, inside) => h('button', { type: 'button', class: `${cls}${o.on ? ' is-on' : ''}`, ...(popup ? { 'aria-haspopup': 'dialog' } : { 'aria-expanded': String(sel === o.key || (o.cut && !!sel?.startsWith('cut'))), 'aria-controls': `dc-${r.id}` }), 'aria-label': `${o.name}, ${r.name}${o.note ? `, ${o.note}` : ''}${o.on ? ', in this scenario' : ''}`, 'data-fk': `dc-${r.id}-${o.cut ? 'cut' : o.key}`, on: { click: (e) => open(sel === o.key ? null : o.key, e.currentTarget) } }, inside);
+  const press = (o, cls, inside) => h('button', { type: 'button', class: `${cls}${o.on ? ' is-on' : ''}`, ...(popup ? { 'aria-haspopup': 'dialog' } : { 'aria-expanded': String(sel === o.key || (o.cut && !!sel?.startsWith('cut'))), 'aria-controls': `dc-${r.id}` }), 'aria-label': `${o.name}, ${r.name}${o.note ? `, ${o.note}` : ''}${o.on ? ', in this plan' : ''}`, 'data-fk': `dc-${r.id}-${o.cut ? 'cut' : o.key}`, on: { click: (e) => open(sel === o.key ? null : o.key, e.currentTarget) } }, inside);
   return h('div', { class: 'dc-chips', role: 'group', 'aria-label': `Choices for ${r.name}` }, sets.map((list) => h('div', { class: `dc-set for-${list[0].kind ?? 'none'} at-${list[0].stage}` }, h('span', { class: 'dc-kind' }, h('b', null, SETS[list[0].k]), h('small', null, setWhen(d, list[0]))),
     list.map((o) => press(o, 'dc-chip', [h('b', null, o.move.years ? `${o.move.years} yr` : o.k === 'rs' ? 'Move money' : o.k === 'tag' || o.k === 'opt' ? '1 yr' : 'Now'), h('small', null, o.on ? 'planned' : o.note ? short(o.note) : o.k === 'rs' ? 'same total' : '')])))),
   h('span', { class: 'dc-end' }, wait ? Tag('Pending', 'is-off') : can.some((o) => o.on) ? Tag('Planned', 'is-plan') : null, cut ? press(cut, 'dc-cut', 'Cut') : null));
@@ -108,10 +110,10 @@ function Card(d, r, o, { sel, split, onSplit, noteId, state, alone = false }) {
   const fill = (move, problem = '') => {
     const e = move ? effectOf(d, move, o.before) : null, held = move ? d.holds(move) : false, unchanged = o.k === 'rs' && move && !o.before.length && move.to.join() === now.join(), bad = problem || (e && !e.ok ? e.why : '') || (!e && !problem ? 'His contract isn’t known.' : ''), fits = move && !bad && !held ? d.place(move).r : null, run = bad ? { why: bad } : unchanged ? { why: 'Change a year first.' } : executeOf(d, r, o, move), start = canStart(d.me);
     facts.replaceChildren(...[bad ? null : alone ? EffectSeasons(d, move, o.before, { scenario: withRest(d, move, o) }) : EffectLines(d, move, o.before)].flat().filter(Boolean));
-    const plan = held ? button('Remove from scenario', () => { settled(); d.toggle(move); }, { pressed: true, fk: `dc-${r.id}-${o.key}-plan`, name: `Remove from “${d.book.plan.n}”: ${o.name}, ${name}` }) : button('Add to scenario', () => { settled(); d.toggle(move); }, { disabled: !!bad || unchanged || (fits && !fits.ok), fk: `dc-${r.id}-${o.key}-plan`, name: `Add to “${d.book.plan.n}”: ${o.name}, ${name}` });
+    const plan = held ? button('Remove from plan', () => { settled(); d.toggle(move); }, { pressed: true, fk: `dc-${r.id}-${o.key}-plan`, name: `Remove from “${d.book.plan.n}”: ${o.name}, ${name}` }) : button('Plan', () => { settled(); d.toggle(move); }, { disabled: !!bad || unchanged || (fits && !fits.ok), fk: `dc-${r.id}-${o.key}-plan`, name: `Plan in “${d.book.plan.n}”: ${o.name}, ${name}` });
     const go = button('Execute', (ev) => startAction({ id: run.id, args: run.args, estimate: run.estimate, opener: ev.currentTarget }), { variant: 'pri', disabled: !run.id || !start, fk: `dc-${r.id}-${o.key}-go`, name: `Execute: ${o.name}, ${name}` }); if (run.id && !start) go.setAttribute('aria-describedby', noteId);
     foot.replaceChildren(plan, go);
-    why.textContent = [bad || (run.why ? `Execute: ${run.why}` : ''), !bad && fits && !fits.ok ? `Add to scenario: ${fits.why}` : ''].filter(Boolean).join(' ');
+    why.textContent = [bad || (run.why ? `Execute: ${run.why}` : ''), !bad && fits && !fits.ok ? `Plan: ${fits.why}` : ''].filter(Boolean).join(' ');
     why.hidden = !why.textContent;
   };
   fill(o.move);
@@ -119,7 +121,7 @@ function Card(d, r, o, { sel, split, onSplit, noteId, state, alone = false }) {
   return h('article', { class: `dc-card${alone ? ' is-alone' : ''}${o.kind ? ` act-side for-${o.kind}` : ''}${sel ? ' is-sel' : ''}${o.ok ? '' : ' is-off'}`, 'aria-label': `${o.name}, ${name}` }, h('p', { class: 'dc-h' }, o.kind ? ActionTag(o.kind, o.stage, o.name) : h('b', null, o.name), o.on ? Tag('Planned', 'is-plan') : null, alone && line ? small(line) : null), !alone && line ? small(line) : null, boxes, facts,
     o.k === 'tag' && o.ok ? small(`One year. No extension after it, then the ${d.next + 1} auction.`) : null, o.k === 'tag' ? Why(d, r) : null, ask.length ? h('p', { class: 'dc-ask' }, ask.join(' ')) : null, o.split && o.ok ? button(split ? 'Use even years' : 'Split the years…', onSplit, { variant: 'sm', fk: `dc-${r.id}-split` }) : null, why, foot);
 }
-/** Next season's room once this stands with everything else in the scenario, or null when nothing else is in it or it doesn't fit there. */
+/** Next season's room once this stands with everything else in the plan, or null when nothing else is in it or it doesn't fit there. */
 function withRest(d, move, o) {
   const rest = d.counted(d.book.plan).moves.filter((m) => m.id !== move.id); if (!rest.length) return null; const { next, r } = d.place(move); return r.ok ? { name: d.book.plan.n, room: d.withMoves(next).room[1] } : null;
 }
@@ -149,7 +151,28 @@ export function RosterMoves(d, r, { only = MOVES } = {}) {
 }
 /** Why a contract has no way to be kept, when the rules give one. */
 const stuck = (r) => r.actions.find((a) => ['auction', 'tagLimit'].includes(a.key)) ?? null;
-/** The whole thing for one player, for a window or a page about him. */
+/** What a choice does, in a line: when, the price, next season's room, and a cut's penalty. */
+function wayLine(d, o, e) {
+  const price = o.cut || !o.note || o.note === 'price not known' ? null : `${o.note[0].toUpperCase()}${o.note.slice(1)}`, penalty = e && o.cut ? (known(e.penalty) ? (e.penalty ? `${usd(e.penalty)} penalty` : 'No penalty') : `Penalty ${words(e.penalty).toLowerCase()}`) : null, same = e?.ok && JSON.stringify(e.does[1]) === '0';
+  return [closes(d, o), price, o.k === 'rs' ? 'The same total, moved between years' : null, penalty, e?.ok && o.k !== 'rs' ? (same ? `No change in ${d.next} room` : `${d.next} room ${changeWords(e.does[1])}`) : null].filter(Boolean).map((t) => t.replace(/\.$/, '')).join('. ') + '.';
+}
+/** Every choice for one player, a line each, with its own Plan and, when it can be done today, Execute. Letting him go is a line of its own: a choice for planning that is never sent. */
+function Options(d, r, { state, redraw }) {
+  const options = optionsOf(d, r), can = options.filter((o) => o.ok || o.on), no = options.filter((o) => !o.ok && !o.on), start = canStart(d.me), noteId = `dc-note-${r.id}`, note = actionNote(d.me), e = expiring(r), wait = pending.about(d.me, r.id), name = d.nameOf(r.id), gone = d.book.plan.go.includes(r.id), held = d.movesOf(r.id);
+  const show = (o) => { state.key = o.key; state.all = false; redraw(); };
+  const row = (o) => {
+    const move = d.movesOf(r.id).find((m) => moveKey(m) === moveKey(o.move)) ?? o.move, eff = effectOf(d, move, o.before), fits = o.on || !eff?.ok ? null : d.place(move).r, years = o.k === 'rs', run = executeOf(d, r, o, move), why = eff && !eff.ok ? eff.why : fits && !fits.ok ? fits.why : '';
+    const plan = years && !o.on ? button('Set the years', () => show(o), { fk: `dc-${r.id}-${o.key}-years`, name: `Set the years: ${o.name}, ${name}` }) : button(o.on ? 'Remove from plan' : 'Plan', () => d.toggle(move), { pressed: o.on || undefined, disabled: !o.on && !!why, fk: `dc-${r.id}-${o.key}-plan`, name: `${o.on ? 'Remove from' : 'Plan in'} “${d.book.plan.n}”: ${o.name}, ${name}` });
+    const go = run.id && !(years && !o.on) ? button('Execute', (ev) => startAction({ id: run.id, args: run.args, estimate: run.estimate, opener: ev.currentTarget }), { variant: 'pri', disabled: !start, fk: `dc-${r.id}-${o.key}-go`, name: `Execute: ${o.name}, ${name}` }) : null; if (go && !start) go.setAttribute('aria-describedby', noteId);
+    return h('li', { class: `wy${o.kind ? ` for-${o.kind}` : ''}${o.on ? ' is-on' : ''}` }, h('div', null, h('p', { class: 'dc-h' }, h('b', null, o.name), o.on ? Tag('Planned', 'is-plan') : null), small(wayLine(d, o, eff)), why ? h('small', { class: 'fo-warn' }, why) : null, button('Season by season', () => show(o), { variant: 'fo-nm', fk: `dc-${r.id}-${o.key}-more`, name: `Season by season: ${o.name}, ${name}` })), h('div', { class: 'dc-go' }, plan, go));
+  };
+  const letGo = r.finalYear && ['open', 'check'].includes(e?.state) ? h('li', { class: `wy${gone ? ' is-on' : ''}` }, h('div', null, h('p', { class: 'dc-h' }, h('b', null, 'Let him go'), gone ? Tag('Planned', 'is-plan') : null), small('Planning only. Nothing is sent, and you can change it until his last option closes.'), !gone && held.length ? small(` It takes out ${held.map((m) => moveWords(d, m)).join(' and ')}.`) : null),
+    h('div', { class: 'dc-go' }, button(gone ? 'Remove from plan' : 'Plan', () => d.change(() => d.book.letGo(r.id, !gone), gone ? `${name}: undecided again.` : `${name}: let go in “${d.book.plan.n}”. Nothing is sent.`), { pressed: gone || undefined, fk: `dc-${r.id}-letgo`, name: `${gone ? 'Remove from' : 'Plan in'} “${d.book.plan.n}”: let ${name} go` }))) : null;
+  return h('div', { class: 'dc is-ways', id: `dc-${r.id}` }, wait ? h('p', { class: 'dc-wait' }, Tag('Pending', 'is-off'), ` ${wait.title}. Sent ${at(wait.at)}; MFL hasn’t confirmed it. ${waitWords(wait)}`) : null, ['required', 'none', 'check'].includes(e?.state) ? h('p', null, h('b', null, `${e.short}. `), e.why) : null,
+    h('ul', { class: 'wy-list' }, can.filter((o) => !o.cut).map(row), letGo, can.filter((o) => o.cut).map(row)), no.length ? h('details', { class: 'fo-how', 'data-more': `dc-no-${r.id}` }, h('summary', { 'data-fk': `dc-${r.id}-no` }, `Not possible today: ${no.length}`), h('dl', { class: 'dc-no' }, no.map((o) => [h('dt', null, o.name), h('dd', null, o.why)]))) : null,
+    RosterMoves(d, r), h('p', { class: 'muted cap' }, `Plan changes only your private plan. Execute opens a final review: “${LIVE_WORDS}”`), note ? h('p', { class: 'muted cap', id: noteId }, note) : null, options.some((o) => ['ext', 'mym', 'tag'].includes(o.k)) ? TagNote('p', 'muted cap') : null, can.length > 1 ? button('Compare them side by side', () => { state.side = true; redraw(); }, { variant: 'fo-nm', fk: `dc-${r.id}-side` }) : null);
+}
+/** The whole thing for one player, side by side, for a page about him or a window that asks for it. */
 export function Decision(d, r, { state, redraw, folded = narrow() }) {
   const options = optionsOf(d, r), x = d.terms(r.id), can = options.filter((o) => o.ok || o.on), held = d.movesOf(r.id), wait = pending.about(d.me, r.id), no = stuck(r); if (!x) return h('p', { class: 'muted' }, 'His contract isn’t available, so nothing can be planned or sent.');
   state.sel = can.some((o) => o.key === state.sel) ? state.sel : (can.find((o) => o.on) ?? can.find((o) => o.stage === 'open' && !o.cut) ?? can.find((o) => !o.cut) ?? can[0])?.key ?? null;
@@ -178,7 +201,7 @@ function One(d, r, { options, state, redraw }) {
 const begun = new Map();   // amounts typed and not used yet, for this visit: the window can be closed and opened again without losing them
 /**
  * Opens one contract action over any page, or every option when nothing was chosen. sel: an option's key ('mym2', 'cut'), or the planner's word for its kind ('ext').
- * Closing it leaves the page as it was. The window is drawn again when the scenarios, the sends or the league's own prices change.
+ * Closing it leaves the page as it was. The window is drawn again when the plans, the sends or the league's own prices change.
  */
 export function openDecision(snapshot, franchiseId, playerId, opener, sel = null) {
   const whoseTyping = `${whose() ?? ''}|${franchiseId}|${playerId}`, started = begun.get(whoseTyping) ?? { typed: {}, split: null }; begun.set(whoseTyping, started);
@@ -188,8 +211,9 @@ export function openDecision(snapshot, franchiseId, playerId, opener, sel = null
     const options = d.terms(playerId) ? optionsOf(d, r) : [];
     if (state.cut) { state.cut = false; state.key = options.find((o) => o.cut && o.on)?.key ?? 'cut'; }   // a cut already planned for after the season opens as that one, never as a cut now
     const one = state.all ? null : options.find((o) => o.key === state.key) ?? options.find((o) => o.k === state.key && (o.ok || o.on)) ?? options.find((o) => o.k === state.key || o.k === state.kind) ?? null; if (one) { state.key = one.key; state.kind = one.k; }
-    const title = one ? `${TITLE[one.k]}: ${r.name}` : `All contract options: ${r.name}`, head = box?.dialog.querySelector('h2'); if (head) head.textContent = title; state.title = title;
-    return one ? One(d, r, { options, state, redraw: draw }) : [state.kind ? button(`Back to ${TITLE[state.kind]}`, () => { state.all = false; draw(); }, { variant: 'sm', fk: `dc-${r.id}-back` }) : null, Context(d, r), Decision(d, r, { state, redraw: draw })];
+    const title = one ? `${TITLE[one.k]}: ${r.name}` : r.name, head = box?.dialog.querySelector('h2'); if (head) head.textContent = title; state.title = title;
+    if (one) return One(d, r, { options, state, redraw: draw });
+    return state.side && options.length ? [button('Back to the list', () => { state.side = false; draw(); }, { variant: 'sm', fk: `dc-${r.id}-back` }), Context(d, r), Decision(d, r, { state, redraw: draw })] : [Context(d, r), d.terms(playerId) ? Contract(d, r) : null, d.terms(playerId) ? Options(d, r, { state, redraw: draw }) : Decision(d, r, { state, redraw: draw })];
   }
   function draw() { if (box && !body.isConnected) return; const d = get(), r = d.team.rows.find((q) => q.id === playerId); keepPlace(body, body, () => body.replaceChildren(...[r ? fill(d, r) : h('p', null, 'He isn’t on this roster any more.')].flat().filter(Boolean))); }
   let box = null; const first = get(), row = first.team.rows.find((q) => q.id === playerId); draw();

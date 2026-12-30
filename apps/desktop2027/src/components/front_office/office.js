@@ -12,7 +12,7 @@ import { snapshotDateLabel } from '../../format/index.js';
 import { onPending } from '../../live/pending.js';
 import { openDesk, select, PLAN, AREA } from './desk.js';
 import { CapHead } from './cap_head.js';
-import { PlanBarBelow } from './plan_panel.js';
+import { PlanMoves } from './plan_panel.js';
 import { RosterTab } from './roster_tab.js';
 import { viewAsked } from './contracts_table.js';
 import { DecisionsTab, PlanSheet, planPage } from './decisions_page.js';
@@ -31,13 +31,13 @@ export function FrontOffice(snapshot, franchise) {
   const roster = active === SECTIONS[0], head = h('div', { class: 'fo-head' }), body = h('div', { class: 'fo-body' }), title = h('h2', { id: 'fo-panel-title', class: 'sr-only' }, active);
   const desk = () => openDesk(snapshot, officeTeam(snapshot, me), () => refresh());
   let d = desk(); if (roster) viewAsked(d);
-  const draw = { [SECTIONS[0]]: () => RosterTab(d), [PLAN]: () => DecisionsTab(d, at, { selected: picked.get(chose()), onSelect: (id) => picked.set(chose(), id) }), [SECTIONS[2]]: () => AdjustmentsTab(d), [SECTIONS[3]]: () => [Outcomes(d), ActivityTab(d)] }[active];
+  const draw = { [SECTIONS[0]]: () => RosterTab(d), [PLAN]: () => DecisionsTab(d, at, { openMoves: (node) => moves.open(node), selected: picked.get(chose()), onSelect: (id) => picked.set(chose(), id) }), [SECTIONS[2]]: () => AdjustmentsTab(d), [SECTIONS[3]]: () => [Outcomes(d), ActivityTab(d)] }[active];
   // pages that show nothing of the plan aren't drawn again when it changes
   const showsPlan = planning || roster;
   const limits = () => (at === 'compare' ? TagNote('p', 'muted cap fo-limits') : null);
   const drawHead = () => keepPlace(head, null, () => head.replaceChildren(...CapHead(d, { planning }).filter(Boolean)));
   const drawBody = () => keepPlace(body, null, () => body.replaceChildren(...[title, limits(), draw()].flat(5).filter(Boolean)), () => page.querySelector('#ups-h1'));
-  const refresh = ({ plan = false } = {}) => { d = desk(); follow(); drawHead(); if (!plan || showsPlan) drawBody(); below.draw(); };
+  const refresh = ({ plan = false } = {}) => { d = desk(); follow(); drawHead(); if (!plan || showsPlan) drawBody(); moves.draw(); };
 
   // someone else signing in, or signing out, puts other plans on this page
   let off = () => {}, book = null; const follow = () => { if (d.book === book) return; off(); const { book: now } = d; book = now; off = now.watch(() => (page.isConnected ? refresh({ plan: true }) : stop())); };
@@ -45,8 +45,8 @@ export function FrontOffice(snapshot, franchise) {
   const page = Page(head, SectionTabs({ area: AREA, label: 'Front Office sections', sections: SECTIONS, active }), jump, h('section', { class: 'fo-panel', 'aria-label': active }, body),
     h('p', { class: 'muted fo-stamp' }, `MFL rosters and contracts, ${snapshotDateLabel(snapshot.contracts.snapshotDate)}.`));
   page.classList.add('fo-page', 'fo-real'); page.dataset.section = sectionSlug(active);
-  const below = PlanBarBelow(page, () => d, { shown: planning && !['compare', 'saved'].includes(at), fill: PlanSheet }); page.append(below.host);
-  drawHead(); drawBody(); below.draw(); follow();
+  const moves = PlanMoves(page, () => d, { fill: PlanSheet });
+  drawHead(); drawBody(); moves.draw(); follow();
 
   const keys = (e) => { if (!page.isConnected) return stop(); if (!(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== 'z' || typing(e.target)) return; if (!(e.shiftKey ? d.book.canRedo : d.book.canUndo)) return; e.preventDefault(); (e.shiftKey ? d.redo : d.undo)(); };
   // a send that starts, is confirmed or can't be confirmed changes what this page may offer

@@ -32,7 +32,7 @@ export function limitsToday(d) {
 }
 /** What needs saying about the plan or the team, in a few words, or null. */
 export const warningOf = (d, limits = limitsToday(d)) => { const told = d.statusOf(d.book.plan), s = told?.key === 'unknown' && planStatus(d.none)?.key === 'unknown' && !d.x.unknown?.length ? null : told, over = limits.some((l) => l[2] === 'bad');
-  return s?.key === 'stop' ? 'Scenario breaks a rule' : s?.key === 'out' ? s.text : over ? 'Over a limit' : s && d.book.plan.moves.length ? `Scenario: ${midway(s.text)}` : null; };
+  return s?.key === 'stop' ? 'Plan breaks a rule' : s?.key === 'out' ? s.text : over ? 'Over a limit' : s && d.book.plan.moves.length ? `Plan: ${midway(s.text)}` : null; };
 
 /** How much of the bar an amount fills. An unknown part draws nothing; its words say it isn't known. */
 const share = (v) => (typeof v === 'number' ? Math.max(0, Math.min(100, (v / CAP) * 100)) : 0);
@@ -48,7 +48,7 @@ function Standing(d, limits) {
 /** A phone has room for one word. */
 const SHORT_KIND = { [roomBasis(1)]: 'projected' };
 const kindWords = (kind) => (SHORT_KIND[kind] ? [h('span', { class: 'is-long' }, kind), h('span', { class: 'is-short' }, SHORT_KIND[kind])] : kind);
-/** planning: on Decisions & Cap Plan, whose own strip has every figure with the scenario counted, so none is said twice.
+/** planning: on Decisions & Cap Plan, whose own strip has every figure with the plan counted, so none is said twice.
  *  The figures are what the team is committed to today. A plan that changes next season's room has a figure of its own beside them, never in their place. Pressing a figure shows how it adds up. */
 export function CapHead(d, { planning = false } = {}) {
   const { team, x, none, book } = d, open = isOpen(), n = d.counted(book.plan).moves.length, limits = limitsToday(d), warn = warningOf(d, limits), next = closingNext(d), charges = sectionHref(AREA, 'Adjustments & Penalties'), flip = () => { store.set(OPEN, !open); d.draw(); };
@@ -56,7 +56,7 @@ export function CapHead(d, { planning = false } = {}) {
   const figure = (value, year, k) => h('button', { type: 'button', class: 'fo-fig fo-count-link', 'data-fk': `fo-fig-${k}`, 'aria-expanded': String(open), 'aria-controls': open ? 'fo-cap' : null, on: { click: flip } }, inside(value, [String(year), h('span', { class: 'is-long' }, ' room')], roomKind(d, k)), h('span', { class: 'sr-only' }, '. How it adds up'));
   const toggle = button([h('span', { class: 'is-long' }, open ? 'Close cap breakdown' : 'Cap breakdown'), h('span', { class: 'is-short' }, open ? 'Less' : 'More'), h('span', { class: 'sr-only' }, ', with every limit')], flip, { fk: 'fo-more', expanded: open, controls: open ? 'fo-cap' : null });
   const bar = h('div', { class: 'fo-bar ondark' }, h('h1', { id: 'ups-h1', tabindex: '-1' }, d.teamOf(d.me)), ...(planning ? [] : d.shown.slice(0, 2)).map((k) => figure(k === d.E.cur && team.cap.room === null ? [null, null] : none.room[k], d.Y[k], k)),
-    differs && !planning ? h('a', { class: 'fo-fig is-plan', href: planHref('plan') }, h('b', null, Amount(x.room[1])), h('small', null, `with “${book.plan.n}”`, tagCounted(x) ? h('span', { class: 'is-long' }, ', tag estimated') : null)) : null, warn ? h('a', { class: `fo-alert${warn.startsWith('Scenario: ') && d.statusOf(book.plan)?.key === 'unknown' ? ' is-soft' : ''}`, href: planHref('plan'), 'aria-label': warn }, h('i', { 'aria-hidden': 'true' }, '!'), h('span', null, warn)) : null,
+    differs && !planning ? h('a', { class: 'fo-fig is-plan', href: planHref('plan') }, h('b', null, Amount(x.room[1])), h('small', null, `with “${book.plan.n}”`, tagCounted(x) ? h('span', { class: 'is-long' }, ', tag estimated') : null)) : null, warn ? h('a', { class: `fo-alert${warn.startsWith('Plan: ') && d.statusOf(book.plan)?.key === 'unknown' ? ' is-soft' : ''}`, href: planHref('plan'), 'aria-label': warn }, h('i', { 'aria-hidden': 'true' }, '!'), h('span', null, warn)) : null,
     h('span', { class: 'fo-gap' }), next.length ? Go(`Next: ${actionInText(next[0].kind)} closes ${brief(next[0].closes, d.now)}`, planHref('plan'), 'fo-nm fo-bar-next') : null, toggle);
   const line = Standing(d, limits); if (!open) return [bar, line];
   const bad = limits.filter((l) => l[2] === 'bad'), full = limits.filter((l) => l[2] === 'full' && l[3]), cap = team.cap, signed = none.base[1], charged = none.booked[1] ?? [0, null];

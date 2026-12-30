@@ -1,4 +1,4 @@
-// The plans an owner keeps (src/data/plans.js): named plans, undo, saved scenarios and what is refused. Made-up players only.
+// The plans an owner keeps (src/data/plans.js): named plans, undo, saved versions and what is refused. Made-up players only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planBook, blankPlan, untouched, fromOlder, moveKey, touches, MOST_PLANS, MOST_SCENARIOS } from '../src/data/plans.js';
@@ -30,7 +30,7 @@ test('plans: every change can be undone and done again, a deleted plan too', () 
   a.redo(); assert.deepEqual(a.plan.moves, [cut]); a.setMoves([]); assert.equal(a.canRedo, false, 'a new change ends what could be done again');
   assert.ok(told > 6); const at = told; off(); a.setMoves([cut]); assert.equal(told, at);
 });
-test('plans: a saved scenario and its checks never change with the plan', () => {
+test('plans: a saved version and its checks never change with the plan', () => {
   const a = planBook(fresh(), '0001', 2027), res = JSON.parse(JSON.stringify(result)); a.setMoves([cut]);
   const id = a.keep('Kept', { snap: { res, moves: [cut] }, txt: [], pk: [], at: 1 }); res.room[1] = 9; a.setMoves([deal]); a.check(id, { found: [], at: 2 });
   const s = a.saved[0]; assert.equal(s.snap.res.room[1], 2000); assert.deepEqual(s.snap.moves, [cut]); assert.equal(s.from, 'My plan'); assert.equal(a.checksOf(id).length, 1);

@@ -85,7 +85,7 @@ test('the last step has one cut penalty: the league’s, in the line and in the 
 });
 test('an old tag choice never replaces a planned move, and one that doesn’t fit is kept and said', () => {
   onPage(() => { const s = league([{ id: '1', pos: 'WR', type: 'Vet-FAA', left: [20000] }]), d = openDesk(s, officeTeam(s, MINE)); d.change(() => d.book.setMoves([{ k: 'cut', id: '1' }])); const old = tagChoices(browserStore, MINE, d.next); old.choose('offense', '1');
-    const box = drawn(DecisionsTab(d, 'plan', { refresh() {} })); same(d.book.plan.moves.map((m) => m.k), ['cut']); assert.match(box.textContent, /An earlier tag choice isn’t in this scenario/); assert.equal(old.get().offense?.id, '1'); old.clear('offense'); d.change(() => d.book.setMoves([])); });
+    const box = drawn(DecisionsTab(d, 'plan', { refresh() {} })); same(d.book.plan.moves.map((m) => m.k), ['cut']); assert.match(box.textContent, /An earlier tag choice isn’t in this plan/); assert.equal(old.get().offense?.id, '1'); old.clear('offense'); d.change(() => d.book.setMoves([])); });
 });
 test('a trade saved in an old plan is listed with its teams and players, opens in the War Room, and counts for nothing', () => {
   onPage(() => { const s = league([{ id: '1', pos: 'WR', type: 'Vet-FAA', left: [20000, 20000] }, { id: '7', pos: 'RB', type: 'Vet-FAA', left: [9000], fid: OTHER }]), d = openDesk(s, officeTeam(s, MINE)), t = { k: 'trade', tid: 'x', fid: OTHER, out: ['1'], in: ['7'], po: [], pi: [], cs: 0, cg: 0 };

@@ -22,7 +22,7 @@ import {halfUpText} from '../../data/half_up.js';
 
 const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text,' ',icon('arrow-right'));
 const team=id=>FranchiseCell({franchise:franchiseById(id)});
-export const NEVER_SIGNED_OUT='Never shown signed out: Alerts, bids, offers, watchlists, draft queues, saved scenarios, what an owner has to do, and commissioner items. This page never guesses whose team this is.';
+export const NEVER_SIGNED_OUT='Never shown signed out: Alerts, bids, offers, watchlists, draft queues, saved versions, what an owner has to do, and commissioner items. This page never guesses whose team this is.';
 
 const side=(id,seed,points,won,waiting)=>h('span',{class:'hg-side'+(won?' is-won':'')},seed?h('span',{class:'num hseed'},seed):null,id?team(id):h('span',{class:'muted'},waiting),points==null?null:h('b',{class:'num hscore'},halfUpText(points)));
 /** g: {week, franchiseA, franchiseB}, null while a side isn't known. The link covers the row, so the row opens that game on the scoreboard. */

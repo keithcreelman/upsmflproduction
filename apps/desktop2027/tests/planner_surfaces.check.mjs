@@ -1,13 +1,13 @@
 // A plan that breaks a limit is never shown as fine, anywhere it is shown: the plan beside the decisions, the bar along the bottom of a phone, the list of plans,
-// the line above, a saved scenario, Compare, and what "Add to Plan" says. What nobody knows reads as not known. Made-up teams, each from a numbered seed:
+// the line above, a saved version, Compare, and what "Add to Plan" says. What nobody knows reads as not known. Made-up teams, each from a numbered seed:
 // PLANNER_SEED=123 node --test tests/planner_surfaces.check.mjs runs one. The limits are counted again here from the contracts, never with the planner's counts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CAP,known,lo,hi,pickKey} from '../src/data/planner.js';
 import {officeTeam} from '../src/data/cap_team.js';
 import {openDesk} from '../src/components/front_office/desk.js';
-import {PlanBarBelow,PlanSelect} from '../src/components/front_office/plan_panel.js';
-import {PlanSide,DecisionsTab} from '../src/components/front_office/decisions_page.js';
+import {PlanSelect} from '../src/components/front_office/plan_panel.js';
+import {PlanSheet,DecisionsTab} from '../src/components/front_office/decisions_page.js';
 import {CapHead,warningOf} from '../src/components/front_office/cap_head.js';
 import {Saved} from '../src/components/front_office/scenarios.js';
 import {Compare} from '../src/components/front_office/compare_plans.js';
@@ -77,12 +77,12 @@ function broken({people,filler,plan,used,charges},items){
 const BAD=/The most allowed is|breaks a rule|broke a rule|can’t stand as it is|not counted|isn’t counted|to check|over a limit/i,OPEN=/(is|was)n’t (known|settled)|not known|at most|breaks a rule|broke a rule|can’t stand as it is|not counted|to check|over a limit/i;
 /** The words on every surface that shows this plan, by name. */
 function surfaces(d,team){
- const {book}=d,plan=book.plan,out={},page={isConnected:true};
- globalThis.innerWidth=375;const bar=PlanBarBelow(page,()=>d,{shown:true,fill:PlanSide});bar.draw();out['panel, bar']=bar.host.textContent;
+ const {book}=d,plan=book.plan,out={};
+ globalThis.innerWidth=375;out['the moves window']=read(PlanSheet(d));
  globalThis.innerWidth=1600;out['the plan']=read(DecisionsTab(d,'plan',{refresh(){}}));out['the line above']=`${warningOf(d)??''} ${drawn(CapHead(d)).all(p=>String(p.className).split(' ').includes('fo-bar'))[0].textContent}`;
  const id=book.keep('Kept',{snap:d.E.capture(d.counted(book.plan),{now:d.now}),txt:[],pk:[],at:d.now});
  const fresh=()=>openDesk(d.snapshot,team);d.view.scenario=null;out['saved list']=drawn(Saved(fresh())).all(p=>p.className==='fo-saved')[0].textContent;
- d.view.scenario=id;d.view.check=null;out['saved scenario']=read(Saved(fresh()));d.view.scenario=null;
+ d.view.scenario=id;d.view.check=null;out['saved version']=read(Saved(fresh()));d.view.scenario=null;
  // the list of plans and Compare, with an empty plan open so this one is only named there
  const mine=plan.id;book.add();d.view.compareOff=[];const e=fresh();out['plan list']=PlanSelect(e,'x').children.find(o=>o.attrs.value===mine).textContent;
  const rows=drawn(Compare(e)).all(p=>p.tagName==='TR'),problems=rows.find(r=>r.children[0]?.textContent==='Problems'),head=rows[0],col=text=>head.children.findIndex(c=>c.textContent.startsWith(text));
@@ -119,7 +119,7 @@ test('surfaces: a plan with something nobody knows reads as not known, never as 
 });
 test('surfaces: a plan with nothing wrong and nothing unknown gets no warning',()=>{
  const t={people:[{id:'1',pos:'WR',type:'Vet-FAA',left:[K(20),K(20),K(20)]},{id:'2',pos:'LB',type:'Rookie-Draft',left:[K(2),K(2)],paid:[K(2)],st:'TAXI_SQUAD',draft:{year:2025,round:3}}],plan:{moves:[{k:'cut',id:'1',at:'end'}],pk:{'2027-6-0001':{taxi:true}},buys:[]},o:{},used:0,charges:0};
- withTeam(t,(d,team)=>{assert.deepEqual([d.x.stop,d.x.warn,d.x.asks],[[],[],[]]);for(const name of ['panel, bar','plan list','the line above','Compare, live','Compare, saved','saved list']){const text=surfaces(d,team)[name];if(text!==undefined)assert.doesNotMatch(text,OPEN,name+': '+text);d.book.edit(b=>{b.list=b.list.slice(0,1);b.cur='mine';b.saved=[];});}});
+ withTeam(t,(d,team)=>{assert.deepEqual([d.x.stop,d.x.warn,d.x.asks],[[],[],[]]);for(const name of ['the moves window','plan list','the line above','Compare, live','Compare, saved','saved list']){const text=surfaces(d,team)[name];if(text!==undefined)assert.doesNotMatch(text,OPEN,name+': '+text);d.book.edit(b=>{b.list=b.list.slice(0,1);b.cur='mine';b.saved=[];});}});
 });
 
 // ---- every pair of moves on one player ----

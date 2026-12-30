@@ -66,7 +66,7 @@ test('two tabs: deleted here but changed there stays, and says so; deleted there
   a.open(a.plans[1].id); a.setMoves([cut('5')]); assert.equal(b.plan.n, 'Two'); b.remove(); assert.deepEqual(kept().list.map((p) => p.n).sort(), ['One', 'Two']); assert.match(b.news.join(), /“Two” was deleted here and changed in another tab, so it was kept\./);
   hear(); a.open(a.plans.find((p) => p.n === 'Two').id); a.remove(); hear(); assert.deepEqual(b.plans.map((p) => p.n), ['One']);
 });
-test('two tabs: scenarios and checks from both are kept, the newest first', async () => {
+test('two tabs: plans and checks from both are kept, the newest first', async () => {
   const { a, b, kept, hear } = await tabs(2114); const one = a.keep('First', snap); hear(); b.keep('Second', { ...snap, at: 2 }); a.check(one, { found: [], at: 3 });
   assert.deepEqual(kept().saved.map((s) => s.n), ['Second', 'First']); assert.equal(kept().checks.length, 1); hear(); assert.equal(b.checksOf(one).length, 1);
 });
@@ -79,7 +79,7 @@ test('two tabs: everything cleared in one tab is gone in the other', async () =>
 test('two tabs: a browser that stops keeping things halfway loses nothing that is on screen', async () => {
   const d = disk(), store = createStore(d), b = planBook(store, MINE, 2117); b.rename('One'); b.add(null, 'Two'); d.setItem = () => { throw new Error('full'); }; b.setMoves([cut('1')]); b.setMoves([cut('2')]); assert.equal(b.kept, false); assert.deepEqual(names(b), ['One', 'Two']); assert.deepEqual(b.plan.moves, [cut('2')]);
 });
-test('two tabs: whatever order things happen in, a plan or scenario is gone only if someone deleted it', async () => {
+test('two tabs: whatever order things happen in, a plan or plan is gone only if someone deleted it', async () => {
   for (let seed = 1; seed <= 60; seed++) {
     const d = dice(seed), t = await tabs(2200 + seed), made = new Set(), dropped = new Set(); let n = 0;
     for (let i = 0; i < 25; i++) {

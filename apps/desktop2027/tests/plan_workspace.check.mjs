@@ -1,5 +1,5 @@
-// The Cap Plan as one page: one scenario selector, and the choices, next season's roster and the figures all about the scenario it names. What may be sent is judged by
-// the league's own commitments, never by a scenario. Strength is one calculation wherever it is shown, and a second quarterback is never required.
+// The Cap Plan as one page: one plan selector, and the choices, next season's roster and the figures all about the plan it names. What may be sent is judged by
+// the league's own commitments, never by a plan. Strength is one calculation wherever it is shown, and a second quarterback is never required.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { APP } from './lib/files.mjs';
@@ -14,8 +14,8 @@ import { pending } from '../src/live/pending.js';
 import { openDesk } from '../src/components/front_office/desk.js';
 import { optionsOf, executeOf, Chips } from '../src/components/front_office/decision.js';
 import { byDeadline, DecisionsTab } from '../src/components/front_office/decisions_page.js';
-import { ScenarioBar } from '../src/components/front_office/workspace.js';
-import { NextRoster } from '../src/components/front_office/next_roster.js';
+import { PlanPick } from '../src/components/front_office/workspace.js';
+import { Board, standing, released, setBy, narrowOf } from '../src/components/front_office/plan_board_view.js';
 import { NextSeasonSummary, depthOf, strengthOf, Strength } from '../src/components/front_office/next_season_view.js';
 import { positionStrength, superflexChoices, QB_LOOKED_AT } from '../src/data/roster_strength.js';
 import { topTwelveWeeks } from '../src/data/starter_level.js';
@@ -23,21 +23,21 @@ import { DraftAuctionPrep, offDesk } from '../src/components/home/offseason_view
 
 const S = readPinnedProjection(APP), TEAMS = SIM_FRANCHISES.map((f) => f.id), PEOPLE = [{ id: '1', pos: 'WR', type: 'Vet-FAA', left: [20000, 20000] }, { id: '2', pos: 'RB', type: 'Vet-WW', left: [5000], got: { kind: 'blindBid', on: '2026-12-09T09:00:00-05:00' } }];
 const world = (fn, people = PEOPLE) => onPage((said) => { const s = league(people), open = () => openDesk(s, officeTeam(s, MINE)), d = open(); d.book.edit((b) => { b.list = [{ id: 'a', n: 'My plan', moves: [], buys: [], pk: {}, cap: {} }]; b.cur = 'a'; b.saved = []; b.checks = []; }); return fn(open, said); });
-const strip = (page) => page.all((p) => /\bsc-figs\b/.test(p.className ?? ''))[0].textContent.replace(/\s+/g, ' '), openMenu = (d) => { d.view.managing = 'plan'; return drawn(ScenarioBar(d, 'plan')); };
+const strip = (page) => page.all((p) => /\bsc-figs\b/.test(p.className ?? ''))[0].textContent.replace(/\s+/g, ' '), openMenu = (d) => { d.view.managing = 'plan'; return drawn(PlanPick(d, 'plan')); };
 
 test('one selector starts, copies, renames, switches, compares and deletes, and is the only one on the page', () => world((open) => {
-  const words = (d) => openMenu(d).all((p) => p.tagName === 'BUTTON').map((b) => b.textContent); for (const w of ['New', 'Duplicate', 'Rename', 'Delete', 'Save a version']) assert.ok(words(open()).includes(w), w); assert.match(read(ScenarioBar(open(), 'plan')), /Compare/);
-  const page = drawn(DecisionsTab(open(), 'plan')); assert.equal(page.all((p) => p.className === 'sc-bar').length, 1); assert.equal(page.all((p) => p.tagName === 'SELECT').filter((p) => /scenario/i.test(p.attrs['aria-label'] ?? '')).length, 0, 'no second menu of scenarios');
+  const words = (d) => openMenu(d).all((p) => p.tagName === 'BUTTON').map((b) => b.textContent); for (const w of ['New', 'Duplicate', 'Rename', 'Delete', 'Save a version']) assert.ok(words(open()).includes(w), w); assert.match(read(PlanPick(open(), 'plan')), /Compare/);
+  const page = drawn(DecisionsTab(open(), 'plan')); assert.equal(page.all((p) => p.className === 'sc-pick').length, 1); assert.equal(page.all((p) => p.tagName === 'SELECT').filter((p) => /^(plan|scenario)$/i.test(p.attrs['aria-label'] ?? '')).length, 0, 'no second menu of plans');
   buttons(openMenu(open()), /^Duplicate$/)[0].heard.click({}); assert.deepEqual(open().book.plans.map((p) => p.n), ['My plan', 'My plan, copy']); assert.equal(open().book.plan.n, 'My plan, copy');
-  const d = open(); d.view.naming = 'Keep him'; const save = drawn(ScenarioBar((d.view.managing = 'plan', d), 'plan')); buttons(save, /^Save name$/)[0].heard.click({}); assert.equal(open().book.plan.n, 'Keep him'); assert.equal(open().view.managing, false, 'the list closes once it is named');
+  const d = open(); d.view.naming = 'Keep him'; const save = drawn(PlanPick((d.view.managing = 'plan', d), 'plan')); buttons(save, /^Save name$/)[0].heard.click({}); assert.equal(open().book.plan.n, 'Keep him'); assert.equal(open().view.managing, false, 'the list closes once it is named');
   openMenu(open()).all((p) => p.className === 'sc-item')[0].heard.click({}); assert.equal(open().book.plan.n, 'My plan');
-  const left = open(); left.view.managing = 'plan'; drawn(ScenarioBar(left, 'roster')); assert.equal(left.view.managing, false, 'a list left open doesn’t follow the owner to another page');
+  const left = open(); left.view.managing = 'plan'; drawn(PlanPick(left, 'moves')); assert.equal(left.view.managing, false, 'a list left open doesn’t follow the owner to another page');
 }));
-test('the choices, the roster and the figures all follow the scenario that is open', () => world((open) => {
+test('the choices, the roster and the figures all follow the plan that is open', () => world((open) => {
   open().book.add(null, 'Cut him'); const cut = open(); cut.toggle({ k: 'cut', id: '1', at: 'end' });
-  const all = () => { const d = open(); return { figures: strip(drawn(DecisionsTab(d, 'plan'))), roster: drawn(NextRoster(d)).all((p) => p.className === 'nr-p is-out').length, chosen: optionsOf(d, d.team.rows.find((r) => r.id === '1')).filter((o) => o.on).map((o) => o.key), page: read(DecisionsTab(d, 'plan')) }; };
-  const on = all(); assert.equal(on.roster, 1); assert.deepEqual(on.chosen, ['cutend']); assert.match(on.page, /In “Cut him”/); open().book.open('a'); const off = all(); assert.equal(off.roster, 0); assert.deepEqual(off.chosen, []); assert.notEqual(on.figures, off.figures); assert.match(off.page, /In “My plan”/);
-  for (const at of ['plan', 'roster', 'moves']) assert.equal(strip(drawn(DecisionsTab(open(), at))), off.figures, `${at}: the same figures`);
+  const all = () => { const d = open(); return { figures: strip(drawn(DecisionsTab(d, 'plan'))), group: standing(d, d.team.rows.find((r) => r.id === '1')).group, chosen: optionsOf(d, d.team.rows.find((r) => r.id === '1')).filter((o) => o.on).map((o) => o.key), page: read(DecisionsTab(d, 'moves')) }; };
+  const on = all(); assert.equal(on.group, 'back'); assert.deepEqual(on.chosen, ['cutend']); assert.match(on.page, /In “Cut him”/); open().book.open('a'); const off = all(); assert.equal(off.group, 'signed'); assert.deepEqual(off.chosen, []); assert.notEqual(on.figures, off.figures); assert.match(off.page, /In “My plan”/);
+  for (const at of ['plan', 'moves']) assert.equal(strip(drawn(DecisionsTab(open(), at))), off.figures, `${at}: the same figures`);
 }));
 test('what can be sent is judged by the league’s commitments: another planned move neither allows it nor stops it', () => world((open) => {
   const of = (d) => { const r = d.team.rows.find((x) => x.id === '2'); return optionsOf(d, r).filter((o) => !o.before.length).map((o) => [o.key, JSON.stringify(executeOf(d, r, o))]); }, before = of(open()); assert.ok(before.length > 2);
@@ -53,16 +53,16 @@ test('a cut MFL hasn’t confirmed holds back a second cut and any new contract 
 test('a list of one kind of choice is sorted by that choice’s own day', () => world((open) => {
   const d = open(), all = byDeadline(d), one = byDeadline(d, ['ext']); assert.ok(all.due.some((g) => g.open && g.list.some((z) => z.r.id === '2')), 'his MYM is open now'); assert.ok(!one.due.some((g) => g.open && g.list.some((z) => z.r.id === '2')), 'his extension isn’t');
 }));
-test('two scenarios never have the same name, however they were made', () => world((open) => {
-  const press = (re) => { open().view.naming = null; buttons(openMenu(open()), re)[0].heard.click({}); }, names = () => open().book.plans.map((p) => p.n), save = (n) => { const d = open(); d.view.naming = n; d.view.managing = 'plan'; buttons(drawn(ScenarioBar(d, 'plan')), /^Save name$/)[0].heard.click({}); };
+test('two plans never have the same name, however they were made', () => world((open) => {
+  const press = (re) => { open().view.naming = null; buttons(openMenu(open()), re)[0].heard.click({}); }, names = () => open().book.plans.map((p) => p.n), save = (n) => { const d = open(); d.view.naming = n; d.view.managing = 'plan'; buttons(drawn(PlanPick(d, 'plan')), /^Save name$/)[0].heard.click({}); };
   press(/^Duplicate$/); open().book.open('a'); press(/^Duplicate$/); assert.equal(new Set(names()).size, 3, names().join()); save('My plan'); assert.equal(new Set(names()).size, 3, names().join()); save('x'.repeat(40)); press(/^Duplicate$/); assert.equal(new Set(names()).size, 4, names().join()); assert.ok(names().every((n) => n.length <= 40));
 }));
-test('a scenario’s name is its own whatever its capitals, and never longer than 40 letters', () => {
+test('a plan’s name is its own whatever its capitals, and never longer than 40 letters', () => {
   const plans = [{ id: 'a', n: 'My plan' }, { id: 'b', n: 'My plan, another way' }]; assert.equal(unusedName(plans, 'MY PLAN'), 'MY PLAN 2'); assert.equal(unusedName(plans, 'my plan', 'a'), 'my plan'); assert.equal(unusedName(plans, 'My plan, another way'), 'My plan, another way 2');
   const emoji = 'x'.repeat(39) + '🏈'; assert.equal(unusedName([], emoji), 'x'.repeat(39), 'a name never ends inside an emoji'); assert.ok(unusedName([{ id: 'c', n: 'x'.repeat(37) }], `${'x'.repeat(37)}🏈🏈`).isWellFormed());
   const long = 'x'.repeat(50); assert.equal(unusedName([{ id: 'c', n: 'x'.repeat(40) }], long).length, 40);
 });
-test('undoing a step made in another scenario opens that one, and says which', () => world((open, said) => {
+test('undoing a step made in another plan opens that one, and says which', () => world((open, said) => {
   open().book.add(null, 'Two'); open().toggle({ k: 'cut', id: '1' }); open().book.open('a'); const d = open(); d.undo(); assert.equal(open().book.plan.n, 'Two'); assert.match(said(), /Undone in “Two”, which is open again/); d.redo(); assert.match(said(), /^Done again\. “My plan” is open\./);
 }));
 test('a cut planned for after the season opens as that one, and an extension that is done holds nothing back', () => world((open) => {
@@ -93,8 +93,24 @@ test('a team with one quarterback and a spare RB, WR or TE has its superflex cov
 }, [{ id: '9', pos: 'QB', type: 'Vet-FAA', left: [5000, 5000] }, ...[1, 2, 3, 4].map((n) => ({ id: `r${n}`, pos: 'RB', type: 'Vet-FAA', left: [5000, 5000] })), ...[1, 2, 3].map((n) => ({ id: `w${n}`, pos: 'WR', type: 'Vet-FAA', left: [5000, 5000] })), { id: 't', pos: 'TE', type: 'Vet-FAA', left: [5000, 5000] }]));
 test('all 12 teams: a position’s strength is the same on Home, the Roster and the Cap Plan', () => onPage(() => {
   let named = 0; for (const id of TEAMS) {
-    const d = openDesk(S, officeTeam(S, id)); d.book.edit((b) => { b.list = [{ id: 'a', n: 'My plan', moves: [], buys: [], pk: {}, cap: {} }]; b.cur = 'a'; }); const x = openDesk(S, officeTeam(S, id)), home = offDesk(S, id), roster = read(NextSeasonSummary(x)), plan = read(NextRoster(x));
+    const d = openDesk(S, officeTeam(S, id)); d.book.edit((b) => { b.list = [{ id: 'a', n: 'My plan', moves: [], buys: [], pk: {}, cap: {} }]; b.cur = 'a'; }); const x = openDesk(S, officeTeam(S, id)), home = offDesk(S, id), roster = read(NextSeasonSummary(x)), plan = read(Board(x, { decide: '', byDeadline }).node);
     for (const [i, r] of depthOf(x).entries()) { const words = read(Strength(x, r)).trim(), h = depthOf(home)[i]; assert.deepEqual(h.signed.map((p) => p.id), r.signed.map((p) => p.id)); assert.deepEqual(strengthOf(h, home.index)?.share, strengthOf(r, x.index)?.share); if (words.length > 3) { named++; assert.ok(roster.includes(words), `${id} ${r.pos}, Roster: ${words}`); assert.ok(plan.includes(words), `${id} ${r.pos}, Cap Plan`); } }
     const best = strengthOf(depthOf(x).find((r) => r.pos === 'QB'), x.index)?.looked[0]?.row; if (best?.player) { const t = topTwelveWeeks(best.player, x.index); if (t) assert.match(roster, new RegExp(`top-12 weeks ${Math.round((100 * t.top) / t.games)}%`, 'i')); }
   } assert.ok(named > 60, `${named} compared`);
+}));
+
+test('the board: everybody stands in one group, by position and by deadline alike, and nobody expiring is said to be going to the auction', () => onPage(() => {
+  let required = 0, shown = 0; for (const id of TEAMS) {
+    const d = openDesk(S, officeTeam(S, id)); d.change(() => d.book.edit((b) => { b.list = [{ id: 'a', n: 'My plan', moves: [], buys: [], pk: {}, cap: {} }]; b.cur = 'a'; })); Object.assign(narrowOf(d), { pos: '', who: '', find: '' });
+    const ids = (by) => { setBy(by); return drawn(Board(d, { decide: '', byDeadline }).node).all((p) => p.className === 'fo-nm' && /^pb-/.test(p.attrs['data-fk'] ?? '')).map((p) => p.attrs['data-player']).sort(); }, had = d.team.rows.filter((r) => d.terms(r.id)).map((r) => r.id).sort();
+    assert.deepEqual(ids('position'), had, `${id} by position`); assert.deepEqual(ids('deadline'), had, `${id} by deadline`); setBy('position'); shown += had.length;
+    for (const r of d.team.rows) { const s = standing(d, r); if (!s) continue; if (s.group === 'back') { required++; assert.equal(s.how, 'required', `${id} ${r.name}: nothing is planned`); assert.ok(r.tagLimit?.state === 'locked' || s.why === 'no option left', r.name); } if (s.group === 'signed') assert.equal(s.how, 'under'); }
+    for (const p of released(d)) assert.ok(!d.team.rows.some((r) => r.id === p.id), 'released is what MFL shows');
+  } assert.ok(required >= 5 && shown > 300, `${required} required, ${shown} shown`);
+}));
+test('a player only the plan keeps says Planned; letting him go is Planned too, moves no figure, sends nothing, and planning a contract takes it back', () => world((open) => {
+  const at = (id) => { const d = open(); return standing(d, d.team.rows.find((r) => r.id === id)); }, page = () => read(Board(open(), { decide: '', byDeadline }).node); assert.deepEqual([at('1').group, at('1').how], ['signed', 'under']); assert.equal(at('2').group, 'expiring');
+  const before = open().x.room; open().change(() => open().book.letGo('2', true)); assert.deepEqual([at('2').group, at('2').how, at('2').why], ['back', 'planned', 'your choice']); assert.deepEqual(open().x.room, before); assert.equal(open().book.plan.moves.length, 0); assert.match(page(), /Planned.{0,3}your choice/); assert.match(read(DecisionsTab(open(), 'moves')), /Letting go, for planning only/);
+  open().toggle({ k: 'mym', id: '2', years: 2 }); assert.deepEqual([at('2').group, at('2').how], ['signed', 'planned']); assert.match(page(), /Planned: MYM, two years/); assert.deepEqual(open().book.plan.go, []); open().book.undo(); assert.equal(at('2').group, 'back', 'undo brings the choice back');
+  open().book.letGo('2', false); open().toggle({ k: 'cut', id: '1', at: 'end' }); assert.deepEqual([at('1').group, at('1').how, at('1').why], ['back', 'planned', 'cut after the season']);
 }));
