@@ -223,13 +223,13 @@ export const UNCLEAR_LOOKS = [0, 1500, 2500];
 /**
  * Ask MFL's own trade log whether a trade executed, at or after `sinceUnix`. Reads only; never sends anything. Looks again after each of `waits`
  * (milliseconds) because the log can lag. Returns the log row, or null. Null means "not seen", NEVER "did not happen".
- * `give` / `receive` are builder tokens, or MFL tokens with `mflTokens`. `until` (ms clock): don't start another wait that would end after it.
+ * `give` / `receive` are builder tokens, or MFL tokens with `mflTokens`. `until` (ms clock): no look that would start after it.
  */
 export async function findTradeInMflLog(env, { leagueId, year, fromFid, toFid, give, receive, sinceUnix, mflTokens = false, waits = [0], until = 0 }) {
   const asMfl = mflTokens ? (t) => safeStr(t) : toMflAsset;
   const spec = { from: fromFid, to: toFid, give: (give || []).map(asMfl), receive: (receive || []).map(asMfl), sinceUnix: (Number(sinceUnix) || Math.floor(Date.now() / 1000)) - 120 };
   for (const wait of waits) {
-    if (wait && until && Date.now() + wait > until) break;
+    if (until && Date.now() + wait > until) break;
     if (wait) await sleep(wait);
     const hit = findExecutedTrade(await readTradeLog(env, leagueId, year), spec);
     if (hit) return hit;
@@ -261,8 +261,7 @@ async function rosterOwnsPlayers(env, leagueId, year, fid, tokens) {
   try {
     const apiKey = safeStr(env.MFL_APIKEY);
     const u = `https://www48.myfantasyleague.com/${year}/export?TYPE=rosters&L=${leagueId}&FRANCHISE=${padFid(fid)}&APIKEY=${encodeURIComponent(apiKey)}&JSON=1`;
-    const r = await fetch(u, { headers: { "User-Agent": "upsmflproduction-worker", Accept: "application/json" } });
-    const j = await r.json().catch(() => null);
+    const j = (await mflReadJson(u)).json;
     let franchises = j?.rosters?.franchise || [];
     if (!Array.isArray(franchises)) franchises = franchises ? [franchises] : [];
     const f = franchises.find((x) => padFid(x?.id) === padFid(fid)) || franchises[0];

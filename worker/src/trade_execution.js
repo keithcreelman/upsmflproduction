@@ -21,6 +21,8 @@
 // The ledger table is created on demand (CREATE TABLE IF NOT EXISTS, like the outbox) and also shipped as migration 0160, so the worker does
 // not depend on migration ordering.
 
+import { credentialSafeFetch as fetch } from "./mfl_session_guard.js";   // the commissioner's sign-in goes to MFL and nowhere else
+
 export const EXEC = Object.freeze({
   NOT_EXECUTED: "not_executed",
   EXECUTING: "executing",
@@ -402,7 +404,7 @@ export function classifyMflAnswer(status, text) {
     refusal = s(e && typeof e === "object" ? (e.$t || e.message || JSON.stringify(e)) : e);
   }
   // "It's already done" and "that offer isn't there any more" are not refusals: someone may have accepted it a moment ago.
-  if (!refusal || /already (?:been )?(?:accepted|processed|completed|executed)|not found|no longer|does ?n[o']t exist|expired/i.test(refusal)) return "unclear";
+  if (!refusal || /already (?:been )?(?:accepted|processed|completed|executed)|\b(?:trade|offer|proposal)\b(?! deadline)[^.]*(?:not found|no longer|does ?n[o']t exist|does not exist|expired)/i.test(refusal)) return "unclear";
   return "refused";
 }
 

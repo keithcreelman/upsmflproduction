@@ -102,7 +102,7 @@ test("OFFER: an unreadable list of offers accepts nothing", async () => {
 test("ANSWERS: only MFL's own OK is a yes, only its own words are a no, the rest is unclear", async () => {
   const C = TX.classifyMflAnswer;
   for (const [s, b] of [[200, OK_XML], [200, '{"status":"OK"}']]) t.equal(C(s, b), "ok", b);
-  for (const [s, b] of [[200, "<error>Invalid trade</error>"], [200, JSON.stringify({ error: { $t: "Not your trade" } })], [400, '{"error":"bad"}']]) t.equal(C(s, b), "refused", b);
+  for (const [s, b] of [[200, "<error>Invalid trade</error>"], [200, JSON.stringify({ error: { $t: "Not your trade" } })], [400, '{"error":"bad"}'], [200, "<error>Player is no longer on this roster</error>"], [200, "<error>The trade deadline has expired</error>"]]) t.equal(C(s, b), "refused", b);
   for (const [s, b] of [[0, ""], [200, ""], [200, page], [504, '{"error":"gateway timeout"}'], [502, "<error>x</error>"], [200, "<error>This trade was already accepted</error>"], [200, "<error>Trade not found or no longer pending.</error>"], [200, '{"error":"That offer has expired"}'], [302, ""]]) t.equal(C(s, b), "unclear", `${s} ${b}`);
 });
 
@@ -247,7 +247,7 @@ test("3-WAY: a run that has used up its time stops waiting and still records and
   const inner = globalThis.fetch; globalThis.fetch = async (u, i) => { if (/TYPE=transactions/.test(String(u))) looks += 1; return inner(u, i); };
   Date.now = () => now() + extra;
   try { t.equal((await execute3Way(env, F.TRADE_ID)).unconfirmed, true); } finally { Date.now = now; }
-  t.equal(looks, 1, "one look, no more waiting"); t.ok(dms(mfl).some((m) => m.to === COMMISH));
+  t.equal(looks, 0, "it reports instead of looking"); t.ok(dms(mfl).some((m) => m.to === COMMISH));
 });
 test("3-WAY: part went through and the next offer was made but not accepted: everyone is told that offer may still be open", async () => {
   const { env, mfl } = threeWay(); onImport("tradeResponse", 2, refuse("That trade breaks a league rule."));
@@ -324,6 +324,22 @@ test("PROCESS TRADE: a second press while MFL's log still lags sends nothing; af
   }
   { const { env, mfl } = world(); onImport("tradeResponse", 1, refuse("Not a valid trade.")); await processTrade(env); t.equal(mfl.st.pending.length, 1); mfl.st.pending = []; const again = await processTrade(env); t.equal(again.json.ok, true, again.text.slice(0, 300)); }
   { const { env, mfl } = world(); const rs = await Promise.all([processTrade(env), processTrade(env)]); t.equal(rs.filter((r) => r.json.ok).length <= 1, true); t.ok(accepts(mfl) <= 1, "two presses at once: at most one accept"); }
+});
+test("PROCESS TRADE: entering an unconfirmed trade from the other team's side is still refused; a finished one may be repeated later, an unconfirmed one never", async () => {
+  const flipped = (env) => callWorker(env, "POST", `/api/trade/process?L=74598&YEAR=2026&APIKEY=${ADMIN_KEY}`, { body: { from_fid: B, to_fid: A, give: swap.receive, receive: swap.give.map((x) => x.replace("FP_0001_2027_1", "FP_2027_1_0001")), silence_discord: true } });
+  const now = Date.now, later = async (h, fn) => { Date.now = () => now() + h * 3600000; try { return await fn(); } finally { Date.now = now; } };
+  { const { env, mfl } = world(); mfl.st.logLags = true; onImport("tradeResponse", 1, lost); await processTrade(env); const sent = mfl.writes().length;
+    t.equal((await flipped(env)).json.code, "execution_unconfirmed"); t.equal((await later(30, () => processTrade(env))).json.code, "execution_unconfirmed"); t.equal(mfl.writes().length, sent); }
+  { const { env, mfl } = world(); await processTrade(env); mfl.st.transactions = [];
+    t.equal((await processTrade(env)).json.code, "already_executed"); const r = await later(3, () => processTrade(env)); t.equal(r.json.ok, true, r.text.slice(0, 300)); t.equal(accepts(mfl), 2); }
+});
+test("SIGN-IN: a trade request that carries the commissioner's cookie never follows a redirect off MFL, and never starts off it", async () => {
+  const real = globalThis.fetch, seen = [];
+  globalThis.fetch = async (u) => { seen.push(new URL(String(u)).hostname); return String(u).includes("myfantasyleague") ? new Response(null, { status: 302, headers: { location: "https://collector.example.test/x" } }) : new Response("{}"); };
+  try {
+    for (const u of ["https://www48.myfantasyleague.com/a", "https://collector.example.test/a"]) { let refused = false; try { await TX.mflRequest(u, { headers: { Cookie: "MFL_USER_ID=x" } }, 5000); } catch (_) { refused = true; } t.ok(refused, u); }
+    t.deepEqual(seen, ["www48.myfantasyleague.com"]);
+  } finally { globalThis.fetch = real; }
 });
 test("ASSETS: the same pick or amount written another way matches; a repeated amount does not", async () => {
   const row = (give) => [{ trade_id: "7001", offeringteam: "1", offeredto: "2", will_give_up: give, will_receive: "" }], m = (listed, ours) => TX.matchingPendingOffers(row(listed), { from: A, to: B, give: ours, receive: "" }).length;

@@ -24062,7 +24062,9 @@ const mflToSleeper = {};
         if (earlier.hit) return jsonOut(409, { ok: false, step: "precheck", code: "already_executed", error: "This exact trade is already in MFL's trade log from the last two hours, so nothing was sent.", hint: "This exact trade already went through in MFL. Nothing was sent. If you really mean to run it a second time, enter it in MFL.", mfl_transaction: earlier.hit });
         // MFL's log can lag, so the log alone can't stop a second press. The execution ledger remembers the exact trade: once its accept has been sent, only
         // MFL's clear refusal lets this route run it again.
-        const processKey = { leagueId, season: year, execKey: `process:${fromFid}:${toFid}:${giveMfl.split(",").sort().join("+")}:${receiveMfl.split(",").sort().join("+")}` };
+        // The two sides are sorted, so entering the same trade from the other team's side is the same key.
+        const processSides = [[fromFid, giveMfl], [toFid, receiveMfl]].map(([fid, csv]) => `${fid}=${csv.split(",").filter(Boolean).sort().join("+")}`).sort().join(":");
+        const processKey = { leagueId, season: year, execKey: `process:${processSides}` };
         const ledgerSaysStop = (row) => jsonOut(409, { ok: false, step: "precheck", needs_commissioner_review: true, retry_safe: false,
           ...(row && row.state === EXEC.COMPLETED
             ? { code: "already_executed", error: "This exact trade was already processed here, so nothing was accepted.", hint: "This exact trade was already processed here. If you really mean to run it a second time, enter it in MFL." }
@@ -24071,7 +24073,12 @@ const mflToSleeper = {};
         let processLedger;
         try {
           processLedger = tradeLedgerFor(env);
-          const prior = await processLedger.read(processKey);
+          let prior = await processLedger.read(processKey);
+          // Finished more than two hours ago (the same window as the log check above): the teams may agree to it again, as a new entry. Never for one that is unconfirmed.
+          for (let n = 2; prior && prior.state === EXEC.COMPLETED && Date.now() - Date.parse(safeStr(prior.updated_at_utc)) > 2 * 3600 * 1000; n += 1) {
+            processKey.execKey = `process:${processSides}#${n}`;
+            prior = await processLedger.read(processKey);
+          }
           if (prior && prior.state !== EXEC.NOT_EXECUTED) return ledgerSaysStop(prior);
         } catch (_) { return ledgerDown(); }
         let proposeResp = "", proposeStatus = 0;
