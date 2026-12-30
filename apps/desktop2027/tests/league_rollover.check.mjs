@@ -8,6 +8,9 @@ import {seasonState,contractSeason,lastConfirmed} from '../src/data/league_seaso
 import {plannerInputs} from '../src/data/planner_inputs.js';
 import {make} from '../src/data/planner.js';
 import {officeTeam} from '../src/data/cap_team.js';
+import {newDraft} from '../src/data/trade_core.js';
+import {playerIndex} from '../src/data/player_index.js';
+import {Outcome,Always} from '../src/components/market/trade_pick.js';
 import {capRoom} from '../src/data/cap_room.js';
 import {planBook} from '../src/data/plans.js';
 import {homeFacts} from '../src/components/home/home_league.js';
@@ -136,7 +139,7 @@ test('(d) every tag this site would price, on all 12 teams at once, passes the c
 test('(f) a team that owes a charge and has none in MFL keeps everyone on this season; one whose cuts may have been free turns, and its room is at most',async()=>{
  const bare=id=>{const m=rolled();m.salaryAdjustments.salaryAdjustments.salaryAdjustment=m.salaryAdjustments.salaryAdjustments.salaryAdjustment.filter(a=>a.franchise_id!==id);return m;};let held_=0,most=0;
  for(const id of IDS){const s=await turned(bare(id));if(contractSeason(s)===SEASON){held_++;assert.deepEqual(s.leagueYear.exceptions.map(e=>e.franchiseId),[id]);}
-  else{most++;assert.deepEqual([...s.leagueYear.unsure],[id]);assert.equal(capRoom({snapshot:s,franchiseId:id}).atMost,true);assert.ok(D(s,id).missing.some(t=>/shows no .* charge/.test(t)),id);assert.ok(Array.isArray(none(D(s,id)).room[1]),'a range, never one settled figure');}}
+  else{most++;assert.deepEqual([...s.leagueYear.unsure],[id]);const o=IDS.find(x=>x!==id),draft=newDraft([id,o]),index=playerIndex(s);onPage(()=>{for(const part of [Outcome({snapshot:s,index,draft,list:[],me:id,steps:[]}),Always({snapshot:s,index,draft,list:[],me:id,onReview(){}})])assert.match(read(part),/at (most|least) \$/,id+': a trade says it too');});assert.equal(capRoom({snapshot:s,franchiseId:id}).atMost,true);assert.ok(D(s,id).missing.some(t=>/shows no .* charge/.test(t)),id);assert.ok(Array.isArray(none(D(s,id)).room[1]),'a range, never one settled figure');}}
  assert.ok(held_>=1&&most>=1,held_+' held, '+most+' at most');
 });
 

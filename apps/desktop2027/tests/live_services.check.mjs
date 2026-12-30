@@ -341,6 +341,12 @@ test('enabled copy: a cut MFL never answered stays on the list, can’t be sent 
   assert.notEqual((await o.actions.prepare('mym', { playerId: '100', years: 2 })).pending, true, 'an MYM isn’t held back by it');
   list.settleByHand('0001', list.list('0001')[0].id); assert.equal((await o.actions.prepare('roster_move', args)).ok, true);
 });
+test('a pending cut is completed by a second read without him, never by one, and never by the same read twice', () => {
+  const list = pendingSends({ store: createStore() }), him = { id: '9', franchiseId: '0001', status: 'active' }, other = { id: '8', franchiseId: '0001', status: 'active' }, shown = (...who) => ({ season: 2026, teams: [{ id: '0001', players: [other] }], byId: Object.fromEntries([other, ...who].map((p) => [p.id, p])) }), state = () => list.list('0001').map((x) => x.state)[0];
+  list.end('0001', list.begin('0001', { key: 'k', action: 'roster_move', playerId: '9', title: 'Drop him', move: 'drop' }), 'not_confirmed');
+  list.settle('0001', shown(), 100); list.settle('0001', shown(), 100); assert.equal(state(), 'pending', 'one read may be missing him'); list.settle('0001', shown(him), 200); list.settle('0001', shown(), 300); assert.equal(state(), 'pending', 'he was back, so the count starts again');
+  list.settle('0001', shown(), 400); assert.equal(state(), 'completed');
+});
 test('a send that never said how it ended is pending, and one under way holds back the same thing in another tab', () => {
   let t = 1000; const store = createStore(), one = pendingSends({ store, now: () => t }), two = pendingSends({ store, now: () => t }), id = one.begin('0001', { key: '0001:lineup', action: 'lineup', title: 'Week 5 lineup' });
   assert.ok(two.inTheWay('0001', { key: '0001:lineup', action: 'lineup' })); assert.equal(two.inTheWay('0002', { key: '0001:lineup', action: 'lineup' }), null); one.end('0001', id, 'not_confirmed'); assert.deepEqual(two.list('0001'), [], 'a lineup is never held back or listed');

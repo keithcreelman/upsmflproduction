@@ -480,7 +480,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
   const PLAYER_ACTIONS = ['extension', 'mym', 'restructure', 'tag', 'rookie_option', 'auction_contract', 'roster_move'];
   const heldUp = (r) => (r.state === 'sending' ? 'This is already being sent. Wait for its answer.' : `Pending: “${r.title}” was sent and MFL hasn’t confirmed it. ${CONTRACT_SENDS.includes(r.action) ? 'No other contract move can be sent for this player until it is settled' : 'It can’t be sent a second time until it is settled'}. It’s listed in your plan, under Decisions & Cap Plan.`);
   /** A pending send is completed as soon as any read of MFL's rosters shows it, not only when the next action is started. */
-  const settleNow = (fid) => { const { model } = reads.forActions(); if (fid && model) pending.settle(fid, model); };
+  const settleNow = (fid) => { const { model, readAt } = reads.forActions(); if (fid && model) pending.settle(fid, model, readAt ?? null); };
   reads.subscribe?.((name, r) => { if (name === 'rosters' && r?.state === 'ready') settleNow(session.current?.().fid); });
   async function prepare(id, args = {}) {
     const missing = NOT_AVAILABLE.find((a) => a.id === id); if (missing) return no(missing.why, { notAvailable: true });

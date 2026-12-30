@@ -14,7 +14,7 @@ import { weeksText } from '../standings/as_of.js';
 import { liveRead, askLeague } from '../kit/act.js';
 import { chargesFor } from '../front_office/league_facts.js';
 import { nowOr } from '../../data/today.js';
-import { Chip, Dim, Facts, lastName, roomText, roomMost } from './bits.js';
+import { Chip, Dim, Facts, lastName, roomMost } from './bits.js';
 import { nameOf, team, none, pickParts } from './trade_parts.js';
 
 const cards = (draft, make) => h('div', { class: `market-looks is-${draft.teams.length}` }, draft.teams.map((t) => h('section', { class: 'market-look' }, h('h4', null, team(t)), make(t))));
@@ -53,7 +53,7 @@ function Penalties(snapshot, t, words) {
 }
 function Financial({ snapshot, index, draft, names, words }) {
   const window = tradeWindow(snapshot), all = effects(snapshot, draft, window), [now, next] = [index.season, index.season + 1], moving = goingIn(draft, index);
-  const row = (t) => { const e = all[t], [y] = e.years; return [nameOf(t), [h('div', null, `MFL ${now} cap room `, roomText(y.roomBefore), ' ', y.roomBefore === null ? null : Chip('actual')), h('div', null, 'Projected ', roomText(y.roomAfter), ' ', y.roomAfter === null ? Chip('unverified') : Chip('calculated')),
+  const row = (t) => { const e = all[t], [y] = e.years, most = y.roomBefore !== null && capRoom({ snapshot, franchiseId: t, season: now }).atMost; return [nameOf(t), [h('div', null, `MFL ${now} cap room `, roomMost(y.roomBefore, most), ' ', y.roomBefore === null || most ? null : Chip('actual')), h('div', null, 'Projected ', roomMost(y.roomAfter, most), ' ', y.roomAfter === null ? Chip('unverified') : Chip('calculated')),
     e.over && e.cap.year === now ? Dim(overWords(e.over, t === draft.teams[0])) : null, e.why ? Dim(e.why) : null]]; };
   const later = draft.teams.map((t) => { const y = all[t].years[1], most = y.roomBefore !== null && capRoom({ snapshot, franchiseId: t, season: next }).atMost; return h('div', null, `${nameOf(t)} `, roomMost(y.roomBefore, most), ' → ', roomMost(y.roomAfter, most)); });
   const each = (f) => moving.map(({ id, p }) => h('div', null, `${names(id)} `, f(p)));

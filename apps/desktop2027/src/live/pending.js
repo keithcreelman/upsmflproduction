@@ -48,9 +48,10 @@ export function pendingSends({ store = browser, now = Date.now } = {}) {
     /**
      * model: every team's players as MFL shows them now ({ season, teams: [{ id, players }], byId }). Completed only when MFL shows what was sent, on this team. A contract
      * send for somebody who is on another team now can't be completed or tried again, so it is let go; nothing says it happened. Somebody on no team at all may only be missing
-     * from one read, so a contract waits, and a cut of somebody who turns up on another team isn't called completed: a trade does that too.
+     * from one read, so a contract waits and a cut is completed only by a second, later read that doesn't list him either (readAt says which read this is). A cut of somebody
+     * who turns up on another team isn't called completed: a trade does that too.
      */
-    settle(fid, model) {
+    settle(fid, model, readAt = null) {
       if (!model?.byId || !model.teams?.some((t) => t.id === fid && t.players?.length)) return false;
       let changed = false; const done = (r) => { changed = true; return [{ ...r, state: 'completed', doneAt: now() }]; };
       const next = list(fid).flatMap((r) => {
@@ -58,7 +59,11 @@ export function pendingSends({ store = browser, now = Date.now } = {}) {
         const c = model.byId[r.playerId], own = c?.franchiseId === fid;
         if (isContract(r)) { if (c && !own) { changed = true; return []; } return own && r.want && contractMark(c) !== r.was && pays(c, r.want, Number(model.season)) ? done(r) : [r]; }
         if (r.action === 'add_player') return own ? done(r) : [r];
-        return r.move in PLACE && (PLACE[r.move] === null ? !c : own && c.status === PLACE[r.move]) ? done(r) : [r];
+        if (!(r.move in PLACE)) return [r];
+        if (PLACE[r.move] !== null) return own && c.status === PLACE[r.move] ? done(r) : [r];
+        const { gone, ...back } = r; if (c) { if (gone !== undefined) changed = true; return [back]; }
+        if (readAt === null || gone === readAt) return [r];
+        if (gone !== undefined) return done(back); changed = true; return [{ ...r, gone: readAt }];
       });
       if (changed) write(fid, next); return changed;
     },
