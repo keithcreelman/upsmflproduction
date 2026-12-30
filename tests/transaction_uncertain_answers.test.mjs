@@ -14,6 +14,12 @@ const wait = globalThis.setTimeout; globalThis.setTimeout = (fn, ms, ...a) => wa
 const { execute3Way, executeCommishTwoPartyTrade } = await import("../worker/src/trade_3way.js");
 const { execute2Way, createStaged2WayTrade, executeDropFirstDeal } = await import("../worker/src/trade_2way.js");
 const TX = await import("../worker/src/trade_execution.js");
+const { buildCanonical3Way } = await import("../worker/src/trade_3way_model.js");
+const { REPLAY_ROUTES_OFF } = await import("../worker/src/index.js");
+// MFL takes the request and never answers. The worker's own time limit is shortened here so the test doesn't wait it out.
+const realLimit = AbortSignal.timeout.bind(AbortSignal);
+const shortLimits = () => { AbortSignal.timeout = () => { const c = new AbortController(); wait(() => c.abort(), 150); return c.signal; }; return () => { AbortSignal.timeout = realLimit; }; };
+const hang = async (real) => { await real(); return new Promise(() => {}); };
 const restore = quiet();
 
 const LOCKOUT = "Can not impersonate another fracnhise when LOCKOUT is on.";   // MFL's own sentence, its own spelling
@@ -97,7 +103,7 @@ test("ANSWERS: only MFL's own OK is a yes, only its own words are a no, the rest
   const C = TX.classifyMflAnswer;
   for (const [s, b] of [[200, OK_XML], [200, '{"status":"OK"}']]) t.equal(C(s, b), "ok", b);
   for (const [s, b] of [[200, "<error>Invalid trade</error>"], [200, JSON.stringify({ error: { $t: "Not your trade" } })], [400, '{"error":"bad"}']]) t.equal(C(s, b), "refused", b);
-  for (const [s, b] of [[0, ""], [200, ""], [200, page], [504, '{"error":"gateway timeout"}'], [502, "<error>x</error>"], [200, "<error>This trade was already accepted</error>"], [302, ""]]) t.equal(C(s, b), "unclear", `${s} ${b}`);
+  for (const [s, b] of [[0, ""], [200, ""], [200, page], [504, '{"error":"gateway timeout"}'], [502, "<error>x</error>"], [200, "<error>This trade was already accepted</error>"], [200, "<error>Trade not found or no longer pending.</error>"], [200, '{"error":"That offer has expired"}'], [302, ""]]) t.equal(C(s, b), "unclear", `${s} ${b}`);
 });
 
 // ───────────────────────── 2 + 3. the three-team trade ─────────────────────────
@@ -152,8 +158,11 @@ for (const [name, mode] of [["the answer is lost", lost], ["the answer is a page
     const before = dms(mfl).length;
     t.ok((await execute3Way(env, F.TRADE_ID)).skipped, "even if the row were put back to executing, the lock refuses");
     t.equal(dms(mfl).length, before, "and nobody is told anything new"); t.equal(F.readRow(env).status, "executing", "it is not reopened for approval");
-    await callWorker(env, "POST", `/admin/3way/retry?L=74598&YEAR=2026&APIKEY=${ADMIN_KEY}`, { body: { id: F.TRADE_ID } });
-    await callWorker(env, "POST", `/admin/trade/postprocess-retry?L=74598&YEAR=2026&APIKEY=${ADMIN_KEY}`, { body: { id: F.TRADE_ID } });
+    env.UPS_MFL_DB.raw.prepare("UPDATE ups_3way_trades SET status='failed' WHERE id=?").run(F.TRADE_ID);
+    // both retry routes are switched off in production; they are switched on here, for this check only, to prove they refuse by themselves
+    const routes = ["/admin/3way/retry", "/admin/trade/postprocess-retry"]; routes.forEach((r) => REPLAY_ROUTES_OFF.delete(r));
+    try { for (const r of routes) t.equal((await callWorker(env, "POST", `${r}?L=74598&YEAR=2026&APIKEY=${ADMIN_KEY}`, { body: { id: F.TRADE_ID, kind: "three_way", force: 1 } })).status, 409, r); }
+    finally { routes.forEach((r) => REPLAY_ROUTES_OFF.add(r)); }
     t.equal(mfl.writes().length, sent, "nothing more was sent to MFL");
   });
 }
@@ -184,7 +193,7 @@ test("3-WAY: a later leg is unclear after one landed: the message says what is k
   t.match((await view(env)).state_view.message, /Part of this trade WAS executed/);
 });
 test("3-WAY: MFL clearly refuses the first leg: nothing moved, said plainly, recorded not_executed", async () => {
-  const { env, mfl } = threeWay(); onImport("tradeResponse", 1, refuse("That trade is no longer valid."));
+  const { env, mfl } = threeWay(); onImport("tradeResponse", 1, refuse("That trade breaks a league rule."));
   const out = await execute3Way(env, F.TRADE_ID);
   t.equal(out.ok, false); t.equal(out.unconfirmed, undefined); t.equal(led(env).state, "not_executed");
   t.ok(dms(mfl).some((m) => /before anything moved/.test(m.text) && /may still be listed in MFL/.test(m.text)));
@@ -222,6 +231,40 @@ test("3-WAY, EVERY TEAM: a leg with only a pick can't be proven from rosters: wh
   mfl.st.logLags = true;
   const out = await execute3Way(env, F.TRADE_ID);
   t.equal(out.failed_step, "verify_franchises"); t.equal(JSON.stringify(out.verification.franchises.map((f) => f.ok)), JSON.stringify([true, false, false]));
+});
+
+test("3-WAY: MFL never answers at all: the worker gives up in time, looks at the log, and either goes on or says it isn't confirmed", async () => {
+  const back = shortLimits();
+  try {
+    { const { env, mfl } = threeWay(); onImport("tradeResponse", 1, hang); const out = await execute3Way(env, F.TRADE_ID); t.equal(out.ok, true, JSON.stringify(out)); t.equal(accepts(mfl), 3); }
+    { const { env, mfl } = threeWay(); mfl.st.logLags = true; onImport("tradeResponse", 1, hang); const out = await execute3Way(env, F.TRADE_ID);
+      t.equal(out.unconfirmed, true); t.equal(led(env).state, "executed_needs_review"); t.ok(dms(mfl).some((m) => /can't tell yet whether/.test(m.text))); }
+  } finally { back(); }
+});
+test("3-WAY: a run that has used up its time stops waiting and still records and reports", async () => {
+  const { env, mfl } = threeWay(); mfl.st.logLags = true; const now = Date.now; let extra = 0, looks = 0;
+  onImport("tradeResponse", 1, async (real) => { extra = 25000; return lost(real); });
+  const inner = globalThis.fetch; globalThis.fetch = async (u, i) => { if (/TYPE=transactions/.test(String(u))) looks += 1; return inner(u, i); };
+  Date.now = () => now() + extra;
+  try { t.equal((await execute3Way(env, F.TRADE_ID)).unconfirmed, true); } finally { Date.now = now; }
+  t.equal(looks, 1, "one look, no more waiting"); t.ok(dms(mfl).some((m) => m.to === COMMISH));
+});
+test("3-WAY: part went through and the next offer was made but not accepted: everyone is told that offer may still be open", async () => {
+  const { env, mfl } = threeWay(); onImport("tradeResponse", 2, refuse("That trade breaks a league rule."));
+  const out = await execute3Way(env, F.TRADE_ID);
+  t.equal(out.partial, true); t.ok(OWNERS.every((d) => dms(mfl).some((m) => m.to === d && /partially done/.test(m.text) && /may still be listed in MFL/.test(m.text))));
+  t.ok(dms(mfl).some((m) => m.to === COMMISH && /cancel it before fixing this by hand/.test(m.text)));
+});
+test("3-WAY PAGE: a missing or stuck execution record never turns into \"nothing was executed\"", async () => {
+  const { env } = threeWay(); const base = { ...F.readRow(env), status: "failed" }; const msg = (row, execution) => buildCanonical3Way({ ...base, ...row }, { execution }).state_view.message;
+  for (const ex of [null, { state: "executing" }]) {
+    t.match(msg({ failure_reason: "UNCONFIRMED_pair-1_accept: x" }, ex), /can't tell yet/);
+    t.match(msg({ failure_reason: "PARTIAL_pair-2_accept: x", mfl_trade_ids: "2001" }, ex), /Some legs of this trade WERE executed/);
+    t.doesNotMatch(msg({ failure_reason: "pair-1_accept: x" }, ex), /Nothing was executed/);
+  }
+  t.match(msg({ failure_reason: "pair-1_accept: x" }, { state: "not_executed" }), /Nothing was executed/, "said only when the record proves it");
+  const at = (min) => new Date(Date.now() - min * 60000).toISOString();
+  t.match(msg({ status: "executing", updated_at_utc: at(1) }, { state: "executing" }), /being processed/); t.match(msg({ status: "executing", updated_at_utc: at(10) }, { state: "executing" }), /never reported back/);
 });
 
 // ───────────────────────── the staged two-team trade ─────────────────────────
@@ -272,6 +315,20 @@ test("PROCESS TRADE: a lost answer: confirmed from MFL's log, or reported as not
   mfl.st.transactions = [{ type: "TRADE", franchise: A, franchise2: B, franchise1_gave_up: wanted.will_give_up, franchise2_gave_up: wanted.will_receive, timestamp: String(Math.floor(Date.now() / 1000)) }];
   const sent = mfl.writes().length, again = await processTrade(env);
   t.equal(again.status, 409); t.equal(again.json.code, "already_executed"); t.equal(mfl.writes().length, sent);
+});
+test("PROCESS TRADE: a second press while MFL's log still lags sends nothing; after a clear refusal it may run again", async () => {
+  for (const mode of [lost, neverArrived]) {
+    const { env, mfl } = world(); mfl.st.logLags = true; onImport("tradeResponse", 1, mode); t.equal((await processTrade(env)).json.code, "execution_unconfirmed");
+    const sent = mfl.writes().length, again = await processTrade(env);
+    t.equal(again.status, 409); t.equal(again.json.code, "execution_unconfirmed"); t.equal(again.json.retry_safe, false); t.equal(mfl.writes().length, sent, "not even a new offer");
+  }
+  { const { env, mfl } = world(); onImport("tradeResponse", 1, refuse("Not a valid trade.")); await processTrade(env); t.equal(mfl.st.pending.length, 1); mfl.st.pending = []; const again = await processTrade(env); t.equal(again.json.ok, true, again.text.slice(0, 300)); }
+  { const { env, mfl } = world(); const rs = await Promise.all([processTrade(env), processTrade(env)]); t.equal(rs.filter((r) => r.json.ok).length <= 1, true); t.ok(accepts(mfl) <= 1, "two presses at once: at most one accept"); }
+});
+test("ASSETS: the same pick or amount written another way matches; a repeated amount does not", async () => {
+  const row = (give) => [{ trade_id: "7001", offeringteam: "1", offeredto: "2", will_give_up: give, will_receive: "" }], m = (listed, ours) => TX.matchingPendingOffers(row(listed), { from: A, to: B, give: ours, receive: "" }).length;
+  t.equal(m("FP_0001_2027_01,BB_2000.00,DP_00_03,", ["DP_0_3", "FP_0001_2027_1", "BB_2000"]), 1);
+  t.equal(m("BB_2000,BB_2000,", ["BB_2000"]), 0); t.equal(m("FP_0002_2027_1,", ["FP_0001_2027_1"]), 0); t.equal(m("BB_20000,", ["BB_2000"]), 0);
 });
 test("PROCESS TRADE: a clear refusal is still a plain failure, and an unreadable log sends nothing", async () => {
   { const { env } = world(); onImport("tradeResponse", 1, refuse("Not a valid trade.")); const r = await processTrade(env); t.equal(r.json.step, "accept_failed"); t.equal(r.json.code, undefined); }

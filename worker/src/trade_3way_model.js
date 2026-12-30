@@ -228,8 +228,13 @@ export function buildCanonical3Way(row, opts) {
   const blockedCap = status === "collecting" && bothAccepted && !!ex && ex.state === "blocked_cap";
   const needsReview = !!ex && ex.state === "executed_needs_review";
   // The accept was sent and MFL never clearly answered (worker/src/trade_3way.js execute3Way): NOT known to have executed, NOT known to have failed.
-  const unconfirmed = needsReview && /_unconfirmed$/.test(safeStr(ex.failed_step));
+  // The row says it too, so a ledger that can't be read, or whose last write failed (still `executing`), never turns this into "nothing was executed".
   const legsDone = safeStr(row.mfl_trade_ids).split(",").filter((x) => safeStr(x)).length;
+  const partly = status === "failed" && legsDone > 0 && /^(PARTIAL_|passthrough_unverified_after_)/.test(safeStr(row.failure_reason));
+  const unconfirmed = (needsReview && /_unconfirmed$/.test(safeStr(ex.failed_step))) ||
+    (status === "failed" && (/^UNCONFIRMED_/.test(safeStr(row.failure_reason)) || (!!ex && ex.state === "executing" && !partly)));
+  // Still "processing" long after a run could be alive: it was cut off, and nobody knows how far it got.
+  const stalled = status === "executing" && Date.now() - Date.parse(safeStr(row.updated_at_utc)) > 5 * 60000;
   let code = status, label = status, message = "";
   if (blockedCap) {
     code = "blocked_cap"; label = "Waiting on the salary cap";
@@ -237,6 +242,9 @@ export function buildCanonical3Way(row, opts) {
   } else if (status === "collecting") {
     label = waitingOn.length ? `Waiting on ${waitingOn.map(nameOf).join(" & ")}` : "Both accepted";
     message = "Both partners have to Accept in their Discord DM before anything moves.";
+  } else if (stalled) {
+    label = "Not confirmed — needs the commissioner";
+    message = "This trade was sent to be processed and never reported back, so we can't tell yet whether some or all of it went through. The commissioner needs to check all three teams in MFL; please don't redo any part of it.";
   } else if (status === "executing") { label = "Processing"; message = "All three teams accepted. The trade is being processed in MFL."; }
   else if (status === "completed" && needsReview && safeStr(ex.failed_step) === "verify_franchises") {
     code = "executed_needs_review"; label = "Accepted by MFL — needs commissioner review";
@@ -252,10 +260,10 @@ export function buildCanonical3Way(row, opts) {
   } else if (status === "failed" && unconfirmed) {
     label = "Not confirmed — needs the commissioner";
     message = `${legsDone ? "Part of this trade WAS executed in MFL, and MFL never clearly answered for the next part." : "MFL never clearly answered, so we can't tell yet whether any of this trade went through."} It will not be sent again. The commissioner has been alerted and will check all three teams in MFL; please don't redo any part of it.`;
-  } else if (status === "failed" && needsReview) {
+  } else if (status === "failed" && (needsReview || partly)) {
     label = "Partly executed — needs the commissioner";
     message = "Some legs of this trade WERE executed in MFL and the rest could not be. It will not be retried automatically; the commissioner has been alerted.";
-  } else if (status === "failed") { label = "Failed"; message = "The trade could not be completed. Nothing was executed. The commissioner has been alerted."; }
+  } else if (status === "failed") { label = "Failed"; message = `The trade could not be completed. ${ex && ex.state === "not_executed" ? "Nothing was executed. " : ""}The commissioner has been alerted.`; }
   else if (status === "cancelled") {
     if (reason && reason.code === "declined") { label = `Declined by ${nameOf(reason.by_fid)}`; message = "A partner declined, so the trade is off."; }
     else if (reason && reason.code === "cancelled_by_commissioner") {

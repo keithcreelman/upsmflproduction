@@ -49,7 +49,7 @@ import { resolveLoadedStatus } from "./contract_classification.js";
 import {
   executeCommishTwoPartyTrade, movementsForCompliance, injectCapTokens,
   fetchRosterSalaryMap, movementCapMaxK, unavailableCompliance, ledgerFor, capAckStoreFor,
-  toMflAsset, findTradeInMflLog, OFFER_MAY_REMAIN,
+  toMflAsset, findTradeInMflLog, OFFER_MAY_REMAIN, UNCLEAR_LOOKS,
 } from "./trade_3way.js";
 
 const safeStr = (v) => String(v == null ? "" : v).trim();
@@ -858,7 +858,7 @@ export async function execute2Way(env, id) {
   const token = lock.token;
 
   const r = await executeCommishTwoPartyTrade(env, { leagueId, year, fromFid, toFid, give, receive, comments: `staged 2-way ${id}` });
-  const hit = !r.ok && r.tradeId ? await findTradeInMflLog(env, { leagueId, year, fromFid, toFid, give, receive, sinceUnix: r.attemptedAtUnix, waits: r.outcome === "unclear" ? [0, 2000, 3000] : [0] }) : null;
+  const hit = !r.ok && r.tradeId ? await findTradeInMflLog(env, { leagueId, year, fromFid, toFid, give, receive, sinceUnix: r.attemptedAtUnix, waits: r.outcome === "unclear" ? UNCLEAR_LOOKS : [0] }) : null;
   if (!r.ok && !hit && r.outcome !== "not_moved") {
     const detail = `${r.step}: ${safeStr(r.error).slice(0, 200)}`;
     console.error(`[2way-staged] ${id} UNCONFIRMED (offer ${r.tradeId || "?"}): ${detail}`);
@@ -1598,7 +1598,12 @@ async function runTradeLegAfterDrops(env, row, key, token, dmBoth) {
   // moved (Keith: the same "no matching transaction ⇒ hold, not assume" discipline as a drop).
   // Reconcile against MFL's own trade ledger before ever declaring the player-loss outcome.
   // Anchored to when the accept was SENT, not to now: a slow or timed-out answer comes back long after MFL applied the trade.
-  const recon = await reconcileTradeLeg(env, row, fromFid, toFid, give, receive, { attempted_at_utc: attemptedAt });
+  let recon;
+  for (const wait of r.outcome === "unclear" ? UNCLEAR_LOOKS : [0]) {   // the log can lag a moment behind the trade
+    if (wait) await new Promise((done) => setTimeout(done, wait));
+    recon = await reconcileTradeLeg(env, row, fromFid, toFid, give, receive, { attempted_at_utc: attemptedAt });
+    if (recon.outcome === "confirmed") break;
+  }
   if (recon.outcome === "confirmed") {
     await ledger.recordStep(key, "trade", { status: "confirmed", reconciled: true, reason: "reconciled_via_transaction_log", mfl_evidence: recon.evidence, mfl_trade_id: r.tradeId || null, confirmed_at_utc: nowIso() });
     return await completeTradeLeg(env, row, key, token, dmBoth, ledger, { tradeId: r.tradeId || null, evidence: recon.evidence }, dropsSummary, true);
@@ -1620,7 +1625,7 @@ async function runTradeLegAfterDrops(env, row, key, token, dmBoth) {
   // transaction log above). Never conflated with "the trade completed," never implying
   // restoration is guaranteed (Keith: "do not describe restoration as guaranteed unless MFL
   // behavior proves it"), and now names exactly which players/teams were actually dropped.
-  await dmBoth(`🚨 **Every required drop for this trade is confirmed and permanent (${dropsSummary}) — but the trade itself did NOT go through** (${lockout ? "MFL's commissioner lockout is on" : "it was stopped before MFL accepted it, and no matching trade was found in MFL's own transaction log"}). This means a player was given up and nothing has been received in return yet. The commissioner has been alerted. Restoration, if attempted, is a manual process and is **not guaranteed** — especially if the player is claimed by someone else first. Do not assume you'll get the player or an equivalent back automatically.`);
+  await dmBoth(`🚨 **Every required drop for this trade is confirmed and permanent (${dropsSummary}) — but the trade itself did NOT go through** (${lockout ? "MFL's commissioner lockout is on" : "it was stopped before MFL accepted it, and no matching trade was found in MFL's own transaction log"}). This means a player was given up and nothing has been received in return yet. The commissioner has been alerted. Restoration, if attempted, is a manual process and is **not guaranteed** — especially if the player is claimed by someone else first. Do not assume you'll get the player or an equivalent back automatically.${r.offer_may_remain ? OFFER_MAY_REMAIN : ""}`);
   await notifyCommish(env, `🚨 2-way trade ${row.id}: EVERY required drop confirmed (${dropsSummary}), but the TRADE LEG FAILED (${r.step}/${safeStr(r.error).slice(0, 200)}) and no matching transaction was found on reconciliation. This is the player-loss scenario — see docs/LOADED_CONTRACT_DROP_EXECUTION_DESIGN.md §2.4.3b's restoration section before doing anything. Act quickly if restoration is to be attempted at all.`);
   return { ok: false, error: r.error, drops_confirmed_trade_failed: true };
 }

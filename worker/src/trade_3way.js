@@ -30,7 +30,7 @@
 import { dmAll, resolveDiscordUserIds } from "./trade_dm.js";
 import { getFeatureFlag } from "./feature_flags.js";
 import { buildCanonical3Way, decideCancel, decideAdminCancel, ADMIN_CANCEL_BASIS, canView } from "./trade_3way_model.js";
-import { makeLedger, EXEC, findExecutedTrade, isMflExecuted, franchiseHasUnresolvedDropSequence, classifyMflAnswer, pendingTradeRows, matchingPendingOffers } from "./trade_execution.js";
+import { makeLedger, EXEC, findExecutedTrade, isMflExecuted, franchiseHasUnresolvedDropSequence, classifyMflAnswer, pendingTradeRows, matchingPendingOffers, mflRequest, mflReadJson, MFL_WRITE_MS } from "./trade_execution.js";
 import { makeCapAckStore, capAckSignature, evaluateCapAcknowledgment } from "./trade_cap_ack.js";
 import { makeConditionalDropStore } from "./trade_conditional_drops.js";
 import { checkForfeitedPicks, movementsToTokens } from "./lineup_forfeits.js";
@@ -141,8 +141,8 @@ export async function executeCommishTwoPartyTrade(env, { leagueId, year, fromFid
   proposeForm.set("COMMENTS", `${commentTag} ${safeStr(comments)}`.trim());
   let proposeResp = "", proposeStatus = 0;
   try {
-    const r = await fetch(proposeUrl, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "upsmflproduction-worker", ...authHeaders }, body: proposeForm.toString() });
-    proposeStatus = r.status; proposeResp = await r.text();
+    const r = await mflRequest(proposeUrl, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "upsmflproduction-worker", ...authHeaders }, body: proposeForm.toString() }, MFL_WRITE_MS);
+    proposeStatus = r.status; proposeResp = r.text;
   } catch (e) { return { ok: false, step: "propose", outcome: "not_moved", offer_may_remain: true, error: `fetch failed: ${e?.message || e}` }; }   // an offer moves nothing by itself, but it may be waiting in MFL
   // MFL's commissioner "lockout" disables acting-as-a-franchise (impersonation),
   // which is exactly how the bot proposes/accepts. It returns 200 with an error
@@ -197,8 +197,8 @@ export async function executeCommishTwoPartyTrade(env, { leagueId, year, fromFid
   const attemptedAtUnix = Math.floor(Date.now() / 1000);
   const unclear = (error) => ({ ok: false, step: "accept", outcome: "unclear", tradeId, attemptedAtUnix, error, mfl_status: acceptStatus });
   try {
-    const r = await fetch(acceptUrl, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "upsmflproduction-worker", ...authHeaders }, body: acceptForm.toString() });
-    acceptStatus = r.status; acceptResp = await r.text();
+    const r = await mflRequest(acceptUrl, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "upsmflproduction-worker", ...authHeaders }, body: acceptForm.toString() }, MFL_WRITE_MS);
+    acceptStatus = r.status; acceptResp = r.text;
   } catch (e) { return unclear(`no answer from MFL: ${e?.message || e}`); }
   if (/impersonate[^.]*lockout|lockout[^.]*impersonate/i.test(acceptResp)) {
     return { ok: false, step: "lockout", outcome: "not_moved", offer_may_remain: true, tradeId, attemptedAtUnix, error: "MFL commissioner lockout is ON — the bot can't accept on a franchise's behalf while it's on. Turn lockout OFF in MFL, then retry.", mfl_status: acceptStatus };
@@ -213,21 +213,23 @@ export async function executeCommishTwoPartyTrade(env, { leagueId, year, fromFid
 async function readPendingOffers({ leagueId, year, fid, keyQs, authHeaders }) {
   try {
     const u = `https://www48.myfantasyleague.com/${year}/export?TYPE=pendingTrades&L=${leagueId}&FRANCHISE_ID=${padFid(fid)}${keyQs}&JSON=1`;
-    const r = await fetch(u, { headers: { "User-Agent": "upsmflproduction-worker", Accept: "application/json", ...authHeaders }, cf: { cacheTtl: 0, cacheEverything: false } });
-    if (!(r.status >= 200 && r.status < 300)) return null;
-    return pendingTradeRows(await r.json().catch(() => null));
+    const r = await mflReadJson(u, authHeaders);
+    return r.status >= 200 && r.status < 300 ? pendingTradeRows(r.json) : null;
   } catch (_) { return null; }
 }
 
+/** When to look in MFL's trade log after an unclear answer (milliseconds between looks). */
+export const UNCLEAR_LOOKS = [0, 1500, 2500];
 /**
  * Ask MFL's own trade log whether a trade executed, at or after `sinceUnix`. Reads only; never sends anything. Looks again after each of `waits`
  * (milliseconds) because the log can lag. Returns the log row, or null. Null means "not seen", NEVER "did not happen".
- * `give` / `receive` are builder tokens, or MFL tokens with `mflTokens`.
+ * `give` / `receive` are builder tokens, or MFL tokens with `mflTokens`. `until` (ms clock): don't start another wait that would end after it.
  */
-export async function findTradeInMflLog(env, { leagueId, year, fromFid, toFid, give, receive, sinceUnix, mflTokens = false, waits = [0] }) {
+export async function findTradeInMflLog(env, { leagueId, year, fromFid, toFid, give, receive, sinceUnix, mflTokens = false, waits = [0], until = 0 }) {
   const asMfl = mflTokens ? (t) => safeStr(t) : toMflAsset;
   const spec = { from: fromFid, to: toFid, give: (give || []).map(asMfl), receive: (receive || []).map(asMfl), sinceUnix: (Number(sinceUnix) || Math.floor(Date.now() / 1000)) - 120 };
   for (const wait of waits) {
+    if (wait && until && Date.now() + wait > until) break;
     if (wait) await sleep(wait);
     const hit = findExecutedTrade(await readTradeLog(env, leagueId, year), spec);
     if (hit) return hit;
@@ -246,8 +248,7 @@ export async function tradeAlreadyInMflLog(env, { leagueId, year, fromFid, toFid
 async function readTradeLog(env, leagueId, year) {
   try {
     const u = `https://www48.myfantasyleague.com/${year}/export?TYPE=transactions&L=${leagueId}&TRANS_TYPE=TRADE&APIKEY=${encodeURIComponent(safeStr(env.MFL_APIKEY))}&JSON=1`;
-    const r = await fetch(u, { headers: { "User-Agent": "upsmflproduction-worker", Accept: "application/json" }, cf: { cacheTtl: 0, cacheEverything: false } });
-    return await r.json().catch(() => null);
+    return (await mflReadJson(u)).json;
   } catch (_) { return null; }
 }
 
@@ -1074,8 +1075,8 @@ export async function handle3WayButton(interaction, env, ctx, deps) {
 }
 
 // Ask MFL's trade log about a leg we sent (never assumed from a response). An unclear answer gets a few looks; a clear refusal gets one.
-async function findLeg(env, leagueId, year, leg, r) {
-  return await findTradeInMflLog(env, { leagueId, year, fromFid: leg.fromFid, toFid: leg.toFid, give: leg.give, receive: leg.receive, sinceUnix: r.attemptedAtUnix, waits: r.outcome === "unclear" ? [0, 2000, 3000] : [0] });
+async function findLeg(env, leagueId, year, leg, r, until) {
+  return await findTradeInMflLog(env, { leagueId, year, fromFid: leg.fromFid, toFid: leg.toFid, give: leg.give, receive: leg.receive, sinceUnix: r.attemptedAtUnix, waits: r.outcome === "unclear" ? UNCLEAR_LOOKS : [0], until });
 }
 
 /**
@@ -1084,10 +1085,11 @@ async function findLeg(env, leagueId, year, leg, r) {
  * picks and money went with him; a leg with no player can only be seen in the log). A franchise is confirmed when all of its legs are seen.
  * @param legs [{ label, fromFid, toFid, give, receive, sinceUnix, seen }]
  */
-async function verifyFranchises(env, { leagueId, year, legs, movements, fids }) {
+async function verifyFranchises(env, { leagueId, year, legs, movements, fids, until }) {
   const endsOn = new Map();
   for (const m of movements) for (const t of m.asset_tokens || []) if (safeStr(t).startsWith("P_")) endsOn.set(digits(t), padFid(m.to));
   for (const wait of [0, 1500, 2000, 2500]) {
+    if (wait && Date.now() + wait > until) break;
     if (wait) await sleep(wait);
     const [log, holders] = await Promise.all([readTradeLog(env, leagueId, year), readHolders(env, leagueId, year)]);
     for (const leg of legs) {
@@ -1106,8 +1108,7 @@ async function verifyFranchises(env, { leagueId, year, legs, movements, fids }) 
 async function readHolders(env, leagueId, year) {
   try {
     const u = `https://www48.myfantasyleague.com/${year}/export?TYPE=rosters&L=${leagueId}&APIKEY=${encodeURIComponent(safeStr(env.MFL_APIKEY))}&JSON=1`;
-    const r = await fetch(u, { headers: { "User-Agent": "upsmflproduction-worker", Accept: "application/json" }, cf: { cacheTtl: 0, cacheEverything: false } });
-    const j = await r.json().catch(() => null);
+    const j = (await mflReadJson(u)).json;
     const list = (v) => (Array.isArray(v) ? v : v ? [v] : []);
     if (!j || !j.rosters) return null;
     return new Map(list(j.rosters.franchise).flatMap((f) => list(f?.player).map((p) => [digits(p?.id), padFid(f?.id)])));
@@ -1265,6 +1266,7 @@ async function alreadySentState(env, row) {
   try { const l = await ledgerFor(env).read(lkey(row)); return l && l.state && l.state !== EXEC.NOT_EXECUTED && l.state !== EXEC.BLOCKED_CAP ? l.state : null; } catch (_) { return null; }
 }
 export async function execute3Way(env, id) {
+  const startedAt = Date.now();
   const row = await getRow(env, id);
   if (!row || safeStr(row.status) !== "executing") return { skipped: "not_executing" };
   const sentState = await alreadySentState(env, row);
@@ -1369,6 +1371,10 @@ export async function execute3Way(env, id) {
   }
   const token = lock.token;
 
+  // Cloudflare stops background work about 30 seconds after the reply was sent. The waits below end well before that, so there is always time left to
+  // record the outcome and tell people. (If it is stopped anyway, the ledger stays `executing`: nothing runs it again, and the page says "not confirmed".)
+  const lookUntil = startedAt + 20000;
+
   // LIVE — run each leg in order, all-or-nothing.
   const done = [], landed = [];
   for (let i = 0; i < plan.length; i++) {
@@ -1382,13 +1388,14 @@ export async function execute3Way(env, id) {
         await finish("failed", { ...progressFields(done), failure_reason: `passthrough_unverified_after_${done.join("+") || "leg1"}` });
         await ledger.move(key, { from: EXEC.EXECUTING, to: done.length ? EXEC.NEEDS_REVIEW : EXEC.NOT_EXECUTED, token, set: done.length ? { failed_step: `leg_${i + 1}`, failure_detail: "pass-through unverified", mfl_evidence_json: { trade_ids: done }, mfl_executed_at_utc: nowIso() } : {} }).catch(() => {});
         await dmAllThree(`⚠️ The first leg of the 3-way went through but the next couldn't verify. **Commish: manual fix needed** (trades ${done.join(", ") || "?"}).`);
+        await notifyCommish(env, `🚨 3-way ${id} is only partly done: ${done.join(", ") || "the first part"} went through, but MFL's rosters didn't show the passed-through players on ${A}, so ${leg.label} was not sent. Check ${A}, ${B} and ${C} in MFL.`);
         return { ok: false, leg: i + 1, error: "passthrough_unverified", partial: done.length > 0 };
       }
     }
     const r = await executeCommishTwoPartyTrade(env, { leagueId, year, fromFid: leg.fromFid, toFid: leg.toFid, give: leg.give, receive: leg.receive, comments: `3-way ${id} ${leg.label} (${mode})` });
     // A leg's accept can succeed at MFL and still come back as an error (timeout, lost response). Ask MFL before calling it a failure; a leg found
     // in MFL's trade ledger HAS executed and is never sent again.
-    if (!r.ok && r.tradeId && await findLeg(env, leagueId, year, leg, r)) {
+    if (!r.ok && r.tradeId && await findLeg(env, leagueId, year, leg, r, lookUntil)) {
       done.push(r.tradeId); landed.push({ ...leg, sinceUnix: r.attemptedAtUnix, seen: "trade_log" });
       await finish("executing", progressFields(done));
       continue;
@@ -1410,8 +1417,8 @@ export async function execute3Way(env, id) {
         console.error(`[3way] ${id} ${leg.label} FAILED — PARTIAL (already landed: ${done.join(",")}): ${r.step}/${r.error}`);
         await finish("failed", { ...progressFields(done), failure_reason: `PARTIAL_${leg.label}_${r.step}: ${safeStr(r.error).slice(0, 150)} (done=${done.join(",")})` });
         await ledger.move(key, { from: EXEC.EXECUTING, to: EXEC.NEEDS_REVIEW, token, set: { failed_step: leg.label, failure_detail: `${r.step}: ${safeStr(r.error).slice(0, 200)}`, mfl_evidence_json: { trade_ids: done }, mfl_executed_at_utc: nowIso() } }).catch(() => {});
-        await dmAllThree(`🚨 The 3-way is **partially done** — ${done.length} leg(s) processed, the next failed. **Commish: manual intervention needed** (done: ${done.join(", ")}).`);
-        await notifyCommish(env, `🚨 3-way ${id} is only partly done: ${done.length} of ${plan.length} parts went through (${done.join(", ")}) and MFL refused ${leg.label}. Check ${A}, ${B} and ${C} in MFL.`);
+        await dmAllThree(`🚨 The 3-way is **partially done** — ${done.length} leg(s) processed, the next failed. **Commish: manual intervention needed** (done: ${done.join(", ")}).${r.offer_may_remain ? OFFER_MAY_REMAIN : ""}`);
+        await notifyCommish(env, `🚨 3-way ${id} is only partly done: ${done.length} of ${plan.length} parts went through (${done.join(", ")}). ${leg.label} did not (${r.step}: ${safeStr(r.error).slice(0, 200)}). Check ${A}, ${B} and ${C} in MFL.${r.offer_may_remain ? ` An offer for ${leg.label} may still be open in MFL between ${leg.fromFid} and ${leg.toFid}: cancel it before fixing this by hand.` : ""}`);
       } else if (r.step === "lockout") {
         console.error(`[3way] ${id} ${leg.label} BLOCKED by MFL commissioner lockout — nothing moved.`);
         await finish("failed", { failure_reason: `lockout_${leg.label}: MFL commissioner lockout on` });
@@ -1437,7 +1444,7 @@ export async function execute3Way(env, id) {
 
   // EVERY FRANCHISE — MFL said yes to each leg; now see the result on all three teams before calling it complete or touching a contract. Not seen is
   // not "didn't happen": it goes to review as accepted-but-not-seen, and nothing is sent again.
-  const seen = await verifyFranchises(env, { leagueId, year, legs: landed, movements, fids: [A, B, C] });
+  const seen = await verifyFranchises(env, { leagueId, year, legs: landed, movements, fids: [A, B, C], until: lookUntil });
   await ledger.recordStep(key, "verify_franchises", seen).catch(() => {});
   if (!seen.ok) {
     const missing = seen.franchises.filter((f) => !f.ok).map((f) => teamLabel(row, f.fid)).join(", ");

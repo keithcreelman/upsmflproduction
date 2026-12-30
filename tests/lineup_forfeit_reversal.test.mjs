@@ -137,7 +137,7 @@ function fakeDiscord({ threads = [{ id: THREAD_ID, parent_id: RV.TRANSACTIONS_CH
   };
   return { discord, calls, posts: () => calls.filter((c) => c.method === "POST") };
 }
-function harness({ w = world(), d = fakeDiscord(), execOk = true, lockOff = { ok: true, changed: true }, lockOn = { ok: true, changed: true }, flag = true } = {}) {
+function harness({ w = world(), d = fakeDiscord(), execOk = true, unclear = "", lockOff = { ok: true, changed: true }, lockOn = { ok: true, changed: true }, flag = true } = {}) {
   const log = [];
   const told = [];
   const deps = {
@@ -148,10 +148,12 @@ function harness({ w = world(), d = fakeDiscord(), execOk = true, lockOff = { ok
     execTrade: async (args) => {
       log.push("exec"); deps.lastExec = args;
       if (!execOk) return { ok: false, step: "accept", error: "MFL said no" };
+      const lost = { ok: false, step: "accept", outcome: "unclear", tradeId: "55555", error: "no answer from MFL" };
+      if (unclear === "not_seen") return lost;
       // the trade goes back on MFL
       w.rosters = { "0004": ["111", "333"], "0009": ["222", "444"] };
       w.picks = { "0004": [["0004", 2027, 1], ["0004", 2027, 4]], "0009": [] };
-      return { ok: true, tradeId: "55555" };
+      return unclear ? lost : { ok: true, tradeId: "55555" };
     },
   };
   return { deps, log, told, w, d };
@@ -234,6 +236,15 @@ test("MFL refuses the reversal → lockout still switched back on, ledger 'faile
   t.deepEqual(h.log, ["lockout_off", "exec", "lockout_on"], "lockout restored even though the trade failed");
   t.equal(d.raw.prepare("SELECT state FROM ups_lineup_forfeit_reversals").get().state, "failed");
   t.match(h.told.at(-1), /was NOT reversed: MFL refused/);
+});
+
+test("MFL never answers the reversal: where the assets are decides, and it is never called a refusal", async () => {
+  { const d = db(); reserve(d); const h = harness({ unclear: "landed" }); const r = await call({ UPS_MFL_DB: d }, h);
+    t.equal(r.ok, true); t.deepEqual(h.log, ["lockout_off", "exec", "lockout_on"], "sent once"); t.equal(d.raw.prepare("SELECT state FROM ups_lineup_forfeit_reversals").get().state, "reversed");
+    t.equal(d.raw.prepare("SELECT state FROM ups_lineup_pick_reservations").get().state, "reserved"); }
+  { const d = db(); reserve(d); const h = harness({ unclear: "not_seen" }); const r = await call({ UPS_MFL_DB: d }, h);
+    t.equal(r.ok, false); t.equal(r.reason, "reversal_unconfirmed"); t.match(h.told.at(-1), /can't tell yet whether/); t.ok(!h.told.some((x) => /refused|NOT reversed/.test(x)));
+    t.equal((await call({ UPS_MFL_DB: d }, h)).skipped, true, "never sent again"); }
 });
 
 test("lockout can't be switched back on → urgent DM", async () => {

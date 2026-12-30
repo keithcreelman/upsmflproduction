@@ -247,9 +247,13 @@ function hydrate(row) {
 const normTok = (t) => {
   const x = s(t).toUpperCase().replace(/^P_/, "");
   const dp = /^DP_(\d+)_(\d+)$/.exec(x);                     // DP_00_03 and DP_0_3 are the same pick
-  return dp ? `DP_${Number(dp[1])}_${Number(dp[2])}` : x;
+  if (dp) return `DP_${Number(dp[1])}_${Number(dp[2])}`;
+  const fp = /^FP_(\d+)_(\d+)_(\d+)$/.exec(x);
+  if (fp) return `FP_${fp[1].padStart(4, "0")}_${fp[2]}_${Number(fp[3])}`;
+  return /^BB_\d+(?:\.\d+)?$/.test(x) ? `BB_${Number(x.slice(3))}` : x;
 };
-const tokenSet = (csv) => [...new Set(s(csv).split(",").map(normTok).filter(Boolean))].sort().join(",");
+// every token counts, repeats included: $2,000 twice is not $2,000
+const tokenSet = (csv) => s(csv).split(",").map(normTok).filter(Boolean).sort().join(",");
 const pad4 = (v) => { const d = s(v).replace(/\D/g, ""); return d ? d.padStart(4, "0").slice(-4) : ""; };
 
 /**
@@ -379,7 +383,7 @@ export function mflImportAnswerIsOk(text) {
  * What did MFL's answer to an import that cannot be undone actually say? Three outcomes, never two:
  *   "ok"       MFL's own status OK (mflImportAnswerIsOk) on a 2xx answer.
  *   "refused"  MFL declined in its own words: a structured error (<error>…</error>, or a JSON body whose own top-level `error` is set) below HTTP 500,
- *              and not a refusal that says the trade was already handled.
+ *              and not one that says the trade was already handled or that the offer is gone.
  *   "unclear"  everything else: no answer (status 0), a 5xx, an empty body, an HTML page. The write may have been applied.
  * Only "refused" may ever be reported as "nothing moved". The word "error" somewhere in a page is not a refusal.
  */
@@ -397,8 +401,27 @@ export function classifyMflAnswer(status, text) {
     const e = j && typeof j === "object" && !Array.isArray(j) ? j.error : null;
     refusal = s(e && typeof e === "object" ? (e.$t || e.message || JSON.stringify(e)) : e);
   }
-  if (!refusal || /already (?:been )?(?:accepted|processed|completed|executed)/i.test(refusal)) return "unclear";
+  // "It's already done" and "that offer isn't there any more" are not refusals: someone may have accepted it a moment ago.
+  if (!refusal || /already (?:been )?(?:accepted|processed|completed|executed)|not found|no longer|does ?n[o']t exist|expired/i.test(refusal)) return "unclear";
   return "refused";
+}
+
+/**
+ * One request to MFL that gives up. A trade runs in the background for a limited time; a request that never answers would otherwise use all of it, and
+ * nobody would be told anything. Throws when there is no whole answer within `ms`: for a write that means "unclear", never "failed".
+ */
+export const MFL_WRITE_MS = 8000, MFL_READ_MS = 5000;
+export async function mflRequest(url, init, ms) {
+  const signal = AbortSignal.timeout(ms);
+  const late = new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error(`no answer within ${ms / 1000} seconds`)), { once: true }));
+  const answer = (async () => { const r = await fetch(url, { ...init, signal }); return { status: r.status, text: await r.text() }; })();
+  answer.catch(() => {}); late.catch(() => {});
+  return await Promise.race([answer, late]);
+}
+/** The same for a JSON export: { status, json } with json null when the body isn't JSON. Never cached. */
+export async function mflReadJson(url, headers) {
+  const r = await mflRequest(url, { headers: { "User-Agent": "upsmflproduction-worker", Accept: "application/json", ...(headers || {}) }, cf: { cacheTtl: 0, cacheEverything: false } }, MFL_READ_MS);
+  return { status: r.status, json: jparse(r.text, null) };
 }
 
 /** Rows of MFL's pendingTrades export, or null when the answer cannot be read as that export (an error body, a page, nothing). */

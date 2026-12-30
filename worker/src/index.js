@@ -38,14 +38,14 @@ import {
   openDmChannel as openDiscordDmChannelForUser,
 } from "./discord_round.js";
 import { enqueueTradeOfferDm, processTradeOfferReminders, notifyOffererOfDecline, inQuietHoursEt as sentinelQuietHours, resolveDiscordUserIds, dmAll } from "./trade_dm.js";
-import { execute3Way, adminCancel3WayTrade, retry3WayPostProcessing, findTradeInMflLog, tradeAlreadyInMflLog } from "./trade_3way.js";
+import { execute3Way, adminCancel3WayTrade, retry3WayPostProcessing, findTradeInMflLog, tradeAlreadyInMflLog, ledgerFor as tradeLedgerFor, UNCLEAR_LOOKS } from "./trade_3way.js";
 
 // Exact, non-secret release marker returned by the AUTHENTICATED GET /admin/release-info (the deployment discriminator used by the runbook).
 const TWR_RELEASE = "trade-war-room-2026-09-25.3";
 const TWR_FEATURES = Object.freeze({ admin_front_door: true, execution_ledger: true, recoverable_cap_block: true, shared_cap_authority: true, extension_revalidation: true, canonical_extension_pricing: true });
 import { handle3WayHttp } from "./trade_3way_http.js";
 import { handle2WayStagedHttp } from "./trade_2way_http.js";
-import { franchiseHasUnresolvedDropSequence, classifyMflAnswer, matchingPendingOffers } from "./trade_execution.js";
+import { franchiseHasUnresolvedDropSequence, classifyMflAnswer, matchingPendingOffers, mflRequest, MFL_WRITE_MS } from "./trade_execution.js";
 import { checkAgingDropFirstSequences } from "./trade_2way.js";
 import { resolveTradeCaller, isAdminCaller, callerFailureBody, safeEqual } from "./trade_authz.js";
 import { getAllFeatureFlags, getFeatureFlag, setFeatureFlags } from "./feature_flags.js";
@@ -24060,15 +24060,29 @@ const mflToSleeper = {};
         const earlier = await tradeAlreadyInMflLog(env, { ...legSpec, sinceUnix: Math.floor(Date.now() / 1000) - 2 * 3600 });
         if (!earlier.readable) return jsonOut(503, { ok: false, step: "precheck", code: "trade_log_unreadable", error: "MFL's trade log couldn't be read, so nothing was sent.", hint: "MFL's trade log couldn't be read, so we can't rule out that this trade already ran. Nothing was sent. Try again in a minute." });
         if (earlier.hit) return jsonOut(409, { ok: false, step: "precheck", code: "already_executed", error: "This exact trade is already in MFL's trade log from the last two hours, so nothing was sent.", hint: "This exact trade already went through in MFL. Nothing was sent. If you really mean to run it a second time, enter it in MFL.", mfl_transaction: earlier.hit });
+        // MFL's log can lag, so the log alone can't stop a second press. The execution ledger remembers the exact trade: once its accept has been sent, only
+        // MFL's clear refusal lets this route run it again.
+        const processKey = { leagueId, season: year, execKey: `process:${fromFid}:${toFid}:${giveMfl.split(",").sort().join("+")}:${receiveMfl.split(",").sort().join("+")}` };
+        const ledgerSaysStop = (row) => jsonOut(409, { ok: false, step: "precheck", needs_commissioner_review: true, retry_safe: false,
+          ...(row && row.state === EXEC.COMPLETED
+            ? { code: "already_executed", error: "This exact trade was already processed here, so nothing was accepted.", hint: "This exact trade was already processed here. If you really mean to run it a second time, enter it in MFL." }
+            : { code: "execution_unconfirmed", error: "An earlier try at this exact trade was never confirmed, so nothing was accepted.", hint: "NOT CONFIRMED: this exact trade was already sent once and MFL never clearly answered. Check both teams and the trade history in MFL. If it didn't go through, enter it in MFL." }) });
+        const ledgerDown = () => jsonOut(503, { ok: false, step: "precheck", code: "ledger_unavailable", error: "The execution record couldn't be used, so nothing was accepted.", hint: "We couldn't record this trade safely, so nothing was accepted. Try again in a minute." });
+        let processLedger;
+        try {
+          processLedger = tradeLedgerFor(env);
+          const prior = await processLedger.read(processKey);
+          if (prior && prior.state !== EXEC.NOT_EXECUTED) return ledgerSaysStop(prior);
+        } catch (_) { return ledgerDown(); }
         let proposeResp = "", proposeStatus = 0;
         try {
-          const r = await fetch(proposeUrl, {
+          const r = await mflRequest(proposeUrl, {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "upsmflproduction-worker" },
             body: proposeForm.toString(),
-          });
+          }, MFL_WRITE_MS);
           proposeStatus = r.status;
-          proposeResp = await r.text();
+          proposeResp = r.text;
         } catch (e) {
           return jsonOut(502, { ok: false, step: "propose", error: `MFL fetch failed: ${e?.message || String(e)}` });
         }
@@ -24267,25 +24281,35 @@ const mflToSleeper = {};
         acceptForm.set("RESPONSE", "accept");
         acceptForm.set("FRANCHISE_ID", toFid);
         acceptForm.set("COMMENTS", "[Commish-processed]");
+        let processLock;
+        try { processLock = await processLedger.acquire(processKey, { kind: "process_trade", actorFid: "0000", participants: `${fromFid},${toFid}`, payload: { trade_id: tradeId, give: giveMfl, receive: receiveMfl } }); }
+        catch (_) { return ledgerDown(); }
+        if (!processLock.acquired) return ledgerSaysStop(processLock.row);
         let acceptResp = "", acceptStatus = 0;
         const acceptSentUnix = Math.floor(Date.now() / 1000);
         try {
-          const r = await fetch(acceptUrl, {
+          const r = await mflRequest(acceptUrl, {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "upsmflproduction-worker" },
             body: acceptForm.toString(),
-          });
+          }, MFL_WRITE_MS);
           acceptStatus = r.status;
-          acceptResp = await r.text();
+          acceptResp = r.text;
         } catch (e) {
           acceptStatus = 0; acceptResp = `no answer from MFL: ${e?.message || String(e)}`;
         }
         // Three outcomes, not two. MFL's own OK: done. A refusal in its own words: nothing moved. Anything else (no answer, a 5xx, a page): it may have
         // gone through, so MFL's trade log decides, and if the log doesn't show it the answer is "not confirmed", never "failed".
         const acceptSaid = classifyMflAnswer(acceptStatus, acceptResp);
-        const acceptHit = acceptSaid === "ok" ? null : await findTradeInMflLog(env, { ...legSpec, sinceUnix: acceptSentUnix, waits: acceptSaid === "unclear" ? [0, 2000, 3000] : [0] });
+        const acceptHit = acceptSaid === "ok" ? null : await findTradeInMflLog(env, { ...legSpec, sinceUnix: acceptSentUnix, waits: acceptSaid === "unclear" ? UNCLEAR_LOOKS : [0] });
         const acceptOk = acceptSaid === "ok" || !!acceptHit;
         const acceptUnclear = !acceptOk && acceptSaid === "unclear";
+        // Unclear: the lock stays `executing`, so this exact trade can't be sent from here again.
+        try {
+          const token = processLock.token;
+          if (acceptOk) { await processLedger.move(processKey, { from: EXEC.EXECUTING, to: EXEC.MFL_EXECUTED, token, set: { mfl_evidence_json: { trade_id: tradeId, ...(acceptHit ? { transaction: acceptHit } : {}) }, mfl_executed_at_utc: new Date().toISOString() } }); await processLedger.move(processKey, { from: EXEC.MFL_EXECUTED, to: EXEC.COMPLETED, token, set: { completed_at_utc: new Date().toISOString() } }); }
+          else if (!acceptUnclear) await processLedger.move(processKey, { from: EXEC.EXECUTING, to: EXEC.NOT_EXECUTED, token });
+        } catch (e) { console.error(`[trade/process] ledger settle failed for ${tradeId}: ${e?.message || e}`); }   // the lock then stays, which refuses a rerun
 
         // Build readable Discord message (same format as /api/trade)
         const _readableAssets = (idsCsv) => {
@@ -40410,7 +40434,7 @@ const mflToSleeper = {};
         let retryLed = null;
         try { const r3 = await env.UPS_MFL_DB.prepare("SELECT league_id, season FROM ups_3way_trades WHERE id=?").bind(id).first(); retryLed = await execLedger().read(execKey(safeStr(r3 && r3.league_id), safeStr(r3 && r3.season), id)); }
         catch (_) { return jsonOut(503, { ok: false, code: "ledger_unavailable", error: "The execution record couldn't be read, so nothing was run." }); }
-        if (/^UNCONFIRMED_/.test(safeStr(rowNow.failure_reason)) || (retryLed && retryLed.state !== EXEC.NOT_EXECUTED)) return jsonOut(409, { ok: false, code: "manual_reconcile_required", error: "This trade may already have gone through, in whole or in part. Check all three teams in MFL; it must not be re-run." });
+        if (/^UNCONFIRMED_/.test(safeStr(rowNow.failure_reason)) || !retryLed || retryLed.state !== EXEC.NOT_EXECUTED) return jsonOut(409, { ok: false, code: "manual_reconcile_required", error: "This trade may already have gone through, in whole or in part. Check all three teams in MFL; it must not be re-run." });
         // Flip back to 'executing' so execute3Way (which no-ops unless executing) runs.
         await env.UPS_MFL_DB.prepare("UPDATE ups_3way_trades SET status='executing', failure_reason=NULL, updated_at_utc=? WHERE id=?").bind(new Date().toISOString(), id).run();
         const out = await execute3Way(env, id);
