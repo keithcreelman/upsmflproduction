@@ -83,6 +83,22 @@ export function makeMfl(opts) {
   };
   const json = (obj, status) => ({ ok: (status || 200) < 400, status: status || 200, headers: new Headers({ "content-type": "application/json" }), text: async () => JSON.stringify(obj), json: async () => obj, arrayBuffer: async () => new TextEncoder().encode(JSON.stringify(obj)).buffer });
 
+  // What MFL does when the commissioner bot's accept goes through: the trade is in its log and the players change rosters.
+  // `st.logLags` / `st.rostersLag`: MFL applied it, but that export doesn't show it yet.
+  const applyTrade = (t) => {
+    if (!st.logLags) (st.transactions || (st.transactions = [])).unshift({ type: "TRADE", franchise: t.offeringteam, franchise2: t.offeredto, franchise1_gave_up: t.will_give_up + ",", franchise2_gave_up: t.will_receive + ",", timestamp: String(Math.floor(Date.now() / 1000)), comments: t.comments || "" });
+    if (st.rostersLag) return;
+    const idOf = (p) => String(p && typeof p === "object" ? p.id : p);
+    for (const [from, to, csv] of [[t.offeringteam, t.offeredto, t.will_give_up], [t.offeredto, t.offeringteam, t.will_receive]]) {
+      for (const pid of String(csv).split(",").filter((x) => /^\d+$/.test(x))) {
+        const row = (st.rosters[from] || []).find((p) => idOf(p) === pid);
+        if (row === undefined) continue;
+        st.rosters[from] = st.rosters[from].filter((p) => p !== row);
+        (st.rosters[to] || (st.rosters[to] = [])).push(row);
+      }
+    }
+  };
+
   const handle = async (input, init) => {
     init = init || {};
     const url = new URL(String(input));
@@ -128,7 +144,8 @@ export function makeMfl(opts) {
         if (type === "league") { const seeEmail = /COMMISH-COOKIE/.test(cookie) || /tok-commish/.test(cookie); return json({ league: { salaryCapAmount: "300000", ...(st.league || {}), franchises: { franchise: Object.entries(NAMES).map(([id, name]) => ({ id, name, abbrev: ABBREVS[id] || name, ...(seeEmail ? { email: `${id}@ups.test` } : {}) })) } } }); }
         if (type === "salaries") return json({ salaries: { leagueUnit: { player: st.salaries || [] } } });
         if (type === "pendingTrades") {
-          const who = franchiseOf(cookie, params);
+          // the league API key reads as the franchise it names, exactly like the bot's own imports below
+          const who = params.get("APIKEY") ? { fid: params.get("FRANCHISE_ID") || "0000" } : franchiseOf(cookie, params);
           if (who.error) return json({ error: who.error }, 401);
           const rows = st.pending.filter((t) => t.offeringteam === who.fid || t.offeredto === who.fid);
           return json({ pendingTrades: { pendingTrade: rows } });
@@ -201,6 +218,7 @@ export function makeMfl(opts) {
         if ((resp === "accept" || resp === "reject") && t.offeredto !== fid) return json({ error: "Only the target can respond." }, 200);
         st.pending = st.pending.filter((x) => x !== t);
         st.done.push({ trade_id: t.trade_id, response: resp, by: fid, cookie, asCommish: !!who.asCommish });
+        if (resp === "accept" && params.get("APIKEY")) applyTrade(t);
         // a LOST RESPONSE: MFL executed the trade, but the answer never reached the worker (st.loseResponseNext = "timeout" throws, or an HTTP status)
         if (st.loseResponseNext && resp === "accept") { const m = st.loseResponseNext; st.loseResponseNext = null; if (m === "timeout") throw new Error("network reset (response lost)"); return json({ error: "gateway timeout" }, Number(m) || 504); }
         // MFL's own answer to an import that applied: the repository's recorded real shape is a bare <status>OK</status> element (D-13 parses exactly that, or a top-level JSON status)
