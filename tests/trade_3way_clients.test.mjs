@@ -355,7 +355,7 @@ test("MOBILE: a FAILED cancel (network down) never shows 'cancelled' and keeps C
 test("MOBILE: if the trade moved on before the confirm, the UI shows the server's truth, not 'cancelled'", async () => {
   const env = fresh(); const m = loadMobile(env);
   await m.go("#league/trade/3w/" + TRADE_ID); m.mount.click("cancel"); await settle();
-  env.UPS_MFL_DB.raw.exec("UPDATE ups_3way_trades SET status='executing', updated_at_utc='2026-09-25T12:00:00.000Z'");
+  env.UPS_MFL_DB.raw.prepare("UPDATE ups_3way_trades SET status='executing', updated_at_utc=?").run(new Date().toISOString());   // it started a moment ago
   m.mount.click("confirm-cancel"); await settle(12);
   t.equal(readRow(env).status, "executing");
   t.match(m.mount.innerHTML, /Processing/); t.match(m.mount.innerHTML, /being processed/);
