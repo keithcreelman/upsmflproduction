@@ -344,7 +344,13 @@ export async function reverseForfeitedPickTrade(env, opts) {
   if (!result.exec || !result.exec.ok) {
     await setRow(db, key, { state: "failed", error: _s(result.exec && (result.exec.step + ": " + result.exec.error)).slice(0, 300) });
     result.reason = "reversal_failed";
-    result.told = await say(`⛔ The ${holderName}/${ownerName} trade was NOT reversed: MFL refused (${_s(result.exec && result.exec.error).slice(0, 160)}). Lockout is ${result.lockout_on && result.lockout_on.ok ? "back on" : "as it was"}. This needs you.`);
+    const lockNow = `Lockout is ${result.lockout_on && result.lockout_on.ok ? "back on" : "as it was"}.`;
+    if (result.exec && result.exec.outcome === "unclear") {   // the accept was sent and MFL never clearly answered: it may have gone through
+      result.reason = "reversal_unconfirmed";
+      result.told = await say(`⚠️ We can't tell yet whether the ${holderName}/${ownerName} trade was reversed: MFL gave no clear answer. It was NOT sent again. ${lockNow} Check both teams in MFL. This needs you.`);
+      return result;
+    }
+    result.told = await say(`⛔ The ${holderName}/${ownerName} trade was NOT reversed: MFL refused (${_s(result.exec && result.exec.error).slice(0, 160)}). ${lockNow} This needs you.`);
     return result;
   }
   // e) verify on MFL: everything back where it was before the trade.

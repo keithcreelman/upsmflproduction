@@ -374,3 +374,62 @@ export function mflImportAnswerIsOk(text) {
   }
   return XML_OK.test(s);
 }
+
+/**
+ * What did MFL's answer to an import that cannot be undone actually say? Three outcomes, never two:
+ *   "ok"       MFL's own status OK (mflImportAnswerIsOk) on a 2xx answer.
+ *   "refused"  MFL declined in its own words: a structured error (<error>…</error>, or a JSON body whose own top-level `error` is set) below HTTP 500,
+ *              and not a refusal that says the trade was already handled.
+ *   "unclear"  everything else: no answer (status 0), a 5xx, an empty body, an HTML page. The write may have been applied.
+ * Only "refused" may ever be reported as "nothing moved". The word "error" somewhere in a page is not a refusal.
+ */
+export function classifyMflAnswer(status, text) {
+  const code = Number(status) || 0;
+  const body = typeof text === "string" ? text : "";
+  if (code >= 200 && code < 300 && mflImportAnswerIsOk(body)) return "ok";
+  if (code < 200 || code >= 500) return "unclear";
+  if (/<!doctype html|<html[\s>]/i.test(body)) return "unclear";
+  let refusal = "";
+  const xml = /<error[^>]*>([\s\S]*?)<\/error>/i.exec(body);
+  if (xml) refusal = s(xml[1]);
+  else {
+    const j = jparse(body, null);
+    const e = j && typeof j === "object" && !Array.isArray(j) ? j.error : null;
+    refusal = s(e && typeof e === "object" ? (e.$t || e.message || JSON.stringify(e)) : e);
+  }
+  if (!refusal || /already (?:been )?(?:accepted|processed|completed|executed)/i.test(refusal)) return "unclear";
+  return "refused";
+}
+
+/** Rows of MFL's pendingTrades export, or null when the answer cannot be read as that export (an error body, a page, nothing). */
+export function pendingTradeRows(data) {
+  if (!data || typeof data !== "object" || data.error) return null;
+  const root = data.pendingTrades !== undefined ? data.pendingTrades : data.pendingtrades;
+  if (root === undefined || root === null) return null;
+  if (typeof root !== "object") return s(root) ? null : [];       // MFL writes an empty element as ""
+  const rows = root.pendingTrade || root.pendingtrade || root.trade || root.trades || [];
+  return (Array.isArray(rows) ? rows : [rows]).filter((r) => r && typeof r === "object");
+}
+
+/**
+ * The ids of the pending offers that are EXACTLY this one: offered by `from` to `to`, with the same players, picks and money on both sides.
+ * A row that does not name both teams, or lists anything different on either side, never matches. The caller accepts an offer only when
+ * exactly one id comes back (or MFL itself named the id it just created and that id is among them); otherwise a person has to look.
+ */
+export function matchingPendingOffers(rows, spec) {
+  const from = pad4(spec.from), to = pad4(spec.to);
+  const give = tokenSet(Array.isArray(spec.give) ? spec.give.join(",") : spec.give);
+  const recv = tokenSet(Array.isArray(spec.receive) ? spec.receive.join(",") : spec.receive);
+  const ids = [];
+  for (const raw of rows || []) {
+    const r = {};
+    for (const [k, v] of Object.entries(raw || {})) r[k.toLowerCase().replace(/_/g, "")] = v;
+    const by = pad4(r.offeringteam || r.offeringfranchise || r.offeredby || r.proposedby || r.franchiseid || r.franchise);
+    const at = pad4(r.offeredto || r.tofranchise);
+    const id = s(r.tradeid || r.id).replace(/\D/g, "");
+    if (!from || !to || !id || by !== from || at !== to) continue;
+    if (tokenSet(r.willgiveup) !== give || tokenSet(r.willreceive) !== recv) continue;
+    if (!ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
