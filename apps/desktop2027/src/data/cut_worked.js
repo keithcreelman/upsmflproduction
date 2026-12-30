@@ -50,7 +50,7 @@ export function cutWorked(r){
    share=(week-1)/SEASON_WEEKS;const earned=Math.round(share*c.salary);
    steps.push({what:'Earned that season',note:`${week-1} of ${SEASON_WEEKS} weeks`,value:-earned});return done({rule,steps},Math.max(0,guaranteed-before-earned));
   }
-  if(Number(r.cutDate.slice(5,7))<3){share=1;steps.push({what:'Earned that season',note:'The season was over, so all of it',value:-c.salary});}   // January and February: every week had been played
+  if(Number(r.cutDate.slice(5,7))<3){share=1;steps.push({what:'Earned that season',note:'The season was over, so all of it',value:-c.salary});}   // after Week 17 and before March: every week had been played
  }
  const mine=done({rule,steps},Math.max(0,guaranteed-before-Math.round(c.salary*share)));
  // recorded as another kind of contract, but charged what the waiver rule gives: said, and nothing on the record is changed

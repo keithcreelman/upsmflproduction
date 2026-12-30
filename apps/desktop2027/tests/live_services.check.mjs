@@ -348,11 +348,12 @@ test('enabled copy: a cut MFL never answered stays on the list, can’t be sent 
   assert.equal((await o.actions.prepare('mym', { playerId: '100', years: 2 })).pending, true, 'he may be gone, so a new contract for him waits'); assert.equal(list.inTheWay('0001', { key: '0001:player:101', action: 'mym', playerId: '101' }), null, 'no other player waits'); assert.equal(list.inTheWay('0001', { key: '0001:lineup', action: 'lineup' }), null);
   assert.equal((await o.actions.prepare('roster_move', { playerId: '100', move: 'to_ir' })).pending, true); list.dismiss('0001', list.list('0001')[0].id); assert.equal((await o.actions.prepare('roster_move', args)).pending, true, 'nobody clears it by saying so');
 });
-test('a pending cut is completed by a second read without him, never by one, and never by the same read twice', () => {
+test('a pending cut is completed by a second read without him, well apart, never by one, and never by the same read twice', () => {
   const list = pendingSends({ store: keeps() }), him = { id: '9', franchiseId: '0001', status: 'active' }, other = { id: '8', franchiseId: '0001', status: 'active' }, shown = (...who) => ({ season: 2026, teams: [{ id: '0001', players: [other] }], byId: Object.fromEntries([other, ...who].map((p) => [p.id, p])) }), state = () => list.list('0001').map((x) => x.state)[0];
   list.end('0001', list.begin('0001', { key: 'k', action: 'roster_move', playerId: '9', title: 'Drop him', move: 'drop' }), 'not_confirmed');
-  list.settle('0001', shown(), 100); list.settle('0001', shown(), 100); assert.equal(state(), 'pending', 'one read may be missing him'); list.settle('0001', shown(him), 200); list.settle('0001', shown(), 300); assert.equal(state(), 'pending', 'he was back, so the count starts again');
-  list.settle('0001', shown(), 400); assert.equal(state(), 'completed');
+  const see = (min, ...who) => list.settle('0001', shown(...who), Date.now() + min * 60000);
+  see(1); see(1); assert.equal(state(), 'pending', 'one read may be missing him'); see(3, him); see(7); assert.equal(state(), 'pending', 'he was back, so the count starts again'); see(9); assert.equal(state(), 'pending', 'seconds or a minute apart is one look');
+  see(13); assert.equal(state(), 'completed');
 });
 test('a send that never said how it ended is pending, and one under way holds back the same thing in another tab', () => {
   let t = 1000; const store = keeps(), one = pendingSends({ store, now: () => t }), two = pendingSends({ store, now: () => t }), id = one.begin('0001', { key: '0001:lineup', action: 'lineup', title: 'Week 5 lineup' });

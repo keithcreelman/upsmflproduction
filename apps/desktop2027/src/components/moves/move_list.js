@@ -36,7 +36,7 @@ export function movesContext(snapshot, me) {
 export function MoveList(d, { view: v, home = '', history = null, save = () => {}, words = [] }) {
   const t = d.snapshot.transactions, names = new Map([...t.players, ...(d.snapshot.leagueYear?.transactions?.players ?? [])].map((p) => [p.playerId, p.name])), { season } = d.team, today = easternDay(d.now / 1000),
     last = lastBooks(d), desks = last ? [d, last] : [d], fresh = new Set(d.snapshot.leagueYear?.transactions?.rows ?? []), rows0 = movesOf(d.snapshot) ?? t.rows,   // after contracts roll over, last season's moves and charges stay in the list
-    played = last && weekOneDay(season) > today ? last.team.season : season, begins = weekOneDay(played), known = playerIndex(d.snapshot)?.byId ?? new Map();
+    played = last && weekOneDay(season) > today ? last.team.season : season, begins = weekOneDay(played), knownIn = new Map(desks.map((at) => [at, playerIndex(at.snapshot)?.byId ?? new Map()]));
   const owners = history ? ownersIn(history, d.snapshot.season) : [], ownerOf = (value) => owners.find((o) => `o:${o.id}` === value) ?? null;
   if (v.team.startsWith('o:') && !ownerOf(v.team)) v.team = home;
   /** The team the list is read for, or '' for every team. */
@@ -55,7 +55,7 @@ export function MoveList(d, { view: v, home = '', history = null, save = () => {
     const by = r.byCommissioner && r.kind !== 'commissioner' ? small('Entered by the commissioner') : null, part = (label, refs, end = null) => (refs.length ? h('span', null, label, ' ', listed(refs), end) : null);
     if (r.kind === 'trade') return [h('span', null, 'With ', d.teamOf(r.partnerId)), part('Got', r.added) ?? h('span', null, 'Got: nothing recorded'), part('Sent', r.removed) ?? h('span', null, 'Sent: nothing recorded'), by];
     const [plus, minus] = { ir: ['Put on injured reserve:', 'Taken off:'], taxi: ['Sent down:', 'Moved up:'], draft: ['Drafted', null], commissioner: ['Added', 'Removed'] }[r.kind] ?? [/Auction/.test(r.kind) ? 'Won' : 'Added', 'Dropped'], amount = r.amount == null ? null : ` for ${usd(r.amount)}`;
-    return [part(plus, r.added, [amount, r.kind === 'draft' && r.removed[0] ? small(` ${pickLabel(r.removed[0])}`) : null]), minus ? part(minus, r.removed) : null, unknownContracts(r, known).length ? small('Contract details unavailable') : null, by];
+    return [part(plus, r.added, [amount, r.kind === 'draft' && r.removed[0] ? small(` ${pickLabel(r.removed[0])}`) : null]), minus ? part(minus, r.removed) : null, unknownContracts(r, knownIn.get(bookOf(r).d)).length ? small('Contract details unavailable') : null, by];
   }
   /** What a line's Details opens, or null when the line already says everything. */
   function behind(r) {

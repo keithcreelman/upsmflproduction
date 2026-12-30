@@ -22,6 +22,7 @@ test('the ledger still offers every season, each once, and last season’s entri
 }));
 test('the list of moves keeps last season’s contract moves and charges beside its adds and trades, and its months name their year', () => onPage(() => {
   const list = (s) => MoveList(desk(s, '0008'), { view: startMoves(''), home: '' }).node, count = (s) => Number(read(list(s)).match(/([\d,]+) entries/)[1].replace(',', '')); assert.ok(count(after) >= count(before), `${count(after)} after, ${count(before)} before`);
+  const unread = (s) => (read(list(s)).match(/Contract details unavailable/g) ?? []).length; assert.equal(unread(after), unread(before), 'a contract that ended isn’t one that can’t be read');
   const dates = options(list(after), 'fo-activity-dates'); assert.ok(dates.includes('December 2026')); assert.ok(options(list(before), 'fo-activity-dates').includes('December'));
 }));
 test('one team whose adjustments can’t be read leaves the other eleven listed', async () => {
