@@ -23,6 +23,22 @@ import {checkLoggedOut,SNAPSHOT_PATHS} from './verify_private_deploy.mjs';
 
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const PIN=Object.freeze({
+ commit:'751e5fcac7c0b69d1b3ec7c639de66f75807d797',
+ buildId:'t1c-751e5fca-280d62f4',
+ digest:'280d62f4023f3e92660e9be9fca0c09ea9b52df4c63219f6c6e251cf1689c5af',
+ manifest:'eb5677ec7255ef05f22bafe3ef152c1d0be0a8eb57333e104e7d6b47db7dc275',
+ snapshotSha256:'8c3431bb6dc1a8b5a089a8abecef5b24cff708f4acc58e89ded89de541fb3a2d',
+ articlesSha256:'00bae17a3b9c7e2db2776276288334ae9efbf1cb90c7ad47b7a024825b0accd2',
+ historySha256:'ac39578043cf89c4075544fcf41c89808573651bfedb49d9985ebf939bb9749b',
+ draftBookSha256:'6eba352f43b5e96571f378b4773e5ca0a162691d0b0cf900f80c0b1eed0501f7',
+ statisticsSha256:'483668e65b5a4d7f38b80933516caf496ec590fa787b0a519d54ff232fa6089e',
+ roomsSha256:'11abaa61568c9ba11e28b32d847e6615d45d814e09d4eb75ef21bcb3925f2552',
+ primeReplaySha256:'045114d63b68f153be891644717b5030b3391f5f3708c0672becb8324894ce81',
+ contractHistorySha256:'1ce47895527e4b75aa6da5fe3a812120bdf4c7302e682f67ae127b317c67af66',
+ sourceDate:'2026-12-24',pass:2691,network:'read-only'
+});
+/** Approved builds that may still be uploaded besides PIN, so a newer build never breaks the command already given for an earlier one. A folder is matched by its manifest alone. */
+export const EARLIER=Object.freeze([Object.freeze({
  commit:'2c553b8ccea723f8456716a8e3086fd146d96faf',
  buildId:'t1c-2c553b8c-79886351',
  digest:'79886351a578e4f199e235320bae09be6f27f32bbfb04994a9597eb5d77afdd4',
@@ -35,9 +51,7 @@ export const PIN=Object.freeze({
  roomsSha256:'11abaa61568c9ba11e28b32d847e6615d45d814e09d4eb75ef21bcb3925f2552',
  contractHistorySha256:'1ce47895527e4b75aa6da5fe3a812120bdf4c7302e682f67ae127b317c67af66',
  sourceDate:'2026-12-24',pass:2638,network:'read-only'
-});
-/** Approved builds that may still be uploaded besides PIN, so a newer build never breaks the command already given for an earlier one. A folder is matched by its manifest alone. */
-export const EARLIER=Object.freeze([]);
+})]);
 export function pinFor(dir,earlier=EARLIER){
  const f=path.join(dir,'MANIFEST.sha256'),m=fs.existsSync(f)&&fs.lstatSync(f).isFile()?sha256(fs.readFileSync(f)):null;
  return earlier.find(p=>p.manifest===m)??PIN;
