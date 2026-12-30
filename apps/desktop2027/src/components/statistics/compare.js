@@ -7,7 +7,7 @@ import {sectionHref} from '../kit/kit.js';
 import {playerIndex,indexForWeeks,playerName} from '../../data/player_index.js';
 import {franchiseById} from '../../data/sim_franchises.js';
 import {boxTotals,pastIndex,bookSeasons,recentIndex,recordedGuarantee} from '../../data/statistics_model.js';
-import {USE,isDefense} from '../../data/statistics_columns.js';
+import {USE} from '../../data/statistics_columns.js';
 import {halfUpText} from '../../data/half_up.js';
 import {comparison,COMPARE_LIMIT} from '../player/parts.js';
 import {openPlayerProfile} from '../player/profile.js';
@@ -46,8 +46,8 @@ export function Compare({snapshot,full,book,franchiseId,redraw}){
   recent?null:row('Points per week (÷ '+plural(weeks,'week')+')',r=>r.line?.games?r.line.p.points/weeks:null,one,{mark:true}),cells('Points rank · PPG rank',r=>h('span',null,place('pointsRank')(r)===null?dash('No points rank'):at(r)+place('pointsRank')(r),' · ',place('ppgRank')(r)===null?dash('Below the '+index.ppgMinimum+'-week minimum'):at(r)+place('ppgRank')(r))),
   cells('Top-12 weeks · Top-24 weeks',r=>r.line?.games&&r.line.top12!==null?r.line.top12+' · '+r.line.top24:dash('Not ranked')),row('Median weekly finish',scored('median'),(v,r)=>r.p.pos+Math.round(v),{mark:true,low:true})];
  // receivers and tight ends alone are compared on receiving yards, as approved; with anyone else in the table it is rushing and receiving together
- const catchers=positions.every(p=>['WR','TE'].includes(p)),uses=[...new Map(positions.flatMap(p=>USE[p]??[]).map(c=>[c.key,c])).values()],defenders=positions.some(isDefense);
- const opportunity=()=>[head('Opportunity','NFL box score · figures per game divide by NFL games'),...(box?uses.map(c=>row(({'Tgt/G':'Targets per NFL game','Car/G':'Carries per NFL game','Att/G':'Pass attempts per NFL game','Tgt share':'Target share',Yds:catchers?'Receiving yards':'Rushing and receiving yards',TD:'Rushing and receiving touchdowns',Rec:'Receptions'})[c.label]??c.name,r=>r.box&&(USE[r.p.pos]??[]).some(x=>x.key===c.key)?catchers&&c.key==='u:yds'?r.box.totals.rec_yds??null:c.value(r.box.totals,r.box.games):null,v=>(c.decimals?halfUpText(v,c.decimals):v.toLocaleString('en-US'))+(/%|share/.test(c.label)?'%':''),{mark:c.key!=='u:int'||defenders,sub:c.label==='Tackles'?'solo + assisted':null})):[h('tr',null,h('td',{colspan:list.length+1},'NFL box scores aren’t available here.'))]),
+ const catchers=positions.every(p=>['WR','TE'].includes(p)),uses=[...new Map(positions.flatMap(p=>USE[p]??[]).map(c=>[c.key+c.label,c])).values()];
+ const opportunity=()=>[head('Opportunity','NFL box score · figures per game divide by NFL games'),...(box?uses.map(c=>row(({'Rush + rec yds':catchers?'Rec yds':c.label})[c.label]??c.name.replace('/G',' per NFL game'),r=>r.box&&(USE[r.p.pos]??[]).some(x=>x.key===c.key&&x.label===c.label)?catchers&&c.key==='u:yds'?r.box.totals.rec_yds??null:c.value(r.box.totals,r.box.games):null,v=>(c.decimals?halfUpText(v,c.decimals):v.toLocaleString('en-US'))+(/%|share/.test(c.label)?'%':''),{mark:c.label!=='INT thrown',sub:c.label==='Tackles'?'solo + assisted':null})):[h('tr',null,h('td',{colspan:list.length+1},'NFL box scores aren’t available here.'))]),
   cells('Snap share',()=>stateWord('review')),cells('Snap-based rank or signal',()=>none('withheld'))];
  const money=k=>r=>{const c=contract(r);return !r.p.franchiseId?none('Not on a UPS roster'):c&&c[k]!=null?moneyExact(c[k]):dash('Not recorded');};
  const contracts=()=>[head('Contract','as recorded in MFL'),cells(full.season+' salary',money('currentSalary')),cells('Years left, including '+full.season,r=>contract(r)?String(r.p.contract.remainingYears):dash('No contract')),cells('Contract type',r=>contract(r)?typeWords(contract(r).contractStatus):dash('No contract')),cells('Total contract value (incl. played years)',money('tcv')),

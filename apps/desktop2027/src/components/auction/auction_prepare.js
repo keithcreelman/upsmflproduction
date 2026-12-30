@@ -25,6 +25,7 @@ import {nominationRows} from './auction_past.js';
 import {ResearchBrief} from './auction_research.js';
 import {openDesk} from '../front_office/desk.js';
 import {AuctionPlan,Strategies,suppose,wonHere} from '../front_office/auction_plan.js';
+import {TryPrice} from '../front_office/auction_view.js';
 import {Notices,WhosePlan} from '../front_office/plan_panel.js';
 import {openStarts} from '../front_office/plan_board.js';
 import {spendOf} from '../front_office/plan_money.js';
@@ -32,6 +33,7 @@ import {words} from '../front_office/desk.js';
 import {keepPlace} from '../../lib/keep_place.js';
 import {officeTeam} from '../../data/cap_team.js';
 import {SectionHead,dash,fname,kv,link,playerCell,quiet} from './auction_bits.js';
+import {halfUpText} from '../../data/half_up.js';
 
 const FAA=AUCTION_RULES.faa,ERA=AUCTION_RULES.era,SHORT=6,longDay=d=>weekdayDateLabel(d),noYear=d=>weekdayDateLabel(d).replace(/, \d{4}$/,''),chip=(cls,text)=>h('span',{class:'state '+cls},text);
 /** Every date of next season's auctions by its league-calendar name, each with where it came from. */
@@ -51,15 +53,15 @@ function PlanTable({snapshot,id,index,most,whole=false,room=null,players=null,de
  const watch=watchlist(id),plan=privatePlan(id),needs=spotsNextSeason(snapshot,id,index),step=FAA.increment,out=h('div',{class:'ar-block'}),said=h('p',{role:'status',class:'muted cap'});
  const box=(r,key,attrs)=>h('input',{class:'field','data-fk':'plan:'+key+':'+r.playerId,'aria-label':(key==='target'?'Your target for ':'Your note on ')+(r.name??'this player'),autocomplete:'off','data-no-record':'',value:key==='target'?r.target??'':r.note,...attrs,on:{change:e=>{
   const now=plan.get(r.playerId),next={target:now?.target??null,note:now?.note??''};
-  if(key==='target'){const t=Number(e.target.value);if(e.target.value!==''&&!(t>0&&t%step===0)){said.textContent='Not saved: use steps of '+moneyExact(step)+'.';return;}next.target=t>0?t:null;const at=desk?.(),on=at&&next.target&&wonHere(at,r.playerId);if(on&&on.amt!==next.target)at.change(()=>at.book.edit((_,p)=>{p.buys.find(b=>b.id===on.id).amt=next.target;}),(r.name??'This player')+' is counted at '+moneyExact(next.target)+' in your plan now.');}else next.note=e.target.value.trim();
+  if(key==='target'){const t=Number(e.target.value);if(e.target.value!==''&&!(t>0&&t%step===0)){said.textContent='Not saved: use steps of '+moneyExact(step)+'.';return;}next.target=t>0?t:null;const at=desk?.(),on=at&&next.target&&wonHere(at,r.playerId);if(on&&on.amt!==next.target)at.change(()=>at.book.edit((_,p)=>{p.buys.find(b=>b.id===on.id).amt=next.target;}),(r.name??'This player')+' is counted at '+moneyExact(next.target)+' in your scenario now.');}else next.note=e.target.value.trim();
   plan.set(r.playerId,next);said.textContent='Saved in this browser.';sum.replaceChildren(...adds());}}});
  const d=desk?.()??null,win=r=>{const on=wonHere(desk(),r.playerId);return h('button',{type:'button',class:'ubtn sm ap-if','data-fk':'ap-if:'+r.playerId,'aria-pressed':String(!!on),'aria-label':(on?'Counted at '+moneyExact(on.amt):'If I win')+': '+(r.name??'this player'),on:{click:()=>suppose(desk(),{id:r.playerId,pos:r.pos,price:plan.get(r.playerId)?.target})}},on?'Counted at '+moneyExact(on.amt):'If I win');};
- const sum=h('p',{class:'ar-sum'}),adds=()=>{const set=planRows(index,watch,plan).filter(r=>r.target&&!(desk&&wonHere(desk(),r.playerId)));if(!set.length||room===null)return [];const spent=set.reduce((n,r)=>n+r.target,0),left=room-spent,more=players===null?0:Math.max(0,players-set.length);return [h('b',null,plural(set.length,'target')+': '+moneyExact(spent)+'. '),left<0?h('b',{class:'ar-why'},moneyExact(-left)+' more than your plan leaves.'):'At most '+moneyExact(left)+' would be left'+(more?' for '+plural(more,'more player')+', about '+moneyExact(Math.floor(left/more/step)*step)+' each.':'.')];};
+ const sum=h('p',{class:'ar-sum'}),adds=()=>{const set=planRows(index,watch,plan).filter(r=>r.target&&!(desk&&wonHere(desk(),r.playerId)));if(!set.length||room===null)return [];const spent=set.reduce((n,r)=>n+r.target,0),left=room-spent,more=players===null?0:Math.max(0,players-set.length);return [h('b',null,plural(set.length,'target')+': '+moneyExact(spent)+'. '),left<0?h('b',{class:'ar-why'},moneyExact(-left)+' more than your scenario leaves.'):'At most '+moneyExact(left)+' would be left'+(more?' for '+plural(more,'more player')+', about '+moneyExact(Math.floor(left/more/step)*step)+' each.':'.')];};
  function draw(){
   const rows=planRows(index,watch,plan),shown=most?rows.slice(0,most):rows;
   out.replaceChildren(rows.length?StackTable({caption:'Your plan',tableClass:'ar-plan-table',rows:shown,columns:[...(whole?[{key:'star',label:h('span',{class:'sr-only'},'Watchlist'),render:r=>h('button',{type:'button',class:'research-star','data-fk':'star:'+r.playerId,'aria-label':'Watchlist: '+(r.name??'this player'),'aria-pressed':String(r.starred),on:{click:()=>{watch.toggle(r.playerId);draw();out.querySelector('[data-fk="star:'+r.playerId+'"]')?.focus();}}},r.starred?'★':'☆')}]:[]),
-    {key:'name',label:'Watchlist',id0:true,render:r=>playerCell(r,snapshot)},...(whole?[{key:'team',label:'Team now',render:r=>r.player?.franchiseId?fname(r.player.franchiseId):quiet(r.player?'Free agent':'Not listed')},{key:'ppg',label:snapshot.season+' PPG',num:true,render:r=>Number.isFinite(r.player?.ppg)?r.player.ppg.toFixed(1):dash('Not available')}]:[]),
-    {key:'fills',label:'Fills',render:r=>{const f=opensFor(needs?{now:needs}:null,r.pos);return f===null?quiet('Not verified'):f||quiet('No open spot');}},{key:'target',label:'Your target',num:true,render:r=>box(r,'target',{type:'number',inputmode:'numeric',min:step,step})},...(d?[{key:'won',label:'In your plan',render:win}]:[]),{key:'note',label:'Note',render:r=>box(r,'note',{type:'text',maxlength:120})}]})
+    {key:'name',label:'Watchlist',id0:true,render:r=>playerCell(r,snapshot)},...(whole?[{key:'team',label:'Team now',render:r=>r.player?.franchiseId?fname(r.player.franchiseId):quiet(r.player?'Free agent':'Not listed')},{key:'ppg',label:snapshot.season+' PPG',num:true,render:r=>Number.isFinite(r.player?.ppg)?halfUpText(r.player.ppg):dash('Not available')}]:[]),
+    {key:'fills',label:'Fills',render:r=>{const f=opensFor(needs?{now:needs}:null,r.pos);return f===null?quiet('Not verified'):f||quiet('No open spot');}},{key:'target',label:'Your target',num:true,render:r=>box(r,'target',{type:'number',inputmode:'numeric',min:step,step})},...(d?[{key:'won',label:'In your scenario',render:win}]:[]),{key:'note',label:'Note',render:r=>box(r,'note',{type:'text',maxlength:120})}]})
    :h('p',{class:'muted'},'Star a player to add them here, then set the most you would pay.'),...(shown.length<rows.length?[h('p',null,link('All '+rows.length+' in My targets →',auctionHref('My targets','faa')))]:[]),sum,said);sum.replaceChildren(...adds());
  }
  draw();
@@ -100,11 +102,12 @@ function PrepareFaa({snapshot,id,wins,replay}){
  const d=dates(snapshot),{season}=d,opens=d.get('ups_fa_auction_start'),cuts=d.get('ups_last_day_for_cuts'),index=playerIndex(snapshot),desk=()=>openDesk(snapshot,officeTeam(snapshot,id),paint),has=!!snapshot.contracts,x=has?desk().x:null,targets=h('div',null),ways=h('div',{class:'ap-build ap-ways'}),stand=h('div',null),build=h('section',{class:'ar-block ap-build'}),past=replay?.events.faa.lastNominationDay,noon=opens.day?(d.row(season,'freeAgentAuction')?.time?easternTimeLabel(d.row(season,'freeAgentAuction').time):null):null;
  const rows=[['Cutdown deadline','A deadline only for a team over the roster limit',When(cuts),How(cuts,cuts.day?'48 hours before the opening':null)],['Auction opens','Automatic event',When(opens,noon),How(opens)],['Final nomination day','Automatic event',When(d.get('ups_faa_nom_deadline')),How(d.get('ups_faa_nom_deadline'),(d.get('ups_faa_nom_deadline').day?'on the league calendar':'Set separately')+(past?' ('+snapshot.season+': '+noYear(past)+')':''))],['Auction completes','Automatic event','When every player auction has resolved',quiet('12 days is the planning window, not a cutoff')],['Contract elections (MYAC)','Optional window, not a deadline',d.get('ups_contract_deadline').day?'Until '+When(d.get('ups_contract_deadline')):quiet('Not set'),How(d.get('ups_contract_deadline'),d.get('ups_contract_deadline').day?'the September contract deadline':null)]].map(([name,kind,when,how],key)=>({key,name,kind,when,how}));
  const when=[['cuts','cutdown deadline',cuts],['opens','the auction opens',opens],['last','final nomination day',d.get('ups_faa_nom_deadline')]].map(([key,name,v])=>({id:key,name,day:v.day}));
- let plan=null;
+ let plan=null;const tryIt=h('div');
  /** The plan can change here, in Quick look or in another tab: the figures, the split and the targets are drawn again from it, and the list of players isn't. */
  function paint(){
   const d=has?desk():null;keepPlace(stand,null,()=>stand.replaceChildren(Standing({snapshot,season,d,when})));
   if(d)keepPlace(build,null,()=>build.replaceChildren(...[SectionHead(ownOr(id,'Build your auction','Try an auction plan'),'a plan, not bids'),WhosePlan(d),Notices(d),AuctionPlan(d,{bar:true})].flat(4).filter(Boolean)));
+  if(d)keepPlace(tryIt,null,()=>tryIt.replaceChildren(TryPrice(d)));
   keepPlace(ways,null,()=>ways.replaceChildren(...[d?Strategies(d):null].flat(3).filter(Boolean)));
   keepPlace(targets,null,()=>{plan=PlanTable({snapshot,id,index,most:SHORT,...toSpend(snapshot,id),desk:has?desk:null});targets.replaceChildren(plan.node);});
  }
@@ -112,6 +115,7 @@ function PrepareFaa({snapshot,id,wins,replay}){
  return [h('div',{class:'ar-prep ar-prep-faa'},stand,
   h('div',{class:'ar-work'},has?build:null,h('div',{class:'ar-side2'},h('section',{class:'ar-block'},SectionHead('Your targets','private · this browser only'),targets,OWN()),has?ComingUp(snapshot,id,{watched:()=>plan.draw(),page:10}):null)),ways,
   h('div',{class:'ar-folds'},
+   has?Fold('Try a winning price','what a contract would cost each season, the same every year or loaded',tryIt):null,
    Fold('Dates','cutdown, opening, last nominations, contract elections',h('section',{class:'ar-block',id:'ar-calendar'},SectionHead('Milestones','from the league calendar',link('Full calendar','#/calendar')),StackTable({caption:'Milestones of the '+season+' Free Agent Auction',rows,columns:[{key:'name',label:'Milestone',id0:true,render:r=>h('span',null,h('b',null,r.name),h('small',{class:'muted ar-kind'},r.kind))},{key:'when',label:'When',render:r=>r.when},{key:'how',label:'Status',render:r=>r.how}]}),h('p',{class:'ar-foot'},'The cutdown deadline is always 48 hours before the opening. If the opening moves, it moves too. It doesn’t change how cut penalties are charged.'))),
    Fold(ownOr(id,'What applies to you','What applies to this team'),ownOr(id,'nominations, fines, and who you can’t bid on','nominations, fines, and who this team can’t bid on'),Rules(),CantBid(snapshot,id,replay,season),h('section',{class:'ar-block'},SectionHead('The pool'),h('p',{class:'ar-foot'},'Preliminary until the cutdown deadline: it can still change as owners cut players, and nothing can be nominated. After that it is confirmed against MFL, and a question about a player is settled before anyone can nominate that player.'))),
    Fold('What every franchise has paid','every auction since 2021',ResearchBrief({snapshot,id,wins:wins.faa,replay})),

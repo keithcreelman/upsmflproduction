@@ -24,6 +24,7 @@ import { Chip, Status, Notice, Facts, Dim, Help, Head, AddLine } from './bits.js
 import { bidGroups, bidState, label, limitsOf, reviewGroup, openEditSheet } from './bids.js';
 import { bidDrafts, keepDrafts, seenBids, rememberBids, forgetPast } from './bid_drafts.js';
 import { samplePlan } from './bid_sample.js';
+import { halfUpText } from '../../data/half_up.js';
 
 const DAY = 86400, FEW = 8, RUNS = 5;
 const STATUSES = [['Draft', 'warn', 'Only in this browser. Never sent by itself.'], ['Submitted', 'info', 'MFL has the group. It isn’t an acquisition.'], ['Submission not confirmed', 'warn', 'MFL’s answer was lost. UPS checks before anything is sent again.'],
@@ -70,7 +71,7 @@ export function MyBids(snapshot, me) {
     const has = new Set((plan().find((g) => g.group === group)?.picks ?? []).map((p) => p.add)), list = h('ul', { class: 'bid-find' }), said = h('p', { class: 'muted', role: 'status' });
     const show = (q) => { const hits = index.players.filter((p) => !p.franchiseId && p.name && !has.has(p.id) && matchesPlayer(p, q)).sort((a, b) => (b.recentPPG ?? -Infinity) - (a.recentPPG ?? -Infinity) || playerName(a).localeCompare(playerName(b)));
       said.textContent = hits.length > FEW ? `${plural(hits.length, 'free agent')}. The first ${FEW} are shown, highest recent points per game first.` : plural(hits.length, 'free agent');
-      list.replaceChildren(...hits.slice(0, FEW).map((p) => h('li', null, h('button', { type: 'button', class: 'mk-link', on: { click: () => { sheet.close('go'); openEditSheet(at, group, { add: p.id, amount: limits.least, drop: '' }, opener, (v) => keep(group, [...(plan().find((g) => g.group === group)?.picks ?? []), { add: p.id, ...v }], `#bid-group-${group}`), `Bid on ${playerName(p)}`); } } }, playerName(p)), h('span', { class: 'mk-dim' }, [p.pos, p.team, p.recentPPG === null ? null : `${p.recentPPG.toFixed(1)} recent PPG`].filter(Boolean).join(' · '))))); };
+      list.replaceChildren(...hits.slice(0, FEW).map((p) => h('li', null, h('button', { type: 'button', class: 'mk-link', on: { click: () => { sheet.close('go'); openEditSheet(at, group, { add: p.id, amount: limits.least, drop: '' }, opener, (v) => keep(group, [...(plan().find((g) => g.group === group)?.picks ?? []), { add: p.id, ...v }], `#bid-group-${group}`), `Bid on ${playerName(p)}`); } } }, playerName(p)), h('span', { class: 'mk-dim' }, [p.pos, p.team, p.recentPPG === null ? null : `${halfUpText(p.recentPPG)} recent PPG`].filter(Boolean).join(' · '))))); };
     const field = h('input', { class: 'field', id: 'bid-find', type: 'search', autocomplete: 'off', on: { input: (e) => show(e.target.value) } }), sheet = openDialog({ title: `Add a player to group ${group}`, returnFocus: opener, initial: '#bid-find', body: h('div', { class: 'bid-sheet' }, h('label', { class: 'fo-field', for: 'bid-find' }, 'Free agent', field), said, list), actions: [{ label: 'Cancel', reason: 'cancel' }] }); show('');
   }
   async function send(group, picks, opener) {

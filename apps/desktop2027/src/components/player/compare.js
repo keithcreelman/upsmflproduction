@@ -19,6 +19,7 @@ import { periodChoices, periodIndex, rankLabel } from '../../data/browse_model.j
 import { GROUPS, LAYOUTS, readOpen, layoutOf, leaders, kindOf, firstFocus, difference, LEADS } from '../../data/compare_model.js';
 import { scoringText, formatText } from '../../data/scoring_seasons.js';
 import { recordedAav } from '../../data/contract_text.js';
+import { TOP_TWELVE, playedWeeks, topTwelveWeeks } from '../../data/starter_level.js';
 import { dateLabel, moneyExact, snapshotDateLabel } from '../../format/index.js';
 import { Note } from '../../screens/shared.js';
 import { ask, dataOf } from './facts.js';
@@ -32,14 +33,16 @@ import { moveWords, teamName, mostWords } from './sections.js';
 import { ReviewTag } from './browse.js';
 import { cutState } from '../front_office/price_state.js';
 import { comparison, watchlist, WeekStrip, WeekLegend, COMPARE_LIMIT, freeAgentScores, projectedNote, hasScore } from './parts.js';
+import { halfUpText } from '../../data/half_up.js';
 
 export { leaders };
-const one = (v) => v.toFixed(1), DASH = '—', signed = (v, text) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${text(Math.abs(v))}`;
-const topWeeks = (p, index, most = 12) => { const got = p.finishes.filter((f) => f.week <= index.regularThrough && f.points !== null); return got.length ? { top: got.filter((f) => f.place && f.place <= most).length, games: got.length } : null; };
+const one = (v) => halfUpText(v), DASH = '—', signed = (v, text) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${text(Math.abs(v))}`;
+/** A quarterback's are counted as everywhere else in the app: over the games he played, so a 0.0 in a game he never entered isn't one. */
+const topWeeks = (p, index, most = 12) => { const own = topTwelveWeeks(p, index); if (own) return { top: most === TOP_TWELVE ? own.top : playedWeeks(p, index).filter((f) => f.place && f.place <= most).length, games: own.games }; const got = p.finishes.filter((f) => f.week <= index.regularThrough && f.points !== null); return got.length ? { top: got.filter((f) => f.place && f.place <= most).length, games: got.length } : null; };
 const remembered = followState('compare', new Map());   // season, open groups and the two-player view, kept for this visit
 onWhose(() => remembered.clear());   // someone else's, or known only now: read the kept view again
 /** What an NFL box score counts for each position, per NFL game. Defenders are left out: how often one is used needs snap counts. */
-const USED = { QB: [['Throws', 'pass_att'], ['Carries', 'rush_att']], RB: [['Carries', 'rush_att'], ['Targets', 'targets']], WR: [['Targets', 'targets'], ['Air yards', 'receiving_air_yards']], TE: [['Targets', 'targets'], ['Air yards', 'receiving_air_yards']], PK: [['Field goals tried', 'fg_att']], PN: [['Punts', 'punts']] };
+const USED = { QB: [['Pass att', 'pass_att'], ['Rush att', 'rush_att']], RB: [['Rush att', 'rush_att'], ['Targets', 'targets']], WR: [['Targets', 'targets'], ['Air yards', 'receiving_air_yards']], TE: [['Targets', 'targets'], ['Air yards', 'receiving_air_yards']], PK: [['FG att', 'fg_att']], PN: [['Punts', 'punts']] };
 
 export function PlayerCompare({ snapshot, franchiseId }) {
   const now = playerIndex(snapshot), book = statisticsBook(), picks = comparison(franchiseId), host = h('div', { class: 'pp-compare' }), own = ownThings(store);
@@ -113,7 +116,8 @@ export function PlayerCompare({ snapshot, franchiseId }) {
       row('Last 4 games', form, one, { diff: true, under: (c) => { if (!c.p.games || form(c) === null || c.p.ppg === null) return null; const by = one(Math.abs(form(c) - c.p.ppg)); return by === '0.0' ? 'Same as his average' : `${form(c) > c.p.ppg ? '+' : '−'}${by} from his average`; } }),
       row('Last 4 NFL weeks', (c) => c.p.recentPPG ?? null, one, { diff: true, under: (c) => (c.p.recentGames ? `${c.p.recentGames} ${c.p.recentGames === 1 ? 'game' : 'games'}` : null), of: weeksWords ? weeksText(Math.max(1, cols[0].index.regularThrough - 3), cols[0].index.regularThrough) : null }),
       wide('Points by week', WeekLanes(cols.map(scored), { weeks: weeksWide, most }), 'One scale for everyone. The dotted line is his median'), kind.onePlayer ? null : wide('PPG by season', seasons(), 'UPS regular seasons, one scale. A dash is a season with no score')];
-    const consistency = () => [wide('Every score', ScoreLanes(cols.map(scored), { most }), 'One dot a game, points along the bottom. The upright line is his median'), row('Top-12 weeks', share, (x) => `${Math.round(x * 100)}%`, { under: (c) => { const t = topWeeks(c.p, c.index); return t ? `${t.top} of ${t.games} games` : null; } }), row('Top-24 weeks', (c) => { const t = topWeeks(c.p, c.index, 24); return t ? t.top / t.games : null; }, (x) => `${Math.round(x * 100)}%`, { under: (c) => { const t = topWeeks(c.p, c.index, 24); return t ? `${t.top} of ${t.games} games` : null; } }),
+    const passers = cols.length > 0 && cols.every((c) => c.pos === 'QB');   // Top-12 Weeks is a quarterback's figure; for anyone else it is said in words
+    const consistency = () => [wide('Every score', ScoreLanes(cols.map(scored), { most }), 'One dot a game, points along the bottom. The upright line is his median'), row(passers ? 'Top-12 Weeks' : 'Weeks in the top 12 at his position', share, (x) => `${Math.round(x * 100)}%`, { under: (c) => { const t = topWeeks(c.p, c.index); return t ? `${t.top} of ${t.games} games` : null; } }), row(passers ? 'Weeks in the top 24' : 'Weeks in the top 24 at his position', (c) => { const t = topWeeks(c.p, c.index, 24); return t ? t.top / t.games : null; }, (x) => `${Math.round(x * 100)}%`, { under: (c) => { const t = topWeeks(c.p, c.index, 24); return t ? `${t.top} of ${t.games} games` : null; } }),
       wide('Finish each week', h('div', { class: 'pp-lanes is-strips' }, cols.map((c) => h('div', { class: 'pp-lane' }, h('div', { class: 'pp-lane-n' }, tagOf(c)), hasScore(c.p) ? WeekStrip(c.p) : quiet('No scores')))), 'at his position')];
     const used = cols.length && kind.samePosition ? USED[cols[0].pos] ?? [] : [];
     const opportunity = () => [...used.map(([label, key]) => row(`${label} per game`, (c) => { const b = boxOf(c), n = b?.totals?.[key]; return b?.games && typeof n === 'number' ? n / b.games : null; }, one, { diff: true })), free('Snap share', () => Label({ family: 'data', value: 'withheld' }), 'no source is cleared for use')];
@@ -174,7 +178,7 @@ export function PlayerCompare({ snapshot, franchiseId }) {
     const starred = two || cols.length > 1 ? [] : watchlist(franchiseId).list().filter((id) => now.byId.has(id) && !picks.has(id)).slice(0, 8);
     if (starred.length) notes.push(h('div', { class: 'research-presets', role: 'group', 'aria-label': 'From your watchlist' }, h('span', { class: 'research-filter-label' }, 'From your watchlist'), starred.map((id) => Button({ label: `+ ${playerName(now.byId.get(id))}`, variant: 'sm', onClick: () => { picks.add(id); draw('#compare-add'); } }))));
     const after = picks.full && !two ? [Note(`Compare holds ${COMPARE_LIMIT} players. Remove or replace one to add another.`)] : [];
-    if (two && cols.length > 1 && !kind.samePosition) after.push(Note('Position-specific rows (carries, targets, tackles) are hidden across positions.'));
+    if (two && cols.length > 1 && !kind.samePosition) after.push(Note('Position-specific rows (rush attempts, targets, tackles) are hidden across positions.'));
     if (cols.length && !kind.sameSeason) after.push(Note(kind.changes.length ? `Scoring changed between these seasons. ${kind.changes.map((c) => `${c.season}: ${c.what.join('; ')}`).join('. ')}.` : 'Both seasons used the same scoring rules.'));
     if (cols.length && !two && v.season !== now.season) after.push(Note(`${scoringText(v.season)}. Pay, contracts and the games ahead are today’s, so they show only with ${now.season}.`));
     if (two) after.push(Note(ids.length > 2 ? `One shared selection: the ${ids.length} players you picked stay selected underneath; leaving focus restores them.` : 'Your picks stay selected underneath; leaving focus restores them.'));

@@ -53,7 +53,7 @@ test('Search: private work is found by its own owner and by nobody else, not eve
  let who=ME;setWhose(()=>who);
  try{
   const book=planBook(store,ME,people.season+1);book.rename('Tag Lambert');
-  assert.deepEqual(find('lambert').private.map(x=>x.title),['Cap plan “Tag Lambert”']);assert.equal(find('lambert').players.length,1);
+  assert.deepEqual(find('lambert').private.map(x=>x.title),['Scenario “Tag Lambert”']);assert.equal(find('lambert').players.length,1);
   who=OTHER;for(const me of [OTHER,ME,''])assert.deepEqual(find('lambert',me).private,[],'another owner, whatever team is on screen');
   who='';for(const me of [ME,''])assert.deepEqual(find('lambert',me).private,[],'signed out');assert.deepEqual(privateWork('',people.season),[]);
  }finally{setWhose(null);}
@@ -81,7 +81,7 @@ test('Saved views: one list from both pages, each person’s own; a new name kee
  try{
   const p=ownPlace(store),taste=personal(store);p.store.set(p.key('statsViews.'+ME),[{name:'One'},{name:'Two'},null]);taste.set('office.sets.roster',{Mine:['end'],Other:['cut']});taste.set('office.set.roster','Mine');
   assert.deepEqual(savedViewList(ME).map(v=>[v.from,v.name]),[['statistics','One'],['statistics','Two'],['roster','Mine'],['roster','Other']]);const [one,,mine]=savedViewList(ME);
-  assert.match(nameTrouble(ME,one,' Two '),/already/);assert.match(nameTrouble(ME,one,'  '),/Type a name/);assert.match(nameTrouble(ME,mine,'Usual',['Usual']),/already/);assert.equal(nameTrouble(ME,one,'Mine'),'','the other page’s names don’t clash');
+  assert.match(nameTrouble(ME,one,' Two '),/already/);assert.match(nameTrouble(ME,one,'  '),/Type a name/);assert.match(nameTrouble(ME,mine,'Usual',['Usual']),/UPS view/);assert.equal(nameTrouble(ME,one,'Mine'),'','the other page’s names don’t clash');
   changeView(ME,one,' First ');changeView(ME,mine,'Ending');assert.deepEqual(savedViewList(ME).map(v=>v.name),['First','Two','Ending','Other']);assert.equal(taste.get('office.set.roster'),'Ending');
   changeView(ME,{from:'roster',name:'Ending'},null);assert.equal(taste.get('office.set.roster'),'Usual');who=OTHER;assert.deepEqual(savedViewList(OTHER),[]);who='';assert.deepEqual(savedViewList(ME),[]);
  }finally{setWhose(null);}

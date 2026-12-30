@@ -192,7 +192,7 @@ test('reads: the adjustment entries go to the page’s own reader, and missing o
 const FULL = { swap: SHAPE.map((_, i) => String(i === 1 ? 118 : 100 + i)) };   // running back 118 in, 101 out
 test('actions: sending is off, nothing on the outside turns it on, and a click sends nothing', async () => {
   assert.equal(SENDS_ENABLED, false); assert.ok(AVAILABLE.length && NOT_AVAILABLE.some((a) => a.id === 'rookie_option'));
-  const L = league(); const { b, actions, session } = await open(L); await session.check();
+  const L = league({ desk: true }); const { b, actions, session } = await open(L); await session.check();
   b.kept.set('SENDS_ENABLED', 'true'); b.go('?SENDS_ENABLED=true&sends=on'); globalThis.SENDS_ENABLED = true; globalThis.UPS2027_CONFIG = { writes: true };
   try {
     const plan = await actions.prepare('lineup', { starters: FULL.swap }); assert.equal(plan.ok, true, plan.why); assert.match(plan.lines[0], /First Last118/); assert.match(plan.lines[1], /First Last101/);
@@ -314,19 +314,24 @@ test('enabled copy: a drop says its charge and is confirmed by MFL', async () =>
 test('enabled copy: an extension and an MYM are confirmed only when MFL shows those exact terms', async () => {
   for (const [id, args, post, info] of [['extension', { playerId: '100', years: 1 }, '/api/contracts/extension', 'CL 2| TCV 20K| AAV 15K| Y1-5K, Y2-15K'], ['mym', { playerId: '100', years: 2 }, '/api/contracts/mym', 'CL 2| TCV 10K| AAV 5K| Y1-5K, Y2-5K']]) {
     for (const [answer, shows, want] of [[{ ok: true, status: 'applied' }, true, 'confirmed'], [{ ok: true, status: 'applied' }, false, 'not_confirmed'], [{ ok: true, status: 'unconfirmed' }, true, 'not_confirmed'], [{ ok: false, status: 'refused', reason: 'not_your_team' }, false, 'refused']]) {
-      const L = league({ posts: { [post]: (b, l) => { if (shows) l.rosters['0001'][0].contractInfo = info; return [200, answer]; } } }); const o = await open(L, { parts });
+      const L = league({ desk: true, posts: { [post]: (b, l) => { if (shows) l.rosters['0001'][0].contractInfo = info; return [200, answer]; } } }); const o = await open(L, { parts });
       const plan = await o.actions.prepare(id, args); assert.equal(plan.ok, true, plan.why); assert.doesNotMatch(plan.lines.join(), /Vet-|CL |TCV/); const r = await o.actions.send(plan); assert.equal(r.outcome, want, `${id} ${JSON.stringify(answer)}: ${r.message}`); assert.equal(L.sent(post).length, 1);
     }
   }
 });
+test('enabled copy: no MYM is sent while the league’s count of them can’t be read, or once all four are used', async () => {
+  const post = '/api/contracts/mym', at = async (more) => { const L = league({ posts: { [post]: () => [200, { ok: true, status: 'applied' }] }, ...more }), o = await open(L, { parts }); return { L, o, plan: await o.actions.prepare('mym', { playerId: '100', years: 2 }) }; };
+  const blind = await at({ desk: false }); assert.equal(blind.plan.ok, false); assert.match(blind.plan.why, /how many of your 4 MYMs you have used couldn’t be read/); const all = await at({ desk: true, used: { mym: 4, restructure: 0 } }); assert.equal(all.plan.ok, false); assert.match(all.plan.why, /used all 4|MYM/);
+  const then = await at({ desk: true }); assert.equal(then.plan.ok, true, then.plan.why); then.L.desk = false; then.o.clock.t += 20 * 60 * 1000; const r = await then.o.actions.send(then.plan); assert.notEqual(r.outcome, 'confirmed'); assert.equal(then.L.sent(post).length, 0, 'lost between the review and the send');
+});
 test('enabled copy: everything is checked again on a fresh read right before sending, and a changed contract is not sent', async () => {
-  const post = '/api/contracts/mym', start = async () => { const L = league({ posts: { [post]: () => [200, { ok: true, status: 'applied' }] } }), o = await open(L, { parts }), plan = await o.actions.prepare('mym', { playerId: '100', years: 2 }); assert.equal(plan.ok, true, plan.why); return { ...o, L, plan }; };
+  const post = '/api/contracts/mym', start = async () => { const L = league({ desk: true, posts: { [post]: () => [200, { ok: true, status: 'applied' }] } }), o = await open(L, { parts }), plan = await o.actions.prepare('mym', { playerId: '100', years: 2 }); assert.equal(plan.ok, true, plan.why); return { ...o, L, plan }; };
   const gone = await start(); gone.L.rosters['0001'] = gone.L.rosters['0001'].filter((p) => p.id !== '100'); const r = await gone.actions.send(gone.plan); assert.equal(r.outcome, 'refused'); assert.match(r.message, /isn’t on your roster.*Nothing was sent/); assert.equal(gone.L.sent(post).length, 0);
   const L = league({ posts: { '/roster-workbench/action': () => [200, { ok: true, verification: { ok: true } }] } }), o = await open(L, { parts }), cut = await o.actions.prepare('roster_move', { playerId: '119', move: 'drop' }); assert.equal(cut.ok, true, cut.why);
   L.rosters['0001'].find((p) => p.id === '119').salary = '9000'; L.penalties && Object.assign(L.penalties, {}); const again = await o.actions.send(cut); assert.ok(['refused', 'confirmed'].includes(again.outcome)); if (again.outcome === 'refused') assert.equal(L.sent('/roster-workbench/action').length, 0);
 });
 test('enabled copy: a contract move MFL hasn’t confirmed holds back other contract moves for that player only, and never the player', async () => {
-  const post = '/api/contracts/mym', L = league({ posts: { [post]: () => [200, { ok: true, status: 'unconfirmed' }], '/roster-workbench/action': () => [200, { ok: true, verification: { ok: true } }] } }), store = createStore(), list = pendingSends({ store }), o = await open(L, { parts, pending: list });
+  const post = '/api/contracts/mym', L = league({ desk: true, posts: { [post]: () => [200, { ok: true, status: 'unconfirmed' }], '/roster-workbench/action': () => [200, { ok: true, verification: { ok: true } }] } }), store = createStore(), list = pendingSends({ store }), o = await open(L, { parts, pending: list });
   const plan = await o.actions.prepare('mym', { playerId: '100', years: 2 }); assert.equal((await o.actions.send(plan)).outcome, 'not_confirmed'); assert.deepEqual(list.list('0001').map((x) => [x.action, x.playerId, x.state]), [['mym', '100', 'pending']]);
   for (const [id, args] of [['mym', { playerId: '100', years: 3 }], ['extension', { playerId: '100', years: 1 }]]) { const no = await o.actions.prepare(id, args); assert.equal(no.ok, false); assert.equal(no.pending, true); assert.match(no.why, /^Pending: .*No other contract move can be sent for this player/); }
   assert.equal((await o.actions.prepare('roster_move', { playerId: '100', move: 'drop' })).pending, undefined, 'a cut is not held back'); assert.equal(L.sent(post).length, 1);
@@ -334,11 +339,11 @@ test('enabled copy: a contract move MFL hasn’t confirmed holds back other cont
   const second = await open(L, { parts, pending: pendingSends({ store }) }); assert.equal((await second.actions.prepare('mym', { playerId: '100', years: 2 })).pending, true);
   Object.assign(L.rosters['0001'][0], { contractYear: '2', contractInfo: 'CL 2| TCV 10K| AAV 5K| Y1-5K, Y2-5K' }); second.reads.invalidate(); await second.actions.prepare('mym', { playerId: '100', years: 3 }); assert.deepEqual(list.list('0001').map((x) => x.state), ['completed']);
 });
-test('enabled copy: a cut MFL never answered stays on the list, can’t be sent twice, and holds back nothing else', async () => {
+test('enabled copy: a cut MFL never answered stays on the list, can’t be sent twice, and holds back a new contract for that player alone', async () => {
   const path = '/roster-workbench/action', L = league({ posts: { [path]: () => [502, null] } }), store = createStore(), list = pendingSends({ store }), o = await open(L, { parts, pending: list }), args = { playerId: '100', move: 'drop' };
   const plan = await o.actions.prepare('roster_move', args); assert.equal(plan.ok, true, plan.why); assert.equal((await o.actions.send(plan)).outcome, 'not_confirmed'); assert.deepEqual(list.list('0001').map((x) => [x.action, x.move, x.state]), [['roster_move', 'drop', 'pending']]);
   const again = await o.actions.prepare('roster_move', args); assert.equal(again.pending, true); assert.match(again.why, /can’t be sent a second time/); assert.equal(L.sent(path).length, 1);
-  assert.notEqual((await o.actions.prepare('mym', { playerId: '100', years: 2 })).pending, true, 'an MYM isn’t held back by it');
+  assert.equal((await o.actions.prepare('mym', { playerId: '100', years: 2 })).pending, true, 'he may be gone, so a new contract for him waits'); assert.equal(list.inTheWay('0001', { key: '0001:player:101', action: 'mym', playerId: '101' }), null, 'no other player waits'); assert.equal(list.inTheWay('0001', { key: '0001:lineup', action: 'lineup' }), null);
   list.settleByHand('0001', list.list('0001')[0].id); assert.equal((await o.actions.prepare('roster_move', args)).ok, true);
 });
 test('a pending cut is completed by a second read without him, never by one, and never by the same read twice', () => {
@@ -563,13 +568,13 @@ test('enabled copy: with the new window answer, bids still need the league’s o
 // ---------------- restructures and tags ----------------
 const SOON = '2099-12-31', dated = (over = {}) => ({ season: 2026, calendar: { rows: [{ season: 2026, key: 'contractDeadline', start: SOON }] }, rosters: { rows: [] }, playerScores: null, ...over });
 const DEAL = { salary: '67000', contractYear: '2', contractStatus: 'Vet-Ext1', contractInfo: 'CL 2| TCV 119K| AAV 42K, 52K| Y1-67K, Y2-52K| GTD: 89.3K| Ext: Someone' };
-const withDeal = (change = {}, others = []) => { const L = league(change); Object.assign(L.rosters['0001'][0], DEAL); others.forEach((c, i) => Object.assign(L.rosters['0001'][i + 1], c)); return L; };
+const withDeal = (change = {}, others = []) => { const L = league({ desk: true, ...change }); Object.assign(L.rosters['0001'][0], DEAL); others.forEach((c, i) => Object.assign(L.rosters['0001'][i + 1], c)); return L; };
 const LOADED = { salary: '4000', contractYear: '2', contractStatus: 'Vet-FAA-BL', contractInfo: 'CL 2| TCV 10K| AAV 5K| Y1-4K, Y2-6K' };
 const MOVE = { playerId: '100', season: 2026, to: [47000, 72000] };
 test('restructure: the review shows every year, the guarantee and the loaded count, and what breaks a rule is stopped there', async () => {
   const at = async (L, args = MOVE, data = dated()) => (await open(L, { data })).actions.prepare('restructure', args);
   const p = await at(withDeal()); assert.equal(p.ok, true, p.why); const text = p.lines.join(' | ');
-  assert.match(text, /2026: \$47,000, was \$67,000 \| 2027: \$72,000, was \$52,000 \| Total \$119,000, guaranteed \$89,250 \| Contract: Extension, back-loaded/); assert.match(text, /Loaded contracts: 1 of 5/); assert.match(text, /3 restructures a season\. How many you have used isn’t known here/); assert.doesNotMatch(text, /Vet-|TCV|-BL/);
+  assert.match(text, /2026: \$47,000, was \$67,000 \| 2027: \$72,000, was \$52,000 \| Total \$119,000, guaranteed \$89,250 \| Contract: Extension, back-loaded/); assert.match(text, /Loaded contracts: 1 of 5/); assert.match(text, /Restructures used so far: \d of 3\./); const blind = await at(withDeal({ desk: false })); assert.equal(blind.ok, false, 'a limit nobody could read stops it'); assert.match(blind.why, /how many of your 3 restructures you have used couldn’t be read/); assert.doesNotMatch(text, /Vet-|TCV|-BL/);
   const early = await at(withDeal(), { ...MOVE, season: 2027 }); assert.deepEqual([early.ok, early.early], [false, true]); assert.match(early.why, /can’t send 2027 moves yet\. MFL shows them after it opens its 2027 season/); assert.doesNotMatch(early.why, /request|held|saved|commissioner/i);
   assert.match((await at(withDeal(), MOVE, dated({ calendar: { rows: [{ season: 2026, key: 'contractDeadline', start: '2026-01-01' }] } }))).why, /deadline has passed/); assert.match((await at(withDeal(), MOVE, null)).why, /dates didn’t load/);
   for (const [to, why] of [[[23000, 96000], /at least \$24,000/], [[47000, 71000], /add up to \$119,000/], [[47500, 71500], /whole thousands/], [[67000, 52000], /his contract now/], [undefined, /whole thousands/]]) assert.match((await at(withDeal(), { ...MOVE, to })).why, why);
@@ -595,15 +600,19 @@ test('tag limits: a player the server holds is stopped at the review, an unsure 
   // an ended contract, for the tag itself
   const T = league({ locks: { 109: HELD_BACK } }); Object.assign(T.rosters['0001'][9], { contractYear: '0', contractInfo: 'CL 1| TCV 5K| AAV 5K| Y1-5K' }); assert.match((await (await open(T, { data: dated() })).actions.prepare('tag', { playerId: '109', season: 2026 })).why, /^He was tagged for 2026/);
 });
-test('tag limits: the last good answer is kept when a later read fails; with none, only a contract that says "Tag" is held', async () => {
+test('enabled copy: a player tagged after the review, with the tag limits no longer readable, is not sent', async () => {
+  const post = '/api/contracts/extension', L = league({ desk: true, posts: { [post]: () => [200, { ok: true, status: 'applied' }] } }), o = await open(L, { parts }), plan = await o.actions.prepare('extension', { playerId: '100', years: 1 }); assert.equal(plan.ok, true, plan.why);
+  L.locks = { 100: HELD_BACK }; L.down.add('/api/tag-locks'); const r = await o.actions.send(plan); assert.notEqual(r.outcome, 'confirmed'); assert.match(r.message, /tag limits couldn’t be checked/); assert.equal(L.sent(post).length, 0);
+});
+test('tag limits: the last good answer still stops a player when a later read fails, but lets nobody through; with none, nothing can be sent', async () => {
   const L = league({ locks: { 100: HELD_BACK } }), o = await open(L), first = (await o.reads.load('tagLocks')).data; o.clock.t = 6 * 60 * 1000;
   assert.equal((await o.reads.load('tagLocks')).data, first, 'the same answer again is the same object, so nothing is drawn again');
   for (const [how, set] of [['the server says it can’t read', () => { L.status['/api/tag-locks'] = 503; }], ['nothing came back', () => { L.down.add('/api/tag-locks'); }], ['an answer that isn’t one', () => { L.down.clear(); delete L.status['/api/tag-locks']; L.body['/api/tag-locks'] = { ok: true, season: 2026, players: { 100: { state: 'fine' } } }; }]]) {
-    set(); o.clock.t += 6 * 60 * 1000; const r = await o.reads.load('tagLocks'); assert.equal(r.state, 'stale', how); assert.equal(r.data, first, how); assert.match((await o.actions.prepare('extension', { playerId: '100', years: 1 })).why ?? '', /tagged for 2026|out of date/, how);
+    set(); o.clock.t += 6 * 60 * 1000; const r = await o.reads.load('tagLocks'); assert.equal(r.state, 'stale', how); assert.equal(r.data, first, how); assert.match((await o.actions.prepare('extension', { playerId: '100', years: 1 })).why ?? '', /tagged for 2026|out of date/, how); const other = await o.actions.prepare('extension', { playerId: '103' }); assert.equal(other.ok, false, how); assert.match(other.why, /tag limits couldn’t be checked|out of date/, how);
   }
   for (const [status, state] of [[404, 'unavailable'], [503, 'failed']]) {
     const N = league(); N.status['/api/tag-locks'] = status; Object.assign(N.rosters['0001'][1], { contractStatus: 'Tag' }); const n = await open(N); assert.equal((await n.reads.load('tagLocks')).state, state); assert.equal(n.reads.snapshot('tagLocks').data, null);
-    const p = await n.actions.prepare('extension', { playerId: '100', years: 1 }); assert.equal(p.ok, true, p.why); assert.ok(p.lines.includes('Tag limits couldn’t be checked here.')); assert.equal((await n.actions.prepare('extension', { playerId: '101', years: 1 })).why, 'A tagged player can’t be extended.');
+    const p = await n.actions.prepare('extension', { playerId: '100', years: 1 }); assert.equal(p.ok, false, 'a check that can’t be made is never taken for a yes'); assert.match(p.why, /his tag limits couldn’t be checked/); assert.equal((await n.actions.prepare('extension', { playerId: '101', years: 1 })).why, 'A tagged player can’t be extended.');
   }
 });
 test('as the site is set up, turning the send switch on still sends no restructure', async () => {

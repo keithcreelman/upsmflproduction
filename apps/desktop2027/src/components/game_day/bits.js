@@ -13,8 +13,9 @@ import {nflTeam} from '../../format/index.js';
 import {fname} from '../league/season_model.js';
 import {kickoffText} from './week_model.js';
 import {overProjection} from '../../data/pregame.js';
-export const one=n=>n.toFixed(1);
-export const signed=n=>(n>0?'+':n<0?'−':'')+Math.abs(n).toFixed(1);
+import {halfUpText} from '../../data/half_up.js';
+export const one=n=>halfUpText(n);
+export const signed=n=>(n>0?'+':n<0?'−':'')+halfUpText(Math.abs(n));
 export const plural=(n,word,many=word+'s')=>n+' '+(n===1?word:many);
 export const ordinal=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]??'th');
 export const tone=d=>d>0?'gd-up':d<0?'gd-down':null;
@@ -81,7 +82,7 @@ export function counts(model,t){
 }
 /** Leads / trails / level now, won / lost / tied once final. */
 export function marginText(model,a,b){
- if(a?.points==null||b?.points==null)return null;const d=Math.round((a.points-b.points)*10)/10,by=Math.abs(d).toFixed(1);
+ if(a?.points==null||b?.points==null)return null;const d=Math.round((a.points-b.points)*10)/10,by=halfUpText(Math.abs(d));
  return {d,text:model.final?fname(a.id)+(d>0?' won by '+by:d<0?' lost by '+by:' tied'):fname(a.id)+(d>0?' leads by '+by:d<0?' trails by '+by:' is level')};
 }
 export const chip=(d,final)=>h('span',{class:'gd-chip '+(d>0?'gd-w':d<0?'gd-l':'gd-t')+(final?' is-final':'')},final?(d>0?'W':d<0?'L':'T'):d>0?'Leads':d<0?'Trails':'Level');

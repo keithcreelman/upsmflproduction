@@ -31,8 +31,13 @@ export function effectOf(d, move, before = []) {
   const x = d.withMoves([...before, move], { pk: {}, buys: [], cap: {} }), item = x.items.at(-1), none = d.none, end = x.state.get(move.id), unread = d.team.cap.room === null, was = limitsOf(d, none);
   const out = { ok: item.ok, why: item.why ?? '', item, now: t.y, after: move.k === 'cut' ? (move.at === 'end' ? t.y.slice(0, d.E.cur + 1) : []) : end?.y ?? t.y, does: d.Y.map((_, i) => x.items.reduce((n, z) => (n === null || z.d?.[i] === undefined ? n : z.d[i] === null ? null : add(n, z.d[i])), 0)), room: d.Y.map((_, i) => (i === d.E.cur && unread ? [null, null] : [none.room[i], x.room[i]])),
     penalty: move.k === 'cut' ? (move.at === 'end' ? t.end : t.cut) ?? [null, null] : null, limits: item.ok ? limitsOf(d, x).map(([name, is, of], i) => ({ name, was: was[i][1], is, of })).filter((l) => !same(l.was, l.is)) : [],
-    estimate: tagCounted(x), stop: x.stop.filter((s) => !none.stop.includes(s)) };
+    estimate: tagCounted(x), stop: x.stop.filter((s) => !none.stop.includes(s)), signed: signedChange(d, move.id, none, x) };
   all.set(key, out); return out;
+}
+/** Players for next season, and how many of them at his position, before and after: { all: [was, is], pos, at: [was, is], need } or null when neither changes. */
+function signedChange(d, id, none, x) {
+  const pos = d.E.players.get(id)?.pos ?? d.player(id)?.pos ?? null, at = [none, x].map((z) => (!pos ? null : z.lineup.n[pos] === undefined ? 0 : z.lineup.n[pos]));
+  return none.n === x.n && at[0] === at[1] ? null : { all: [none.n, x.n], pos, at, need: pos ? none.lineup.need[pos] : null };
 }
 /** Nothing is known of it: not even the least it could be. */
 const blank = (v) => Array.isArray(v) && v.every((n) => n === null || n === 0) && v.includes(null);
@@ -63,7 +68,23 @@ export function EffectTable(d, move, lines = []) {
   const rows = [['Contract now', ...S.map((i) => pay(e.now[i]))], [`Contract after${est}`, ...S.map((i) => (move.k === 'cut' && e.now[i] != null && e.after[i] == null ? 'None' : pay(e.after[i])))], ['Cap room now', ...room(0)], { class: 'fo-total', cells: [`Cap room after${est}`, ...room(1)] }];
   return h('section', { class: 'fo-effect', 'aria-label': 'What this changes' }, h('h3', null, 'What this changes'), table('Contract and cap by season', [['By season', 'l'], ...S.map((i) => String(d.Y[i]))], rows, { cls: 'fo-eff' }),
     h('dl', { class: 'fo-eff-d' }, e.penalty === null ? null : [h('dt', null, 'Cut penalty'), h('dd', null, penaltyWords(d, e.penalty, e.chargedTo ?? d.next))], e.limits.length ? e.limits.map((l) => [h('dt', null, l.name), h('dd', { class: over(l) }, limitWords(l))]) : [h('dt', null, 'Limits'), h('dd', null, 'None used')]),
-    e.moved.length ? h('p', null, e.moved.join(' ')) : null, e.stop.length ? h('ul', { class: 'fo-warn' }, e.stop.map((t) => h('li', null, t))) : null, h('p', { class: 'muted cap' }, `Counts today’s commitments, not your other plans. ${d.next} room is before rookies and the auction.`));
+    e.moved.length ? h('p', null, e.moved.join(' ')) : null, e.stop.length ? h('ul', { class: 'fo-warn' }, e.stop.map((t) => h('li', null, t))) : null, h('p', { class: 'muted cap' }, `Counts today’s commitments, not your scenarios. ${d.next} room is before rookies and the auction.`));
+}
+/**
+ * One move by season, for the window about that move alone. A cut reads as what comes off, the penalty and what is left of it; anything else as the salary now and after.
+ * Every figure starts from today's commitments. with: next season's room with the rest of the scenario, said once and apart, or null.
+ */
+export function EffectSeasons(d, move, before = [], { scenario = null } = {}) {
+  const e = effectOf(d, move, before); if (!e?.ok) return null; const cut = move.k === 'cut', c = d.E.cur, est = e.estimate ? small(' est.') : null, plus = (v) => (v == null ? 'Not known' : changeWords(v));
+  const S = d.shown.filter((i) => e.now[i] != null || e.after[i] != null || !nothing(e.does[i]) || i === c + 1), due = (i) => (i === 1 ? e.penalty : 0), off = (i) => (e.does[i] == null || !known(due(i)) ? null : add(e.does[i], due(i)));
+  const room = (i) => (e.room[i][1] === null ? 'Not known' : words(e.room[i][1])), net = (i) => h('b', null, plus(e.does[i]));
+  const rows = S.map((i) => (cut ? [String(d.Y[i]), off(i) === null ? 'Not known' : plus(off(i)), known(due(i)) ? (due(i) ? usd(due(i)) : usd(0)) : words(due(i)), net(i), room(i)]
+    : [String(d.Y[i]), pay(e.now[i]), e.after[i] == null ? '–' : [h('b', { class: e.now[i] === undefined || !same(e.now[i], e.after[i]) ? 'is-new' : null }, pay(e.after[i])), e.now[i] === undefined ? est : null], net(i), room(i)]));
+  const n = e.signed, line = (k, v, note) => h('li', null, h('span', null, k), h('b', null, v), note ? small(note) : null), arrow = (a, b) => [String(a), h('span', { 'aria-hidden': 'true' }, ' → '), h('span', { class: 'sr-only' }, ' to '), String(b)];
+  return [table('What this does, by season', [['Season', 'l'], ...(cut ? ['Salary off', 'Penalty', 'Net cap'] : ['Salary now', 'New salary', 'Cap room']), 'Room after'], rows, { cls: 'dc-eff' }),
+    h('ul', { class: 'dc-uses' }, n && n.all[0] !== n.all[1] ? line(`Players for ${d.next}`, arrow(...n.all), `need ${LIM.min} to ${LIM.max}`) : null, n && n.at[0] !== n.at[1] ? line(`${n.pos} signed for ${d.next}`, arrow(...n.at), `at least ${n.need} start`) : null,
+      e.limits.map((l) => h('li', { class: over(l) }, h('span', null, l.name), h('b', null, arrow(blank(l.was) ? 'not known' : howMany(l.was), howMany(l.is))), small(`of ${l.of}`)))),
+    h('p', { class: 'muted cap' }, 'From today’s commitments only.', scenario ? [` With the rest of “${scenario.name}”, ${d.next} room is `, h('b', null, words(scenario.room)), '.'] : null)];
 }
 /** Room that has no known end on one side: the change comes from the move, because the difference of two of these isn't known. */
 const open = (v) => Array.isArray(v) && v.includes(null);

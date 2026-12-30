@@ -23,6 +23,7 @@ import {eligibleWords,allowedWords} from '../../data/tag_status.js';
 import {lastConfirmed} from '../../data/league_season.js';
 import {lineupGap} from './home_league.js';
 import {Unofficial,isUnofficial,matchupOpen} from '../league/result_label.js';
+import {halfUpText} from '../../data/half_up.js';
 const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text,' ',icon('arrow-right'));
 const fname=id=>franchiseById(id)?.name??'Not available',team=id=>FranchiseCell({franchise:franchiseById(id)});
 const andList=xs=>xs.length>1?xs.slice(0,-1).join(', ')+' and '+xs.at(-1):xs[0];
@@ -90,7 +91,7 @@ export function stripOf(snapshot,phase,{facts=null,id=null}={}){
 export function Strip(snapshot,phase,opts){const s=stripOf(snapshot,phase,opts);return h('div',{class:'hcalendar sx-band ondark'},h('div',{class:'sx-where'},h('strong',{class:'sx-title'},s.title),s.line?h('p',null,s.line):null),opts?.figures?.length?h('div',{class:'sx-figs'},opts.figures.map(([label,value,note])=>h('div',{class:'sx-fig'},h('small',{class:'sx-k'},label),h('b',null,value),note?h('small',{class:'sx-n'},note):null))):null,h('div',{class:'sx-right'},s.right,opts?.after??null));}
 
 export const Spot=(title,right,...body)=>h('section',{class:'hsec',id:'spotlight','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},title),right),...body);
-const one=v=>v===null||v===undefined?null:Number(v).toFixed(1);
+const one=v=>v===null||v===undefined?null:halfUpText(Number(v));
 /** My matchups (board 1): this team's score so far, and each opponent beside it. Before kickoff there is no score, only MFL's projection, and it says so. */
 /** Where one team stands in a week that isn't final, in a few words: a lineup that isn't complete, who is left to play, the projected finish. t: the team in weekFor(), or null. */
 export const standsNow=(snapshot,week,t,mine)=>t?[lineupGap(snapshot,week,t.id),t.toPlay!==null&&t.toPlay!==undefined&&!(t.toPlay===0&&!t.started)?t.toPlay+' to play':null,t.finish?.total!=null?(mine?t.started?'projected final ':'projected ':'proj ')+one(t.finish.total):null].filter(Boolean).join(' · ')||(t.started?'':'Not started'):'Not started';
@@ -102,7 +103,7 @@ export function Matchups(snapshot,facts,id){
   const big=t=>t.points!==null?h('strong',{class:'num hbig'},one(t.points)):h('strong',{class:'hbig is-none'},t.started?'Not available':'–',t.started?null:h('span',{class:'sr-only'},' not started'));
   host.replaceChildren(h('div',{class:'hmatch-own'},team(id),big(me),h('span',{class:'muted cap'},said(me))),
    h('div',{class:'hmatch-opponents'},rivals.length?rivals.map(x=>{const t=m.team(x),gap=me.points!==null&&t.points!==null?Math.round((me.points-t.points)*10)/10:null,word=gap===null?null:gap>0?m.final?'Won':'Leading':gap<0?m.final?'Lost':'Trailing':'Tied';
-    return h('div',{class:'hmatch-opponent'},h('div',{class:'hmatch-opponent-name'},h('a',{class:'hgo',href:matchupHref({week,franchiseA:id,franchiseB:x},id)},team(x),h('span',{class:'sr-only'},', Week '+week+' against '+fname(id)+', open the scoreboard')),h('small',{class:'muted'},said(t))),h('div',{class:'hmatch-nums'},big(t),word?h('span',{class:'hgap num is-'+(gap>0?'up':gap<0?'down':'even')},(gap>0?'+':gap<0?'−':'')+Math.abs(gap).toFixed(1)):null,word?h('span',{class:'hchip is-'+(gap>0?'good':gap<0?'bad':'')},word):null));}):h('p',null,'No opponent this week.')));
+    return h('div',{class:'hmatch-opponent'},h('div',{class:'hmatch-opponent-name'},h('a',{class:'hgo',href:matchupHref({week,franchiseA:id,franchiseB:x},id)},team(x),h('span',{class:'sr-only'},', Week '+week+' against '+fname(id)+', open the scoreboard')),h('small',{class:'muted'},said(t))),h('div',{class:'hmatch-nums'},big(t),word?h('span',{class:'hgap num is-'+(gap>0?'up':gap<0?'down':'even')},(gap>0?'+':gap<0?'−':'')+halfUpText(Math.abs(gap))):null,word?h('span',{class:'hchip is-'+(gap>0?'good':gap<0?'bad':'')},word):null));}):h('p',null,'No opponent this week.')));
  };
  draw();whenRead(week,host,draw);
  const s=snapshot.liveWeek?.week===week&&snapshot.liveWeek.readAt?h('p',{class:'muted cap'},(snapshot.liveWeek.teams?.some(t=>t.started&&(t.franchiseId===id||(weekFor(snapshot,week)?.opponents(id)??[]).includes(t.franchiseId)))?'Live · as of ':'Scores as of ')+dateTimeLabel(snapshot.liveWeek.readAt)):null;

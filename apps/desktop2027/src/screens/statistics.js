@@ -39,6 +39,7 @@ import {menu} from '../components/statistics/ui.js';
 import {SavedMenu,savedViews,saveView,csvCell,csvText,exportRows} from '../components/statistics/saved.js';
 import {statLine,sortLines,bestWeeks,teamBests,TREND_WEEKS,TREND_MINIMUM} from '../components/statistics/lines.js';
 import {filters,POSITION_FILTERS,inPosition,periodWeeks,periodLabel} from '../components/statistics/state.js';
+import {halfUpText} from '../data/half_up.js';
 export {POSITION_FILTERS,inPosition,periodWeeks,periodLabel,statLine,sortLines,bestWeeks,teamBests,TREND_WEEKS,TREND_MINIMUM,LENSES,savedViews,saveView,csvCell,csvText,exportRows};
 
 // ---------- with league data ----------
@@ -118,7 +119,7 @@ export function LeagueStatistics({snapshot,franchise}){
 
 // ---------- sample build ----------
 const views=new Map();
-const fmt=v=>orNotAvailable(v,n=>n.toFixed(1));
+const fmt=v=>orNotAvailable(v,n=>halfUpText(n));
 const rank=(p,k)=>rankText(p[k+'Rank'],p[k+'Denom']);
 const field=(label,id,options,change)=>h('label',{class:'fo-field',for:id},label,h('select',{id,class:'field',on:{change:e=>change(e.target.value)}},options.map(([v,t])=>h('option',{value:v},t))));
 const researchNotes={

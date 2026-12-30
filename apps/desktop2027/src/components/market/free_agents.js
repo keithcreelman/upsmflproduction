@@ -1,6 +1,7 @@
 // Free agents, as approved: who can be had, how often he has been used lately, and one button that bids, adds or says why not. Presets are filters an owner
 // chooses, never advice. A bid or an add starts through startAction (kit/act.js); nothing here can send.
 import {viewState} from '../../core/view_state.js';
+import { CHANCES, MERGED, PRODUCTION } from '../../data/football_stats.js';
 import { ownOr } from '../kit/own.js';
 import { h } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
@@ -29,6 +30,7 @@ import { mymWait } from '../../data/mym_math.js';
 import { BOTH_SIDES, FINDS, LISTS, OFFENSE, PROPOSED, QUESTIONS, YOUNG, findFacts } from './finds.js';
 import { MymPanel } from './mym_panel.js';
 import { etClock } from '../../live/when.js';
+import { halfUpText } from '../../data/half_up.js';
 
 const SIZE = 50, DAY = 86400;
 export const RELEASE_DAYS = 14;
@@ -85,7 +87,7 @@ export function FreeAgents(snapshot, franchiseId) {
   // ---------- columns ----------
   const pair = (games, ppg) => (games ? h('span', { class: 'market-period' }, h('span', { class: 'muted' }, `${games} · `), h('strong', null, points(ppg))) : none('None')), dash = (why) => h('span', { class: 'muted' }, h('span', { 'aria-hidden': 'true' }, '–'), h('span', { class: 'sr-only' }, why)), away = () => none('Not available');
   const pct = (v) => `${Math.round(v * 100)}%`, one = (v) => (v === null ? null : Math.round(v * 10) / 10);
-  const opps = (p, alone = false) => { if (!roles) return away(); const { now: n, change } = roles(p), by = alone ? null : one(change); return n === null ? dash('Not counted') : h('span', { class: 'market-period', title: `${n.toFixed(1)} ${partWord(p.pos)} a game` }, n.toFixed(1), by === null ? null : [' ', h('span', { class: by > 0 ? 'mk-up' : 'muted' }, `${by > 0 ? '+' : by < 0 ? '−' : ''}${Math.abs(by).toFixed(1)}`)], DEFENSE.includes(p.pos) ? h('small', null, ' tackles') : null); };
+  const opps = (p, alone = false) => { if (!roles) return away(); const { now: n, change } = roles(p), by = alone ? null : one(change); return n === null ? dash('Not counted') : h('span', { class: 'market-period', title: `${halfUpText(n)} ${partWord(p.pos)} a game` }, halfUpText(n), by === null ? null : [' ', h('span', { class: by > 0 ? 'mk-up' : 'muted' }, `${by > 0 ? '+' : by < 0 ? '−' : ''}${halfUpText(Math.abs(by))}`)], DEFENSE.includes(p.pos) ? h('small', null, ' tackles') : null); };
   const short = (a, b) => (b < a ? 'none yet' : a === b ? `Wk ${a}` : `Wk ${a}–${b}`);   // the season's figures stop with the regular season and the recent ones run on into the playoffs
   const EVERY = [
     { key: 'recentPPG', value: (p) => p.recentPPG, label: 'Recent', sub: `${short(...weeks)} · games · PPG`, num: true, render: (p) => pair(p.recentGames, p.recentPPG), csv: [['Recent games', (p) => p.recentGames], ['Recent PPG', (p) => one(p.recentPPG)]] },
@@ -95,10 +97,10 @@ export function FreeAgents(snapshot, franchiseId) {
     { key: 'share', value: (p) => figure(p, 'share'), label: 'Target share', sub: 'recent', num: true, fit: 1, render: (p) => { if (!usage) return away(); const v = figure(p, 'share'); return v === null ? dash('Not counted') : pct(v); }, csv: [['Target share, recent', (p) => { const v = figure(p, 'share'); return v === null ? null : pct(v); }]] },
     { key: 'points', value: (p) => p.points, extra: true, label: 'Points', sub: 'season', num: true, fit: 3, render: (p) => (p.points === null ? none('None') : points(p.points)), csv: [['Season points', (p) => p.points]] }];
   // One catalog for every list: the plain columns, and the ones the ready-made lists open with. A position's own figures join when it is the only one on show.
-  const REST = ['projected', 'age', 'exp', 'draft', 'change', 'hits', 'passes', 'spot', 'away', 'depth', 'mine', 'nx', 'mu', 'stw', 'cboom', 'cstart', 'cbelow', 'cbust', 'gms', 'tr', 'con', 'ef', 'key'];
+  const REST = ['projected', 'age', 'exp', 'draft', 'change', 'hits', 'passes', 'spot', 'away', 'depth', 'mine', 'nx', 'mu', 'stw', 'cboom', 'cstart', 'cbelow', 'cbust', 'gms', 'tr', 'con', 't12', 'ef', 'main', ...new Set([...Object.values(CHANCES), ...Object.values(PRODUCTION)].flat())];
   let made = null; const catalog = () => { const pos = state.positions.size === 1 ? [...state.positions][0] : 'all', wk = facts.aboutWeek().week; if (made?.pos !== pos || made.wk !== wk) made = { pos, wk, by: new Map([...EVERY.map((c) => [c.key, c]), ...[...facts.columns(pos)].map(([key, c]) => [key, { key, ...c }])]) }; return made.by; };
   const onlyDefense = () => state.positions.size > 0 && [...state.positions].every((p) => DEFENSE.includes(p)), usual = (view = state.view) => (onlyDefense() ? FINDS[view]?.defense : null) ?? FINDS[view]?.cols ?? EVERY.filter((c) => !c.extra).map((c) => c.key), columnsKey = (view = state.view) => (FINDS[view] ? `market.columns.${view}` : 'market.columns');
-  const shows = () => { const v = taste.get(columnsKey(), null), all = catalog(); return (Array.isArray(v) ? v : usual()).filter((k) => all.has(k)); }, visible = () => shows().map((k) => catalog().get(k));
+  const shows = () => { const v = taste.get(columnsKey(), null), all = catalog(); return (Array.isArray(v) ? [...new Set(v.map((k) => (k === 'key' ? 'main' : MERGED[k] ?? k)))] : usual()).filter((k) => all.has(k)); }, visible = () => shows().map((k) => catalog().get(k));
   const valueOf = (key) => (key === 'name' ? (p) => p.name ?? null : key === 'games' ? (p) => p.games : key === 'change' ? (p) => figure(p, 'change') : catalog().get(key)?.value);
   const name = { key: 'name', label: 'Player', id0: true, value: (p) => p.name ?? null, render: (p) => { const wait = state.view === 'mym' && run !== null ? mymWait(p, franchiseId, run) : null; return wait === null ? Who(p, open) : [Who(p, open), h('small', { class: 'mk-dim mk-wait' }, `This team let him go. He has to go unclaimed in the ${dateLabel(wait * 1000)} run before it could give him an MYM.`)]; } }, star = { key: 'watch', label: h('span', { role: 'img', 'aria-label': 'Watchlist' }, '☆'), render: (p) => StarButton(p, watch, () => { if (state.view === 'watch') { refresh(); count.focus(); } }) };
   const tick = { key: 'pick', label: h('span', { class: 'sr-only' }, 'Compare'), render: (p) => h('input', { type: 'checkbox', class: 'mk-pick', checked: compare.has(p.id), disabled: !compare.has(p.id) && compare.full, 'aria-label': `Compare ${playerName(p)}`, on: { change: (e) => { if (e.target.checked) compare.add(p.id); else compare.remove(p.id); refresh(); result.querySelector(`[aria-label="${CSS.escape(`Compare ${playerName(p)}`)}"]`)?.focus(); } } }) };

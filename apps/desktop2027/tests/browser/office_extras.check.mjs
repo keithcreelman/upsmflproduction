@@ -28,9 +28,9 @@ test('Front Office extras: taxi review, rookie option, league tables and a phone
       return { page, to, office: page.locator('.fo-real'), axe: async () => assert.deepEqual(await runAxe(page, tools.axeSource), []) };
     };
     const { page, to, office, axe } = await open(1280);
-    await to('decisions-and-cap-plan/rookie-options'); await office.locator('.dc-row .dc-chip').first().click(); const option = office.locator('.dc-card', { hasText: 'Rookie option' }); await option.waitFor(); const text = await option.innerText();
-    assert.match(text, /2028 \$16,000/, '$11,000 plus $5,000'); assert.match(text, /2027 contract deadline|Not open yet/); assert.ok(await option.getByRole('button', { name: /^Execute/ }).isDisabled(), 'decided in 2027'); await axe();
-    await option.getByRole('button', { name: /^Add to Plan/ }).click(); await option.getByRole('button', { name: /^Remove from plan/ }).click(); await option.getByRole('button', { name: /^Add to Plan/ }).waitFor();
+    await to('decisions-and-cap-plan/rookie-options'); await office.locator('.dc-row .dc-chip').first().click(); const option = page.locator('.dc-window .dc-card', { hasText: 'Rookie option' }); await option.waitFor(); const text = await option.innerText();
+    assert.match(text, /2028\s+–\s+\$16,000/, '$11,000 plus $5,000'); assert.match(text, /2027 contract deadline|Not open yet/); assert.ok(await option.getByRole('button', { name: /^Execute/ }).isDisabled(), 'decided in 2027'); await axe();
+    await option.getByRole('button', { name: /^Add to “/ }).click(); await option.getByRole('button', { name: /^Remove from “/ }).click(); await option.getByRole('button', { name: /^Add to “/ }).waitFor(); await page.keyboard.press('Escape');
 
     // what the shared actions answer today for a move to taxi, with a signed-in owner and sending off
     await page.evaluate(async (fid) => { const { setLive } = await import('/js/components/kit/act.js'); const none = { state: 'unavailable', data: null };
@@ -57,7 +57,7 @@ test('Front Office extras: taxi review, rookie option, league tables and a phone
     await page.close();
 
     const phone = await open(320);
-    for (const [at, press] of [['players/contracts/teams'], ['players/contracts/teams', 'By position'], ['players/contracts/teams', 'By contract length'], ['players/contracts/deadlines'], ['players/contracts/limits'], ['adjustments-and-penalties', 'Whole league'], ['roster'], ['decisions-and-cap-plan'], ['decisions-and-cap-plan/rookie-options'], ['decisions-and-cap-plan/dates'], ['activity-and-history']]) {
+    for (const [at, press] of [['players/contracts/teams'], ['players/contracts/teams', 'By position'], ['players/contracts/teams', 'By contract length'], ['players/contracts/deadlines'], ['players/contracts/limits'], ['adjustments-and-penalties', 'Whole league'], ['roster'], ['decisions-and-cap-plan'], ['decisions-and-cap-plan/rookie-options'], ['decisions-and-cap-plan/roster'], ['activity-and-history']]) {
       await phone.to(at); if (press) await phone.office.getByRole('button', { name: press, exact: true }).click();
       // The contracts table picks its columns when it is first laid out, in the same frame it appears in, so nobody sees it wide. Measured before that frame is
       // done it reads 272 too wide, so measure what is on screen: a message sent from the frame's own step arrives after layout and drawing.

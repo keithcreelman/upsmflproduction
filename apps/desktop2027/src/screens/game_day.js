@@ -14,9 +14,10 @@ import {openDialog} from '../components/dialog/dialog.js';
 import {dateTimeLabel,timeLabel,orNotAvailable} from '../format/index.js';
 import {franchiseById} from '../data/sim_franchises.js';
 import {gameModel,lineupRows,availablePlayers,projection} from '../data/sim_game_day.js';
+import {halfUpText} from '../data/half_up.js';
 const sampleSections=['My Matchups','Lineup','Scoreboard','Playoffs'];
 const drafts=new Map(),chosen=followState('game-day',new Map());   // staged sample lineups; the week and opponent picked during this visit
-const fmt=n=>orNotAvailable(n,v=>v.toFixed(1));
+const fmt=n=>orNotAvailable(n,v=>halfUpText(v));
 const player=p=>p?h('span',null,PlayerCell({name:p.name,pos:p.pos,team:p.team}),p.injury?h('small',{class:'state sample'},p.injury):null):'Empty slot';
 const lock=p=>p?h('span',null,h('span',{class:'state '+(p.locked?'replay':'confirmed')},p.locked?'Locked':'Unlocked'),h('small',{class:'muted gd-block'},dateTimeLabel(p.kickoff))):'Not set';
 // With league data in the build, every section is recorded data and the sample lineup is not offered at all.

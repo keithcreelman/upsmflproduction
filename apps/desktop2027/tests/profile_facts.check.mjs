@@ -56,7 +56,7 @@ test('a statistic is found by its name, and a request to Statistics is taken onc
  askStatistics({pos:'RB',query:'Sample'});assert.deepEqual({...takeStatisticsAsk()},{pos:'RB',query:'Sample'});assert.equal(takeStatisticsAsk(),null);
 });
 test('game log views: defenders have no usage view, a missing figure is not a zero, and punters have no net average',()=>{
- assert.equal(viewColumns('Usage','LB'),null);const tgt=viewColumns('Usage','WR').find(([l])=>l==='Tgt')[1];assert.equal(tgt({}),null);assert.equal(tgt({targets:0}),0);
+ assert.equal(viewColumns('Usage','LB'),null);const tgt=viewColumns('Usage','WR').find(([l])=>l==='Targets')[1];assert.equal(tgt({}),null);assert.equal(tgt({targets:0}),0);
  assert.ok(!statNames("PN").some(x=>/net/i.test(x.label)));
 });
 test('a return date that has gone by never reads as healthy',()=>{

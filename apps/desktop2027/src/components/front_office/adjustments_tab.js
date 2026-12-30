@@ -57,7 +57,7 @@ function Ahead(d) {
 }
 function OnlyPlanned(d) {
   const list = d.x.items.filter((z) => z.ok && z.pen != null && z.pen !== 0), { pen } = d.x; if (!list.length && known(pen[1]) && pen[1] === 0) return null;
-  return [H('Only in your plan', small(words(pen[1]))), h('p', { class: 'muted' }, `From “${d.book.plan.n}”. Nothing here has happened.`), table('Penalties your plan would add', [['Move', 'l'], 'Penalty'], list.map((z) => [[NameLink(d, z.m.id, z.m.n), ' ', small(moveWords(d, z.m))], words(z.pen)]))];
+  return [H('Only in your scenario', small(words(pen[1]))), h('p', { class: 'muted' }, `From “${d.book.plan.n}”. Nothing here has happened.`), table('Penalties your scenario would add', [['Move', 'l'], 'Penalty'], list.map((z) => [[NameLink(d, z.m.id, z.m.n), ' ', small(moveWords(d, z.m))], words(z.pen)]))];
 }
 function League(d) {
   const { season } = d.team, teams = allTeams(d.snapshot, SIM_FRANCHISES.map((f) => f.id)), kinds = ['Cut Penalty', 'Traded Salary', 'FA Auction Fine', 'Rounding', 'Other'], by = new Map(teams.map((t) => [t.franchiseId, listedFor(d.snapshot, t.franchiseId, t.cap.adjustments)])), known_ = d.snapshot.adjustments ? d.snapshot.adjustments.teams?.length : [...by.values()].every(Boolean);

@@ -41,6 +41,11 @@ export function AuctionView(d, { selected, onSelect }) {
   return [opening, usable.length ? h('div', { class: 'fo-row fo-planbar' }, Choice('What to set', [['win', 'A player you won'], ['try', 'Try a winning price']], mode, (m) => { v.mode = m; v.schedule = null; d.draw(); })) : null, editor, Won(d, mine, v, log)];
 }
 
+/** What a winning price would come to, for Auctions › Prepare: the same editor, about nobody yet. */
+export function TryPrice(d) {
+  const v = d.view.tryPrice ??= { mode: 'try', id: null, years: 2, price: null, pos: '', schedule: null, league: false }, editor = h('div', { class: 'fo-years-editor' });
+  const draw = () => editor.replaceChildren(...Editor(d, { v, mode: 'try', usable: [], selected: null, onSelect: () => {}, again: draw, season: d.team.off.season })); draw(); return h('div', { class: 'fo-real fo-try' }, editor);
+}
 function Editor(d, { v, mode, usable, selected, onSelect, again, season }) {
   const win = mode === 'win' ? usable.find((w) => w.row.id === (v.id ?? selected)) ?? usable[0] : null, price = win ? win.price : v.price, taxi = win?.taxi ?? false;
   if (v.schedule?.length !== v.years || v.of !== `${win?.row.id ?? ''}|${price}`) { v.schedule = Array(v.years).fill(price); v.of = `${win?.row.id ?? ''}|${price}`; }
@@ -56,7 +61,7 @@ function Editor(d, { v, mode, usable, selected, onSelect, again, season }) {
         ['Guaranteed', r.guarantee.amount === null ? 'No 75% guarantee' : money(r.guarantee.amount), r.guarantee.why], win ? ['Contract after', r.status ? typeWords(r.status) : 'Not settled'] : null]) : null,
       r.total !== null && !to.includes(null) ? table('His salary and your room by season', [['Season', 'l'], ...(win ? ['Salary now'] : []), win ? 'Salary after' : 'His salary', 'Room now', 'Room after'], to.map((x, i) => { const room = rooms[i], change = r.change[i];
         return [String(season + i), ...(win ? [i === 0 ? usd(price) : usd(0)] : []), h('b', null, usd(x)), room === undefined ? 'Not known' : words(room), room === undefined ? 'Not known' : h('b', null, words(add(room, -change)))]; }), { stack: true }) : null,
-      h('p', { class: 'muted cap' }, win ? `Room is without your plan. Limits after ${season} are assumed.` : `Room is what “${d.book.plan.n}” leaves in ${season}. Limits after ${season} are assumed.`),
+      h('p', { class: 'muted cap' }, win ? `Room is from today’s commitments only. Limits after ${season} are assumed.` : `Room is what “${d.book.plan.n}” leaves in ${season}. Limits after ${season} are assumed.`),
       taxi ? h('p', { class: 'fo-warn' }, 'He is on the taxi squad. Two or three years moves him up for good: he could never go back.') : null,
       ...Finish(d, { win, r, to, price, season, flat, v })].filter(Boolean));
   };
@@ -73,8 +78,8 @@ function Finish(d, { win, r, to, price, season, flat, v }) {
   if (win) return [h('div', { class: 'fo-tools-end' }, Button({ label: 'Review contract', variant: 'pri', disabled: !r.ok || !canStart(me), describedBy: 'fo-auction-note', onClick: (e) => startAction({ id: 'auction_contract', args: { playerId: win.row.id, season, years: to.slice() }, estimate: auctionLines({ name: win.row.name, season, price, schedule: to, r }), opener: e.currentTarget }) })),
     h('p', { class: 'muted cap', id: 'fo-auction-note' }, [actionNote(me), 'Setting the years isn’t connected to the league here yet, so nothing is sent.'].filter(Boolean).join(' '))];
   const full = book.plan.buys.length >= 30;
-  return [h('div', { class: 'fo-tools-end' }, Button({ label: 'Add to Cap Plan', disabled: r.broken || !flat || full, describedBy: 'fo-auction-note', onClick: () => d.change(() => book.edit((_, p) => { p.buys.push({ id: newId(), pos: v.pos, amt: price, years: to.length }); }), `Added to “${book.plan.n}”: a player to win at ${usd(price)} a year for ${WORD[to.length].toLowerCase()}. A guess, not a bid.`) })),
-    h('p', { class: 'muted cap', id: 'fo-auction-note' }, full ? 'Your plan already holds the most planned auction buys.' : flat ? 'Your plan keeps it as money set aside. Nothing is sent.' : 'A plan can only set aside the same salary every year, so a loaded one stays here.')];
+  return [h('div', { class: 'fo-tools-end' }, Button({ label: 'Add to scenario', disabled: r.broken || !flat || full, describedBy: 'fo-auction-note', onClick: () => d.change(() => book.edit((_, p) => { p.buys.push({ id: newId(), pos: v.pos, amt: price, years: to.length }); }), `Added to “${book.plan.n}”: a player to win at ${usd(price)} a year for ${WORD[to.length].toLowerCase()}. A guess, not a bid.`) })),
+    h('p', { class: 'muted cap', id: 'fo-auction-note' }, full ? 'This scenario already holds the most planned auction buys.' : flat ? 'The scenario keeps it as money set aside. Nothing is sent.' : 'A scenario can only set aside the same salary every year, so a loaded one stays here.')];
 }
 
 /** Auction wins still on one year, and contracts whose years were set, this season. */

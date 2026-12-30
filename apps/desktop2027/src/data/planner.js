@@ -150,7 +150,7 @@ const copy=v=>JSON.parse(JSON.stringify(v));
 const same=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
 const no=(why,kind='rule')=>({ok:false,why,kind});
 const playersIn=moves=>new Set(moves.flatMap(m=>m.k==='trade'?[...(m.out??[]),...(m.in??[])]:[m.id]));
-/** A count with nothing known about what was used before this plan is "at least" this many. */
+/** A count with nothing known about what was used before this scenario is "at least" this many. */
 const countOf=(used,here)=>known(used)?used+here:[here,null];
 
 /**
@@ -210,7 +210,7 @@ export function make(D){
  const windowOf=(p,kind,now)=>{const all=(p.win??[]).filter(w=>w[0]===kind);return {open:all.find(w=>w[1]>now)??null,last:all[0]??null};};
 
  // ---------- the moves ----------
- // Each takes {p: player, x: recorded contract, r: contract in the plan, m: move, end: last season, mine: on the roster before this plan}, the plan's
+ // Each takes {p: player, x: recorded contract, r: contract in the plan, m: move, end: last season, mine: on the roster before this scenario}, the plan's
  // state and its context c. The answer is no(why) with nothing changed, or {ok:true, pen, cash, by, later, ask, note, unknown} with the state changed.
  const unpriced=p=>'The penalty for cutting '+p.n+' isn’t known.';
  const penalty=(p,v)=>({ok:true,pen:v??[0,null],unknown:v==null?[unpriced(p)]:[]});
@@ -345,9 +345,9 @@ export function make(D){
  function sendProblem(ids,state,c){
   for(const id of ids){
    const p=BY.get(id),r=state.get(id),n=p?.n??'A player';
-   if(!r)return c.gone.has(id)?no(`${n} is already ${DID[c.gone.get(id)]} in this plan.`,'conflict'):no(`${n} isn’t on your roster anymore.`,'gone');
+   if(!r)return c.gone.has(id)?no(`${n} is already ${DID[c.gone.get(id)]} in this scenario.`,'conflict'):no(`${n} isn’t on your roster anymore.`,'gone');
    if(r.y.length<2&&!r.rk&&(D.x[id]?.tl||/tag/i.test(D.x[id]?.cs??'')))return no(`${n}’s contract ends this season, so the player can’t be traded after it. ${D.x[id].tl??'A tagged player can’t be extended or tagged again.'}`);
-   if(r.y.length<2&&!r.rk)return no(`${n}’s contract ends this season, so the player can’t be traded after it. Extend or tag first in this plan.`);
+   if(r.y.length<2&&!r.rk)return no(`${n}’s contract ends this season, so the player can’t be traded after it. Extend or tag first in this scenario.`);
    if(!tradable(r,c.now))return rookieTooLate(n);
   }
   return null;
@@ -357,7 +357,7 @@ export function make(D){
   for(const id of ids){
    const p=BY.get(id),x=D.x[id],n=p?.n??'A player';
    if(!p||p.fid!==m.fid)return no(`${n} isn’t with ${name(m.fid)} anymore.`,'gone');
-   if(c.got.has(id))return no(`${n} is already coming in another trade in this plan.`,'conflict');
+   if(c.got.has(id))return no(`${n} is already coming in another trade in this scenario.`,'conflict');
    if(!x)return no(`No contract is recorded for ${n}.`,'unknown');
    if(x.y.length<2&&!x.rk)return no(`${n}’s contract ends this season, so the player can’t be traded after it.`);
    if(!tradable(x,c.now))return rookieTooLate(n);
@@ -427,14 +427,14 @@ export function make(D){
   if(kind==='cut'&&['ext','tag','mym','opt','rs'].includes(earlier))return no(`The planner can’t price a cut after ${DID[earlier]} yet, so it isn’t counted.`,'conflict');
   if(kind==='ext'&&earlier==='ext')return no('The rules don’t say whether a player can be extended twice before one season, so the second one isn’t counted.','conflict');
   if(kind==='ext'&&earlier==='opt')return no(`The option and an extension both start in ${BASE+r.y.length-1}. Use one or the other.`,'conflict');
-  return no(`Already ${DID[earlier]} in this plan, so only that move counts.`,'conflict');
+  return no(`Already ${DID[earlier]} in this scenario, so only that move counts.`,'conflict');
  }
  function apply(state,m,c){
   if(m.k==='trade')return trade(state,m,c);
   if(!Object.hasOwn(MOVES,m.k))return no('This move isn’t one the planner knows.');
   const p=BY.get(m.id),r=state.get(m.id),x=D.x[m.id];
   if(!p)return no('Not on your roster anymore.','gone');
-  if(!r&&c.gone.has(m.id))return no(`Already ${DID[c.gone.get(m.id)]} in this plan, so only that move counts.`,'conflict');
+  if(!r&&c.gone.has(m.id))return no(`Already ${DID[c.gone.get(m.id)]} in this scenario, so only that move counts.`,'conflict');
   if(!x&&p.fid===c.f)return no('No contract is recorded.','unknown');
   if(!r)return no(p.fid?`Not on your roster. Now with ${name(p.fid)}.`:'Not on your roster anymore.','gone');
   return clash(r,m.k)??MOVES[m.k]({p,x,r,m,end:BASE+r.y.length-1,mine:!r.did.includes('get')},state,c);
@@ -527,10 +527,10 @@ export function make(D){
  // ---------- what is wrong with a plan ----------
  // stop: a rule is broken. warn: may be, or has time to be fixed. asks: the rules don't settle it. info: a figure to know, with nothing wrong.
  function checkCounts(x,out){
-  for(const [side,n] of Object.entries(x.tags))if(n>LIM.tags)out.stop.push(`This plan uses ${n} ${side} tags. A team gets one.`);
+  for(const [side,n] of Object.entries(x.tags))if(n>LIM.tags)out.stop.push(`This scenario uses ${n} ${side} tags. A team gets one.`);
   if(lo(x.mym)>LIM.mym)out.stop.push(`That is ${lo(x.mym)} MYMs this season. A team gets ${LIM.mym}.`);
   else if(!known(x.mym)&&lo(x.mym))out.warn.push(`How many MYMs this team has already used isn’t known here. A team gets ${LIM.mym} a season.`);
-  if(lo(x.rs)>LIM.restructures)out.stop.push(`This plan has ${lo(x.rs)} restructures. A team gets ${LIM.restructures} a season.`);
+  if(lo(x.rs)>LIM.restructures)out.stop.push(`This scenario has ${lo(x.rs)} restructures. A team gets ${LIM.restructures} a season.`);
   else if(!known(x.rs)&&lo(x.rs))out.warn.push(`How many ${NEXT} restructures this team has already used isn’t known here. A team gets ${LIM.restructures} a season.`);
  }
  function checkLoaded({state,done,overLoaded,lim,lim0},out){
@@ -568,7 +568,7 @@ export function make(D){
   }
   // the taxi squad holds at least one defender (league_context_v1.md §B2). Next season a rookie nobody has drafted yet could be it, so that is only a note
   const bare=k=>lim[k].taxiIdp<LIM.taxiIdp,needs=`It needs at least ${LIM.taxiIdp}`;
-  if(inSeason&&done.length&&bare(0))out.stop.push(lim0[0].taxiIdp<LIM.taxiIdp?`The taxi squad already had no defender before this plan. ${needs}.`:`That leaves no defender on the taxi squad this season. ${needs}.`);
+  if(inSeason&&done.length&&bare(0))out.stop.push(lim0[0].taxiIdp<LIM.taxiIdp?`The taxi squad already had no defender before this scenario. ${needs}.`:`That leaves no defender on the taxi squad this season. ${needs}.`);
   if(done.length&&bare(1))out.warn.push(`No defender is on the taxi squad for ${NEXT} yet. ${needs}, and a rookie you draft could be it.`);
   if(lim[1].taxi>LIM.taxi)out.stop.push(`That is ${lim[1].taxi} on the taxi squad${down?` for ${NEXT}, counting ${down} rookie${down>1?'s':''}`:''}. The most allowed is ${LIM.taxi}.`);
   if(n>LIM.max)out.stop.push(`That is ${n} players for ${NEXT}. The most allowed after the contract deadline is ${LIM.max}.`);
@@ -619,7 +619,7 @@ export function make(D){
   if(!done.length)return;
   const crosses=test=>done.find((i,k)=>test(i.room[0])&&!test(k?done[k-1].room[0]:first)),{trades,other:sure}=overBy(done,[first],0),end=done.at(-1).room[0],onlyTrades=done.every(i=>i.m.k==='trade');
   if(sure)out.stop.push(`${BASE} is ${by(sure.room[0])} over the cap after ${who(sure)}.`);
-  else if(over(first)&&over(end))(!onlyTrades?out.stop:cap.ahead||cap.state==='off'?out.info:out.warn).push(`${BASE} was already ${by(first)} over the cap before this plan.${hi(end)<hi(first)?` With it, ${BASE} is ${by(end)} over.`:''}`);
+  else if(over(first)&&over(end))(!onlyTrades?out.stop:cap.ahead||cap.state==='off'?out.info:out.warn).push(`${BASE} was already ${by(first)} over the cap before this scenario.${hi(end)<hi(first)?` With it, ${BASE} is ${by(end)} over.`:''}`);
   else if(!trades.length){
    const maybe=crosses(could);
    if(maybe)(maybe.m.k==='trade'&&(cap.ahead||cap.state==='off')?out.info:out.warn).push(`${BASE} could be ${usd(-lo(maybe.room[0]))} over the cap after ${who(maybe)}, if the salary counts this season. The rules don’t settle that.`);
@@ -745,7 +745,7 @@ export function make(D){
  }
  function changedLimits(s,put){
   const now={...LIM,cap:CAP};
-  if(text(s.rules)&&s.rules!==RULES)put('rule',`It was saved under “${s.rules}”. Plans now use “${RULES}”, so a move that counted then may not now.`);
+  if(text(s.rules)&&s.rules!==RULES)put('rule',`It was saved under “${s.rules}”. Scenarios now use “${RULES}”, so a move that counted then may not now.`);
   for(const [key,label] of Object.entries(LIMIT_WORDS)){
    const show=v=>['cap','floor'].includes(key)?usd(v):v;
    if(!Number.isFinite(s.lim[key]))continue;   // not kept: gapsIn says so
@@ -789,7 +789,7 @@ export function make(D){
   const missing=missingParts(s),head={v:1,at:now,data:D.asOf??null,rules:RULES};
   if(missing.length)return {...head,found:[],gaps:missing,res:null};
   // another season's salaries would land in the wrong years
-  if(seasonOf(s)!==BASE)return {...head,found:[],gaps:[`It was saved for ${seasonOf(s)+1}, and plans are now for ${NEXT}, so it can’t be compared with today.`],past:seasonOf(s),res:null};
+  if(seasonOf(s)!==BASE)return {...head,found:[],gaps:[`It was saved for ${seasonOf(s)+1}, and scenarios are now for ${NEXT}, so it can’t be compared with today.`],past:seasonOf(s),res:null};
   const found=[],put=(t,x)=>found.push({t,x}),r=evaluate({moves:copy(s.moves),pk:copy(s.pk),buys:copy(s.buys),cap:copy(s.cap)},{f,now});
   changedMoves(s,r,put);
   changedDates(s,now,put);

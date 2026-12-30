@@ -9,8 +9,9 @@ import { sectionHref } from '../kit/kit.js';
 import { resultsLine, liveWeekLine } from './as_of.js';
 import { has, otherTeam, pointsOf, resultOf, allGames, lastWeek, isFinal, scoreSoFar, weekName, weekState, isPostseason, bracketGame, fname } from '../league/season_model.js';
 import { Unofficial } from '../league/result_label.js';
+import { halfUpText } from '../../data/half_up.js';
 const team=id=>FranchiseCell({franchise:franchiseById(id)});
-const points=n=>n==null?EN_DASH:n.toFixed(1);
+const points=n=>n==null?EN_DASH:halfUpText(n);
 const chip=r=>r?h('span',{class:'gd-chip gd-'+r.toLowerCase()},{W:'Won',L:'Lost',T:'Tied'}[r]):'Not played yet';
 /** Where a matchup opens, everywhere on the site: the team being viewed gets its own matchup page with that opponent chosen, any other game is found and marked on
  *  that week's scoreboard. Played, being played or still to come, the address is the same. */

@@ -8,7 +8,8 @@ import {league as playoffs} from './lib/playoffs_league.mjs';
 import {onPage,read,drawn} from './lib/planner_page.mjs';
 import {homeFacts} from '../src/components/home/home_league.js';
 import {phaseOf} from '../src/components/home/phase.js';
-import {OffseasonHome,EarlyOffseason,DraftAuctionPrep,stageOf,offDesk,countOf,strengthOf} from '../src/components/home/offseason_view.js';
+import {OffseasonHome,EarlyOffseason,DraftAuctionPrep,stageOf,offDesk,countOf} from '../src/components/home/offseason_view.js';
+import {strengthOf} from '../src/components/front_office/next_season_view.js';
 import {stripOf} from '../src/components/home/season_view.js';
 import {MyGame} from '../src/components/home/my_game.js';
 import {matchupOpen} from '../src/components/league/result_label.js';
@@ -57,8 +58,8 @@ test('on a phone each calculation is one line with its answer that opens and clo
 });
 test('a filled position is told apart from a strong one, and too few games is never called weak',()=>onPage(()=>{
  const d=offDesk(L,'0008'),rows=depthOf(d);
- for(const r of rows){const s=strengthOf(d,r);assert.ok(s.strong<=r.signed.length);assert.equal(s.players.filter(p=>p.rank!==null&&p.rank<=s.line).length,s.strong);assert.equal(s.players.filter(p=>p.rank===null).length,s.unranked);}
- assert.ok(rows.some(r=>!r.short&&strengthOf(d,r).strong<r.need),'this team has a position that is filled and not known to be strong, which one number would hide');
+ for(const r of rows){const s=strengthOf(r,d.index);if(!r.signed.length){assert.equal(s,null);continue;}assert.ok(s.strong<=r.signed.length);assert.equal(s.players.filter(p=>p.rank!==null&&p.rank<=s.line).length,s.strong);assert.equal(s.players.filter(p=>p.rank===null).length,s.unranked);}
+ assert.ok(rows.some(r=>!r.short&&(strengthOf(r,d.index)?.strong??0)<r.need),'this team has a position that is filled and not known to be strong, which one number would hide');
  assert.match(read(DraftAuctionPrep(L,homeFacts(L,'0008'),'0008',PREP)),/It is last season’s record, not a forecast/);
 }));
 test('after draft day no pick is listed, and a season the planner doesn’t cover gives nothing rather than a guess',()=>onPage(()=>{

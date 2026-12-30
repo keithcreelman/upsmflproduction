@@ -25,7 +25,7 @@ import { Note } from '../../screens/shared.js';
 
 const AREA = 'settings';
 export const SETTINGS_SECTIONS = Object.freeze(['Account', 'Notifications', 'Appearance and accessibility', 'Saved views', 'Privacy and data', 'Access history']);
-const STORED = [[/^prefs(\.by\.|$)/, 'Appearance choices'], [/^upsCenter\.by\./, 'The last UPS Center issues read'], [/^alertChoices(\.by\.|$)/, 'Notification choices'], [/^ruleProposal(\.by\.|$)/, 'A rule change you’re writing'], [/^home(\.by\.|$)/, 'Home layout'], [/^account\./, 'What was last saved to an account'], [/^watchlist\./, 'Watchlist'], [/^statsViews\./, 'Saved Statistics views'], [/^draftlist\./, 'Your own prospect list'], [/^market\.trades\./, 'Trade drafts'], [/^office\.sets?\./, 'Column sets you named'], [/^viewingAs$/, 'The team you’re viewing'], [/^plans?\./, 'Saved plans and scenarios'], [/^draftboard\./, 'Your draft board and list'], [/^mocks\./, 'Practice drafts'], [/^draftpick\./, 'A draft pick you started'], [/^auctionplan\./, 'Auction target prices and notes'], [/report|queue|draft/i, 'Reports you’ve saved or started']];
+const STORED = [[/^prefs(\.by\.|$)/, 'Appearance choices'], [/^upsCenter\.by\./, 'The last UPS Center issues read'], [/^alertChoices(\.by\.|$)/, 'Notification choices'], [/^ruleProposal(\.by\.|$)/, 'A rule change you’re writing'], [/^home(\.by\.|$)/, 'Home layout'], [/^account\./, 'What was last saved to an account'], [/^watchlist\./, 'Watchlist'], [/^statsViews\./, 'Saved Statistics views'], [/^draftlist\./, 'Your own prospect list'], [/^market\.trades\./, 'Trade drafts'], [/^office\.sets?\./, 'Column sets you named'], [/^viewingAs$/, 'The team you’re viewing'], [/^plans?\./, 'Saved scenarios and versions'], [/^draftboard\./, 'Your draft board and list'], [/^mocks\./, 'Practice drafts'], [/^draftpick\./, 'A draft pick you started'], [/^auctionplan\./, 'Auction target prices and notes'], [/report|queue|draft/i, 'Reports you’ve saved or started']];
 /** What this browser keeps, in plain words. Anything unnamed is counted, never hidden. */
 export function storedNames(keys) {
   const names = keys.map((k) => (STORED.find(([re]) => re.test(k)) || [])[1]), other = names.filter((n) => !n).length;
@@ -92,7 +92,7 @@ const aboutAppearance = () => aside(['Remembered', (savedAccount() ? 'Kept in th
   ['Also in the account menu', 'The theme switch is one click from any page.'], ['Franchise colors', 'Your franchise colors and artwork appear inside each theme. They never add a theme.']);
 
 // ---------- Saved views (board 7) ----------
-const TAKEN = Object.freeze({ statistics: [], roster: ['Overview', 'Roster Overview', 'Matchups & Projections', 'Upcoming Schedule', 'Contracts & Cuts', 'Performance', 'Next Season', 'Usual', 'Contracts', 'Off-season'], league: ['Usual', 'Contracts', 'Performance', 'Off-season'] });
+const TAKEN = Object.freeze({ statistics: [], roster: ['Overview', 'Roster Overview', 'Matchups & Projections', 'Upcoming Schedule', 'Contracts & Cuts', 'Performance', 'Next Season', 'Usual', 'Contracts', 'Off-season'], league: ['Usual', 'Contracts', 'Performance', 'Efficiency', 'Off-season'] });
 function rename(id, view, opener, again) {
   const field = h('input', { id: 'set-view-name', class: 'field', type: 'text', maxlength: String(NAME_MOST[view.from]), autocomplete: 'off', value: view.name }), said = h('p', { role: 'status', class: 'muted cap' });
   openDialog({ title: 'Rename this view', returnFocus: opener, initial: '#set-view-name', body: [h('label', { class: 'fo-field', for: 'set-view-name' }, 'Name', field), said],

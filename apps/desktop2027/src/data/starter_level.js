@@ -28,6 +28,18 @@ export function startableWeeks(player, index) {
   const line = startersAWeek(index)?.[player?.pos], got = playedWeeks(player, index), top = got.filter((f) => f.place && f.place <= line).length;
   return line && got.length ? { top, games: got.length, line, share: (100 * top) / got.length, few: got.length < STARTABLE_LEAST } : null;
 }
+/** Top-12 Weeks, for a quarterback only (approved December 30, 2026): a fixed place, whatever UPS teams start. The startable line above is a different question and stays its own figure. */
+export const TOP_TWELVE = 12;
+/**
+ * The games in which a quarterback finished among the week's top 12 NFL quarterbacks in UPS points, whether or not a UPS team started him, had him, or had room for him:
+ * { top, games, share, few }, or null for another position or with no game on record. share: percent of the games he played, so a missed game never lowers it. Players tied at 12th all count.
+ * It isn't one of the four categories, changes none of them, and is never set against another position.
+ */
+export function topTwelveWeeks(player, index) {
+  if (player?.pos !== 'QB') return null;
+  const got = playedWeeks(player, index).filter((f) => f.place || f.points === 0), top = got.filter((f) => f.place && f.place <= TOP_TWELVE).length;
+  return got.length ? Object.freeze({ top, games: got.length, share: (100 * top) / got.length, few: got.length < STARTABLE_LEAST }) : null;
+}
 /** The four categories a game falls in, best first: [key, name, its rule in a few words]. Approved December 28, 2026. Together they are every game he played. */
 export const CATEGORIES = Object.freeze([['boom', 'Boom', 'the top quarter of the startable places'], ['start', 'Startable only', 'the startable places under a boom'], ['below', 'Below starter level', 'under the startable line, but at least half its points'], ['bust', 'Bust', 'less than half the points of the last startable score']]);
 const tenths = (v) => Math.round(v * 10), ladders = new WeakMap();

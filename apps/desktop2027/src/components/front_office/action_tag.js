@@ -35,4 +35,4 @@ export const actionMark = (kind) => { const key = actionKey(kind); return key ? 
 export const ActionKey = () => h('details', { class: 'fo-how act-key', 'data-more': 'act-key' }, h('summary', { 'data-fk': 'act-key' }, 'What the colors and outlines mean'), h('div', { class: 'act-key-b' },
   h('div', null, h('b', null, 'The color is the kind of action'), h('p', { class: 'act-row' }, Object.keys(ACTIONS).map((k) => ActionTag(k, 'open')))),
   h('div', null, h('b', null, 'The outline is how far along it is'), h('dl', null, Object.entries(STAGES).filter(([k]) => k !== 'ask' || ANY_HELD).map(([k, [name, means]]) => [h('dt', null, ActionTag('extend', k, name)), h('dd', null, means)]))),
-  h('p', { class: 'muted' }, 'Red is only for a broken rule or an error. “In your plan” is a note to yourself: nothing has been sent.')));
+  h('p', { class: 'muted' }, 'Red is only for a broken rule or an error. “Planned” is a note to yourself: nothing has been sent.')));

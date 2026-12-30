@@ -10,7 +10,7 @@ import {Compare} from '../src/components/front_office/compare_plans.js';
 import {deal,league,world,MINE,OTHER,NOW} from './lib/planner_world.mjs';
 import {onPage,buttons,drawn,read,leagueSays,leagueSilent} from './lib/planner_page.mjs';
 
-const K=n=>n*1000,CLAIMED={kind:'blindBid',on:'2026-12-09T09:00:00-05:00'},START=/^Start a live plan from it$/;
+const K=n=>n*1000,CLAIMED={kind:'blindBid',on:'2026-12-09T09:00:00-05:00'},START=/^Start a scenario from it$/;
 const PEOPLE=()=>[{id:'1',pos:'WR',type:'Vet-FAA',left:[K(20),K(20),K(20)]},{id:'2',pos:'RB',type:'Vet-WW',left:[K(5)],got:CLAIMED},{id:'3',pos:'WR',type:'Vet-FAA',left:[K(10),K(10),K(10)]},{id:'7',pos:'WR',type:'Vet-FAA',left:[K(12),K(12)],fid:OTHER}];
 const MOVES=[{k:'cut',id:'1',at:'end'},{k:'mym',id:'2',years:2}];
 /** A team with one saved scenario. now(people, o): the page again, on the league as it is by then. */
@@ -29,46 +29,46 @@ const hurt=(d,fn)=>d.book.edit(b=>fn(b.saved[0]));
 
 test('scenario: opening one compares it with today before its moves can go back into a plan',()=>saved(({d,open,press,plans,said})=>{
  const page=open(d),text=read(page);assert.match(text,/Against todayNothing it rests on has changed since it was saved/);press(page,START);
- assert.equal(plans(),2);assert.deepEqual(d.book.plan.moves.map(m=>m.k),['cut','mym']);assert.match(said(),/^A live plan with the same moves, at today’s prices\./);assert.equal(d.book.saved.length,1);
+ assert.equal(plans(),2);assert.deepEqual(d.book.plan.moves.map(m=>m.k),['cut','mym']);assert.match(said(),/^A new scenario with the same moves, at today’s prices\./);assert.equal(d.book.saved.length,1);
 }));
 test('scenario: rosters, contracts, prices, charges, room, limits and dates that changed are all listed beside that button',()=>saved(({at,open,said,press})=>{
  const has=(x,...lines)=>{const text=read(open(x));for(const l of lines)assert.match(text,l);assert.equal(buttons(open(x),START).length,1);return x;};
  const change=fn=>{const p=PEOPLE();fn(p);return p;};
- has(at(change(p=>{p[0].fid=OTHER;})),/Player 1 is no longer on your roster/,/not counted/,/As a plan today: 1 not counted/);
+ has(at(change(p=>{p[0].fid=OTHER;})),/Player 1 is no longer on your roster/,/not counted/,/As a scenario today: 1 not counted/);
  has(at(change(p=>{p[2].left=[K(10),K(14),K(10)];})),/Player 3’s contract changed/);
  has(at(change(p=>{p[0].left=[K(20),K(26),K(20)];})),/The cost of a cut after the season was/);
  has(at(PEOPLE(),{dates:{tagDeadline:'2027-05-27',contractDeadline:'2027-09-08'}}),/The tag deadline was May 20, 2027\. Now May 27, 2027/,/The contract deadline was September 5, 2027|The contract deadline was Sep 5, 2027\. Now Sep 8, 2027/);
  const moved=change(p=>{p[1].got={...CLAIMED,on:'2026-12-04T09:00:00-05:00'};});has(at(moved),/Player 2’s mid-year window closed .*Dec 23.* when you saved\. Now .*Dec 18/);
- leagueSays({charges:K(9),used:4});const x=has(at(),/Penalties already charged to 2027 were \$3,000\. Now \$9,000/,/5 MYMs this season/,/As a plan today: breaks a rule/);
- press(open(x),START);assert.match(said(),/\d+ things changed since it was saved\. The plan now: breaks a rule\./);
+ leagueSays({charges:K(9),used:4});const x=has(at(),/Penalties already charged to 2027 were \$3,000\. Now \$9,000/,/5 MYMs this season/,/As a scenario today: breaks a rule/);
+ press(open(x),START);assert.match(said(),/\d+ things changed since it was saved\. Now: breaks a rule\./);
 }));
 test('scenario: when the league changes after the comparison was drawn, nothing is copied',()=>saved(({d,open,plans,said,press})=>{
  const page=open(d);leagueSays({charges:K(50),used:1});press(page,START);assert.equal(plans(),1);assert.match(said(),/Something changed just now, so nothing was copied/);
 }));
 test('scenario: one that can’t be compared is never shown as current and has no way into a plan',()=>{
  for(const part of ['moves','pk','buys','cap','team','other','held','lim','booked','room','res'])saved(({d,open,list,plans})=>{
-  hurt(d,s=>{delete s.snap[part];});const text=read(open(d));assert.match(text,/can’t be compared with today/,part);assert.match(text,/its moves can’t go into a plan/,part);assert.match(text,/Not a current plan/,part);
+  hurt(d,s=>{delete s.snap[part];});const text=read(open(d));assert.match(text,/can’t be compared with today/,part);assert.match(text,/its moves can’t go into a scenario/,part);assert.match(text,/Not a current scenario/,part);
   assert.equal(buttons(open(d),START).length,0,part);assert.equal(buttons(list(d),START).length,0);assert.match(read(list(d)),/Part of it is missing.*Can’t be checked/);assert.equal(plans(),1);
  });
 });
 test('scenario: a past season’s one keeps its own seasons on screen, and can’t be copied',()=>saved(({d,open,list,plans})=>{
  hurt(d,s=>{delete s.snap.season;s.snap.held=s.snap.held.map(k=>k.replace(/^2027/,'2026'));s.at=Date.parse('2025-12-20T12:00:00-05:00');});assert.equal(seasonOf(d.book.saved[0].snap),2025);
- const page=open(d),text=read(page);assert.match(text,/Saved Sat, Dec 20, 12:00 PM ET.*for the 2026 season\. Not a current plan/);assert.match(text,/It was saved for 2026, and plans are now for 2027, so it can’t be compared with today/);
+ const page=open(d),text=read(page);assert.match(text,/Saved Sat, Dec 20, 12:00 PM ET.*for the 2026 season\. Not a current scenario/);assert.match(text,/It was saved for 2026, and scenarios are now for 2027, so it can’t be compared with today/);
  assert.equal(buttons(page,START).length,0);assert.equal(buttons(page,/^Check against today$/).length,0);
  const head=drawn(page).all(p=>p.tagName==='THEAD').map(p=>p.textContent).find(t=>/^Season/.test(t));assert.equal(head,'Season2025202620272028');assert.equal(plans(),1);
- const row=read(list(d));assert.match(row,/Not a current plan.*2026 room then.*Can’t be checked/);
+ const row=read(list(d));assert.match(row,/Not a current scenario.*2026 room then.*Can’t be checked/);
  d.view.compareOff=[];assert.match(read(Compare(d)),/“Kept” can’t be compared/);d.view.compareOff=null;
  // the season it names wins over the one its picks show
  assert.equal(make(world([])).recheck({...d.book.saved[0].snap,season:2025}).res,null);
 }));
 test('scenario: the date and “not a current plan” are on the list, on the open one, and in Compare',()=>saved(({d,open,list})=>{
- const says=/Saved Tue, Dec 15, 12:00 PM ET/;assert.match(read(list(d)),says);assert.match(read(list(d)),/Not a current plan/);assert.match(read(open(d)),says);assert.match(read(open(d)),/Not a current plan: every number below is from the day it was saved/);
- d.view.compareOff=[];const text=read(Compare(d));d.view.compareOff=null;assert.match(text,says);assert.match(text,/Not a current plan/);
+ const says=/Saved Tue, Dec 15, 12:00 PM ET/;assert.match(read(list(d)),says);assert.match(read(list(d)),/Not a current scenario/);assert.match(read(open(d)),says);assert.match(read(open(d)),/Not a current scenario: every number below is from the day it was saved/);
+ d.view.compareOff=[];const text=read(Compare(d));d.view.compareOff=null;assert.match(text,says);assert.match(text,/Not a current scenario/);
 }));
 test('scenario: its numbers, prices and assumptions stay as saved, whatever the league, the limits or the owner do later',()=>saved(({d,at,open,press,said})=>{
  const kept=structuredClone(d.book.saved[0]),then=x=>{const t=read(open(x)),i=t.indexOf('Moves, at the prices then'),j=t.indexOf('Checked against today');return t.slice(i,j<0?undefined:j);},first=then(d);
  const p=PEOPLE();p[0].left=[K(20),K(30),K(30)];p[1].left=[K(6)];p.push({id:'9',pos:'QB',type:'Vet-FAA',left:[K(40),K(40)]});leagueSays({charges:K(60),used:4});const x=at(p,{now:NOW});
- assert.equal(then(x),first);press(open(x),/^Check against today$/);assert.match(said(),/changes found\. The saved scenario is as it was/);assert.equal(then(x),first);press(open(x),START);assert.equal(then(x),first);assert.deepEqual(d.book.saved[0],kept);
+ assert.equal(then(x),first);press(open(x),/^Check against today$/);assert.match(said(),/changes found\. The saved version is as it was/);assert.equal(then(x),first);press(open(x),START);assert.equal(then(x),first);assert.deepEqual(d.book.saved[0],kept);
  // the words kept with it gone, its moves still read at the prices it was saved with
  hurt(d,s=>{delete s.txt;});assert.match(then(x),/MYM, two years at \$5,000/);assert.doesNotMatch(then(x),/\$6,000/);
 }));

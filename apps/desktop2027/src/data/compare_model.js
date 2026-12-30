@@ -1,6 +1,7 @@
 // What Compare may set side by side, and what it may call highest. Pure data, no page code.
 // Each column is a player in a season. "Highest" is a printed fact: it is used only when every column is the same season and the same position,
 // or on a row that already compares each player with his own position. Salary and contract rows are never marked: cheaper or longer isn't better by itself.
+import {halfUp} from './half_up.js';
 import {sameScoring,changesBetween} from './scoring_seasons.js';
 
 export const GROUPS=Object.freeze([['production','Production'],['consistency','Consistency'],['opportunity','Opportunity'],['value','Value'],['contract','Contract'],['next','What’s next'],['dynasty','Dynasty']]);
@@ -25,6 +26,6 @@ export function firstFocus(ids,season,seasonsOf){
  const mine=seasonsOf(ids[0]);return [{id:ids[0],season:mine[0]??season},{id:ids[0],season:mine[1]??mine[0]??season}];
 }
 /** a − b to one decimal, or null when either isn't known. */
-export const difference=(a,b)=>a===null||a===undefined||b===null||b===undefined?null:Math.round((a-b)*10)/10;
+export const difference=(a,b)=>a===null||a===undefined||b===null||b===undefined?null:halfUp(a-b);
 /** The facts the lead line names. Points per $1,000 is a plain number: never marked and not here (profile answers, round 3, December 23, 2026). */
 export const LEADS=Object.freeze({position:'Strongest against his own position',later:'Lowest salary next season',ppg:'Highest PPG'});

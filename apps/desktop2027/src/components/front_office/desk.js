@@ -74,7 +74,7 @@ export function openDesk(snapshot, team, draw = () => {}) {
       const plan = book.plan.id, before = d.x.items.filter((i) => i.ok), stops = d.x.stop, lost = [...book.lost, ...book.news]; fn(); x = null;
       const same = plan === book.plan.id, now = same ? d.x.items : [], key = (i) => moveKey(i.m), counts = new Set(now.filter((i) => i.ok).map(key)), had = new Set(before.map(key));
       return [...now.filter((i, k) => !i.ok && had.has(key(i)) && !counts.has(key(i)) && now.findIndex((o) => key(o) === key(i)) === k).map((i) => `${i.m.k === 'trade' ? '' : `${d.nameOf(i.m.id, i.m.n)}: `}${moveWords(d, i.m)} no longer counts. ${i.why}`),
-        ...(same ? d.x.stop.filter((t) => !stops.includes(t)).map((t, i) => (i || / already .* before this plan\./.test(t) ? t : `This breaks a rule. ${t}`)) : []),
+        ...(same ? d.x.stop.filter((t) => !stops.includes(t)).map((t, i) => (i || / already .* before this scenario\./.test(t) ? t : `This breaks a rule. ${t}`)) : []),
         ...[...book.lost, ...book.news].filter((t) => !lost.includes(t))].join(' ');
     },
     /** Changes the plans, then says what came of it. */
@@ -96,14 +96,16 @@ export function openDesk(snapshot, team, draw = () => {}) {
   d.holds = holds; d.place = place;
   d.toggle = (m) => {
     const who = d.nameOf(m.id);
-    if (holds(m)) return d.change(() => book.setMoves(book.plan.moves.filter((z) => moveKey(z) !== moveKey(m))), `${who}: out of the plan.`);
+    if (holds(m)) return d.change(() => book.setMoves(book.plan.moves.filter((z) => moveKey(z) !== moveKey(m))), `${who}: out of “${book.plan.n}”.`);
     const { next, r, gone, moved } = place(m);
     if (!r.ok) return say(r.why);
     // what it came to on the day it was added, so a later change of price can be pointed out
-    return d.change(() => book.setMoves(next.map((z) => (z === m ? { ...m, n: who, was: r.d, since: leagueNow() } : z))), () => `${gone.length ? `${gone.map((g) => moveWords(d, g)).join(' and ')} taken out, because it can’t go with this. ` : ''}${moved ? 'Now last in the plan, because it needs the moves before it. ' : ''}In “${book.plan.n}”. ${d.next} cap room: ${words(d.x.room[1])}.${book.kept ? '' : ' This browser won’t keep it after this visit.'}`);
+    return d.change(() => book.setMoves(next.map((z) => (z === m ? { ...m, n: who, was: r.d, since: leagueNow() } : z))), () => `${gone.length ? `${gone.map((g) => moveWords(d, g)).join(' and ')} taken out, because it can’t go with this. ` : ''}${moved ? 'Now last in the scenario, because it needs the moves before it. ' : ''}In “${book.plan.n}”. ${d.next} cap room: ${words(d.x.room[1])}.${book.kept ? '' : ' This browser won’t keep it after this visit.'}`);
   };
   d.takeOut = (m) => d.change(() => book.setMoves(book.plan.moves.filter((z) => moveKey(z) !== moveKey(m))), () => `Taken out. ${d.next} cap room: ${words(d.x.room[1])}.`);
-  d.undo = () => d.change(() => book.undo(), 'Undone.'); d.redo = () => d.change(() => book.redo(), 'Done again.');
+  // a step made in another scenario opens that one again, and says so
+  const step = (go, word) => { const was = book.plan.id; d.change(go, () => (book.plan.id === was ? `${word}.` : word === 'Undone' ? `Undone in “${book.plan.n}”, which is open again.` : `Done again. “${book.plan.n}” is open.`)); };
+  d.undo = () => step(() => book.undo(), 'Undone'); d.redo = () => step(() => book.redo(), 'Done again');
   d.inPlan = (id) => book.plan.moves.some((m) => touches(m, id));
   d.movesOf = (id) => book.plan.moves.filter((m) => m.k !== 'trade' && m.id === id);
   d.plain = plain; return d;
@@ -203,6 +205,7 @@ let line = null, timer = null;
 /** What just happened, on screen long enough to read and once for a screen reader. */
 export function say(text) {
   if (!line?.isConnected) { line = h('p', { class: 'fo-say', hidden: true }); (document.querySelector('#ups-main') ?? document.body).append(line); }
+  const inside = document.querySelector('.dc-said'); if (inside) { inside.textContent = text; inside.hidden = false; }   // the page's own line can't be seen while a window is over it
   line.textContent = text; line.hidden = false; clearTimeout(timer); timer = setTimeout(() => { line.hidden = true; }, Math.max(6000, text.length * 70));
   releaseAnnouncement('front-office'); announce('front-office', text);
 }

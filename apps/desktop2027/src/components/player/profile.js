@@ -36,6 +36,7 @@ export { injuryLine, coverageLine } from './sections.js';
 import { openDock, roomForDock } from './dock.js';
 import { LiveLine } from '../game_day/live_line.js';
 import { markSlides } from '../kit/slide.js';
+import { halfUpText } from '../../data/half_up.js';
 
 const LONG = { extend: (b) => `Extend ${b.label}`, mym: (b) => `MYM, ${b.label}` };
 const spelled = (row, a, season) => starts(row, a, season).map((b) => ({ ...b, full: LONG[a.key]?.(b) ?? b.label }));
@@ -97,7 +98,7 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
     const overview = tab_ === 'Overview', compact = full && !overview, list = neighbors(p.id), inList = list.at >= 0 && list.ids.length > 1, move = (d) => { const to = list.ids[list.at + d]; if (to) openAnother(to, true); };
     const stepper = (label, d, text) => h('button', { type: 'button', class: 'ubtn pp-step-by', disabled: !list.ids[list.at + d] || list.at < 0, 'aria-label': label, on: { click: () => move(d) } }, text);
     const steps = () => (inList ? [stepper('Previous player', -1, '‹'), stepper('Next player', 1, '›')] : null);
-    const figures = () => [fact(p.pointsRank ? p.pos + p.pointsRank.rank : 'No rank', p.games ? `${p.ppg.toFixed(1)} PPG` : 'no games'), fact(p.contract ? moneyExact(p.contract.currentSalary) : 'No contract', p.contract ? thenPays(p.contract, index.season, moneyExact).trim() || `through ${p.contract.endSeason}` : ''),
+    const figures = () => [fact(p.pointsRank ? p.pos + p.pointsRank.rank : 'No rank', p.games ? `${halfUpText(p.ppg)} PPG` : 'no games'), fact(p.contract ? moneyExact(p.contract.currentSalary) : 'No contract', p.contract ? thenPays(p.contract, index.season, moneyExact).trim() || `through ${p.contract.endSeason}` : ''),
       next ? fact(opponentText(next.game), next.game.kickoff ? dateLabel(next.game.kickoff * 1000) : `Week ${next.game.week}`) : dataOf(facts.games) ? fact('No game', p.team ? 'none left' : 'no NFL team') : null];
     const bar = h('div', { class: (!full || overview) && !v.past ? 'pp-bar is-rest' : 'pp-bar' }, h('div', { class: 'pp-con' }, compact ? h('a', { class: 'ubtn pp-return', href: back.href, 'data-back': '', 'aria-label': `Back to ${back.label}`, title: `Back to ${back.label}` }, h('span', { 'aria-hidden': 'true' }, '←')) : null, Face(p, bio), compact ? h('h1', { class: 'pp-nm', id: nameId, tabindex: '-1' }, playerName(p), InjuryCode(p)) : h('span', { class: 'pp-nm' }, playerName(p), InjuryCode(p)), full ? InjuryWords(p) : null,
       h('span', { class: 'pp-z' }, full ? steps() : null, Research(p, x), Menu(p, x, row)), h('span', { class: 'pp-fs' }, fact(owner, status, 'is-owner'), figures())), Tabs(tab_));
@@ -105,7 +106,7 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
     const before = $('.pp-tabs', root), slid = before && v.drawnTab === tab_ ? before.scrollLeft : null; v.drawnTab = tab_;
     if (full) {
       const stat = (value, small) => h('div', null, h('b', null, value), h('small', null, small));
-      root.replaceChildren(...[overview ? Hero(p, bio, { id: nameId, back: h('a', { class: 'pp-back', href: back.href, 'data-back': '' }, `Back to ${back.label}`), about, own: [h('b', null, owner), ` ${status} · ${deal}`], stats: [p.pointsRank ? stat(p.pos + p.pointsRank.rank, 'in points') : null, p.ppgRank ? stat(p.pos + p.ppgRank.rank, 'in PPG') : null, next ? stat(opponentText(next.game), p.projected != null && index.projections?.week === next.game.week ? `${p.projected.toFixed(1)} projected` : `Week ${next.game.week}`) : null] }) : null, bar, overview ? null : h('div', { class: 'pp-facts' }, figures(), steps()), sheet].filter(Boolean));
+      root.replaceChildren(...[overview ? Hero(p, bio, { id: nameId, back: h('a', { class: 'pp-back', href: back.href, 'data-back': '' }, `Back to ${back.label}`), about, own: [h('b', null, owner), ` ${status} · ${deal}`], stats: [p.pointsRank ? stat(p.pos + p.pointsRank.rank, 'in points') : null, p.ppgRank ? stat(p.pos + p.ppgRank.rank, 'in PPG') : null, next ? stat(opponentText(next.game), p.projected != null && index.projections?.week === next.game.week ? `${halfUpText(p.projected)} projected` : `Week ${next.game.week}`) : null] }) : null, bar, overview ? null : h('div', { class: 'pp-facts' }, figures(), steps()), sheet].filter(Boolean));
     } else root.replaceChildren(tools(steps(), list), Panel(p, bio, { id: nameId, own: [h('b', null, owner), ` · ${deal}${p.franchiseId && p.rosterStatus !== 'ROSTER' ? ` · ${status}` : ''}`, about ? [h('br'), about] : null] }), bar, sheet);
     showTab(bar, slid); markSlides(bar); v.name = playerName(p); v.watch?.disconnect(); const hero = !full || overview ? $('.pp-id', root) : null;
     // His name, face and figures join the row only once the header above has scrolled away. Actions are always there.

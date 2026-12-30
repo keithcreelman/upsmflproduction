@@ -9,26 +9,20 @@ export const LEAST = Object.freeze({ QB: 100, RB: 100, WR: 50, TE: 50 });
 /** Under this many plays there is no figure to look at in any view, only the count: at ten, a receiver's EPA per target could be 0.8 off either way. */
 export const FLOOR = 10;
 /**
- * The figures, by column. e: his play-by-play sums; b: his box score sums. A rate has `count`, what it is a rate of, and `unit`. An amount has neither.
+ * The figures, by column. e: his play-by-play sums; b: his box score sums. Each is a rate: it has `count`, what it is a rate of, and `unit`.
  * play: how far one play's result usually is from the average, in the figure's own units, over the 2026 plays saved here; a catch is yes or no, so its own is worked out from the middle catch rate, 66%. A rate is usually off by about that over the square root of its plays.
  * [positions, name, short name, what it counts]
  */
 export const FIGURES = Object.freeze({
   qepa: { pos: ['QB'], label: 'EPA per dropback', short: 'EPA', unit: 'dropbacks', play: 1.25, digits: 2, signed: true, of: (e) => over(e.dropback_epa, e.dropbacks), count: (e) => e.dropbacks },
   qcpoe: { pos: ['QB'], label: 'CPOE', short: 'CPOE', unit: 'throws', play: 43.8, digits: 1, signed: true, mark: ' pts', of: (e) => over(e.over_expected, e.rated_throws), count: (e) => e.rated_throws },
-  qatt: { pos: ['QB'], label: 'Pass attempts', short: 'Passes', digits: 0, of: (e, b) => b.pass_att },
-  qrun: { pos: ['QB'], label: 'Rush attempts', short: 'Runs', digits: 0, of: (e, b) => b.rush_att },
-  rsucc: { pos: ['RB'], label: 'Rushing success', short: 'Success', unit: 'runs', play: 49.1, digits: 0, mark: '%', of: (e) => { const v = over(e.good_runs, e.runs); return v === null ? null : 100 * v; }, count: (e) => e.runs },
-  rypc: { pos: ['RB'], label: 'Yards per carry', short: 'Yds/carry', unit: 'carries', digits: 1, of: (e, b) => over(b.rush_yds, b.rush_att), count: (e, b) => b.rush_att },
-  rcar: { pos: ['RB'], label: 'Carries', short: 'Carries', digits: 0, of: (e, b) => b.rush_att },
-  rtgt: { pos: ['RB'], label: 'Targets', short: 'Targets', digits: 0, of: (e, b) => b.targets },
+  rsucc: { pos: ['RB'], label: 'Rushing success', short: 'Success', unit: 'rushes', play: 49.1, digits: 0, mark: '%', of: (e) => { const v = over(e.good_runs, e.runs); return v === null ? null : 100 * v; }, count: (e) => e.runs },
+  ypr: { pos: ['RB'], label: 'Yds per rush', short: 'Yds/rush', unit: 'rushes', digits: 1, of: (e, b) => over(b.rush_yds, b.rush_att), count: (e, b) => b.rush_att },
   cepa: { pos: ['WR', 'TE'], label: 'EPA per target', short: 'EPA', unit: 'targets', play: 1.32, digits: 2, signed: true, of: (e) => over(e.look_epa, e.looks), count: (e) => e.looks },
-  ctgt: { pos: ['WR', 'TE'], label: 'Targets', short: 'Targets', digits: 0, of: (e, b) => b.targets },
-  cshr: { pos: ['WR', 'TE'], label: 'Target share', short: 'Share', digits: 0, mark: '%', part: true, of: (e, b) => { const v = over(b.targets, b.team_targets); return v === null ? null : 100 * v; } },
-  ccat: { pos: ['WR', 'TE'], label: 'Catch rate', short: 'Caught', unit: 'targets', play: 47.4, digits: 0, mark: '%', of: (e, b) => { const v = over(b.receptions, b.targets); return v === null ? null : 100 * v; }, count: (e, b) => b.targets },
+  catchp: { pos: ['WR', 'TE'], label: 'Catch rate', short: 'Catch rate', unit: 'targets', play: 47.4, digits: 0, mark: '%', of: (e, b) => { const v = over(b.receptions, b.targets); return v === null ? null : 100 * v; }, count: (e, b) => b.targets },
 });
-/** The four each position shows, the rate that sums him up first. */
-export const SHOWS = Object.freeze({ QB: ['qepa', 'qcpoe', 'qatt', 'qrun'], RB: ['rsucc', 'rypc', 'rcar', 'rtgt'], WR: ['cepa', 'ctgt', 'cshr', 'ccat'], TE: ['cepa', 'ctgt', 'cshr', 'ccat'] });
+/** The rates each position has, the one that sums him up first. The amounts beside them are in football_stats.js, one name for each. */
+export const SHOWS = Object.freeze({ QB: ['qepa', 'qcpoe'], RB: ['rsucc', 'ypr'], WR: ['cepa', 'catchp'], TE: ['cepa', 'catchp'] });
 
 /** Play-by-play sums over a run of this season's weeks: Map(id -> sums), or null when this copy hasn't got every one of those weeks. */
 export function efficiencySums(book, season, from, to, positionOf) {

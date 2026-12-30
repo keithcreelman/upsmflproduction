@@ -23,8 +23,9 @@ import { returnOf, ROSTER_PLACE } from '../../data/injury_list.js';
 import { todayOr } from '../../data/today.js';
 import { KINDS } from '../../data/contract_log.js';
 import { openDialog } from '../dialog/dialog.js';
-import { STARTABLE_LEAST, scoreLadder, scoringSplit, startableWeeks, usualSplit } from '../../data/starter_level.js';
+import { STARTABLE_LEAST, scoreLadder, scoringSplit, startableWeeks, topTwelveWeeks, usualSplit } from '../../data/starter_level.js';
 import { SplitBar, SplitKey, SplitPanel, SplitSum } from './split.js';
+import { RedZone, COVERED, hasRedZone } from './red_zone.js';
 import { ReviewTag } from './browse.js';
 import { canStart, actionNote, connected, TagNote } from '../kit/act.js';
 import { ProfileDecision } from '../front_office/decision.js';
@@ -36,9 +37,11 @@ import { cutState, oldPrices } from '../front_office/price_state.js';
 import { playerStories } from '../standings/center_mentions.js';
 import { issueHref } from '../standings/center_reader.js';
 import { issueTitle } from '../standings/center_verified.js';
+import { changeText, halfUpText } from '../../data/half_up.js';
+import { columnName } from '../../data/statistics_columns.js';
 
 export const TABS = Object.freeze(['Overview', 'Performance', 'Game log', 'Contract', 'Schedule', ...(PLAYER_NEWS_ON ? ['News'] : []), 'History']);
-const DASH = '—', one = (v) => (v == null ? DASH : v.toFixed(1)), money = (v) => Money({ value: v }), exact = (v) => (v < 0 ? '−' : '') + moneyExact(Math.abs(v));
+const DASH = '—', one = (v) => (v == null ? DASH : halfUpText(v)), money = (v) => Money({ value: v }), exact = (v) => (v < 0 ? '−' : '') + moneyExact(Math.abs(v));
 /** "5th most", and plain "the most" for the first. */
 export const mostWords = (n) => (n === 1 ? 'the most' : `${ordinal(n)} most`);
 export const ordinal = (n) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
@@ -100,9 +103,9 @@ function season(x) {
   const { p, index } = x, sum = sumWeeks(rowsOf(x).filter((r) => inPeriod(x)(r.week))), regular = period(x) === PERIODS[0], title = `${index.season} season`;
   if (!p.finishes.some((f) => f.points !== null)) return Section(title, null, Text(p.injury?.status === 'Suspended' ? 'Suspended. ' : null, `No scores in ${index.season}.`, ' ', gaps(x)));
   const fig = (value, small) => h('div', null, h('b', null, value), h('small', null, small));
-  const against = (r) => (r ? `, ${rank(p.pos, r)} of ${r.of}` : '');
+  const against = (r) => (r ? `, ${rank(p.pos, r)} of ${r.of}` : ''), twelve = regular ? topTwelveWeeks(p, index) : null;   // a quarterback's: the same figure as Performance and Compare
   return Section(title, periodText(x), [sum ? h('div', { class: 'pp-figs' }, fig(one(sum.total), `points${regular ? against(p.pointsRank) : ''}`), fig(one(sum.average), `a game${regular ? (p.ppgRank ? against(p.ppgRank) : ', too few games to rank') : ''}`),
-    fig([String(sum.top), h('span', null, ` of ${sum.games}`)], 'top-12 weeks'), fig(one(sum.best), 'best week'), fig(one(sum.lowest), 'lowest week')) : Text('No score in these weeks.'), regular ? fourShort(x) : null, gaps(x)], { tools: PeriodPick(x, 'season') });
+    twelve ? fig(`${Math.round(twelve.share)}%`, `Top-12 Weeks, ${twelve.top} of ${twelve.games} ${twelve.games === 1 ? 'game' : 'games'}`) : fig([String(sum.top), h('span', null, ` of ${sum.games}`)], `weeks in the top 12 at ${p.pos ?? 'his position'}`), fig(one(sum.best), 'best week'), fig(one(sum.lowest), 'lowest week')) : Text('No score in these weeks.'), regular ? fourShort(x) : null, gaps(x)], { tools: PeriodPick(x, 'season') });
 }
 /** The same four parts in two lines, under his season's figures. */
 function fourShort({ p, index }) {
@@ -114,6 +117,12 @@ function fourParts(x) {
   const { p, index } = x, t = scoringSplit(p, index), all = startableWeeks(p, index); if (!t || !all) return null; const usual = usualSplit(p.pos, index), line = scoreLadder(index)[p.pos], up = usual ? usual.share.boom + usual.share.start : null;
   return Section('Boom to bust', `${weeksText(1, index.regularThrough)}, games he played`, [h('p', { class: 'pp-p' }, SplitSum(t, all), '. ', up === null ? null : `UPS ${p.pos} starters: ${Math.round(up)}%.`, t.few ? ` Under ${STARTABLE_LEAST} games, so it says little yet.` : ''),
     SplitPanel(t, usual, p.pos), how('How the four are set', [`Boom: a top-${line.boom} score at ${p.pos} that week. Startable only: the rest of the top ${line.line}, about how many ${p.pos}s UPS teams start in a week. Below starter level: under that line, with at least half the points of the last startable score. Bust: less than half.`, `${usual?.games ? `UPS starters are the ${usual.games} games UPS teams started a ${p.pos} in, over the same weeks. ` : ''}It describes what happened. It isn’t a grade or a forecast. A game he missed isn’t in it.`])]);
+}
+/** A quarterback's Top-12 Weeks, in a section of its own: a fixed place among NFL quarterbacks, which is neither one of the four parts nor the line UPS teams' lineups set. */
+function topTwelve(x) {
+  const { p, index } = x, t = topTwelveWeeks(p, index); if (!t) return null;
+  return Section('Top-12 Weeks', `${weeksText(1, index.regularThrough)}, games he played`, [h('p', { class: 'pp-p' }, h('b', null, `${Math.round(t.share)}%`), `, ${t.top} of ${t.games} ${t.games === 1 ? 'game' : 'games'}`, t.few ? `. Under ${STARTABLE_LEAST} games, so it says little yet.` : ''),
+    how('What counts', ['A game he finished among the week’s top 12 NFL quarterbacks in UPS points, whether or not a UPS team had him or started him. Ties at 12th all count, and a game he missed isn’t in it.', 'It isn’t part of Boom to bust, and it doesn’t use the startable line, which counts how many quarterbacks UPS teams start.'])]);
 }
 /** What a cut costs today. With no price it says which kind of "no": loading, under review or not available, as Front Office does. */
 export const cutWords = (row, me) => { const state = row?.cut ? cutState(me, row) : 'Not available'; return state ? (row?.cut?.either ? `Cut penalty: free or ${exact(row.cut.either)}` : `Cut penalty ${state.toLowerCase()}`) : row.cut.cost === 0 ? 'No penalty to cut him today' : `${exact(row.cut.cost)} penalty to cut him today${row.chargeSeason ? `, on the ${row.chargeSeason} cap` : ''}`; };
@@ -200,20 +209,24 @@ function statistics(x, all) {
   if (!dataOf(pooled)) return Section(title, periodText(x), wait, options);
   const data = when === 'Playoffs' ? { totals: sumBoxes(pooled.data.weeks.filter((w) => w.week > index.regularThrough).map((w) => w.box)), pool: null } : inPool(pooled.data, p.id);
   if (!data?.totals) return all || p.games ? Section(title, periodText(x), Text('No NFL statistics in these weeks.'), options) : null;
-  const rows = statRows(p.pos, data.totals, data.pool, through).filter((r) => r.value !== null || !pooled.saved), blocks = statBlocks(rows, all);
+  const rows = statRows(p.pos, data.totals, data.pool, through).filter((r) => r.value !== null || !pooled.saved);
+  const from = when === 'Playoffs' ? index.regularThrough + 1 : 1, to = when === PERIODS[0] ? index.regularThrough : index.through;
+  const zone = all && hasRedZone(p.pos) ? RedZone({ book: x.facts.book, season: index.season, from, to, id: p.id, pos: p.pos, attempts: data.totals.rush_att, posOf: (id) => index.byId.get(id)?.pos, ordinal, heading: level + 1 }) : null, blocks = statBlocks(rows, all, zone);
   return Section(title, `${periodText(x)}.${data.pool ? ` Ranks are among ${words(p)}.` : ''}`, [wait, when === PERIODS[0] ? source(signature(p.pos, data.totals)) : null, blocks, all && rows.some((r) => r.value === null) ? h('p', { class: 'pp-mu' }, 'A dash is a statistic nobody has for him in these weeks. It isn’t a zero.') : null, all && p.pos === 'PN' ? h('p', { class: 'pp-mu' }, 'Net average is left out until it can match the official figure.') : null,
     all ? InStatistics(x, 'More in Statistics', 'every') : h('button', { type: 'button', class: 'ubtn', on: { click: () => x.tab('Performance') } }, 'All his statistics')], options);
 }
-function statBlocks(rows, all) {
-  const groups = [...new Set(rows.map((r) => r.group))], shown = all ? groups : groups.slice(0, 3);
-  return h('div', { class: 'pp-groups' }, shown.map((g) => h('div', null, h(`h${level + 1}`, null, g), rows.filter((r) => r.group === g).slice(0, all ? undefined : groups.length > 2 ? 3 : 5).map((r) => h('div', { class: 'pp-stat' }, h('span', null, r.label), h('b', null, r.text ?? DASH), r.rank?.above == null ? h('span') : Meter(r.rank.above), h('span', { class: 'pp-rk' }, r.rank ? `${ordinal(r.rank.rank)} of ${r.rank.of}` : ''))))));
+/** zone: the red-zone rushing block, last. When it has figures, the ones it covers leave the older list. */
+function statBlocks(list, all, zone = null) {
+  const rows = zone?.known ? list.filter((r) => !COVERED.includes(r.label)) : list, groups = [...new Set(rows.map((r) => r.group))], shown = all ? groups : groups.slice(0, 3);
+  return h('div', { class: 'pp-groups' }, shown.map((g) => h('div', null, h(`h${level + 1}`, null, g), rows.filter((r) => r.group === g).slice(0, all ? undefined : groups.length > 2 ? 3 : 5).map((r) => h('div', { class: 'pp-stat' }, h('span', null, columnName(r.group, r.label)), h('b', null, r.text ?? DASH), r.rank?.above == null ? h('span') : Meter(r.rank.above), h('span', { class: 'pp-rk' }, r.rank ? `${ordinal(r.rank.rank)} of ${r.rank.of}` : ''))))), zone?.node);
 }
 /** An earlier season: the whole UPS regular season, which is all that is kept of its NFL statistics. */
 function pastStatistics(x, y) {
   const line = seasonLine(x.facts.book, x.index, x.p, y), options = { tools: pickers(SeasonPick(x, 'stats')), cls: 'is-wide' }, weeks = weeksText(1, line.index.regularThrough), pos = line.p.pos;
   if (!line.totals) return Section('Statistics', `${y}, ${weeks}`, Text('No NFL statistics that season.'), options);
   const rows = statRows(pos, line.totals, line.pool, line.index.regularThrough).filter((r) => r.value !== null);
-  return Section('Statistics', `${y}, ${weeks}, for ${line.p.team ?? 'an NFL team that isn’t recorded'}. Ranks are among ${POSITION_WORDS[pos] ?? 'players'} that season.`, [source(signature(pos, line.totals)), statBlocks(rows, true), h('p', { class: 'pp-mu' }, 'NFL statistics for an earlier season cover the UPS regular season as a whole, not single weeks or the playoffs.')], options);
+  const zone = hasRedZone(pos) ? RedZone({ book: x.facts.book, season: y, from: 1, to: line.index.regularThrough, id: line.p.id, pos, attempts: line.totals.rush_att, posOf: (id) => line.index.byId.get(id)?.pos, ordinal, heading: level + 1 }) : null;
+  return Section('Statistics', `${y}, ${weeks}, for ${line.p.team ?? 'an NFL team that isn’t recorded'}. Ranks are among ${POSITION_WORDS[pos] ?? 'players'} that season.`, [source(signature(pos, line.totals)), statBlocks(rows, true, zone), h('p', { class: 'pp-mu' }, 'NFL statistics for an earlier season cover the UPS regular season as a whole, not single weeks or the playoffs.')], options);
 }
 function source(sig) {
   if (!sig) return null;
@@ -258,7 +271,7 @@ function gameLog(x) {
   const team = (r) => (past ? [h('span', { class: 'pp-mu' }, 'Not available')] : [r.franchiseId ? [teamName(r.franchiseId), r.started ? null : h('small', null, ' not in lineup')] : DASH]);
   const by = (key, label, left) => [h('button', { type: 'button', class: 'sortbtn', 'data-fk': `pp-sort-${key}`, on: { click: () => { x.view.sort = { key, dir: sort.key === key ? (sort.dir === 'desc' ? 'asc' : 'desc') : key === 'place' ? 'asc' : 'desc' }; x.redraw(); } } }, label, h('span', { class: 'arr', 'aria-hidden': 'true' }, sort.key === key ? (sort.dir === 'desc' ? ' ▾' : ' ▴') : '')), left, { 'aria-sort': sort.key === key ? (sort.dir === 'desc' ? 'descending' : 'ascending') : 'none' }];
   const wide = 5 + columns.length + (fantasy ? 1 : 0), id = uid('pp-week'), week = (r) => { const open = x.view.openWeek === r.week; return h('button', { type: 'button', class: 'pp-open', 'aria-expanded': String(open), 'aria-controls': open ? id : null, 'aria-label': `Week ${r.week}, ${open ? 'close' : 'open'} the details`, 'data-fk': `pp-week-${r.week}`, on: { click: () => { x.view.openWeek = open ? null : r.week; x.redraw(); } } }, h('span', { 'aria-hidden': 'true' }, open ? '▾ ' : '▸ '), String(r.week)); };
-  const away = (r) => { const d = r.points === null || !sum ? null : r.points - sum.average; return d === null ? DASH : `${d > 0.05 ? '+' : d < -0.05 ? '−' : ''}${Math.abs(d).toFixed(1)}`; };
+  const away = (r) => { const d = r.points === null || !sum ? null : r.points - sum.average; return d === null ? DASH : changeText(d); };
   const earned = (r) => (past ? h('b', null, one(r.points)) : Earned(x, r)), text = past ? `${y}, ${period(x) === 'Playoffs' ? weeksText(regular + 1, past.index.through) : weeksText(1, period(x) === 'All weeks' ? past.index.through : regular)}. ${scoringText(y)}` : periodText(x);
   const summary = sum ? h('p', { class: 'pp-mu' }, [`${sum.games} ${sum.games === 1 ? 'game' : 'games'}`, past ? null : `${rows.filter((r) => r.started).length} in a UPS lineup`, `${one(sum.total)} points`, `${one(sum.average)} PPG`, ...[12, 24].map((n) => { const k = rows.filter((r) => r.place && r.place <= n).length; return `${k} top-${n} ${k === 1 ? 'finish' : 'finishes'}`; })].filter(Boolean).join(' · ')) : null;
   return Section('Game log', text, [views.length > 1 ? h('div', { class: 'pp-tools-row' }, Segmented({ name: 'pp-logview', label: 'What the game log shows', options: views.map((v) => ({ id: v, label: v })), value: view, onChange: (v) => { x.view.log = v; x.redraw(); } })) : null, past ? null : waiting(x, x.facts.box, 'weekly statistics', 'playerBox'), summary,
@@ -422,9 +435,9 @@ export const careerOnly = (x) => { level = 2; return pastContracts(x); };
 export function body(x, tab) {
   level = x.full ? 2 : 3;
   const two = (a, b, cls = '') => (x.full ? [h('div', { class: `pp-two ${cls}`.trim() }, h('div', null, a), h('div', null, b))] : [...a, ...b]);
-  if (tab === 'Performance') return [fourParts(x), statistics(x, true), ...two([career(x)], [peers(x)])].filter(Boolean);
+  if (tab === 'Performance') return [fourParts(x), topTwelve(x), statistics(x, true), ...two([career(x)], [peers(x)])].filter(Boolean);
   if (tab === 'Game log') return [chart(x), gameLog(x)];
-  if (tab === 'Contract') return two([contract(x, 'Remaining salary schedule'), ProfileDecision(x), x.p.franchiseId === x.me ? null : choices(x), guarantee(x)], [terms(x), original(x), pastContracts(x), trail(x)], 'is-roomy');
+  if (tab === 'Contract') return two([...(x.full || x.p.franchiseId !== x.me ? [contract(x, 'Remaining salary schedule'), ProfileDecision(x)] : [ProfileDecision(x), contract(x, 'Remaining salary schedule')]), x.p.franchiseId === x.me ? null : choices(x), guarantee(x)], [terms(x), original(x), pastContracts(x), trail(x)], 'is-roomy');
   if (tab === 'Schedule') { const parts = schedule(x); return parts.length > 1 ? two([parts[0], standing(x)], [parts[1]], 'is-even') : [...parts, standing(x)]; }
   if (tab === 'News') return [news(x)];
   if (tab === 'History') return two([career(x), forTeams(x)], [pastContracts(x), trail(x), stories(x)], 'is-roomy');

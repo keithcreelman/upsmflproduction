@@ -11,7 +11,7 @@ import { ownPlace, personal } from '../core/whose.js';
 import { forServer, fromServer } from './alert_choices.js';
 
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v), PART = { plan: 'list', scenario: 'saved', check: 'checks' }, KIND_OF = { list: 'plan', saved: 'scenario', checks: 'check' };
-const COLUMNS = ['roster', 'league'].flatMap((k) => [`office.columns.${k}`, `office.layout.${k}`, `office.set.${k}`, `office.sets.${k}`]).concat('office.compact.roster'), SETTINGS = ['prefs', 'home', 'gameday.remaining', 'player.tablePhotos'];
+const COLUMNS = ['roster', 'league'].flatMap((k) => [`office.columns.${k}`, `office.layout.${k}`, `office.set.${k}`, `office.sets.${k}`, `office.sets.${k}.moved`]).concat('office.compact.roster'), SETTINGS = ['prefs', 'home', 'gameday.remaining', 'player.tablePhotos'];
 export const NAMES = Object.freeze({ plan: 'Plan', scenario: 'Scenario', check: 'Check', watchlist: 'Watchlist', columns: 'Columns and saved views', settings: 'Settings', alerts: 'Alert choices' });
 const inOrder = (v) => (Array.isArray(v) ? v.map(inOrder) : isObject(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, inOrder(v[k])])) : v);
 /** A short mark of some contents, the same whatever order its fields are in. */

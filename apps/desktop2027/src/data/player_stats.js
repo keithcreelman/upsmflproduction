@@ -114,10 +114,10 @@ export function signature(pos, o) {
 const made = (parts) => { const list = parts.filter((p) => p.of); return list.length ? { kind: 'made', unit: null, total: null, parts: list } : null; };
 
 // ---------- the game log ----------
-const CATCH = [['Tgt', 'targets'], ['Rec', 'receptions'], ['Yds', 'rec_yds'], ['TD', 'rec_tds'], ['Long', 'rec_long'], ['Rush yds', 'rush_yds']];
+const CATCH = [['Targets', 'targets'], ['Rec', 'receptions'], ['Yds', 'rec_yds'], ['TD', 'rec_tds'], ['Long', 'rec_long'], ['Rush yds', 'rush_yds']];
 export const LOG_COLUMNS = Object.freeze({
-  QB: [['Cmp', 'pass_cmp'], ['Att', 'pass_att'], ['Yds', 'pass_yds'], ['TD', 'pass_tds'], ['INT', 'pass_ints'], ['Rush yds', 'rush_yds'], ['Rush TD', 'rush_tds']],
-  RB: [['Car', 'rush_att'], ['Yds', 'rush_yds'], ['TD', 'rush_tds'], ['Tgt', 'targets'], ['Rec', 'receptions'], ['Rec yds', 'rec_yds'], ['Rec TD', 'rec_tds']],
+  QB: [['Comp', 'pass_cmp'], ['Pass att', 'pass_att'], ['Yds', 'pass_yds'], ['TD', 'pass_tds'], ['INT', 'pass_ints'], ['Rush yds', 'rush_yds'], ['Rush TD', 'rush_tds']],
+  RB: [['Rush att', 'rush_att'], ['Yds', 'rush_yds'], ['TD', 'rush_tds'], ['Targets', 'targets'], ['Rec', 'receptions'], ['Rec yds', 'rec_yds'], ['Rec TD', 'rec_tds']],
   WR: CATCH, TE: CATCH,
   DL: [['Sacks', 'def_sacks'], ['QB hits', 'def_qb_hits'], ['TFL', 'def_tfl'], ['Tkl', 'def_tackles_total'], ['Solo', 'def_tackles_solo'], ['FF', 'def_ff'], ['PD', 'def_pass_def']],
   LB: [['Tkl', 'def_tackles_total'], ['Solo', 'def_tackles_solo'], ['TFL', 'def_tfl'], ['Sacks', 'def_sacks'], ['PD', 'def_pass_def'], ['INT', 'def_ints'], ['FF', 'def_ff']],
@@ -128,11 +128,11 @@ export const LOG_COLUMNS = Object.freeze({
 const inShare = (a, b) => (o) => { const v = per(a, b, 100)(o); return v === null ? null : Math.round(v); };
 /** The game log's other views. A view a position has nothing for is left out: how often a defender is used needs snap counts, and no source for those is cleared. */
 export const LOG_VIEWS = Object.freeze({
-  Usage: { QB: [['Att', 'pass_att'], ['Carries', 'rush_att'], ['Air yds', 'passing_air_yards'], ['Sacked', 'pass_sacks'], ['1st downs', 'pass_first_downs']],
-    RB: [['Car', 'rush_att'], ['Tgt', 'targets'], ['Car + Tgt', both('rush_att', 'targets')], ['% of carries', inShare('rush_att', 'team_rush_att')], ['% of targets', inShare('targets', 'team_targets')]],
-    WR: [['Tgt', 'targets'], ['% of targets', inShare('targets', 'team_targets')], ['Air yds', 'receiving_air_yards'], ['% of air yds', inShare('receiving_air_yards', 'team_rec_air_yards')], ['1st downs', 'rec_first_downs'], ['Car', 'rush_att']],
+  Usage: { QB: [['Pass att', 'pass_att'], ['Rush att', 'rush_att'], ['Air yds', 'passing_air_yards'], ['Sacked', 'pass_sacks'], ['1st downs', 'pass_first_downs']],
+    RB: [['Rush att', 'rush_att'], ['Targets', 'targets'], ['Both', both('rush_att', 'targets')], ['Rush share %', inShare('rush_att', 'team_rush_att')], ['Target share %', inShare('targets', 'team_targets')]],
+    WR: [['Targets', 'targets'], ['Target share %', inShare('targets', 'team_targets')], ['Air yds', 'receiving_air_yards'], ['% of air yds', inShare('receiving_air_yards', 'team_rec_air_yards')], ['1st downs', 'rec_first_downs'], ['Rush att', 'rush_att']],
     PK: [['FG att', 'fg_att'], ['XP att', 'xp_att']] },
-  'Red zone': { QB: [['Att', 'pass_att_i20'], ['TD', 'pass_tds_i20'], ['End-zone att', 'pass_att_ez']], RB: [['Car', 'rush_att_i20'], ['Car inside 5', 'rush_att_i5'], ['Tgt', 'targets_i20']], WR: [['Tgt', 'targets_i20'], ['Rec', 'rec_i20'], ['End-zone tgt', 'targets_ez']] },
+  'Red zone': { QB: [['Att', 'pass_att_i20'], ['TD', 'pass_tds_i20'], ['End-zone att', 'pass_att_ez']], RB: [['Rush in 20', 'rush_att_i20'], ['Rush in 5', 'rush_att_i5'], ['Targets in 20', 'targets_i20']], WR: [['Targets in 20', 'targets_i20'], ['Rec', 'rec_i20'], ['End-zone tgt', 'targets_ez']] },
 });
 /** [[heading, value(box)]] for one view at one position, or null when there is nothing to show. */
 export function viewColumns(view, pos) { const list = view === 'Statistics' ? LOG_COLUMNS[pos] : LOG_VIEWS[view]?.[pos === 'TE' ? 'WR' : pos]; return list ? list.map(([label, key]) => [label, (b) => (typeof key === 'function' ? key(b) : n(b, key))]) : null; }

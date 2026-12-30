@@ -13,7 +13,7 @@ export function listFor(d, id) {
   const x = d.terms(id), row = d.E.players.get(id), out = [], has = (kind) => (row?.win ?? []).some((w) => w[0] === kind); if (!x) return out;
   const penalty = (v) => (v == null ? 'Penalty not known' : v ? `${usd(v)} penalty in ${d.next}` : 'No penalty');
   out.push({ label: 'Cut now', move: { k: 'cut' }, under: penalty(x.cut) });
-  if (x.y.length > 1) out.push({ label: 'Cut after the season', move: { k: 'cut', at: 'end' }, under: penalty(x.end) });
+  if (x.y.length > 1 && (!d.E.cur || d.movesOf(id).some((m) => m.k === 'cut' && m.at === 'end'))) out.push({ label: 'Cut after the season', move: { k: 'cut', at: 'end' }, under: penalty(x.end) });
   if (x.mym || has('mym')) for (const years of [2, 3]) out.push({ label: `MYM, ${years === 2 ? 'two' : 'three'} years`, move: { k: 'mym', years }, under: `${usd(x.y[d.E.cur])} a year` });
   if (x.e1 != null || has('extend')) for (const years of [1, 2]) { const v = x[`e${years}`]; out.push({ label: `Extend ${years === 1 ? 'one year' : 'two years'}`, move: { k: 'ext', years }, under: v == null ? '' : `${usd(v)}${years === 2 ? ' a year' : ''}`, edit: years === 2 && typeof v === 'number' ? 'split' : null }); }
   if (x.tg) out.push({ label: 'Tag', move: { k: 'tag' }, under: x.tg.p == null ? 'Price not known' : `Estimate ${x.tg.al ? 'at least ' : ''}${usd(x.tg.p)}, ${x.tg.s} tag` });

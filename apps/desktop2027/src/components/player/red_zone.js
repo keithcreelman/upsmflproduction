@@ -1,0 +1,25 @@
+// The red-zone rushing of a quarterback or a running back on his page: the counts with their place at the position, his part of the team's chances, and the kneel-downs that are in
+// his official carries and in nothing else here. A figure nobody has for him says so. It is never a zero.
+import { h } from '../../lib/dom.js';
+import { Meter } from '../../lib/svg.js';
+import { TEAM_LEAST, RED_ZONE_NOTE, redZoneSums } from '../../data/red_zone.js';
+import { ZONE } from '../../data/football_stats.js';
+import { place } from '../../data/player_stats.js';
+
+const ROWS = [['in20', ZONE.rz20[0]], ['in10', ZONE.rz10[0]], ['in5', ZONE.rz5[0]], ['td', ZONE.rztd[0]]];
+/** What the older list of close-range figures calls the same four. A block with figures takes their place, so no count is on the page twice. */
+export const COVERED = Object.freeze(['Red-zone carries', 'Carries inside the 10', 'Carries inside the 5', 'Red-zone rushing TD']);
+export const hasRedZone = (pos) => pos === 'QB' || pos === 'RB';
+/** "63 of 72 team chances, 88%". Under the least it is the two counts and no percent; with no chance at all it says that. */
+export const shareText = (z) => (!z.team20 ? 'his team had no rush inside the 20 in his games' : z.share === null ? `${z.in20} of ${z.team20}` : `${z.in20} of ${z.team20} team chances, ${Math.round(z.share)}%`);
+/** "Official rush attempts 88, 10 of them kneel-downs". */
+export const officialText = (attempts, kneels) => `Official rush attempts ${attempts.toLocaleString('en-US')}, ${kneels ? `${kneels} of them ${kneels === 1 ? 'a kneel-down' : 'kneel-downs'}` : 'no kneel-downs'}`;
+/** { node, known }: the block, and whether there are figures in it. book, season, from, to: which weeks. attempts: his carries in the box score for the same weeks, or null. posOf(id): who he is compared with. ordinal(n): "3rd". */
+export function RedZone({ book, season, from, to, id, pos, attempts, posOf, ordinal, heading }) {
+  const all = redZoneSums(book, season, from, to), z = all?.get(id) ?? null, title = h(`h${heading}`, null, 'Red-zone rushing');
+  if (!z) return { known: false, node: h('div', { class: 'pp-zone' }, title, h('p', { class: 'pp-mu' }, 'Not on record')) };
+  const group = [...all].filter(([who]) => posOf(who) === pos).map(([, r]) => r);
+  return { known: true, node: h('div', { class: 'pp-zone' }, title, ROWS.map(([k, label]) => { const at = z[k] ? place(z[k], group.map((r) => r[k])) : null; return h('div', { class: 'pp-stat' }, h('span', null, label), h('b', null, String(z[k])), at?.above == null ? h('span') : Meter(at.above), h('span', { class: 'pp-rk' }, at ? `${ordinal(at.rank)} of ${at.of}` : '')); }),
+    h('p', { class: 'pp-p' }, `Team share: ${shareText(z)}`), typeof attempts === 'number' ? h('p', { class: 'pp-mu' }, officialText(attempts, z.kneels)) : null,
+    h('details', { class: 'pp-how' }, h('summary', null, 'What counts'), h('p', null, RED_ZONE_NOTE), h('p', null, `Team share is his part of the rushes his team started inside the 20 in the games he played. Under ${TEAM_LEAST} it has no percent, because a few plays would decide it. The closer counts have none: a team gets too few of those.`))) };
+}

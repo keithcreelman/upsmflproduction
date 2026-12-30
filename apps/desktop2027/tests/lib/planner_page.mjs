@@ -22,7 +22,7 @@ const body=new Piece('body');   // the page keeps one message box for the whole 
 /** Runs fn with the page in place, then puts everything back. fn gets said(): the last thing the page told the owner. */
 export function onPage(fn,{width=1600}={}){
  const nothing=()=>{},make=tag=>new Piece(tag);
- const put={document:{createElement:make,createElementNS:(_,tag)=>make(tag),createTextNode:t=>t,querySelector:()=>null,querySelectorAll:()=>[],addEventListener:nothing,adoptedStyleSheets:[],body,documentElement:new Piece('html')},Node:Piece,setTimeout:()=>0,location:{hash:''},window:{addEventListener:nothing,matchMedia:()=>({matches:false,addEventListener:nothing})},innerWidth:width,
+ const put={document:{createElement:make,createElementNS:(_,tag)=>make(tag),createTextNode:t=>t,querySelector:()=>null,querySelectorAll:()=>[],addEventListener:nothing,removeEventListener:nothing,adoptedStyleSheets:[],body,documentElement:new Piece('html')},Node:Piece,setTimeout:()=>0,location:{hash:''},window:{addEventListener:nothing,matchMedia:()=>({matches:false,addEventListener:nothing})},innerWidth:width,
   CSSStyleSheet:class{replaceSync(){}},MutationObserver:class{observe(){}disconnect(){}},addEventListener:nothing,removeEventListener:nothing,scrollTo:nothing};
  const was=Object.keys(put).map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]);
  for(const [k,value] of Object.entries(put))Object.defineProperty(globalThis,k,{value,configurable:true,writable:true});

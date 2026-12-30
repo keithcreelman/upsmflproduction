@@ -28,6 +28,7 @@ import { RosterPick, Camp, Crest, Outcome, Always } from './trade_pick.js';
 import { Four, Seasons, seasonNotes, ages, verdict } from './trade_looks.js';
 import { nameOf, start, pickParts } from './trade_parts.js';
 import { Chip, Step, Status, Notice, Facts, Dim, Help, Head, AddMenu, AddLine, roomText, clockOf, when, lastName, Who } from './bits.js';
+import { halfUpText } from '../../data/half_up.js';
 
 const SLOT = ['mine', 'theirs', 'third'], opened = new Set(); let example = false, lines = false, step = 'mine', camp = null;   // opened: traded-salary rows an owner asked for. step: where a phone is. camp: which of the other two teams has its roster open. example: whether the example is showing. All for this visit
 
@@ -72,7 +73,7 @@ export function Builder({ snapshot, index, me, others, draft, gone, words, set, 
       const p = index.byId.get(id), c = p?.contract, o = view.ext[id] ? extensionOf(snapshot, t, id).options.find((x) => x.years === view.ext[id]) : null, name = words.who(id);
       const terms = !c ? 'Contract not on file' : o ? `Extended through ${season + o.years} · ${moneyExact(c.currentSalary)} now, ${moneyExact(o.next)} ${o.years === 1 ? `in ${season + 1}` : 'each year after'}` : `${moneyExact(c.currentSalary)}${thenPays(c, season, moneyExact)} · ${contractType(c.contractStatus).label} · ${c.remainingYears === 1 ? 'final year' : `through ${c.endSeason}`}`;
       const off = remove(name, () => change(take(now, t, 'players', id), `#trade-${slot}`)); if (!p) return line([h('strong', null, name), going('players', id, name)], terms, off);
-      const tile = Tile(p, null, { onOpen: words.open, under: [terms, p.rosterStatus === 'ROSTER' ? null : ` · ${p.rosterStatus === 'TAXI_SQUAD' ? 'taxi squad' : 'injured reserve'}`, ageOf(id, (a) => (a === null ? '' : ` · age ${a}`)), p.games ? ` · ${p.ppg.toFixed(1)} PPG so far` : ''], end: off });
+      const tile = Tile(p, null, { onOpen: words.open, under: [terms, p.rosterStatus === 'ROSTER' ? null : ` · ${p.rosterStatus === 'TAXI_SQUAD' ? 'taxi squad' : 'injured reserve'}`, ageOf(id, (a) => (a === null ? '' : ` · age ${a}`)), p.games ? ` · ${halfUpText(p.ppg)} PPG so far` : ''], end: off });
       ageOf.bio(id, (bio) => tile.querySelector('.pp-shot')?.replaceWith(Shot(p, bio))); return h('li', { class: 'mk-tile' }, tile, going('players', id, name));
     };
     const pickRow = (ref) => { const p = pickParts(ref); return line([h('strong', null, `${p.year} round ${p.round} pick`), h('span', { class: 'mk-dim' }, `originally ${nameOf(p.original)} · owned by ${nameOf(t)}`), going('picks', ref, pickLabel(ref))], `selection set after the ${p.year - 1} season`, remove(pickLabel(ref), () => change(take(now, t, 'picks', ref), `#trade-${slot}`)), Crest(p.original)); };

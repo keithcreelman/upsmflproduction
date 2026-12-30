@@ -9,6 +9,9 @@ export function generatePlayerTokensCss(T) {
   // the four scoring categories: two blues above the starting line, two grays under it. Neither end is red: a poor week isn't an error.
   const split = (c) => Object.entries(c).map(([k, v]) => `--ups-split-${k}: ${v};`).join(' ');
   out.push(`:root { ${split(T.split.light)} }`, `.ups-theme-dark { ${split(T.split.dark)} }`, `@media (prefers-color-scheme: dark) { :root:not([class*="ups-theme-"]) { ${split(T.split.dark)} } }`, `.ups-theme-hc { ${split(T.split.highContrast)} }`);
+  // how much an opponent gives up: teal for the generous two fifths, orange for the stingy two, no color for the middle. Neither is a contract color or an error's red.
+  const matchup = (c) => Object.entries(c).map(([k, v]) => `--ups-matchup-${k}: ${v};`).join(' ');
+  out.push(`:root { ${matchup(T.matchup.light)} }`, `.ups-theme-dark { ${matchup(T.matchup.dark)} }`, `@media (prefers-color-scheme: dark) { :root:not([class*="ups-theme-"]) { ${matchup(T.matchup.dark)} } }`, `.ups-theme-hc { ${matchup(T.matchup.highContrast)} }`);
   const teams = [['', T.none], ...Object.entries(T.teams)];
   const rule = (scope, code, colors) => `${scope}[data-nfl${code ? `="${code}"` : ''}] { ${vars(colors)} }`;
   for (const [code, c] of teams) out.push(rule('', code, c.light));

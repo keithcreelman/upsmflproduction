@@ -32,6 +32,7 @@ import {ageOf,askAges,agesFailed,canAskAges} from './ages.js';
 import {reviewReason} from '../../data/contract_review.js';
 import {markRows,onResearch} from './research.js';
 import {PlayerButton,StarButton,TeamMark,WeekStrip,WeekLegend,SalaryCell,salaryOf,contractOf,freeAgentScores,hasScore,watchlist,comparison,COMPARE_LIMIT} from './parts.js';
+import {changeText,halfUpText} from '../../data/half_up.js';
 const stripWords=index=>index.through<1?'Weekly finish':weeksText(1,index.through)+' (weekly finish)';
 
 export const PAGE_SIZE=50;
@@ -106,7 +107,7 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
  const stateOf=p=>model.acquisitionOf(p,{season:now.season,read:adds,signedIn:signedIn()});
 
  // ---------- columns ----------
- const none=(words='None')=>dash(words),number=(value,digits=1,words)=>value===null||value===undefined?none(words):value.toFixed(digits),money=value=>typeof value==='number'?Money({value,compact:true}):none('Not recorded');
+ const none=(words='None')=>dash(words),number=(value,digits=1,words)=>value===null||value===undefined?none(words):halfUpText(value,digits),money=value=>typeof value==='number'?Money({value,compact:true}):none('Not recorded');
  const open=(p,opener)=>openPlayerProfile(p.id,opener,{snapshot,onClose:()=>{
   // The profile can change stars and picks. Refresh the marks in place so focus can return to the row it came from.
   result.querySelectorAll('[data-star]').forEach(b=>{const on=watch.has(b.dataset.star);b.textContent=on?'★':'☆';b.setAttribute('aria-pressed',String(on));});syncPicks();
@@ -120,8 +121,8 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
   age:['Age',null,p=>{const a=ageOf(p.id);return a===undefined?h('span',{class:'muted'},agesFailed()?'—':'…'):a===null?none('MFL has no birth date'):String(a);},VALUE.age,{num:true,fit:6}],bye:['Bye',null,p=>p.bye?String(p.bye):none('No bye listed'),VALUE.bye,{num:true}],
   games:['G',null,p=>hasGames(p)?String(p.games):h('span',{class:'muted'},'0 wks'),VALUE.games,{num:true,fit:6}],nflGames:['NFL G',null,p=>nflGames(p)===null?none('No NFL box score'):String(nflGames(p)),nflGames,{num:true,fit:7}],
   points:['Pts',null,p=>number(p.points,1,'No score'),VALUE.points,{num:true}],ppg:['PPG',null,p=>number(p.ppg,1,'No score'),VALUE.ppg,{num:true}],lastFour:['Last 4 G','scored games',p=>number(p.lastFour,1,'No score'),VALUE.lastFour,{num:true,fit:5}],
-  lastWeeks:['Last 4 NFL weeks','PPG · games',p=>p.recentPPG==null?none('No score'):h('span',null,p.recentPPG.toFixed(1),h('small',{class:'muted'},' · '+p.recentGames+(p.recentGames===1?' game':' games'))),VALUE.lastWeeks,{num:true}],
-  change:['Last 4 G','against his PPG',p=>{const d=VALUE.change(p);return d===null?none('No score'):(d>=0.05?'+':d<=-0.05?'−':'')+Math.abs(d).toFixed(1);},VALUE.change,{num:true}],
+  lastWeeks:['Last 4 NFL weeks','PPG · games',p=>p.recentPPG==null?none('No score'):h('span',null,halfUpText(p.recentPPG),h('small',{class:'muted'},' · '+p.recentGames+(p.recentGames===1?' game':' games'))),VALUE.lastWeeks,{num:true}],
+  change:['Last 4 G','against his PPG',p=>{const d=VALUE.change(p);return d===null?none('No score'):changeText(d);},VALUE.change,{num:true}],
   salary:[now.contractSeason+' salary',null,p=>SalaryCell(p),VALUE.salary,{num:true,fit:1}],salaryNext:[(now.contractSeason+1)+' salary',null,p=>money(year(p,1)),VALUE.salaryNext,{num:true,fit:4}],salaryLater:[(now.contractSeason+2)+' salary',null,p=>money(year(p,2)),VALUE.salaryLater,{num:true,fit:5}],
   contract:['Contract',null,Contract,p=>contractOf(p),{fit:2}],years:['Years left',null,p=>p.contract?String(p.contract.remainingYears):none('No contract'),VALUE.years,{num:true}],contractType:['Type',null,p=>type(p)?reviewReason(p.contract)?h('span',{class:'pl-contract'},type(p),' ',ReviewTag(reviewReason(p.contract))):type(p):none('No contract'),type,{}],
   tcv:['Contract total',null,p=>money(p.contract?.tcv),VALUE.tcv,{num:true,fit:3}],guarantee:['Guarantee','as MFL records it',p=>p.contract?.guaranteeAmbiguous?h('span',{class:'muted'},'Not clear'):money(p.contract?.recordedGuarantee),VALUE.guarantee,{num:true,fit:4}],signed:['Signed through',null,p=>p.contract?.endSeason?String(p.contract.endSeason):none('No contract'),VALUE.signed,{num:true,fit:5}],
@@ -135,7 +136,7 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
    if(key==='@stats'){if(!box){missing.push('NFL statistics');continue;}
     for(const [label,head,sub] of model.PRODUCTION[v.filters.pos])out.push({key:'s:'+label,label:head,sub,num:true,sortable:true,name:label,render:p=>{const r=lineOf(p)?.get(label);return r?.text??none(r?'None':'No NFL box score');},value:p=>lineOf(p)?.get(label)?.value??null});continue;}
    if(key==='@next'){if(!ahead||past()){missing.push('the weeks ahead');continue;}
-    for(const w of weeksLeft())out.push({key:'n:'+w,label:'Week '+w,sub:w>now.regularThrough?'UPS playoffs':'points allowed per game',num:true,sortable:true,render:p=>{const g=nextOf(p,w);return !p.team?none('No NFL team'):!g?h('span',{class:'muted'},p.bye===w?'Bye':'No game'):h('span',{class:'pl-next'},opponentText(g.game),g.allows?h('small',null,g.allows.perGame.toFixed(1)+' · '+g.allows.rank+' of '+g.allows.of):null);},value:p=>nextOf(p,w)?.allows?.perGame??null,csv:p=>{const g=nextOf(p,w);return g?opponentText(g.game):null;}});continue;}
+    for(const w of weeksLeft())out.push({key:'n:'+w,label:'Week '+w,sub:w>now.regularThrough?'UPS playoffs':'points allowed per game',num:true,sortable:true,render:p=>{const g=nextOf(p,w);return !p.team?none('No NFL team'):!g?h('span',{class:'muted'},p.bye===w?'Bye':'No game'):h('span',{class:'pl-next'},opponentText(g.game),g.allows?h('small',null,halfUpText(g.allows.perGame)+' · '+g.allows.rank+' of '+g.allows.of):null);},value:p=>nextOf(p,w)?.allows?.perGame??null,csv:p=>{const g=nextOf(p,w);return g?opponentText(g.game):null;}});continue;}
    const d=DEF[key];if(!d||past()&&(key==='bye'||key==='acquisition'))continue;
    if(key==='age'&&!canAskAges()){missing.push('Age');continue;}if(key==='nflGames'&&!box){missing.push('NFL G');continue;}if(/^salary|contract|tcv|guarantee|signed|years/.test(key)&&!snapshot.contracts){missing.push('contracts');continue;}
    if(key==='salaryLater'&&!now.players.some(p=>year(p,2)))continue;

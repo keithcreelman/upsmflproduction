@@ -14,6 +14,7 @@ import { articleFor, hasArticle } from './center_reader.js';
 import { changedSince } from './center_corrections.js';
 import { Brackets, PlayoffPicture } from '../league/brackets.js';
 import { standingsLine, resultsLine } from './as_of.js';
+import { halfUpText } from '../../data/half_up.js';
 const points=n=>n==null?'Not available':n.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1});
 const share=n=>n==null?'Not available':n===1?'1.000':n.toFixed(3).slice(1);
 const said=(...text)=>h('p',{class:'muted reading'},...text);
@@ -44,7 +45,7 @@ const COLUMNS={
   perWeek:{key:'perWeek',label:'Pts / week',num:true,sortable:true,render:r=>points(r.perWeek)},
   pointsAgainst:{key:'pointsAgainst',label:'Avg opponent',sub:'per matchup',num:true,sortable:true,render:r=>points(r.pointsAgainst)},
   totalAgainst:{key:'totalAgainst',label:'Points against',sub:'every matchup',num:true,sortable:true,render:r=>points(r.totalAgainst)},
-  margin:{key:'margin',label:'Avg margin',sub:'per matchup',num:true,sortable:true,render:r=>(r.margin>0?'+':r.margin<0?'−':'')+Math.abs(r.margin).toFixed(1)},
+  margin:{key:'margin',label:'Avg margin',sub:'per matchup',num:true,sortable:true,render:r=>(r.margin>0?'+':r.margin<0?'−':'')+halfUpText(Math.abs(r.margin))},
   move:{key:'move',label:'Move',num:true,sortable:true,render:r=>move(r.move)},
   status:{key:'status',label:'Status',render:r=>h('span',{class:'state'+(r.detail?.place==='bye'?' lg-bye':'')},placeLabel(r))}};
 /** Regular-season scores MFL has changed since a published UPS Center issue printed them. Empty when the issues' text isn't in this copy: nothing else here keeps an earlier score. */
@@ -58,7 +59,7 @@ export function resultsHeld(snapshot,changes){
   const before=(g,id)=>changes.find(c=>c.week===g.week&&c.franchiseId===id)?.was??pointsOf(g,id);
   return allGames(snapshot).filter(g=>changes.some(c=>c.week===g.week&&[g.franchiseA,g.franchiseB].includes(c.franchiseId))).every(g=>Math.sign(before(g,g.franchiseA)-before(g,g.franchiseB))===Math.sign(pointsOf(g,g.franchiseA)-pointsOf(g,g.franchiseB)));
 }
-const signed=n=>(n>0?'+':'−')+Math.abs(n).toFixed(1);
+const signed=n=>(n>0?'+':'−')+halfUpText(Math.abs(n));
 const ScoreNote=(snapshot,changes)=>h('p',{class:'rd-late'},h('b',null,'MFL’s score changed after an issue printed it'),' · ',[...new Set(changes.map(c=>c.week))].map(w=>'Week '+w+' scores for '+changes.filter(c=>c.week===w).map(c=>fname(c.franchiseId)+' ('+signed(c.now-c.was)+')').join(', ')).join('; ')+' changed after UPS Center first published them.'+(resultsHeld(snapshot,changes)?' No game’s result changed.':'')+' ',h('a',{class:'ulink',href:CORRECTIONS},'See every score change'),'.');
 const STEP={points_for:'points scored',head_to_head:'their games against each other',bye_requires_division_title:'a bye needs a division title',division_winner_in_field:'division winners keep a place in the top six'};
 /** The seeding steps in plain words, with this season's teams in them. The steps are the league's own (docs/league_context_v1.md, section F.1); where they stop, this stops. */

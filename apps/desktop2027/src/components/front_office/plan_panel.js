@@ -17,31 +17,31 @@ export const Checks = (d) => {
 };
 /** What was left out or changed when the plans were read back, until the owner has seen it. */
 /** Nobody is signed in, so nothing anyone saved is shown. */
-const Away = (d) => { if (!d.book.away) return null; const s = session(), checking = s.state === 'checking'; return h('div', { class: 'fo-check fo-away' }, h('b', null, checking ? 'Checking your sign-in…' : 'Sign in to see your saved plans'),
-  h('p', null, `${s.state === 'signed_out' || checking ? '' : `${s.why} `}Plans show only to the person who made them. What you plan now is gone when you close or reload this page.`), checking ? null : button('Sign in with MFL', (e) => askSignIn(e.currentTarget), { fk: 'fo-sign-in' })); };
+const Away = (d) => { if (!d.book.away) return null; const s = session(), checking = s.state === 'checking'; return h('div', { class: 'fo-check fo-away' }, h('b', null, checking ? 'Checking your sign-in…' : 'Sign in to see your saved scenarios'),
+  h('p', null, `${s.state === 'signed_out' || checking ? '' : `${s.why} `}Scenarios show only to the person who made them. What you plan now is gone when you close or reload this page.`), checking ? null : button('Sign in with MFL', (e) => askSignIn(e.currentTarget), { fk: 'fo-sign-in' })); };
 const TwoTabs = (d) => (d.book.news.length ? h('div', { class: 'fo-check fo-tabs' }, h('b', null, 'Changed in two tabs'), h('ul', null, d.book.news.map((t) => h('li', null, t))), button('Got it', () => d.book.seenNews(), { fk: 'fo-tabs' })) : null);
 /** Somebody signed in, looking at a team that isn't theirs. Plans belong to the person who made them, so nothing beside that team's page may read as its plan. */
 export const looking = (d) => { const who = whose(); return !!who && who !== d.me; };
 /** The page can't be shown as the reader's own team: it is somebody else's, or nobody is signed in and whose it is isn't known. "My plan" is said only where it is theirs. */
 export const notMine = (d) => { const who = whose(); return who !== null && who !== d.me; };
 /** On the plan pages of a team that isn't the reader's: whose work this is. */
-export const WhosePlan = (d) => (looking(d) ? h('div', { class: 'fo-check fo-whose' }, h('b', null, `Your own what-if for ${d.teamOf(d.me)}`), h('p', null, 'An owner’s plans and scenarios are private to them. Nothing here comes from theirs, and they can’t see this.')) : null);
+export const WhosePlan = (d) => (looking(d) ? h('div', { class: 'fo-check fo-whose' }, h('b', null, `Your own what-if for ${d.teamOf(d.me)}`), h('p', null, 'An owner’s scenarios are private to them. Nothing here comes from theirs, and they can’t see this.')) : null);
 /** What the owner should know about the plans shown here before working in them. */
 export const Notices = (d) => [Away(d), Lost(d), TwoTabs(d), Elsewhere(inBook(d))];
 /** The things kept in this plan book: only the signed-in owner's own are on the account. */
 const inBook = (d) => (u) => whose() === d.me && u.for_season === String(d.next) && ['plan', 'scenario', 'check'].includes(u.kind);
 const Lost = (d) => (d.book.lost.length ? h('div', { class: 'fo-check fo-lost' }, h('b', null, 'Not everything you saved could be kept'), h('ul', null, d.book.lost.map((t) => h('li', null, t))), button('Got it', () => d.change(() => d.book.seenLost()), { fk: 'fo-lost' })) : null);
-/** Every plan by name, with its number of moves and what is wrong with it, so one that breaks a rule can't be picked unawares. */
 /** A plan's name. The one every plan starts with says "My", which nobody can say of another owner's team, or when nobody is signed in. */
 export const planName = (d, p) => (p.n === 'My plan' && notMine(d) ? 'What-if' : p.n);
-export const PlanSelect = (d, id) => select(id, 'Plan', d.book.plans.map((p) => { const all = d.statusOf(p), s = p.moves.length || all?.key !== 'unknown' ? all : null; return [p.id, `${planName(d, p)} (${d.counted(p).moves.length})${s ? `, ${midway(s.text)}` : ''}`]; }), d.book.plan.id, (v) => d.change(() => d.book.open(v), () => `“${d.book.plan.n}” is open.`));
+/** The same scenarios as a menu, for the auction page. The Cap Plan has its own selector (workspace.js). */
+export const PlanSelect = (d, id) => select(id, 'Scenario', d.book.plans.map((p) => { const all = d.statusOf(p), s = p.moves.length || all?.key !== 'unknown' ? all : null; return [p.id, `${planName(d, p)} (${d.counted(p).moves.length})${s ? `, ${midway(s.text)}` : ''}`]; }), d.book.plan.id, (v) => d.change(() => d.book.open(v), () => `“${d.book.plan.n}” is open.`));
 export const UndoRedo = (d) => [button('Undo', d.undo, { disabled: !d.book.canUndo, fk: 'fo-undo' }), button('Redo', d.redo, { disabled: !d.book.canRedo, fk: 'fo-redo' })];
 export const keptWords = (d) => [SavedLine(d.book.kept ? 'Saved in this browser.' : 'This browser won’t keep it after this visit.', inBook(d)), savedAccount() ? ' None of these moves is sent to MFL.' : ' Nothing here is sent.'];
 
 /** Beside the plan: who can read it, how to delete it, and what this privacy can't do. */
-export const Privacy = (d) => { const who = whose(), account = savedAccount(); return h('details', { class: 'fo-how fo-private' }, h('summary', null, 'Who can see this plan'),
+export const Privacy = (d) => { const who = whose(), account = savedAccount(); return h('details', { class: 'fo-how fo-private' }, h('summary', null, 'Who can see this scenario'),
   h('p', null, who === null ? 'Nobody is signed in here, so anyone who uses this browser sees it.' : 'On this site, only the person who made it, signed in. No other owner sees it, and neither does the commissioner.'),
-  h('p', null, `To delete it, open the plan and choose Plan options, then Delete. ${d.book.kept ? 'Undo brings it back until you close or reload the page. ' : ''}Saved scenarios are separate copies: delete each one under Scenarios.`),
+  h('p', null, `To delete it, press the scenario’s name at the top, then Delete. ${d.book.kept ? 'Undo brings it back until you close or reload the page. ' : ''}Saved versions are separate copies: delete each one under Saved versions.`),
   h('p', null, `${account ? 'It’s also kept on the league’s server for your sign-in, where the person who runs the server could reach it. ' : ''}In this browser it isn’t locked with a password, so somebody else using the same browser profile could find it. Clearing this site’s data in the browser deletes it there.`)); };
 
 // ---------- along the bottom of a phone ----------
@@ -60,7 +60,7 @@ export function PlanBarBelow(page, get, { shown, fill }) {
     if (sheetOpen?.isConnected) fillSheet();
   }
   const fillSheet = () => keepPlace(sheetOpen, sheetOpen, () => sheetOpen.replaceChildren(...[fill(get())].flat(5).filter(Boolean)));
-  function openSheet(opener) { sheetOpen = h('div', { class: 'fo-sheet' }); fillSheet(); const leave = () => dlg.close('moved'), dlg = openDialog({ title: 'My plan', returnFocus: opener, body: sheetOpen, actions: [{ label: 'Close' }], onClose: () => { sheetOpen = null; removeEventListener('hashchange', leave); } }); addEventListener('hashchange', leave); }
+  function openSheet(opener) { sheetOpen = h('div', { class: 'fo-sheet' }); fillSheet(); const leave = () => dlg.close('moved'), dlg = openDialog({ title: `In “${get().book.plan.n}”`, returnFocus: opener, body: sheetOpen, actions: [{ label: 'Close' }], onClose: () => { sheetOpen = null; removeEventListener('hashchange', leave); } }); addEventListener('hashchange', leave); }
   const stop = () => { removeEventListener('resize', shape); removeEventListener('scroll', scrolled); }, shape = () => { if (!page.isConnected) return stop(); if (wanted() !== on) draw(); else put(top()); }, scrolled = () => (page.isConnected ? put(top()) : stop());
   addEventListener('resize', shape); addEventListener('scroll', scrolled, { passive: true });
   return { host, draw };

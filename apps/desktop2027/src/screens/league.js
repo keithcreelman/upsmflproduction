@@ -10,6 +10,7 @@ import {standingsLine,gamesLine} from '../components/standings/as_of.js';
 import {ERAS} from '../components/league/history_model.js';
 import {LeagueHistory,ForecastHistory,LeagueTrackers,historyViews,EraSwitch,headline} from '../components/league/history.js';
 import {LeagueCalendar,CalendarFeeds,CALENDAR_VIEWS} from '../components/league/calendar.js';
+import {OffseasonDates} from '../components/front_office/guide_view.js';
 import {ViewBar,Views} from '../components/league/parts.js';
 import {FinalStandings} from '../components/league/final_standings.js';
 import {isUnofficial} from '../components/league/result_label.js';
@@ -34,12 +35,13 @@ import {dateTimeLabel,record,orNotAvailable,snapshotDateLabel} from '../format/i
 import {franchiseById} from '../data/sim_franchises.js';
 import {simAt} from '../data/sim_scenarios.js';
 import {SEASON,WEEKS,DIVISIONS,REPORTS,REPORT_CATEGORIES,seasonReplay,sampleBracket,samplePulse,sampleIssue} from '../data/sim_league.js';
+import { halfUpText } from '../data/half_up.js';
 const groups=['Standings','Scores & Schedule','Franchises','Transactions','History','Calendar'];
 const standingTabs=['Overall','Divisions','All-Play','Weekly','Trends','Playoff picture','Brackets','Forecast history'];
 const moveTabs=['Moves','Traded picks'];
 const historyTabs=['Champions','Owner careers','Records','Rivalries','Division cycles','Season archive','Reports Library'];
 const franchiseTabs=['All franchises','League trackers','Pending and compliance','Compare teams'];
-const fmt=n=>orNotAvailable(n,v=>v.toFixed(1));
+const fmt=n=>orNotAvailable(n,v=>halfUpText(v));
 const team=(id,slot)=>id?FranchiseCell({franchise:franchiseById(id),slot}):'To be determined';
 const facts=rows=>h('dl',{class:'ukv'},rows.flatMap(([k,v])=>[h('dt',null,k),h('dd',null,v)]));
 // An address can name a view inside a section, such as #/league/standings/divisions.
@@ -52,7 +54,7 @@ export const calendarScreen=defineScreen({id:'calendar',title:'Calendar',destina
 // The Calendar button in the header opens the same calendar as League › Calendar, on a page of its own.
 function calendarPage(snapshot,me){
  const kept=viewState('calendar:page',{view:'League Calendar'}),state={},panel=h('div',{class:'fo-panel'});let {view}=kept.now;
- const draw=focus=>{kept.put({view});panel.replaceChildren();append(panel,[ViewBar(Views({label:'Calendar views',views:CALENDAR_VIEWS,value:view,id:'lg-view-',words:tabFor(me),onPick:(v,id)=>{view=v;draw(id);}}),CalendarFeeds()),LeagueCalendar({snapshot,me,view,state,level:'h2'})]);if(focus)panel.querySelector('#'+focus)?.focus();};
+ const draw=focus=>{kept.put({view});panel.replaceChildren();append(panel,[ViewBar(Views({label:'Calendar views',views:CALENDAR_VIEWS,value:view,id:'lg-view-',words:tabFor(me),onPick:(v,id)=>{view=v;draw(id);}}),CalendarFeeds()),LeagueCalendar({snapshot,me,view,state,level:'h2'}),view==='My Calendar'?OffseasonDates(snapshot,me):null].filter(Boolean));if(focus)panel.querySelector('#'+focus)?.focus();};
  draw();return h('div',{class:'pg research-page lg-page'},PageHead({title:'Calendar',stamp:'One calendar for UPS'}),panel);
 }
 // League from recorded data. Views with no data behind them are left out rather than filled with samples.
@@ -85,7 +87,7 @@ function recordedLeague(snapshot,franchise){
   Franchises:()=>state.team?[h('button',{type:'button',class:'ubtn sm',on:{click:()=>{location.hash=sectionHref('league','Franchises');}}},'‹ All franchises'),FranchiseProfile(snapshot,state.team,state.teamView,(c,focus)=>{if(c.id&&c.id!==state.team){location.hash=teamHref(c.id)+'/'+sectionSlug(c.view);return;}keepView('league','Franchises',state.team,sectionSlug(c.view));set({teamView:c.view},focus);},{me:id,forecasts,history:past})]:state.view==='League trackers'?LeagueTrackers():FranchiseList(snapshot,id,t=>{location.hash=teamHref(t);}),
   Transactions:()=>state.view==='Traded picks'?VerifiedTradedPicks(snapshot,id):VerifiedMoves(snapshot,id,{history:past}),
   History:()=>LeagueHistory({history:past,snapshot,view:state.view,me:id,state,next:unfinished,set:(change,focus)=>{if(change.season)keepView('league',active,'season-archive',String(change.season));set(change,focus);}}),
-  Calendar:()=>LeagueCalendar({snapshot,me:id,view:state.view,state})};
+  Calendar:()=>[LeagueCalendar({snapshot,me:id,view:state.view,state}),state.view==='My Calendar'?OffseasonDates(snapshot,id):null].filter(Boolean)};
  const stamp=h('span'),dated=()=>active==='History'?headline(state.view,past):active==='Calendar'?'One calendar for UPS · the same dates feed Alerts and reminders':active==='Standings'&&state.view==='Forecast history'?'Saved forecasts, not current':active==='Transactions'&&snapshot.live?.moves?'Live · as of '+etClock(snapshot.live.moves):active==='Scores & Schedule'||active==='Standings'&&['Playoff picture','Brackets','Final standings'].includes(state.view)?gamesLine(snapshot):active==='Standings'&&snapshot.live?.standings?standingsLine(snapshot):active==='Franchises'&&snapshot.live?.teams?'Rosters and contracts as of '+etClock(snapshot.live.teams):'Updated '+snapshotDateLabel((active==='Franchises'?snapshot.rosters:snapshot).snapshotDate);
  function draw(){stamp.textContent=dated();panel.replaceChildren();append(panel,[heading,ViewBar(tabs(),tools()),body[active]()]);}
  draw();

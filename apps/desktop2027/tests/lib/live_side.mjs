@@ -29,6 +29,7 @@ export async function liveSide(people,o={}){
  const price=o.extension?.price,both=price*2,first=o.extension&&Number(row(who.get(o.extension.id),season).salary),info=(n,years)=>({contract_info:`CL ${n}| TCV ${K(first+price*(n-1))}| AAV ${K(price)}| ${years.map((v,i)=>`Y${i+1}-${K(v)}`).join(', ')}`,status:`Vet-Ext${n-1}`,contract_length:n,tcv:first+price*(n-1),gtd:Math.round((first+price*(n-1))*.75),salary_year1:first,aav_current:first,aav_future:price,salary_by_year:Object.fromEntries(years.map((v,i)=>[season+i,v]))});
  const least=Math.ceil(both*.2/1000)*1000;   // the league server's own floor for each added year: worker/src/owner_extension.js
  const route={
+  '/api/tag-locks':()=>({ok:true,season,players:{}}),   // read, and nobody under a limit: a check that can't be read stops a send, which live_services tests
   '/api/me':()=>({configured:true,franchise_id:MINE,franchise_name:'Team'}),'/api/current-lineup-week':()=>({ok:true,week:15,source:'live_scoring'}),
   '/api/lineup-matchups':()=>({ok:true,week:15,season:{latestFinalWeek:14,lastCompleteWeek:14},matchups:{AAA:{opp:'BBB',isHome:true,kickoff:soon,status:'scheduled'}}}),
   '/api/cap-penalty/preview':()=>({ok:true,season:String(season),charge:{ok:true,applies_to_season:season},players:Object.fromEntries(Object.entries(o.prices??{}).map(([id,v])=>[id,v===null?{needs_review:true}:{penalty:v}]))}),
@@ -40,7 +41,7 @@ export async function liveSide(people,o={}){
  const connect=async(address,opts={})=>{
   const u=new URL(address),q=u.searchParams,type=q.get('TYPE'),say=(status,body)=>({ok:status<300,status,headers:{get:()=>null},text:async()=>JSON.stringify(body)});
   if((opts.method??'GET')!=='GET')throw new Error('nothing is sent here');
-  if(u.pathname==='/api/read/restructures'&&o.used)return say(200,body('restructures_open',{season:String(season),franchise_id:MINE,season_limit:{status:'ok',used:o.used.restructure,max:3,left:3-o.used.restructure,through:'2099-12-30'}}));
+  if(u.pathname==='/api/read/restructures')return say(200,body('restructures_open',{season:String(season),franchise_id:MINE,season_limit:{status:'ok',used:o.used?.restructure??0,max:3,left:3-(o.used?.restructure??0),through:'2099-12-30'}}));
   if(u.pathname.startsWith('/api/read/'))return say(404,{ok:false,error:'not_found'});
   const f=type?mfl[type]:route[u.pathname];return f?say(200,f(q)):say(404,{ok:false});
  };

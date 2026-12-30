@@ -9,7 +9,7 @@ export const FLOORS=Object.freeze({QB:15,RB:6,WR:3,TE:3,PK:2,PN:2});
 export const RISING=Object.freeze({share:0.25,least:3,positions:Object.freeze(['RB','WR','TE'])});
 const mean=list=>list.reduce((a,b)=>a+b,0)/list.length;
 /** What a chance is, by position, in words. Defenders' chances are snaps, whose source is still being checked, so they have none here. */
-export const CHANCES=Object.freeze({QB:'passes + carries',RB:'carries + targets',WR:'targets',TE:'targets',PK:'kicks tried',PN:'punts'});
+export const CHANCES=Object.freeze({QB:'pass + rush attempts',RB:'rush attempts + targets',WR:'targets',TE:'targets',PK:'kicks tried',PN:'punts'});
 /** The two stretches: {recent: [from, to], before: [from, to]}, or null when there aren't three weeks to compare with. last: the last week counted. size: weeks in the recent stretch. against: 'season' (every week before it) or 'same' (as many weeks just before it). */
 export function windows(last,size=4,against='season'){
  const from=last-size+1,start=against==='same'?Math.max(1,from-size):1;

@@ -22,6 +22,7 @@ import { initialsOf } from '../format/index.js';
 import { weeklyFinish } from '../data/sim_statistics.js';
 import { YEARS } from '../data/sim_roster.js';
 import { samplePlayers, rankSamplePlayers, filterPlayers, rankText, PPG_MINIMUM, SAMPLE_WEEKS, lastFourScoredPPG } from '../data/sim_players.js';
+import { halfUpText } from '../data/half_up.js';
 const sections=['Browse','Watchlist','Compare','Injuries'],real=['Browse','Watchlist','Compare','Contracts','Injuries','Buy low'];   // Contracts and Buy low need league data
 const compareByFranchise=new Map();
 export function compareSelection(franchiseId){let keys=compareByFranchise.get(franchiseId);if(!keys){keys=new Set();compareByFranchise.set(franchiseId,keys);}return keys;}
@@ -49,7 +50,7 @@ export function syncCompareControls(host,selection){
   host.querySelectorAll('[data-compare]').forEach(c=>{c.checked=selection.has(c.dataset.compare);c.disabled=selection.size>=4&&!c.checked;});
 }
 
-const fmt=v=>orNotAvailable(v,n=>n.toFixed(1));
+const fmt=v=>orNotAvailable(v,n=>halfUpText(n));
 const field=(label,id,options,onChange)=>h('label',{class:'fo-field',for:id},label,h('select',{id,class:'field',on:{change:e=>onChange(e.target.value)}},options.map(([v,t])=>h('option',{value:v},t))));
 const money=value=>Money({value});
 const rank=(p,k)=>rankText(p[k+'Rank'],p[k+'Denom']);

@@ -6,19 +6,25 @@ import { LEAGUE } from '../../data/league_now.js';
 import { franchiseById } from '../../data/sim_franchises.js';
 import { officeTeam, openingNote } from '../../data/cap_team.js';
 import { firstLeast, day } from '../../data/planner.js';
+import { kindOpen } from '../../data/cap_season.js';
 import { tagHold } from '../../data/tag_holds.js';
 import { priceReasons } from '../../data/tag_plan.js';
 import { pending, onPending, CONTRACT_SENDS } from '../../live/pending.js';
 import { keepPlace } from '../../lib/keep_place.js';
 import { canStart, startAction, actionNote, askLeague, liveRead, TagNote } from '../kit/act.js';
 import { openDialog } from '../dialog/dialog.js';
+import { whose } from '../../core/whose.js';
 import { waysOf, whenOf } from './intent.js';
 import { actionsOf, stageOf } from './action_states.js';
 import { ActionTag, actionKey } from './action_tag.js';
-import { EffectLines, effectOf } from './effect.js';
+import { EffectLines, EffectSeasons, effectOf } from './effect.js';
+import { topTwelveWeeks, startableWeeks } from '../../data/starter_level.js';
+import { openPlayerProfile } from '../player/profile.js';
 import { starts, splitStart, restructureStart } from './starts.js';
 import { notMine } from './plan_panel.js';
 import { endingOf, openDesk, table, button, small, usd, at, leftWords, moveWords, Tag, words, brief } from './desk.js';
+import { halfUpText } from '../../data/half_up.js';
+import { moveKey } from '../../data/plans.js';
 
 const DOES = { mym: ['mym'], ext: ['extend', 'extendLater'], tag: ['tag'], rs: ['restructure'], opt: ['option'], cut: ['cut'], up: ['callup'] };
 const SENDS = { mym: 'mym', ext: 'extension', tag: 'tag', rs: 'restructure', opt: 'rookie_option', cut: 'roster_move', up: 'roster_move' };
@@ -27,25 +33,33 @@ const NAMES = { mym: (m) => `MYM, ${m.years} years`, ext: (m) => `Extend ${m.yea
 export const KINDS = Object.freeze([['mym', 'MYM', ['mym']], ['extend', 'Extension', ['ext']], ['tags', 'Tag', ['tag']], ['restructure', 'Restructure', ['rs']], ['rookie-options', 'Rookie option', ['opt']], ['cut', 'Cut', ['cut']]]);
 const later = (r, k) => r.actions.find((a) => DOES[k].includes(a.key));
 const yearsNow = (d, id, before) => (before.length ? d.withMoves(before, { pk: {}, buys: [], cap: {} }).state.get(id)?.y : null) ?? d.terms(id).y;
+/** A move of the scenario that is on record already: his contract has it, so nothing waits for it. */
+const finished = (d, m) => d.x.items.some((z) => z.done && moveKey(z.m) === moveKey(m));
 /** Every choice for one contract: [{ key, k, kind, name, note, move, ok, why, on, cut, before, act, stage, when }]. One the rules don't allow today keeps its reason. */
 export function optionsOf(d, r) {
   const acts = actionsOf(d, r);
   return waysOf(d, r.id).map((w) => {
-    const k = w.move?.k ?? 'rs', before = k === 'rs' ? d.movesOf(r.id).filter((m) => ['ext', 'mym'].includes(m.k)) : [], own = d.movesOf(r.id).find((m) => m.k === k), move = k === 'rs' ? own ?? { id: r.id, k: 'rs', to: yearsNow(d, r.id, before).slice(1) } : w.split && own?.first != null ? own : w.move;
+    const k = w.move?.k ?? 'rs', before = k === 'rs' ? d.movesOf(r.id).filter((m) => ['ext', 'mym'].includes(m.k) && !finished(d, m)) : [], own = d.movesOf(r.id).find((m) => m.k === k), move = k === 'rs' ? own ?? { id: r.id, k: 'rs', to: yearsNow(d, r.id, before).slice(1) } : w.split && own?.first != null ? own : w.move;
+    // money can only move when some year is above the $1,000 every year must keep
+    const stuck = k !== 'rs' ? '' : move.to.length < 2 ? `It takes at least two years left in ${d.next}.` : move.to.every((v) => typeof v === 'number') && move.to.reduce((a, b) => a + b, 0) <= 1000 * move.to.length ? `Every year is already ${usd(1000)}, the least a year can be, so no money can move.` : '';
     const act = acts.find((a) => a.k === (k === 'ext' ? 'extend' : k) || (k === 'ext' && a.k === 'ext')) ?? null, rule = later(r, k);
-    return { key: `${k}${w.move?.years ?? ''}${w.move?.at ?? ''}`, k, kind: actionKey(k), name: NAMES[k](move), note: w.edit === 'rs' ? '' : w.note, move, ok: w.ok && !(k === 'rs' && move.to.length < 2), why: w.r?.why ?? (k === 'rs' ? `It takes at least two years left in ${d.next}.` : ''), on: !!w.on, cut: !!w.out, split: !!w.split, before, act, rule, stage: act ? stageOf(act) ?? 'open' : rule?.state === 'later' ? 'can' : 'open', when: w.r ? whenOf(d, w) : '' };
+    return { key: `${k}${w.move?.years ?? ''}${w.move?.at ?? ''}`, k, kind: actionKey(k), name: NAMES[k](move), note: w.edit === 'rs' ? '' : w.note, move, ok: w.ok && !stuck, why: stuck || (w.r?.why ?? ''), on: !!w.on, cut: !!w.out, split: !!w.split, before, act, rule, stage: act ? stageOf(act) ?? 'open' : rule?.state === 'later' || (k === 'rs' && kindOpen(d.team.off, 'restructure') !== true) ? 'can' : 'open', when: w.r ? whenOf(d, w) : '' };
   });
 }
 /** What holds back a contract move for this player: a contract send that isn't settled. The same rule as the send itself (live/pending.js). */
 export const pendingFor = (d, id) => pending.list(d.me).find((s) => s.playerId === String(id) && s.state !== 'completed' && CONTRACT_SENDS.includes(s.action)) ?? null;
+/** A cut of his that MFL hasn't confirmed: a second cut, or a new contract for him, can't be right until it is settled (live/pending.js). */
+const cutPending = (d, id) => pending.list(d.me).find((s) => s.playerId === String(id) && s.state !== 'completed' && s.move === 'drop') ?? null;
 /** What Execute would start for a choice as it stands: { id, args, estimate }, or { why } it can't be done today. */
 export function executeOf(d, r, o, move = o.move) {
   const { team } = d, a = o.rule, wait = pendingFor(d, r.id);
   if (r.franchiseId !== d.me || notMine(d)) return { why: 'Only this team’s owner can do this.' };
   if (wait && SENDS[o.k] !== 'roster_move') return { why: `“${wait.title}” is pending. It has to be settled first.` };
+  const gone = cutPending(d, r.id); if (gone) return { why: `“${gone.title}” is pending. It has to be settled first.` };
   if (!o.ok) return { why: o.why };
+  if (o.k === 'cut' && move.at === 'end' && d.E.cur) return { why: 'Contracts have rolled over, so this needs a new choice. Take it out of the scenario, or use Cut now.' };
   if (o.k === 'cut' && move.at === 'end') return { why: `This opens when contracts roll over to ${d.next}. To cut today, use Cut now.` };
-  if (o.before.length) return { why: `The ${o.before.some((m) => m.k === 'mym') ? 'MYM' : 'extension'} in your plan has to be completed first.` };
+  if (o.before.length) return { why: `The ${o.before.some((m) => m.k === 'mym') ? 'MYM' : 'extension'} in your scenario has to be completed first.` };
   if (!a) return { why: 'This can’t be done today.' };
   if (a.state === 'closed') return { why: a.detail };
   if (a.state !== 'now') return { why: notYet(d, o, a) };
@@ -66,14 +80,15 @@ function closes(d, o) { const s = o.act; return s?.st === 'open' && s.to ? `Clos
 const SETS = { mym: 'MYM', ext: 'Extend', tag: 'Tag', rs: 'Restructure', opt: 'Rookie option', up: 'Move up' };
 const short = (note) => note.replace(' a year', '').replace(/,000\b/g, 'K').replace(/^about /, 'est. ').replace('price not known', 'no price');
 /** When this kind of choice can be done, in a word or two under its name. */
-const setWhen = (d, o) => { const s = o.act; return o.stage === 'can' ? (o.k === 'opt' ? 'not yet' : 'offseason') : s?.st === 'soon' ? `opens ${brief(s.from, d.now)}` : s?.st === 'open' && s.to ? `to ${brief(s.to, d.now)}` : 'open now'; };
-/** One joined set for each kind of choice, solid while it is open and dashed until it opens. kinds: the planner's words for the kinds to show, or null for all. open(key): shows the choices side by side, on this one. */
-export function Chips(d, r, { options = optionsOf(d, r), kinds = null, sel = null, open }) {
-  const can = options.filter((o) => (o.ok || o.on) && (!kinds || kinds.includes(o.k))), cut = can.find((o) => o.cut), sets = [...new Set(can.filter((o) => !o.cut).map((o) => o.k))].map((k) => can.filter((o) => o.k === k)), wait = pendingFor(d, r.id);
+const setWhen = (d, o) => { const s = o.act; return o.stage === 'can' ? (o.k === 'opt' ? 'not yet' : 'offseason') : s?.st === 'next' ? `in ${d.next}` : s?.st === 'soon' ? `opens ${brief(s.from, d.now)}` : s?.st === 'open' && s.to ? `to ${brief(s.to, d.now)}` : 'open now'; };
+/** One joined set for each kind of choice, solid while it is open and dashed until it opens. kinds: the planner's words for the kinds to show, or null for all.
+ *  open(key, node): shows that choice. popup: it opens in a window of its own, so nothing on the page is marked as open. */
+export function Chips(d, r, { options = optionsOf(d, r), kinds = null, sel = null, open, popup = false }) {
+  const can = options.filter((o) => (o.ok || o.on) && (!kinds || kinds.includes(o.k))), cut = can.find((o) => o.cut && o.on) ?? can.find((o) => o.cut), sets = [...new Set(can.filter((o) => !o.cut).map((o) => o.k))].map((k) => can.filter((o) => o.k === k)), wait = pendingFor(d, r.id);
   if (!can.length) return null;
-  const press = (o, cls, inside) => h('button', { type: 'button', class: `${cls}${o.on ? ' is-on' : ''}`, 'aria-expanded': String(sel === o.key || (o.cut && !!sel?.startsWith('cut'))), 'aria-controls': `dc-${r.id}`, 'aria-label': `${o.name}, ${r.name}${o.note ? `, ${o.note}` : ''}${o.on ? ', in your plan' : ''}`, 'data-fk': `dc-${r.id}-${o.key}`, on: { click: () => open(sel === o.key ? null : o.key) } }, inside);
+  const press = (o, cls, inside) => h('button', { type: 'button', class: `${cls}${o.on ? ' is-on' : ''}`, ...(popup ? { 'aria-haspopup': 'dialog' } : { 'aria-expanded': String(sel === o.key || (o.cut && !!sel?.startsWith('cut'))), 'aria-controls': `dc-${r.id}` }), 'aria-label': `${o.name}, ${r.name}${o.note ? `, ${o.note}` : ''}${o.on ? ', in this scenario' : ''}`, 'data-fk': `dc-${r.id}-${o.cut ? 'cut' : o.key}`, on: { click: (e) => open(sel === o.key ? null : o.key, e.currentTarget) } }, inside);
   return h('div', { class: 'dc-chips', role: 'group', 'aria-label': `Choices for ${r.name}` }, sets.map((list) => h('div', { class: `dc-set for-${list[0].kind ?? 'none'} at-${list[0].stage}` }, h('span', { class: 'dc-kind' }, h('b', null, SETS[list[0].k]), h('small', null, setWhen(d, list[0]))),
-    list.map((o) => press(o, 'dc-chip', [h('b', null, o.move.years ? `${o.move.years} yr` : o.k === 'rs' ? 'Move money' : o.k === 'tag' || o.k === 'opt' ? '1 yr' : 'Now'), h('small', null, o.on ? 'in plan' : o.note ? short(o.note) : o.k === 'rs' ? 'same total' : '')])))),
+    list.map((o) => press(o, 'dc-chip', [h('b', null, o.move.years ? `${o.move.years} yr` : o.k === 'rs' ? 'Move money' : o.k === 'tag' || o.k === 'opt' ? '1 yr' : 'Now'), h('small', null, o.on ? 'planned' : o.note ? short(o.note) : o.k === 'rs' ? 'same total' : '')])))),
   h('span', { class: 'dc-end' }, wait ? Tag('Pending', 'is-off') : can.some((o) => o.on) ? Tag('Planned', 'is-plan') : null, cut ? press(cut, 'dc-cut', 'Cut') : null));
 }
 
@@ -89,22 +104,27 @@ function Years(d, r, o, change, state) {
   const node = h('div', { class: 'dc-years' }, small(`${usd(total)} in all. ${split ? 'Each year' : 'The first year'} is at least ${usd(firstLeast(total))}.`), h('div', { class: 'fo-row' }, v.map((n, i) => h('label', null, String(first + i), i < v.length - 1 ? h('input', { class: 'field', type: 'number', step: '1000', min: '1000', inputmode: 'numeric', 'data-fk': `dc-${r.id}-${o.key}-y${i}`, value: n ?? '', on: { input: (e) => { v[i] = whole(e.target.value); (state.typed ??= {})[key] = v.slice(0, -1); typed(); } } }) : last))));
   if (was) typed(); return node;
 }
-function Card(d, r, o, { sel, split, onSplit, noteId, state }) {
+/** One choice with its two ways on. alone: the only one in its window, so its figures are by season and the title is the window's. */
+function Card(d, r, o, { sel, split, onSplit, noteId, state, alone = false }) {
   const facts = h('div', { class: 'dc-does' }), foot = h('div', { class: 'dc-go' }), why = h('p', { class: 'dc-why', 'aria-live': 'polite' }), name = d.nameOf(r.id), now = o.k === 'rs' ? d.terms(r.id).y.slice(1) : null;
   const settled = () => { delete state.typed?.[`${r.id}-${o.key}`]; };
   const fill = (move, problem = '') => {
     const e = move ? effectOf(d, move, o.before) : null, held = move ? d.holds(move) : false, unchanged = o.k === 'rs' && move && !o.before.length && move.to.join() === now.join(), bad = problem || (e && !e.ok ? e.why : '') || (!e && !problem ? 'His contract isn’t known.' : ''), fits = move && !bad && !held ? d.place(move).r : null, run = bad ? { why: bad } : unchanged ? { why: 'Change a year first.' } : executeOf(d, r, o, move), start = canStart(d.me);
-    facts.replaceChildren(...[bad ? null : EffectLines(d, move, o.before)].filter(Boolean));
-    const plan = held ? button('Remove from plan', () => { settled(); d.toggle(move); }, { pressed: true, fk: `dc-${r.id}-${o.key}-plan`, name: `Remove from plan: ${o.name}, ${name}` }) : button('Add to Plan', () => { settled(); d.toggle(move); }, { disabled: !!bad || unchanged || (fits && !fits.ok), fk: `dc-${r.id}-${o.key}-plan`, name: `Add to Plan: ${o.name}, ${name}` });
+    facts.replaceChildren(...[bad ? null : alone ? EffectSeasons(d, move, o.before, { scenario: withRest(d, move, o) }) : EffectLines(d, move, o.before)].flat().filter(Boolean));
+    const plan = held ? button('Remove from scenario', () => { settled(); d.toggle(move); }, { pressed: true, fk: `dc-${r.id}-${o.key}-plan`, name: `Remove from “${d.book.plan.n}”: ${o.name}, ${name}` }) : button('Add to scenario', () => { settled(); d.toggle(move); }, { disabled: !!bad || unchanged || (fits && !fits.ok), fk: `dc-${r.id}-${o.key}-plan`, name: `Add to “${d.book.plan.n}”: ${o.name}, ${name}` });
     const go = button('Execute', (ev) => startAction({ id: run.id, args: run.args, estimate: run.estimate, opener: ev.currentTarget }), { variant: 'pri', disabled: !run.id || !start, fk: `dc-${r.id}-${o.key}-go`, name: `Execute: ${o.name}, ${name}` }); if (run.id && !start) go.setAttribute('aria-describedby', noteId);
     foot.replaceChildren(plan, go);
-    why.textContent = [bad || (run.why ? `Execute: ${run.why}` : ''), !bad && fits && !fits.ok ? `Plan: ${fits.why}` : ''].filter(Boolean).join(' ');
+    why.textContent = [bad || (run.why ? `Execute: ${run.why}` : ''), !bad && fits && !fits.ok ? `Add to scenario: ${fits.why}` : ''].filter(Boolean).join(' ');
     why.hidden = !why.textContent;
   };
   fill(o.move);
   const boxes = o.ok && (o.k === 'rs' || split) ? Years(d, r, o, fill, state) : null, ask = [...(effectOf(d, o.move, o.before)?.item.ask ?? []), o.k === 'tag' && tagHold(r) ? `Awaiting review: ${tagHold(r)}` : null].filter(Boolean), line = o.ok ? closes(d, o) : null;
-  return h('article', { class: `dc-card${o.kind ? ` act-side for-${o.kind}` : ''}${sel ? ' is-sel' : ''}${o.ok ? '' : ' is-off'}`, 'aria-label': `${o.name}, ${name}` }, h('p', { class: 'dc-h' }, o.kind ? ActionTag(o.kind, o.stage, o.name) : h('b', null, o.name), o.on ? Tag('Planned', 'is-plan') : null), line ? small(line) : null, boxes, facts,
+  return h('article', { class: `dc-card${alone ? ' is-alone' : ''}${o.kind ? ` act-side for-${o.kind}` : ''}${sel ? ' is-sel' : ''}${o.ok ? '' : ' is-off'}`, 'aria-label': `${o.name}, ${name}` }, h('p', { class: 'dc-h' }, o.kind ? ActionTag(o.kind, o.stage, o.name) : h('b', null, o.name), o.on ? Tag('Planned', 'is-plan') : null, alone && line ? small(line) : null), !alone && line ? small(line) : null, boxes, facts,
     o.k === 'tag' && o.ok ? small(`One year. No extension after it, then the ${d.next + 1} auction.`) : null, o.k === 'tag' ? Why(d, r) : null, ask.length ? h('p', { class: 'dc-ask' }, ask.join(' ')) : null, o.split && o.ok ? button(split ? 'Use even years' : 'Split the years…', onSplit, { variant: 'sm', fk: `dc-${r.id}-split` }) : null, why, foot);
+}
+/** Next season's room once this stands with everything else in the scenario, or null when nothing else is in it or it doesn't fit there. */
+function withRest(d, move, o) {
+  const rest = d.counted(d.book.plan).moves.filter((m) => m.id !== move.id); if (!rest.length) return null; const { next, r } = d.place(move); return r.ok ? { name: d.book.plan.n, room: d.withMoves(next).room[1] } : null;
 }
 /** How the tag price was reached. After contracts roll over, his row with a price is in last season's copy. */
 function Why(d, r) { const words = priceReasons(r.tag ? r : endingOf(d).team.rows.find((x) => x.id === r.id) ?? r); return words ? h('details', { class: 'fo-how', 'data-more': `dc-why-${r.id}` }, h('summary', { 'data-fk': `dc-why-${r.id}` }, 'How this price is set'), h('p', null, words)) : null; }
@@ -135,19 +155,49 @@ const stuck = (r) => r.actions.find((a) => ['auction', 'tagLimit'].includes(a.ke
 /** The whole thing for one player, for a window or a page about him. */
 export function Decision(d, r, { state, redraw, folded = narrow() }) {
   const options = optionsOf(d, r), x = d.terms(r.id), can = options.filter((o) => o.ok || o.on), held = d.movesOf(r.id), wait = pendingFor(d, r.id), no = stuck(r); if (!x) return h('p', { class: 'muted' }, 'His contract isn’t available, so nothing can be planned or sent.');
-  state.sel = can.some((o) => o.key === state.sel) ? state.sel : (can.find((o) => o.on) ?? can.find((o) => o.stage === 'open' && !o.cut) ?? can[0])?.key ?? null;
-  return h('div', { class: 'dc' }, h('p', { class: 'dc-now' }, h('b', null, x.y.map((v, i) => (i < d.E.cur ? null : `${words(v)} in ${d.Y[i]}`)).filter(Boolean).join(', ')), small(` ends after ${d.Y[0] + x.y.length - 1}`)), wait ? h('p', { class: 'dc-wait' }, Tag('Pending', 'is-off'), ` ${wait.title}. Sent ${at(wait.at)}; MFL hasn’t confirmed it. No other contract move can be sent for him until it is settled.`) : null,
+  state.sel = can.some((o) => o.key === state.sel) ? state.sel : (can.find((o) => o.on) ?? can.find((o) => o.stage === 'open' && !o.cut) ?? can.find((o) => !o.cut) ?? can[0])?.key ?? null;
+  return h('div', { class: 'dc' }, Contract(d, r), wait ? h('p', { class: 'dc-wait' }, Tag('Pending', 'is-off'), ` ${wait.title}. Sent ${at(wait.at)}; MFL hasn’t confirmed it. No other contract move can be sent for him until it is settled.`) : null,
     held.length ? h('p', { class: 'dc-held' }, Tag('Planned', 'is-plan'), ` ${held.map((m) => moveWords(d, m)).join('; ')}`) : null, no ? h('p', null, h('b', null, `${no.label}. `), no.detail) : null,
     folded && can.length > 1 ? Chips(d, r, { options, sel: state.sel, open: (key) => { state.sel = key ?? state.sel; redraw(); } }) : null, Compare(d, r, { options, sel: state.sel, state, redraw, folded }), options.some((o) => ['ext', 'mym', 'tag'].includes(o.k)) ? TagNote('p', 'muted cap') : null, RosterMoves(d, r));
 }
-/** Opens the choices for one player over any page. Closing it leaves the page as it was. */
+const TITLE = { mym: 'Mid-Year Multi (MYM)', ext: 'Extension', tag: 'Franchise tag', rs: 'Restructure', opt: 'Rookie option', cut: 'Cut', up: 'Move up from taxi' };
+const VARIANT = { mym: (m) => `${m.years} years`, ext: (m) => `${m.years === 1 ? '1 more year' : '2 more years'}`, cut: (m) => (m.at === 'end' ? 'After the season' : 'Cut now') };
+/** Who he is and how he has played, in one line: what an owner wants beside any contract decision, a cut most of all. */
+function Context(d, r) {
+  const p = r.player, t12 = p ? topTwelveWeeks(p, d.index) : null, st = p ? startableWeeks(p, d.index) : null, hurt = p?.injury?.status ?? null, bit = (label, v) => (v ? h('span', null, `${label} `, h('b', null, v)) : null);
+  return h('p', { class: 'dc-ctx' }, h('b', null, [r.pos, p?.team].filter(Boolean).join(' · ')), r.ppg == null ? h('span', null, 'No games this season') : [bit('PPG', halfUpText(r.ppg)), p?.pointsRank ? bit('Points', `${r.pos}${p.pointsRank.rank}`) : null, p?.lastFour == null ? null : bit('Last 4', halfUpText(p.lastFour)), t12 ? bit('Top-12 weeks', `${Math.round(t12.share)}% of ${t12.games}`) : st ? bit('Startable weeks', `${Math.round(st.share)}% of ${st.games}`) : null],
+    r.status === 'ir' ? Tag('Injured reserve', 'is-off') : r.status === 'taxi' ? Tag('Taxi squad', 'is-off') : null, hurt ? Tag(hurt, 'is-off') : null, p ? button('Full profile', (e) => openPlayerProfile(r.id, e.currentTarget, { tab: 'Contract' }), { variant: 'sm', fk: `dc-${r.id}-profile`, name: `Full profile: ${r.name}` }) : null);
+}
+const Contract = (d, r) => { const { y } = d.terms(r.id); return h('p', { class: 'dc-now' }, h('span', { class: 'muted' }, 'Contract now '), h('b', null, y.map((v, i) => (i < d.E.cur ? null : `${words(v)} in ${d.Y[i]}`)).filter(Boolean).join(', ')), small(` ends after ${d.Y[0] + y.length - 1}`)); };
+/** One action and nothing else. A cut now and a cut after the season are two choices in one window, and only the first can ever be executed from it. */
+function One(d, r, { options, state, redraw }) {
+  const now = options.find((o) => o.key === state.key), group = options.filter((o) => o.k === now.k), can = group.filter((o) => o.ok || o.on), list = can.length ? can : [now], o = list.includes(now) ? now : list[0], wait = pendingFor(d, r.id) ?? cutPending(d, r.id), noteId = `dc-note-${r.id}`, note = actionNote(d.me), other = d.movesOf(r.id).filter((m) => m.k !== o.k);
+  const split = o.split && (state.split === r.id || o.move.first != null), onSplit = () => { state.split = split ? null : r.id; if (split) delete state.typed?.[`${r.id}-${o.key}`]; if (split && o.move.first != null) d.toggle({ id: r.id, k: 'ext', years: 2 }); else redraw(); };
+  return h('div', { class: 'dc is-one', id: `dc-${r.id}` }, Context(d, r), Contract(d, r), wait ? h('p', { class: 'dc-wait' }, Tag('Pending', 'is-off'), ` ${wait.title}. Sent ${at(wait.at)}; MFL hasn’t confirmed it.`) : null,
+    other.length ? h('p', { class: 'dc-held' }, Tag('Planned', 'is-plan'), ` “${d.book.plan.n}” already has ${other.map((m) => moveWords(d, m)).join(' and ')} for this player.`) : null,
+    list.length > 1 && VARIANT[o.k] ? h('div', { class: 'useg dc-which', role: 'group', 'aria-label': `Which ${TITLE[o.k]}` }, list.map((q) => h('button', { type: 'button', 'aria-pressed': String(q === o), 'data-fk': `dc-${r.id}-which-${q.key}`, on: { click: () => { state.key = q.key; redraw(); } } }, VARIANT[o.k](q.move), q.on ? h('span', { class: 'sr-only' }, ', planned') : null))) : null,
+    Card(d, r, o, { sel: false, noteId, state, alone: true, split, onSplit }), note ? h('p', { class: 'muted cap', id: noteId }, note) : null, ['ext', 'mym', 'tag'].includes(o.k) ? TagNote('p', 'muted cap') : null, button(`All contract options for ${r.name}`, () => { state.all = true; redraw(); }, { variant: 'fo-nm', fk: `dc-${r.id}-all` }));
+}
+const begun = new Map();   // amounts typed and not used yet, for this visit: the window can be closed and opened again without losing them
+/**
+ * Opens one contract action over any page, or every option when nothing was chosen. sel: an option's key ('mym2', 'cut'), or the planner's word for its kind ('ext').
+ * Closing it leaves the page as it was. The window is drawn again when the scenarios, the sends or the league's own prices change.
+ */
 export function openDecision(snapshot, franchiseId, playerId, opener, sel = null) {
-  const state = { sel, split: null }, body = h('div', { class: 'fo-real dc-window' });
+  const whoseTyping = `${whose() ?? ''}|${franchiseId}|${playerId}`, started = begun.get(whoseTyping) ?? { typed: {}, split: null }; begun.set(whoseTyping, started);
+  const state = { sel, key: sel === 'cut' ? null : sel, cut: sel === 'cut', all: !sel, typed: started.typed, get split() { return started.split; }, set split(v) { started.split = v; } }, body = h('div', { class: 'fo-real dc-window' });
   const get = () => { const s = LEAGUE?.contracts ? LEAGUE : snapshot; return openDesk(s, officeTeam(s, franchiseId), draw); };
-  function draw() { if (box && !body.isConnected) return; const d = get(), r = d.team.rows.find((q) => q.id === playerId); keepPlace(body, body, () => body.replaceChildren(r ? Decision(d, r, { state, redraw: draw }) : h('p', null, 'He isn’t on this roster any more.'))); }
+  function fill(d, r) {
+    const options = d.terms(playerId) ? optionsOf(d, r) : [];
+    if (state.cut) { state.cut = false; state.key = options.find((o) => o.cut && o.on)?.key ?? 'cut'; }   // a cut already planned for after the season opens as that one, never as a cut now
+    const one = state.all ? null : options.find((o) => o.key === state.key) ?? options.find((o) => o.k === state.key && (o.ok || o.on)) ?? options.find((o) => o.k === state.key || o.k === state.kind) ?? null; if (one) { state.key = one.key; state.kind = one.k; }
+    const title = one ? `${TITLE[one.k]}: ${r.name}` : `All contract options: ${r.name}`, head = box?.dialog.querySelector('h2'); if (head) head.textContent = title; state.title = title;
+    return one ? One(d, r, { options, state, redraw: draw }) : [state.kind ? button(`Back to ${TITLE[state.kind]}`, () => { state.all = false; draw(); }, { variant: 'sm', fk: `dc-${r.id}-back` }) : null, Context(d, r), Decision(d, r, { state, redraw: draw })];
+  }
+  function draw() { if (box && !body.isConnected) return; const d = get(), r = d.team.rows.find((q) => q.id === playerId); keepPlace(body, body, () => body.replaceChildren(...[r ? fill(d, r) : h('p', null, 'He isn’t on this roster any more.')].flat().filter(Boolean))); }
   let box = null; const first = get(), row = first.team.rows.find((q) => q.id === playerId); draw();
   const off = [first.book.watch(draw), onPending(draw)]; if (row) askFor(first, row, draw);
-  box = openDialog({ title: `Contract decisions: ${first.nameOf(playerId)}`, size: 'large', returnFocus: opener, body, actions: [{ label: 'Close', reason: 'cancel' }], onClose: () => off.forEach((f) => f?.()) }); return box;
+  box = openDialog({ title: state.title ?? `Contract options: ${first.nameOf(playerId)}`, size: 'large', returnFocus: opener, body: [body, h('p', { class: 'dc-said', hidden: true })], actions: [{ label: 'Close', reason: 'cancel' }], onClose: () => off.forEach((f) => f?.()) }); return box;
 }
 // Quick look and a page draw themselves from the same plans and the same sends, so a change made in either reaches both.
 let shown = null; const watching = new WeakSet(); let sends = false;

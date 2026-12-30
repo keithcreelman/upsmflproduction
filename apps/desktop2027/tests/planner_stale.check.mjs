@@ -55,7 +55,7 @@ test('stale: a player nobody has heard of is left out, listed and explained',()=
  const c=make(world(TEAM())).recheck(make(world([...TEAM(),['7',deal([3000,3000]),{}]])).capture({moves:[cut('7')]}));assert.match(c.found.map(f=>f.x).join(' | '),/Player 7: Not on your roster anymore\..*Player 7 is no longer on your roster/);
 });
 test('stale: once the league data is for another season, no old contract is read into the wrong years and the saved plan says which season it was for',()=>{
- const s=saved(),D=plannerInputs({...league([]),season:2027},{franchiseId:MINE,now:OPENS});assert.deepEqual([D.season,D.plan],[2027,2028]);assert.match(make(D).recheck(s).gaps.join(),/saved for 2027, and plans are now for 2028/);
+ const s=saved(),D=plannerInputs({...league([]),season:2027},{franchiseId:MINE,now:OPENS});assert.deepEqual([D.season,D.plan],[2027,2028]);assert.match(make(D).recheck(s).gaps.join(),/saved for 2027, and scenarios are now for 2028/);
  const c=make(D).recheck(s);assert.deepEqual([c.res,c.found],[null,[]],'nothing is compared, so nothing is said to have changed');
 });
 test('stale: any trade, cut, new salary or new charge is found, on every made-up team',()=>{
@@ -146,7 +146,7 @@ test('stale: anything left out or changed when plans are read back is said, by p
  assert.deepEqual(open(new Map()).lost,[],'a first visit has lost nothing');
 });
 test('stale: plans the browser holds but can’t read at all are not passed off as a first visit',()=>{
- const b=planBook(createStore({[KEY]:1,getItem:k=>k===KEY?'{':null,setItem:()=>{},removeItem:()=>{}}),MINE,2027);assert.match(b.lost.join(),/saved plans couldn’t be read/);
+ const b=planBook(createStore({[KEY]:1,getItem:k=>k===KEY?'{':null,setItem:()=>{},removeItem:()=>{}}),MINE,2027);assert.match(b.lost.join(),/saved scenarios couldn’t be read/);
 });
 test('stale: “Got it” clears the note for good, and an edit that drops something says so too',()=>{
  const kept=new Map([[KEY,JSON.stringify({v:1,cur:'a',list:[{id:'a',n:'A',moves:[{k:'no'}]}],saved:[]})]]),b=open(kept);assert.equal(b.lost.length,1);b.seenLost();assert.deepEqual(b.lost,[]);assert.deepEqual(open(kept).lost,[]);

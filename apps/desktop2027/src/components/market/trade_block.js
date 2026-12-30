@@ -19,11 +19,12 @@ import { heldPicks, tradeHref } from './trade_math.js';
 import { playerOptions } from './options.js';
 import { team, none, mflLink, start } from './trade_parts.js';
 import { Notice, Facts, Status, Dim, Help, Head, AddMenu, AddLine } from './bits.js';
+import { halfUpText } from '../../data/half_up.js';
 
 const EMPTY = { players: [], picks: [], unread: 0, lookingFor: '', notes: {}, at: null };
 const editing = new Map();   // an edit in progress stays for this visit: { franchise: { from, base, next, who, moved } }
 /** "24.9 PPG · WR3" */
-const form = (p) => (p?.ppg == null ? 'no games this season' : `${p.ppg.toFixed(1)} PPG · ${p.pointsRank ? `${p.pos}${p.pointsRank.rank}` : 'no rank'}`);
+const form = (p) => (p?.ppg == null ? 'no games this season' : `${halfUpText(p.ppg)} PPG · ${p.pointsRank ? `${p.pos}${p.pointsRank.rank}` : 'no rank'}`);
 
 /** x: { snapshot, index, me, words, wanted, aside }. wanted: a player of this team to start with on the list. */
 export function Block(x) {

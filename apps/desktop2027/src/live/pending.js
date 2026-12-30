@@ -1,6 +1,7 @@
 // What was sent and isn't settled yet, for one owner. A send whose answer never came, or that MFL doesn't show yet, stays Pending. What a pending one holds back:
 //   a contract          another contract move for that player, and nothing else: starting, trading or cutting him is for the other actions to allow
-//   anything else       the very same thing sent again (the same offer, the same cut), and nothing else
+//   a cut               the same cut again, and a new contract for him: both can't be right
+//   anything else       the very same thing sent again (the same offer), and nothing else
 //   a lineup, a block   nothing. Sending the same list twice changes nothing, and a lineup can't wait, so neither is kept once it has been sent
 // While a send is still on its way it also holds back anything else for the same thing, for a moment: a page that closed can't say it ended, so that never lasts.
 // It is settled only by what MFL shows: the terms that were sent, on this team; or for a roster move, the place he was sent to. Where MFL can't show it, the owner
@@ -40,7 +41,7 @@ export function pendingSends({ store = browser, now = Date.now } = {}) {
     /** What stands in the way of this action, or null. A contract on its way holds back contracts for him, never a cut or a move. */
     inTheWay(fid, { key, action, playerId = null, same = null }) {
       const rows = list(fid);
-      return rows.find((r) => r.state === 'sending' && r.key === key && (isContract(r) ? CONTRACT_SENDS.includes(action) : now() - r.at < MOMENT_MS || (!REPEATS.includes(r.action) && r.same === same))) ?? rows.find((r) => r.state === 'pending' && (isContract(r) ? CONTRACT_SENDS.includes(action) && playerId && r.playerId === String(playerId) : same !== null && r.same === same)) ?? null;
+      return rows.find((r) => r.state === 'sending' && r.key === key && (isContract(r) ? CONTRACT_SENDS.includes(action) : now() - r.at < MOMENT_MS || (!REPEATS.includes(r.action) && r.same === same))) ?? rows.find((r) => r.state === 'pending' && (isContract(r) ? CONTRACT_SENDS.includes(action) && playerId && r.playerId === String(playerId) : (same !== null && r.same === same) || (r.move === 'drop' && playerId && r.playerId === String(playerId) && CONTRACT_SENDS.includes(action)))) ?? null;
     },
     begin(fid, { key, action, playerId = null, title = '', lines = [], was = null, same = null, move = null }) { const id = `${now()}-${Math.random().toString(36).slice(2, 8)}`; write(fid, [{ id, key, action, playerId: playerId === null ? null : String(playerId), title, lines: lines.map(String).slice(0, 12), want: CONTRACT_SENDS.includes(action) ? salariesIn(lines.map(String)) : null, was, same, move, at: now(), state: 'sending' }, ...read(fid)]); return id; },
     /** outcome: confirmed takes it off the pending list, refused forgets it, and anything else keeps it pending. */

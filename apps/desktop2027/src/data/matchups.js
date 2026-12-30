@@ -44,6 +44,24 @@ export function allowedBefore(book, index, week) {
   const places = book.groups.map((_, i) => ranks(rows.map((r) => r.by[i])));
   return { prior: false, season: index.season, from: 1, to: last, teams: Object.fromEntries(rows.map((r, k) => [r.team, Object.fromEntries(book.groups.flatMap((pos, i) => (places[i][k] ? [[pos, { ...places[i][k], perGame: r.by[i] }]] : [])))])) };
 }
+const against = new WeakMap();
+/**
+ * The same ranks, allowing for who each team has faced: what it gave up in each game less what that opponent scored at the position in its other games, averaged. Above 0, it gave up more than
+ * its opponents usually score. The same shape as allowedBefore, with { rank, of, by, games } for each position, or null when a week or an opponent isn't here. An opponent with no other game
+ * before this week has nothing to compare with, so that one game is left out and `games` says how many were counted. Context for the plain rank: a test on December 23, 2026 found it no better at saying what comes next.
+ */
+export function adjustedBefore(book, index, week) {
+  const s = book && book.season === index.season ? book.seasons[book.season] : null, last = week - 1; if (!s?.allowed || !s.games || last < 1 || s.through < last) return null;
+  if (!against.has(s)) against.set(s, new Map()); const kept = against.get(s); if (kept.has(last)) return kept.get(last);
+  const foe = new Map(); for (const [w, away, home] of s.games) if (w <= last) { foe.set(`${away} ${w}`, home); foe.set(`${home} ${w}`, away); }
+  const weeks = Array.from({ length: last }, (_, i) => i + 1), gave = (team, w) => { const x = s.allowed[team]?.[w - 1]; return x?.[0] ? x : null; };
+  // what an offense scored is what the team it played gave up
+  const scored = (team, w, i) => { const to = foe.get(`${team} ${w}`), x = to ? gave(to, w) : null; return x ? x[i + 1] : null; };
+  const rows = Object.keys(s.allowed).map((team) => ({ team, by: book.groups.map((_, i) => { const got = weeks.flatMap((w) => { const x = gave(team, w), other = foe.get(`${team} ${w}`); if (!x || !other) return []; const rest = weeks.filter((y) => y !== w).map((y) => scored(other, y, i)).filter((v) => v !== null); return rest.length ? [x[i + 1] - sum(rest) / rest.length] : []; }); return got.length ? { by: sum(got) / got.length, games: got.length } : null; }) }));
+  const places = book.groups.map((_, i) => ranks(rows.map((r) => r.by[i]?.by ?? null)));
+  const out = { from: 1, to: last, teams: Object.fromEntries(rows.map((r, k) => [r.team, Object.fromEntries(book.groups.flatMap((pos, i) => (r.by[i] && places[i][k] ? [[pos, Object.freeze({ ...places[i][k], ...r.by[i] })]] : [])))])) };
+  kept.set(last, out); return out;
+}
 /** Did he play? true: he has an NFL line for that week. false: the week's box scores are here and he isn't in them. null: they aren't here. MFL lists 0 either way. */
 export const playedIn = (lines, week) => (!lines || lines.through < week ? null : lines.weeks.some((w) => w.week === week));
 /** His UPS points a game, last four games and place at his position, from the weeks before one week only. index: his season; before: indexForWeeks(index, 1, week - 1). */

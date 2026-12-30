@@ -14,13 +14,14 @@ import { homeFixtures } from '../data/sim_scenarios.js';
 import { YEARS, SAMPLE_ROSTER_MAX, sampleRoster, rosterSummary, salaryCommitments, filterRoster } from '../data/sim_roster.js';
 
 import { ACTION_TYPES, REHEARSAL_CASES, sampleOfficeRecords, filterOfficeRecords, sampleSubtotal, createRehearsal } from '../data/sim_front_office.js';
+import { halfUpText } from '../data/half_up.js';
 
 const areas = ['Roster','Decisions & Cap Plan','Adjustments & Penalties','Activity & History'];
 const tabsByFranchise = new Map();
 const field = (label, id, options, onChange) => h('label', { class: 'fo-field', for: id }, label,
   h('select', { id, class: 'field', on: { change: e => onChange(e.target.value) } }, options.map(([value, text]) => h('option', { value }, text))));
 const money = value => Money({ value });
-const metric = value => Number.isFinite(value)?value.toFixed(1):'Not available';
+const metric = value => Number.isFinite(value)?halfUpText(value):'Not available';
 const groups = ['Quarterbacks','Running backs','Receivers','Tight ends','Kicker · punter','Defense'];
 const rosterGroup = r => ({QB:groups[0],RB:groups[1],WR:groups[2],TE:groups[3],PK:groups[4],PN:groups[4],DL:groups[5],LB:groups[5],DB:groups[5]})[r.pos];
 

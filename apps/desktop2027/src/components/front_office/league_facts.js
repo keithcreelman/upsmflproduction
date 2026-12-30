@@ -5,7 +5,7 @@ import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {dayLabel,easternDay} from '../../data/cap_team.js';
 import {timeLabel} from '../../format/index.js';
-import {signed,money,block} from './parts.js';
+import {signed,block} from './parts.js';
 import {askLeague} from '../kit/act.js';
 import {leagueAnswer,chargesFor} from '../../data/league_answers.js';
 export const WORDS={'Cut Penalty':'Cut penalty','Traded Salary':'Traded salary','FA Auction Fine':'Auction fine',Rounding:'Rounding',Other:'Other'};
@@ -20,15 +20,6 @@ export function chargeList(mine,next){
    :h('p',null,known&&!open?'Nothing is charged to '+next+' yet.':'Total not known.'),
   held.length?DataTable({caption:'On record for '+next+', not in this total',tableClass:'dt-text fo-wide',rows:held,columns:[{key:'label',label:'Charge',id0:true,render:x=>x.label||h('span',{class:'muted'},'Not recorded')},{key:'why',label:'Why it isn’t counted',render:x=>x.why?x.why[0].toUpperCase()+x.why.slice(1):'Not checked yet'},{key:'amount',label:'Amount',num:true,render:x=>signed(x.amount)}]}):null,
   (open&&(names.length||!held.length))||!known?h('p',{class:'muted cap'},names.length?'Not priced yet, so not in this total: '+names.join(', ')+'.':'More may be added: not every charge has been worked out.'):null].filter(Boolean);
-}
-/** Cap Plan: what is already on next season's cap, and the room that leaves. */
-export function ChargesAhead(d){
- const {team}=d,next=d.next,box=h('div',{hidden:true}),room=team.plan[next-team.season]?.beforePenalties??null;
- const draw=()=>{const mine=chargesFor(team.franchiseId,next);
-  if(!mine)return;box.hidden=false;
-  box.replaceChildren(block('Already charged to '+next,chargeList(mine,next),room!==null&&Number.isFinite(mine.total)?h('p',null,next+' room after these charges: ',h('strong',null,money(room-mine.total)),mine.complete&&!mine.waiting?'.':' so far.'):null));};
- draw();askLeague(team.franchiseId,'nextSeason',{},draw);
- return box;
 }
 const ROWS=[['tag','Tags'],['rookieExtension','Extending a rookie whose contract ended'],['extension','Extending a player in his last year'],['rookieLastYear','Extending a rookie in his last year'],['restructure','Restructures'],['option','Rookie options']];
 /** The league's own contract deadlines for the season MFL has open. */

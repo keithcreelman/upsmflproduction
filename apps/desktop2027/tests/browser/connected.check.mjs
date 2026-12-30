@@ -53,7 +53,7 @@ test('Connected site: sign in, live updates, reviewed actions, and nothing but p
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } }), asked = []; page.setDefaultTimeout(8000); await page.clock.setSystemTime(NOW);
     page.on('pageerror', (e) => errors.push(e.stack.slice(0, 400))); page.on('request', (r) => asked.push([r.method(), r.url()]));
     const ribbon = page.locator('#ups-ribbon'), dialog = page.locator('.udlg'), to = (route) => page.evaluate((r) => { location.hash = '#/' + r; }, route), axe = async () => assert.deepEqual(await runAxe(page, tools.axeSource), []);
-    const finish = async () => { await dialog.getByRole('button', { name: 'Close', exact: true }).last().click(); await dialog.waitFor({ state: 'detached' }); };
+    const finish = async () => { await dialog.getByRole('button', { name: 'Close', exact: true }).last().click(); if (await page.locator('.dc-window').count()) await page.keyboard.press('Escape'); await dialog.waitFor({ state: 'detached' }); };
 
     // signed out: the pages are live, private things ask for a sign-in
     await page.goto(base + '/'); await page.waitForFunction(() => /updated \d/.test(document.querySelector('#ups-ribbon').textContent));
@@ -70,7 +70,7 @@ test('Connected site: sign in, live updates, reviewed actions, and nothing but p
     await to('front-office/adjustments-and-penalties'); assert.match(await page.locator('.fo-page').innerText(), /Cut penalty[\s\S]*\$2,000/); assert.doesNotMatch(await page.locator('.fo-page').innerText(), /Some Name/);
 
     // a cut: checked, reviewed, and stopped at the send
-    await to('front-office/decisions-and-cap-plan/cut'); await page.locator(`.dc-row[data-row="${league.star.playerId}"] .dc-cut`).first().click(); await page.locator('.dc-card', { hasText: 'Cut now' }).getByRole('button', { name: /^Execute/ }).click();
+    await to('front-office/decisions-and-cap-plan/cut'); await page.locator(`[data-fk="dc-${league.star.playerId}-cut"]`).first().click(); await page.locator('.dc-window .dc-card').getByRole('button', { name: /^Execute/ }).click();
     await dialog.getByText('This is a live transaction and will be submitted to MFL.').waitFor();
     await dialog.getByText('Worked out here').waitFor(); await axe(); await dialog.getByRole('button', { name: 'Cut', exact: true }).click(); await dialog.getByText('Nothing was sent').waitFor(); await finish();
 

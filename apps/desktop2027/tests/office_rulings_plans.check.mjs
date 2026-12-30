@@ -37,6 +37,6 @@ test('a pick held or owed for a ruling is named when a planned trade sends it; o
   for (const state of ['released', 'secured']) assert.deepEqual(owedAmong(d, ['2027-4-0008'], data(state)), []); assert.deepEqual(owedAmong(d, ['2027-4-0003'], data('reserved')), []); assert.deepEqual(owedAmong(d, ['2027-4-0008'], null), []);
 });
 test('search offers the plan’s own pages, by the names on them, and the words people used before still find one', () => {
-  const found = sitePages([]).filter((p) => / · Decisions & Cap Plan$/.test(p.label)); assert.deepEqual(found.map((p) => p.href), ['saved', 'compare', 'dates'].map(planHref));
-  for (const old of ['off-season', 'seasons', 'what if']) assert.ok(found.some((p) => p.also.includes(old)), old); assert.ok(sitePages([]).some((p) => p.href === '#/players/contracts/teams' && p.also.includes('compare teams')));
+  const found = sitePages([]).filter((p) => / · Decisions & Cap Plan$/.test(p.label)); assert.deepEqual(found.map((p) => p.href), ['saved', 'compare', 'roster'].map(planHref));
+  for (const old of ['next season', 'coverage', 'what if']) assert.ok(found.some((p) => p.also.includes(old)), old); assert.ok(sitePages([]).some((p) => p.href.startsWith('#/league/calendar') && p.also.includes('off-season')), 'the dates are found in Calendar'); assert.ok(sitePages([]).some((p) => p.href === '#/players/contracts/teams' && p.also.includes('compare teams')));
 });

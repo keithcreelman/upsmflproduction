@@ -23,6 +23,7 @@ import {franchiseById} from '../../data/sim_franchises.js';
 import {todayOr,nowOr} from '../../data/today.js';
 import {etParts} from '../../format/index.js';
 import {connected,heldRead,liveRead} from '../kit/act.js';
+import {halfUpText} from '../../data/half_up.js';
 const DAY=86400000,days=(from,to)=>Math.round((Date.parse(to)-Date.parse(from))/DAY);
 export const daysLeft=n=>n===0?'Today':n===1?'Tomorrow':'In '+n+' days';
 /** The next dates, soonest first, each with the days left counted from today (Eastern). An auction already under way says so. */
@@ -82,7 +83,7 @@ export function MyPlayers(snapshot,id,week,{own=true}={}){
   section.classList.toggle('is-past',!mine.live);
   if(mine.live)section.replaceChildren(h('div',{class:'hsec-h'},title,go()),host);
   else{const best=known[0]&&index.byId.get(known[0].id),sum=weekTotal(snapshot,id,mine.week),open=section.querySelector('details')?.open;
-   section.replaceChildren(h('details',{class:'h-more',open:open||null,'data-more':'starters'},h('summary',null,title,' ',Unofficial(snapshot,mine.week),h('span',{class:'muted'},[sum===null?null:sum.toFixed(1)+' points',best?'best '+playerName(best)+' '+known[0].points.toFixed(1):null].filter(Boolean).join(' · '))),h('div',{class:'h-more-b'},host,h('p',null,go()))));}
+   section.replaceChildren(h('details',{class:'h-more',open:open||null,'data-more':'starters'},h('summary',null,title,' ',Unofficial(snapshot,mine.week),h('span',{class:'muted'},[sum===null?null:halfUpText(sum)+' points',best?'best '+playerName(best)+' '+known[0].points.toFixed(1):null].filter(Boolean).join(' · '))),h('div',{class:'h-more-b'},host,h('p',null,go()))));}
  };
  draw();whenRead(week,host,draw);
  return section;

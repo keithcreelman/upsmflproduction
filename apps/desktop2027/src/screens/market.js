@@ -18,10 +18,11 @@ import {sampleRoster,YEARS} from '../data/sim_roster.js';
 import {sampleWatchlist,openSamplePlayerProfile} from './players.js';
 import {capRoom} from '../data/cap_room.js';
 import {MARKET_STATES,MARKET_REASONS,MARKET_PRESETS,marketModel,filterMarket,validateSampleDraft} from '../data/sim_market.js';
+import {halfUpText} from '../data/half_up.js';
 
 const sections=['Free agents','My bids','Trade war room','Results'];
 const drafts=new Map(), scenarioByFranchise=new Map();
-const fmt=v=>orNotAvailable(v,n=>n.toFixed(1));
+const fmt=v=>orNotAvailable(v,n=>halfUpText(n));
 const money=value=>Money({value});
 const field=(label,id,options,change)=>h('label',{class:'fo-field',for:id},label,h('select',{id,class:'field',on:{change:e=>change(e.target.value)}},options.map(([v,t])=>h('option',{value:v},t))));
 const stateClass=s=>s==='Bid'?'sample':s==='Add'?'confirmed':s==='Locked'?'provisional':s==='Restricted'?'error':s==='Not verified'?'not-verified':'replay';

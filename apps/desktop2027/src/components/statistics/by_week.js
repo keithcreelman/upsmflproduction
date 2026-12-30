@@ -22,17 +22,17 @@ import {halfUp,halfUpText} from '../../data/half_up.js';
 const view={cell:'both',rows:'top'},TOP=16,CELLS=[['both','Points + finish'],['points','Points'],['finish','Finish']];
 followState('statistics:by-week',view);
 /** One week's figure in words: the season columns' short names are for a narrow table. */
-const WEEK_WORDS={car:'carries',tgt:'targets',att:'pass attempts',share:'% of the team’s targets',rec:'catches',yds:'rushing and receiving yards',td:'rushing and receiving TDs',pyds:'passing yards',ptd:'passing TDs',int:'interceptions',ryds:'rushing yards',rtd:'rushing TDs',fgag:'FG attempts',fg:'FG made',fgp:'% of FG made',fifty:'FG from 50+',xp:'XP made',pg:'punts',avg:'yards a punt',in20:'punts inside the 20',tb:'touchbacks',tkl:'tackles',solo:'solo tackles',sk:'sacks',qbh:'QB hits',tfl:'tackles for loss',ff:'forced fumbles',pd:'passes defended'};
+const WEEK_WORDS={car:'rush att',tgt:'targets',att:'pass att',share:'% of the team’s targets',rec:'rec',yds:'rush + rec yds',td:'rush + rec TD',pyds:'pass yds',ptd:'pass TD',ryds:'rush yds',rtd:'rush TD',fgag:'FG att',fg:'FG made',fgp:'FG %',fifty:'FG 50+',xp:'XP made',pg:'punts',avg:'yards a punt',in20:'punts inside the 20',tb:'touchbacks',tkl:'tackles',solo:'solo tackles',sk:'sacks',qbh:'QB hits',tfl:'tackles for loss',ff:'forced fumbles',pd:'passes defended'};
 const band=f=>f.place<=12?'T12':f.place<=24?'T24':null;
 /** One box: what it says, in text. */
 function Box(f,pos){
- const kind=kindOf(f),words=weekWords(f,pos),lines=kind==='bye'?['BYE']:kind==='none'?['—']:kind==='unsure'?[f.points.toFixed(1),'?']:kind==='zero'?['0.0','played']:kind==='minus'?['−'+Math.abs(f.points).toFixed(1),String(f.place)]:
+ const kind=kindOf(f),words=weekWords(f,pos),lines=kind==='bye'?['BYE']:kind==='none'?['—']:kind==='unsure'?[f.points.toFixed(1),'?']:kind==='zero'?['0.0','played']:kind==='minus'?['−'+halfUpText(Math.abs(f.points)),String(f.place)]:
   view.cell==='points'?[f.points.toFixed(1),band(f)]:view.cell==='finish'?[String(f.place),band(f)]:[f.points.toFixed(1),[f.place,band(f)].filter(Boolean).join(' · ')];
  return h('td',{class:'hm '+kind,title:words},h('span',{'aria-hidden':'true'},h('b',null,lines[0]),lines[1]?h('small',null,lines[1]):null),h('span',{class:'sr-only'},words));
 }
 /** One box for a football figure: the figure, then the place that week at the position. A week with no box score is a dash, never a zero. */
 function StatBox(f,line,measure,pos){
- const value=line?.value??null,place=line?.place??null,kind=f.bye?'bye':value===null?'none':value===0||place===null?'plain':place.rank<=12?'top':place.rank<=24?'middle':'lower',text=value===null?null:Number.isInteger(value)?value.toLocaleString('en-US'):value.toFixed(1);
+ const value=line?.value??null,place=line?.place??null,kind=f.bye?'bye':value===null?'none':value===0||place===null?'plain':place.rank<=12?'top':place.rank<=24?'middle':'lower',text=value===null?null:Number.isInteger(value)?value.toLocaleString('en-US'):halfUpText(value);
  const words='Week '+f.week+': '+(f.bye?'NFL bye':value===null?'no NFL box score':text+' '+measure.words+(place&&value!==0?', '+place.rank+' of '+place.of+' '+pos:'')),low=value&&place?[place.rank,place.rank<=12?'T12':place.rank<=24?'T24':null].filter(Boolean).join(' · '):null;
  return h('td',{class:'hm '+kind,title:words},h('span',{'aria-hidden':'true'},h('b',null,f.bye?'BYE':text??'—'),low?h('small',null,low):null),h('span',{class:'sr-only'},words));
 }

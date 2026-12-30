@@ -1,3 +1,4 @@
+import { halfUpText } from '../data/half_up.js';
 import { Identity } from '../components/identity/identity.js';
 import {h,append} from '../lib/dom.js';
 import {defineScreen} from '../core/tier.js';
@@ -76,7 +77,7 @@ export const auctionsScreen=defineScreen({id:'auctions',title:'Auctions',destina
     const pool=availableNominations(m),f=h('select',{class:'field',id:'au-nominee'},pool.map(p=>h('option',{value:p.key},p.name+' · '+p.pos)));
     openDialog({title:'Rehearse nomination',returnFocus:e.currentTarget,body:[h('label',{for:'au-nominee'},'Sample player'),f,Note('A rehearsal nomination commits the opening increment only. Actual eligibility is not verified.')],actions:[{label:'Cancel'},{label:'Confirm rehearsal nomination',variant:'pri',keepOpen:true,onClick:api=>{message=nominate(m,f.value)?'Nominated':'Rejected';api.close();redraw();}}]});
    }})),rows.length?DataTable({caption:'Active sample auctions',tableClass:'au-active',rows,mineKey:r=>r.leader===id,columns:[
-    {key:'name',label:'Player',id0:true,render:player},{key:'ppg',label:'Sample PPG',num:true,render:r=>Number.isFinite(r.ppg)?r.ppg.toFixed(1):'Not available'},
+    {key:'name',label:'Player',id0:true,render:player},{key:'ppg',label:'Sample PPG',num:true,render:r=>Number.isFinite(r.ppg)?halfUpText(r.ppg):'Not available'},
     {key:'bid',label:'Public bid',num:true,render:r=>money(r.bid)},{key:'leader',label:'High bidder',render:r=>team(r.leader)},
     {key:'status',label:'Auction status',render:r=>h('span',null,state(myStatus(m,r)),m.maxima.has(r.key)?h('small',{class:'au-private-max muted'},'Your max · ',money(m.maxima.get(r.key)),' private'):null)},
     {key:'receipt',label:'My receipt',render:r=>m.receipts.has(r.key)?state(m.receipts.get(r.key)):'—'},{key:'bids',label:'Bids',num:true},{key:'closes',label:'Closes',render:r=>r.closes+'h · sample'},

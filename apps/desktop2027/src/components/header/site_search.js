@@ -35,7 +35,7 @@ const wordsOf=q=>q.split(/\s+/).map(searchKey).filter(Boolean),has=holds;
 export function privateWork(me,season){
  if(!me)return [];
  const book=planBook(store,me,season+1),plan=sectionHref('front-office','Decisions & Cap Plan'),trade=sectionHref('market','Trade war room');
- return [...book.plans.filter(p=>!untouched(p)).map(p=>({title:'Cap plan “'+p.n+'”',note:'Front Office › Decisions & Cap Plan',href:plan,open:()=>book.open(p.id)})),
+ return [...book.plans.filter(p=>!untouched(p)).map(p=>({title:'Scenario “'+p.n+'”',note:'Front Office › Decisions & Cap Plan',href:plan,open:()=>book.open(p.id)})),
   ...book.saved.map(s=>({title:'Saved scenario “'+s.n+'”',note:'Front Office › Decisions & Cap Plan',href:plan})),
   ...savedDrafts(me).map(d=>({title:'Trade draft with '+d.draft.teams.filter(t=>t!==me).map(t=>franchiseById(t)?.name).filter(Boolean).join(' and '),note:'Market › Trade war room',href:trade}))];
 }

@@ -87,9 +87,8 @@ test('Home and Front Office with league data: facts, filters, the shared profile
       await page.keyboard.press('Escape');
       const section=async name=>{await page.getByRole('navigation',{name:'Front Office sections'}).getByRole('link',{name,exact:true}).click();await page.waitForFunction(n=>document.querySelector('#fo-panel-title')?.textContent===n,name);};
       await section('Decisions & Cap Plan');
-      const first=office.locator('.dc-row').first();if(await first.isHidden())await office.locator('.dc-group > summary').first().click();await first.locator('.dc-chips button').last().click();await office.locator('.dc-card').first().waitFor();
+      const first=office.locator('.dc-row').first();if(await first.isHidden())await office.locator('.dc-group > summary').first().click();await first.locator('.dc-chips button').last().click();{const card=page.locator('.dc-window .dc-card').first();await card.waitFor();for(const b of await page.locator('.dc-window').getByRole('button',{name:/^Execute/}).all())assert.ok(await b.isDisabled());assert.match(await page.locator('.dc-window').innerText(),/isn’t connected to the league/);await page.keyboard.press('Escape');}
       for(const b of await office.getByRole('button',{name:/^Execute/}).all())assert.ok(await b.isDisabled());
-      assert.match(await office.innerText(),/isn’t connected to the league/);
       for(const view of ['MYM','Extension','Tag','Restructure','Rookie option','Cut']){await office.getByRole('group',{name:'Show'}).getByRole('button',{name:view,exact:true}).click();for(const b of await office.getByRole('button',{name:/^Execute/}).all())assert.ok(await b.isDisabled(),view);}
       await clean();
       await page.evaluate(()=>{location.hash='#/rookie-draft/all-picks';});await page.locator('.dr-board').waitFor();

@@ -30,8 +30,8 @@ const Line = (d, t, fk, remove) => h('li', null, h('b', null, d.teamOf(t.fid)), 
 /** Trades kept from before: still saved, and counted nowhere. */
 export function OldTrades(d) {
   if (notMine(d)) return null; const own = d.book.plan.moves.filter((m) => m.k === 'trade'), open = begun(d); if (!own.length && !open) return null;
-  return h('div', { class: 'fo-check is-info fo-oldtrades' }, h('b', null, 'Trades you put together here'), h('p', null, 'Not counted: nobody has accepted them.'), h('ul', null, own.map((t, i) => Line(d, t, `pl-trade-${i}`, () => d.change(() => d.book.setMoves(d.book.plan.moves.filter((m) => m !== t)), 'Removed from this plan. Undo brings it back.'))),
+  return h('div', { class: 'fo-check is-info fo-oldtrades' }, h('b', null, 'Trades you put together here'), h('p', null, 'Not counted: nobody has accepted them.'), h('ul', null, own.map((t, i) => Line(d, t, `pl-trade-${i}`, () => d.change(() => d.book.setMoves(d.book.plan.moves.filter((m) => m !== t)), 'Removed from this scenario. Undo brings it back.'))),
     open ? Line(d, open, 'pl-trade-begun', () => { d.kept.store.remove(key(d)); d.draw(); }) : null));
 }
 /** Where the War Room's "Add to my plan" and the old Plan a trade address lead. */
-export const NoTrades = (d) => h('div', { class: 'fo-check is-info' }, h('b', null, 'Trades aren’t part of a plan'), h('p', null, 'Your cap and roster count a trade once it is accepted. ', begun(d) ? 'The one you began here is listed beside your plan.' : ['Trades are put together in the ', Go('Trade War Room', ROOM()), '.']));
+export const NoTrades = (d) => h('div', { class: 'fo-check is-info' }, h('b', null, 'Trades aren’t part of a scenario'), h('p', null, 'Your cap and roster count a trade once it is accepted. ', begun(d) ? 'The one you began here is listed beside your scenario.' : ['Trades are put together in the ', Go('Trade War Room', ROOM()), '.']));

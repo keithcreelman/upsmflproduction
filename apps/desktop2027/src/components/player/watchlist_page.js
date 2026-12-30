@@ -28,6 +28,7 @@ import {PlayerButton,TeamMark,SalaryCell,comparison} from './parts.js';
 import {PickBox,PickTray,markRows,onResearch} from './research.js';
 import {sectionHref} from '../kit/kit.js';
 import {dash,saveFile} from './browse.js';
+import {halfUpText} from '../../data/half_up.js';
 
 const shown=followState('watchlist',new Map());   // the tag each team's owner last chose, kept for this visit
 const shortDay=d=>d?snapshotDateLabel(d).split(',')[0]:null;
@@ -108,7 +109,7 @@ export function WatchlistPage({snapshot,franchiseId}){
   {key:'move',label:h('span',{title:'Your order'},'#'),phone:'lead',render:Handle},{key:'compare',label:'Cmp',render:r=>r.p?PickBox(r.p,playerName(r.p),picks):null},{key:'watch',label:h('span',{role:'img','aria-label':'Watchlist'},'☆'),phone:'lead',phoneLabel:'',render:Star},
   {key:'name',label:'Player',id0:true,phone:'name',render:r=>r.p?PlayerButton({...r.p,bye:null},open,{pos:true}):h('strong',{class:'pl-gone'},called(r.id))},{key:'status',label:'Status',phone:'under',render:Status},
   {key:'salary',label:season+' salary',num:true,phone:'under',phoneLabel:'Salary',render:r=>r.p?.franchiseId?SalaryCell(r.p):dash('No salary')},
-  {key:'ppg',label:'PPG',num:true,phone:'figure',render:r=>{const rank=r.p?rankLabel(index,r.p,'ppgRank'):null;return r.p&&r.p.ppg!==null?h('span',{class:'pl-two is-end'},h('span',null,r.p.ppg.toFixed(1)),rank?h('small',null,r.p.pos+' '+rank):null):dash('No score');}},
+  {key:'ppg',label:'PPG',num:true,phone:'figure',render:r=>{const rank=r.p?rankLabel(index,r.p,'ppgRank'):null;return r.p&&r.p.ppg!==null?h('span',{class:'pl-two is-end'},h('span',null,halfUpText(r.p.ppg)),rank?h('small',null,r.p.pos+' '+rank):null):dash('No score');}},
   {key:'tags',label:'Your tags and note',phone:'under',phoneLabel:'',render:r=>h('div',{class:'pl-mine'},Tags(r),NoteCell(r))},
   {key:'dates',label:'Added',render:r=>r.d.added?h('span',{title:r.d.edited?'Edited '+shortDay(r.d.edited):null},shortDay(r.d.added)):dash('Added before dates were kept')}];
  const rowsNow=()=>{const pick=chosen();return list.list().map(row).filter(r=>pick==='all'||r.d.tags.includes(pick));};

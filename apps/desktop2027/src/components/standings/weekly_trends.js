@@ -8,6 +8,7 @@ import {record,EN_DASH} from '../../format/index.js';
 import {has,resultOf,fname} from '../league/season_model.js';
 import {Mark,Seg,go} from '../league/parts.js';
 import {Spark,Lines} from '../league/lines.js';
+import {halfUpText} from '../../data/half_up.js';
 export const WEEKLY_MODES=Object.freeze(['Score and weekly rank','Weekly All-Play','Record by week']);
 export const share=n=>n==null?'Not available':n===1?'1.000':n.toFixed(3).slice(1);
 const RECENT=4,pct=(w,l,t)=>w+l+t?(w+t/2)/(w+l+t):null;
@@ -39,7 +40,7 @@ export function Weekly(snapshot,rows,me,mode=WEEKLY_MODES[0]){
 export function Trends(snapshot,rows,me){
  const through=snapshot.throughWeek,facts=weekFacts(snapshot,rows,through),places=seasonPlaces(facts,through),mineKey=r=>r.franchiseId===me,span=Math.min(RECENT,through-1);
  if(through<2)return [h('p',{class:'muted'},'Trends start once two weeks are final.')];
- const avg=xs=>{const k=xs.filter(v=>v!=null);return k.length?k.reduce((a,b)=>a+b,0)/k.length:null;},one=v=>v==null?'Not available':v.toFixed(1),signed=v=>v==null?'Not available':h('span',{class:v>=.05?'lg-up':v<=-.05?'lg-down':null},(v>=.05?'+':v<=-.05?'−':'')+Math.abs(v).toFixed(1));
+ const avg=xs=>{const k=xs.filter(v=>v!=null);return k.length?k.reduce((a,b)=>a+b,0)/k.length:null;},one=v=>v==null?'Not available':halfUpText(v),signed=v=>v==null?'Not available':h('span',{class:v>=.05?'lg-up':v<=-.05?'lg-down':null},(v>=.05?'+':v<=-.05?'−':'')+halfUpText(Math.abs(v)));
  const data=rows.map(r=>{const f=facts.get(r.franchiseId),late=f.slice(-span).filter(w=>w.score!==null),early=avg(r.weekly.slice(0,-span)),now=avg(r.weekly.slice(-span)),p=places.get(r.franchiseId);return {...r,early,now,change:early==null||now==null?null:now-early,late:['wins','losses','ties'].map(k=>late.reduce((n,x)=>n+x[k],0)),high:Math.min(...p.filter(Boolean)),lowest:Math.max(...p.filter(Boolean)),place:p.at(-1),places:p};});
  const chart=(title,note,props)=>h('section',{class:'hp'},h('h3',null,title,h('small',null,note)),Lines({mine:me,...props}));
  const series=pick=>rows.map(r=>({id:r.franchiseId,name:fname(r.franchiseId),values:pick(r.franchiseId)}));

@@ -68,7 +68,7 @@ export function openChoice(key, opener) {
 const DONE = { theirs: 'The one from your other device is here now.', copy: 'Both are kept. Yours has “this device” in its name.', mine: 'The ones in this browser are kept.', together: 'Both lists are together now.', keep: 'Kept.', drop: 'Deleted.' };
 
 // ---------- the first time ----------
-const MANY = { plan: 'plan', scenario: 'scenario', check: 'check' };
+const MANY = { plan: 'scenario', scenario: 'saved version', check: 'check' };
 const counted = (n) => Object.entries(n).filter(([k]) => k !== 'check').map(([k, v]) => (MANY[k] ? plural(v, MANY[k]) : `your ${NAMES[k].toLowerCase()}`));
 const listed = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
 let asked = false, waiting = null;
@@ -103,7 +103,7 @@ const WORD = 'delete';
 function removeAll(opener) {
   const id = uid('saved-word'), field = h('input', { id, class: 'field', type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', 'data-no-record': '' });
   return ask({ title: 'Delete everything on your account?', opener, initial: `#${id}`, confirm: 'Delete everything', run: () => account.removeEverything(), done: 'Everything on your account was deleted. This browser still has its copy.',
-    body: [h('p', null, 'This deletes every plan, scenario, watchlist, column set and setting saved to your account. It can’t be undone. What is in this browser stays, and saving to your account is turned off.'), h('p', null, 'To keep a copy, close this and save a file first.'), h('label', { class: 'fo-field', for: id }, `Type ${WORD} to go on`, field)],
+    body: [h('p', null, 'This deletes every scenario, saved version, watchlist, column set and setting saved to your account. It can’t be undone. What is in this browser stays, and saving to your account is turned off.'), h('p', null, 'To keep a copy, close this and save a file first.'), h('label', { class: 'fo-field', for: id }, `Type ${WORD} to go on`, field)],
     ready: (said) => { if (field.value.trim().toLowerCase() === WORD) return true; said.textContent = `Type ${WORD} first.`; field.focus(); return false; } });
 }
 async function saveFile() {
@@ -117,7 +117,7 @@ export function AccountCard() {
   const node = h('div', { class: 'saved-card' });
   part(node, () => keepPlace(node, null, () => {
     const { phase } = account, { state, text } = account.status(), list = account.list, on = ['on', 'unreachable'].includes(phase);
-    const line = phase === 'signed_out' ? 'Sign in to save your plans, scenarios, watchlist, columns and settings to your account.' : phase === 'asking' || phase === 'browser' ? 'Saved in this browser only. Nothing here is being saved to your account.'
+    const line = phase === 'signed_out' ? 'Sign in to save your scenarios, saved versions, watchlist, columns and settings to your account.' : phase === 'asking' || phase === 'browser' ? 'Saved in this browser only. Nothing here is being saved to your account.'
       : PHASE[phase] ?? { saving: account.left > 1 ? `Saving to your account: ${plural(account.left, 'thing')} to go…` : 'Saving to your account…', saved: 'Everything is saved to your account, and in this browser.', browser: 'Nothing to save yet. What you make is saved to your account.', choose: 'Some things were changed in two places.', refused: `Something isn’t on your account: ${text}`, unconfirmed: text }[state];
     node.replaceChildren(...[h('p', { class: 'saved-now', 'data-state': phase === 'on' ? state : phase }, line), Elsewhere(),
       phase === 'signed_out' ? button('Sign in with MFL', (e) => askSignIn(e), { variant: 'pri', fk: 'saved-in' }) : null,

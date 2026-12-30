@@ -128,16 +128,16 @@ export function setColumns(set,{custom=[],free=false}={}){
 }
 /** The statistics Production shows for a position, by the player page's own names: [name there, heading here, second line]. */
 export const PRODUCTION=Object.freeze({
- QB:[['Passing yards','Pass yds'],['Passing TD','Pass TD'],['Interceptions','INT'],['Completion rate','Cmp %'],['Yards per attempt','Yds/att'],['Rushing yards','Rush yds'],['Rushing TD','Rush TD']],
- RB:[['Carries','Car'],['Rushing yards','Rush yds'],['Yards per carry','Yds/car'],['Rushing TD','Rush TD'],['Targets','Tgt'],['Receptions','Rec'],['Receiving yards','Rec yds'],['Receiving TD','Rec TD']],
- WR:[['Targets','Tgt'],['Receptions','Rec'],['Receiving yards','Rec yds'],['Yards per target','Yds/tgt'],['Receiving TD','Rec TD'],['Air yards','Air yds'],['Red-zone targets','RZ tgt']],
- TE:[['Targets','Tgt'],['Receptions','Rec'],['Receiving yards','Rec yds'],['Yards per target','Yds/tgt'],['Receiving TD','Rec TD'],['Air yards','Air yds'],['Red-zone targets','RZ tgt']],
- PK:[['Field goals made','FG'],['Attempts','FG att'],['Field goal rate','FG %'],['Made from 50+','50+'],['Extra points made','XP']],
- PN:[['Punts','Punts'],['Average, yards','Avg yds'],['Inside the 20','In 20'],['Inside the 10','In 10'],['Touchbacks','TB']],
+ QB:[['Passing yards','Pass yds'],['Passing TD','Pass TD'],['Interceptions','INT thrown'],['Completion rate','Comp %'],['Yards per attempt','Yds/pass'],['Rushing yards','Rush yds'],['Rushing TD','Rush TD']],
+ RB:[['Carries','Rush att'],['Rushing yards','Rush yds'],['Yards per carry','Yds/rush'],['Rushing TD','Rush TD'],['Targets','Targets'],['Receptions','Rec'],['Receiving yards','Rec yds'],['Receiving TD','Rec TD']],
+ WR:[['Targets','Targets'],['Receptions','Rec'],['Receiving yards','Rec yds'],['Yards per target','Yds/tgt'],['Receiving TD','Rec TD'],['Air yards','Air yds'],['Red-zone targets','Targets in 20']],
+ TE:[['Targets','Targets'],['Receptions','Rec'],['Receiving yards','Rec yds'],['Yards per target','Yds/tgt'],['Receiving TD','Rec TD'],['Air yards','Air yds'],['Red-zone targets','Targets in 20']],
+ PK:[['Field goals made','FG made'],['Attempts','FG att'],['Field goal rate','FG %'],['Made from 50+','FG 50+'],['Extra points made','XP']],
+ PN:[['Punts','Punts'],['Average, yards','Punt avg'],['Inside the 20','Punts in 20'],['Inside the 10','Punts in 10'],['Touchbacks','TB']],
  DL:[['Tackles','Tackles','solo + ast'],['Solo tackles','Solo'],['Sacks','Sacks'],['QB hits','QB hits'],['Tackles for loss','TFL'],['Forced fumbles','FF'],['Passes defended','PD']],
  LB:[['Tackles','Tackles','solo + ast'],['Solo tackles','Solo'],['Sacks','Sacks'],['QB hits','QB hits'],['Tackles for loss','TFL'],['Interceptions','INT'],['Passes defended','PD']],
  DB:[['Tackles','Tackles','solo + ast'],['Solo tackles','Solo'],['Interceptions','INT'],['Passes defended','PD'],['Forced fumbles','FF'],['Tackles for loss','TFL'],['Sacks','Sacks']],
- all:[['Passing yards','Pass yds'],['Rushing yards','Rush yds'],['Receiving yards','Rec yds'],['Tackles','Tackles','solo + ast'],['Sacks','Sacks'],['Field goals made','FG']],
+ all:[['Passing yards','Pass yds'],['Rushing yards','Rush yds'],['Receiving yards','Rec yds'],['Tackles','Tackles','solo + ast'],['Sacks','Sacks'],['Field goals made','FG made']],
 });
 
 // ---------- the weeks ahead, from the saved copy ----------

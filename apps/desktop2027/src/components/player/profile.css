@@ -169,6 +169,7 @@ button.pp-mi:disabled { color:var(--ups-color-text-disabled); cursor:not-allowed
 .pp-rk { text-align:right; color:var(--ups-color-text-secondary); }
 .is-wide .pp-groups { columns:2; column-gap:var(--ups-player-column-gap); }
 .is-wide .pp-groups > div { break-inside:avoid; }
+.pp-zone > p { margin:0; padding-block:var(--ups-space-3) 0; }
 .pp-meter,.pp-stack { display:block; width:100%; height:var(--ups-player-meter); border-radius:var(--ups-radius-control); background:var(--ups-color-surface-chip); overflow:hidden; }
 .pp-meter.tall { height:var(--ups-space-5); }
 .pp-stack { height:var(--ups-space-6); margin-block:var(--ups-space-4) var(--ups-space-2); }

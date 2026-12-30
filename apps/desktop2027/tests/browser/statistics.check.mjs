@@ -41,7 +41,7 @@ test('Player stats: the approved columns are there without a button, ranks and c
  // Before, football figures waited behind a position and a "Stats" button. The approved table opens with them, so the checks read them at once.
  const {page,main,press,row,cell,done}=await open('Player stats',{width:1280,theme:'dark'}),head=()=>page.locator('.st-research thead').innerText();
  assert.equal(await page.getByRole('group',{name:'Position'}).getByRole('button',{name:'RB',exact:true}).getAttribute('aria-pressed'),'true');
- for(const words of [/UPS scoring · MFL score weeks/i,/Usage · NFL box score · per NFL game/i,/Weekly finish/i,/G\s+MFL wks/,/G\s+NFL games/,/Car\/G/,/Tgt\/G/])assert.match(await head(),words);
+ for(const words of [/UPS scoring · MFL score weeks/i,/Usage · NFL box score · per NFL game/i,/Weekly finish/i,/G\s+MFL wks/,/G\s+NFL games/,/Rush att\/G/,/Targets\/G/])assert.match(await head(),words);
  assert.match(await main.innerText(),/158 running backs with an MFL score · 109 meet the minimum of 7 MFL score weeks/);assert.match(await main.innerText(),/Rows 1–25 of 109 shown[\s\S]*49 below the 7-week minimum hidden/);
  assert.deepEqual([await cell('Jahmyr Gibbs','pointsRank'),await cell('Jahmyr Gibbs','points'),await cell('Jahmyr Gibbs','ppg'),await cell('Jahmyr Gibbs','u:car'),await cell('Jahmyr Gibbs','u:tgt'),await cell('Jahmyr Gibbs','u:yds')],['1','375.5','31.3','21.7','5.7','1,879']);
  assert.equal(await row('Bijan Robinson').evaluate(n=>n.classList.contains('mine')),true);assert.equal(await row('Jahmyr Gibbs').evaluate(n=>n.classList.contains('mine')),false);
@@ -79,6 +79,19 @@ test('Player stats: football stats, per game, a past season, the player’s page
  await page.locator('#stats-period').click();await press('Weeks',/^UPS playoffs/);assert.match(await page.locator('.st-periods').innerText(),/never totaled as complete/);assert.equal(await page.locator('.st-research tbody [data-column^="s:"]').filter({hasText:/\d/}).count(),0,'no stand-in figures');
  await done();
 }));
+test('Player stats, red-zone rushing: off until it is asked for, offered to quarterbacks and running backs, and one figure is never shown twice',{skip:!tools},()=>site(async open=>{
+ const {page,main,press,row,cell,errors,done}=await open('Player stats'),menu=page.locator('.st-columns .fo-menu-box'),columns=async run=>{await page.locator('#stats-columns').click();await run(menu);await page.keyboard.press('Escape');},head=()=>page.locator('.st-research thead').innerText();
+ assert.equal(await page.locator('[data-column="r:in20"]').count(),0,'not one of the columns it opens with');await columns(m=>m.getByRole('checkbox',{name:/^Red-zone rushing/}).check());
+ const zone=async name=>Promise.all(['r:in20','r:in10','r:in5','r:td','r:share'].map(async k=>(await cell(name,k)).replace(/\s+/g,' ').trim()));
+ assert.deepEqual(await zone('Jahmyr Gibbs'),['63','34','23','14','88% 63 of 72']);for(const words of [/Rush in 20/,/Rush in 5/,/Rush TD in 20/,/Share in 20/,/kneel-downs left out/i])assert.match(await head(),words);assert.match(await main.innerText(),/Kneel-downs are left out here/);
+ await page.locator('.st-research thead').getByRole('button',{name:/^Rush in 5/}).click();assert.match(await page.locator('.st-research tbody tr').first().innerText(),/Javonte Williams[\s\S]*\t28\t/,'the columns sort, highest first');
+ // the box-score group has the same two counts; with both on, each is there once
+ await columns(m=>m.getByRole('checkbox',{name:/^Near the goal line/}).check());assert.equal((await head()).match(/Rush in 20/g).length,1);assert.equal((await head()).match(/Rush in 5\b/g).length,1);assert.match(await head(),/Targets in 20/);
+ await press('Position','QB');await columns(m=>m.getByRole('checkbox',{name:/^Red-zone rushing/}).check());assert.deepEqual(await zone('Josh Allen'),['28','18','16','11','30% 28 of 93']);assert.match(await head(),/INT thrown/);
+ await press('Position','WR');assert.equal(await page.locator('[data-column^="r:"]').count(),0);await page.locator('#stats-columns').click();assert.equal(await menu.getByRole('checkbox',{name:/^Red-zone rushing/}).count(),0,'no such choice for a receiver');await page.keyboard.press('Escape');
+ // an earlier season has its own; its UPS playoffs have none on record, which is never a zero
+ await press('Position','RB');await page.locator('#stats-period').click();await page.selectOption('#stats-season','2020');await page.keyboard.press('Escape');assert.match(await cell('Derrick Henry','r:in20'),/^\d+$/);await page.locator('#stats-period').click();await press('Weeks',/^UPS playoffs/);await page.keyboard.press('Escape');assert.equal(await page.locator('.st-research tbody [data-column^="r:"]').filter({hasText:/\d/}).count(),0,'no stand-in figures');assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[]);await done();
+}));
 test('By week: every box says its meaning in words, and a missing week is never a zero',{skip:!tools},()=>site(async open=>{
  const {page,main,press,done}=await open('By week',{width:1280}),box=(name,i)=>page.locator('.hm-table tbody tr').filter({hasText:name}).locator('td.hm').nth(i-1);await press('Position','WR');
  assert.match(await box('Jaxon Smith-Njigba',2).innerText(),/48\.1\s+1 · T12/);assert.match(await box('Jaxon Smith-Njigba',11).innerText(),/BYE/);assert.match(await box('Zay Flowers',8).innerText(),/0\.0\s+played/);assert.match(await box('Zay Flowers',2).innerText(),/^—/);assert.match(await box('Zay Flowers',2).innerText(),/no MFL score/i);
@@ -90,7 +103,7 @@ test('Compare: the picks come from the table, a dot marks a fact, contracts are 
  const {page,main,press,row,done}=await open('Player stats',{width:1280,theme:'dark'});await press('Position','WR');for(const name of ['Jaxon Smith-Njigba','CeeDee Lamb','Puka Nacua'])await row(name).getByRole('checkbox').check();
  await page.getByRole('link',{name:'Compare (3)'}).click();await page.locator('.cp-table').waitFor();const line=async name=>(await page.locator('.cp-table tr').filter({has:page.getByRole('rowheader',{name,exact:true})}).locator('td').allInnerTexts()).map(t=>t.split(/\s|,(?= )/)[0]);
  assert.deepEqual(await line('Points'),['380.9','323.1','190.0']);assert.deepEqual(await line('Games: MFL score weeks'),['13','13','7']);assert.deepEqual(await line('Targets per NFL game'),['9.9','11.7','13.3']);assert.deepEqual(await line('2026 salary'),['$1,000','$64,000','$22,000']);
- assert.deepEqual(await line('Receiving yards'),['1,548','1,341','715'],'receivers are compared on receiving yards');assert.deepEqual(await line('Guarantee (75% of total value)'),['$52,500','$129,000','$33,000']);
+ assert.deepEqual(await line('Rec yds'),['1,548','1,341','715'],'receivers are compared on receiving yards');assert.deepEqual(await line('Guarantee (75% of total value)'),['$52,500','$129,000','$33,000']);
  assert.equal(await page.locator('.cp-table tr').filter({hasText:'Points per game'}).locator('.is-top').count(),1);assert.equal(await page.locator('.cp-table tr').filter({hasText:/salary|Guarantee|Total contract|Average annual/}).locator('.is-top').count(),0);
  assert.match(await main.innerText(),/Snap share[\s\S]*Source review[\s\S]*withheld/);assert.match(await main.innerText(),/Through season end · MFL estimate · MFL date Feb 15, 2027/);
  await page.getByRole('button',{name:'Reorder'}).click();await page.getByRole('button',{name:'Move CeeDee Lamb left'}).click();assert.deepEqual(await line('Points'),['323.1','380.9','190.0']);

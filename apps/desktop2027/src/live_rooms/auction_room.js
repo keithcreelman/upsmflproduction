@@ -2,6 +2,7 @@
 // played back; a live auction gives it the same kind of board. Bids and nominations stop at the last step: nothing is sent.
 // Its pieces: auction_parts.js (band, actions line, maximum, tracker), auction_sheet.js (the bid panel), auction_pool.js (the nomination page).
 import {h} from '../lib/dom.js';
+import {halfUpText} from '../data/half_up.js';
 import {keepPlace} from '../lib/keep_place.js';
 import {DataTable} from '../components/table/table.js';
 import {FranchiseCell,PositionChip} from '../components/cell/cell.js';
@@ -120,8 +121,8 @@ function draw(snapshot,teamId,room,nextDate,head){
  const live=id=>{const p=model.board.byPlayer.get(id);return !!p&&(p.state==='open'||p.state==='closing');};
  const choose=id=>{if(room.view==='nominate')room.pool.chosen=id;else room.selected=id;paint(true);};
  const Pick=(id,label='Show my maximum for ')=>{const on=selected()===id;return h('button',{type:'button',class:'ar-pick','data-fk':'pick:'+id,'data-pick':id,'aria-label':label+nameOf(id),'aria-pressed':String(on),on:{click:()=>choose(id)}},h('span',{'aria-hidden':'true'},on?'●':'○'));};
- const Ppg=id=>{const x=stats.of(id);return x?.ppg===null||x?.ppg===undefined?h('span',{class:'muted'},h('span',{'aria-hidden':'true'},'–'),h('span',{class:'sr-only'},stats.known?'No games':'Not available')):x.ppg.toFixed(1);};
- const lastText=id=>{const x=stats.of(id);return !stats.known?'Not available':!x||!x.games?'No games':x.ppg.toFixed(1)+' PPG · '+plural(x.games,'game')+(x.rank?' · '+x.rank:'');};
+ const Ppg=id=>{const x=stats.of(id);return x?.ppg===null||x?.ppg===undefined?h('span',{class:'muted'},h('span',{'aria-hidden':'true'},'–'),h('span',{class:'sr-only'},stats.known?'No games':'Not available')):halfUpText(x.ppg);};
+ const lastText=id=>{const x=stats.of(id);return !stats.known?'Not available':!x||!x.games?'No games':halfUpText(x.ppg)+' PPG · '+plural(x.games,'game')+(x.rank?' · '+x.rank:'');};
  const rookie=id=>rookiePast(DATA.era.pool,season,snapshot.draft?.history,id);
  /** Turns columns on and off. The choice lasts while the site is open. */
  const Columns=list=>h('details',{class:'ar-menu is-end'},h('summary',{class:'ubtn sm','data-fk':'columns'},'Columns'),h('div',{class:'ar-menu-in'},list.map(([key,label])=>h('label',{class:'ar-check-row'},h('input',{type:'checkbox','data-fk':'col:'+key,id:'lr-col-'+key,checked:!room.hidden.has(key),on:{change:e=>{e.target.checked?room.hidden.delete(key):room.hidden.add(key);paint(true);}}}),label))));

@@ -675,6 +675,7 @@
   "fg": "#16181d",
   "outBg": "#ff8a80"
  },
+ "matchup": {"light": {"f5-bg": "#0f766e", "f5-fg": "#ffffff", "f4-bg": "#c9ebe6", "f4-fg": "#0b0f19", "f2-bg": "#fbdcc8", "f2-fg": "#0b0f19", "f1-bg": "#b4470f", "f1-fg": "#ffffff"}, "dark": {"f5-bg": "#6fd6c8", "f5-fg": "#07201d", "f4-bg": "#164843", "f4-fg": "#f2f4f8", "f2-bg": "#57300f", "f2-fg": "#f2f4f8", "f1-bg": "#ff9f5a", "f1-fg": "#1d0d02"}, "highContrast": {"f5-bg": "#8cf0e2", "f5-fg": "#000000", "f4-bg": "#004a42", "f4-fg": "#ffffff", "f2-bg": "#5a2a00", "f2-fg": "#ffffff", "f1-bg": "#ffb27a", "f1-fg": "#000000"}},
  "split": {
   "light": { "boom": "#1b45b8", "start": "#5c9bee", "below": "#c9cfda", "bust": "#3f4860" },
   "dark": { "boom": "#a9c1ff", "start": "#2f62da", "below": "#5e6a80", "bust": "#e3e7ef" },

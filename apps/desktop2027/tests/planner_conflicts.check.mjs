@@ -94,7 +94,7 @@ test('desk: a move that stops counting is named, with the reason, whatever cause
  const both=()=>{d.change(()=>d.book.setMoves([]));d.toggle(ext('2',2));d.toggle(rs('2',20000,30000));};
  both();d.toggle(ext('2',1));assert.deepEqual(list(),[['ext',true],['rs',false]]);assert.match(said(),/Player 2: Restructure, .* no longer counts\. It takes at least two years left/);
  both();d.takeOut(d.book.plan.moves[0]);assert.match(said(),/^Taken out\..*Player 2: Restructure.*no longer counts\./);
- both();d.toggle(ext('2',2));assert.match(said(),/out of the plan\..*Restructure.*no longer counts/);
+ both();d.toggle(ext('2',2));assert.match(said(),/out of “My plan”\..*Restructure.*no longer counts/);
  d.undo();assert.doesNotMatch(said(),/no longer counts/);d.redo();assert.match(said(),/^Done again\..*no longer counts/);
 }));
 test('desk: opening another plan is not a change to this one',()=>desk(({d,said})=>{

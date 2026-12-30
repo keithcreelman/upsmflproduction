@@ -10,8 +10,9 @@ import {bracketGames,picksDecided,weekName} from '../league/season_model.js';
 import {Unofficial,isUnofficial,MatchupOpen} from '../league/result_label.js';
 import {nextRival} from './home_league.js';
 import {weekFor,whenRead,Spot,standsNow} from './season_view.js';
+import {halfUpText} from '../../data/half_up.js';
 const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text,' ',icon('arrow-right'));
-const name=id=>franchiseById(id)?.name??'Not available',one=v=>v.toFixed(1),andList=xs=>xs.length>1?xs.slice(0,-1).join(', ')+' and '+xs.at(-1):xs[0];
+const name=id=>franchiseById(id)?.name??'Not available',one=v=>halfUpText(v),andList=xs=>xs.length>1?xs.slice(0,-1).join(', ')+' and '+xs.at(-1):xs[0];
 /** 'Round 1', 'Semifinal', '5th-place game', 'Championship game' */
 const round=(s,g)=>/^Game \d$/.test(g.title)?weekName(s,g.week).split(' and ')[0].replace('Semifinals','Semifinal'):g.title;
 /** Where this team stands in its bracket: 'game' (it plays this week or later), 'done' (its season is over) or null without a bracket. */

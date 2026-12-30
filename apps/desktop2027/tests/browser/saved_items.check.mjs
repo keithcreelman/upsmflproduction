@@ -48,12 +48,12 @@ test('Saved to an account: the first copy, then a second device, a change on bot
   assert.deepEqual(names(account).filter((n) => n === 'Spring'), ['Spring']); await a.shot('plan-saved-1440');
 
   // a scenario saved the way an owner saves it
-  await a.to('front-office/decisions-and-cap-plan/saved'); await a.page.getByRole('button', { name: 'Save “Spring” as a scenario' }).click(); await a.page.locator('#fo-scenario-name').fill('Before the draft'); await a.page.keyboard.press('Enter'); await a.page.waitForTimeout(200);
+  await a.to('front-office/decisions-and-cap-plan/saved'); await a.page.getByRole('button', { name: 'Save a version of “Spring”' }).click(); await a.page.locator('#fo-scenario-name').fill('Before the draft'); await a.page.keyboard.press('Enter'); await a.page.waitForTimeout(200);
   await a.saved(); assert.ok(names(account).includes('Before the draft'));
 
   // the second device already has a plan of its own: it is offered, and closing the window changes nothing
   const b = await device(); await b.page.goto('about:blank'); await b.signIn(); await b.main.waitFor(); await b.to('front-office/decisions-and-cap-plan/saved'); await b.main.getByText('Before the draft').first().waitFor();
-  const text = await b.main.innerText(); assert.match(text, /Not a current plan/); assert.match(text, /Not checked since/); assert.equal(await b.plan((book) => book.plans.length), 1, 'the scenario made no plan by itself');
+  const text = await b.main.innerText(); assert.match(text, /Not a current scenario/); assert.match(text, /Not checked since/); assert.equal(await b.plan((book) => book.plans.length), 1, 'the scenario made no plan by itself');
   await b.main.getByRole('button', { name: 'Before the draft', exact: true }).click(); await b.main.getByText('Saved, never changes').waitFor(); await b.main.getByRole('button', { name: 'Check against today' }).click(); await b.main.getByText('Checked against today').first().waitFor();
 
   // changed on both: both are shown, neither is replaced
@@ -79,7 +79,7 @@ test('Saved to an account: the first copy, then a second device, a change on bot
 
 for (const [width, colorScheme] of [[1440, 'light'], [375, 'dark'], [320, 'light']]) test(`Saved to an account at ${width} in ${colorScheme}: the offer, the choice and Settings fit, by keyboard, with no axe findings`, { skip: !tools }, () => site(async ({ account, device }) => {
   const a = await device({ width, height: 800, colorScheme }); await a.page.addInitScript(([k, v]) => { if (!sessionStorage.getItem('made')) { sessionStorage.setItem('made', '1'); localStorage.setItem(k, v); } }, ['ups2.f0.plans.' + ME + '.2027', JSON.stringify({ v: 1, cur: 'p1', list: [{ id: 'p1', n: 'Spring', moves: [{ k: 'cut', id: '502' }], pk: {}, buys: [], cap: {} }], saved: [], checks: [] })]);
-  await a.signIn(); await a.dialog.waitFor(); assert.match(await a.dialog.innerText(), /This browser has 1 plan\. Copy it to your account, and it’ll[\s\S]*Nothing is removed from this browser/); assert.equal(account.log.filter((x) => x.method === 'POST').length, 0); await a.fits('offer'); await a.axe(); await a.shot(`offer-${width}`);
+  await a.signIn(); await a.dialog.waitFor(); assert.match(await a.dialog.innerText(), /This browser has 1 scenario\. Copy it to your account, and it’ll[\s\S]*Nothing is removed from this browser/); assert.equal(account.log.filter((x) => x.method === 'POST').length, 0); await a.fits('offer'); await a.axe(); await a.shot(`offer-${width}`);
   const copy = a.dialog.getByRole('button', { name: 'Copy to my account' }); for (let i = 0; i < 6 && !(await copy.evaluate((n) => n === document.activeElement)); i++) await a.page.keyboard.press('Tab'); assert.ok(await copy.evaluate((n) => n === document.activeElement)); await a.page.keyboard.press('Enter');
   await a.to('settings'); const card = a.page.locator('#set-account'); await card.getByText('Everything is saved to your account').waitFor(); assert.deepEqual(names(account), ['Spring']); await a.fits('settings'); await a.axe(); await card.scrollIntoViewIfNeeded(); await a.shot(`settings-${width}`);
   const row = [...account.rows.values()][0]; row.version += 5; row.name = 'Spring on the phone'; await a.plan((book) => book.rename('Spring at home')); await card.getByRole('button', { name: /^See both/ }).click(); await a.fits('both'); await a.axe(); await a.shot(`both-${width}`); await a.dialog.getByRole('button', { name: 'Open the other one' }).click(); await card.getByText('Everything is saved to your account').waitFor(); assert.deepEqual(await a.plan((book) => book.plans.map((p) => p.n)), ['Spring on the phone']);

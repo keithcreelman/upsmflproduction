@@ -14,13 +14,14 @@ import { Identity } from '../identity/identity.js';
 import { withTeamColor } from '../identity/team_color.js';
 import { Who, roomText, roomMost, Dim, usd } from './bits.js';
 import { nameOf } from './trade_parts.js';
+import { halfUpText } from '../../data/half_up.js';
 
 const finds = new Map();   // what was typed and which position was chosen in each roster, for this visit
 export const Crest = (id, slot = 'accountMark') => Identity({ franchise: franchiseById(id), slot });
 /** x: { id, players, season, team, taken: ids already in the trade, onAdd(playerId), onOut(playerId), open(player, opener) }. Highest salary first; one press adds the player and another takes him out. */
 export function RosterPick({ id, players, season, team, taken = new Set(), onAdd, onOut, open }) {
   const body = h('ul', { class: 'mk-rlist' }), none = h('p', { class: 'mk-dim', hidden: true }, 'No players match.'), order = [...players].sort((a, b) => (b.contract?.currentSalary ?? -1) - (a.contract?.currentSalary ?? -1) || playerName(a).localeCompare(playerName(b)));
-  const terms = (p) => { const c = p.contract; return [p.rosterStatus === 'ROSTER' ? null : ROSTER_STATUS[p.rosterStatus]?.toLowerCase(), c ? `${usd(c.currentSalary)}${thenPays(c, season, usd) || `, ${c.remainingYears === 1 ? `ends ${season}` : `through ${c.endSeason}`}`}` : 'contract not on file', p.games ? `${p.ppg.toFixed(1)} PPG` : 'no score yet'].filter(Boolean).join(' · '); };
+  const terms = (p) => { const c = p.contract; return [p.rosterStatus === 'ROSTER' ? null : ROSTER_STATUS[p.rosterStatus]?.toLowerCase(), c ? `${usd(c.currentSalary)}${thenPays(c, season, usd) || `, ${c.remainingYears === 1 ? `ends ${season}` : `through ${c.endSeason}`}`}` : 'contract not on file', p.games ? `${halfUpText(p.ppg)} PPG` : 'no score yet'].filter(Boolean).join(' · '); };
   const row = (p) => { const on = taken.has(p.id), name = playerName(p); return h('li', { class: on ? 'is-in' : null }, PositionChip(p.pos), h('div', null, Who(p, open, false), Dim(terms(p))),
     h('button', { type: 'button', class: 'ubtn sm mk-plus', [on ? 'data-out' : 'data-add']: p.id, 'aria-label': `${on ? 'Take out' : 'Add'} ${name}`, on: { click: () => (on ? onOut : onAdd)(p.id) } }, on ? '✓' : '+')); };
   const fill = () => { const { text = '', pos = '' } = finds.get(id) ?? {}, q = text.trim().toLowerCase(), some = order.filter((p) => (!pos || p.pos === pos) && (!q || playerName(p).toLowerCase().includes(q))); none.hidden = some.length > 0; body.replaceChildren(...some.map(row)); };
@@ -31,7 +32,7 @@ export function RosterPick({ id, players, season, team, taken = new Set(), onAdd
 /** One team's side of the room: its mark, its name or the choice of team, and its roster. folded: on a wide page its roster waits behind the other team's. */
 export const Camp = ({ team, slot, mine, title, room, body, folded }) => withTeamColor(h('section', { class: `mk-camp is-${slot}${folded ? ' is-folded' : ''}`, 'aria-label': mine ? 'Your roster' : `${nameOf(team)} roster and team` }, h('header', null, Crest(team), h('div', null, title, Dim(room))), body));
 
-const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}`;
+const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${halfUpText(Math.abs(n))}`;
 const verdictOf = (list) => { const n = (s) => list.filter((c) => c.state === s).length, bad = n('stop'); return bad ? ['stop', `${bad === 1 ? 'One thing' : `${bad} things`} to fix`] : n('wait') ? ['wait', 'Can’t be sent yet'] : n('warn') ? ['warn', 'Can be reviewed, with a warning'] : n('unknown') ? ['warn', 'Not everything can be checked here'] : ['ok', 'Nothing breaks a rule']; };
 /** What it does to one team: { line, now, next, roster, holds }. Asked once, used by the table and by the line at the bottom. */
 function doing({ snapshot, index, draft }) {

@@ -16,7 +16,8 @@ export function savedViewList(id) {
 /** Why a name can't be used, or ''. taken: names the page has of its own. */
 export function nameTrouble(id, view, name, taken = []) {
   const to = name.trim(); if (!to) return 'Type a name.'; if (to.length > NAME_MOST[view.from]) return `Use ${NAME_MOST[view.from]} letters or fewer.`;
-  return to !== view.name && [...taken, ...savedViewList(id).filter((v) => v.from === view.from).map((v) => v.name)].includes(to) ? 'You already have a view with that name.' : '';
+  const same = (n) => n.toLowerCase() === to.toLowerCase(), others = savedViewList(id).filter((v) => v.from === view.from && v.name !== view.name);
+  return to === view.name ? '' : taken.some(same) ? 'That is a UPS view’s name. Choose another.' : to in {} ? 'That name can’t be used. Choose another.' : others.some((v) => same(v.name)) ? 'You already have a view with that name.' : '';
 }
 /** Gives a view another name (or removes it, with null) and keeps its place in the list. */
 export function changeView(id, view, name) {

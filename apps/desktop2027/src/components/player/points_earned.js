@@ -10,6 +10,7 @@ import { connected, liveRead } from '../kit/act.js';
 import { checkPoints } from '../../data/points_earned.js';
 import { POSITION_WORDS } from '../../data/player_stats.js';
 import { timeLabel } from '../../format/index.js';
+import { halfUpText } from '../../data/half_up.js';
 
 const pts = (v) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(Number.isInteger(Math.round(v * 1000) / 100) ? 1 : 2);
 /** What is said above the lines, or in place of them. show: whether the lines may be shown. */
@@ -45,7 +46,7 @@ export function openPointsEarned({ playerId, name, week, official, live = false,
 /** His points as a button that opens the window. Plain points where this copy has no league connection. children: what the button shows. */
 export function PointsButton({ playerId, name, week, official, live = false, pos = null, className = '' }, ...children) {
   if (!connected() || official == null || !Number.isInteger(week)) return h('span', { class: className || null }, children);
-  return h('button', { type: 'button', class: `pe-open ${className}`.trim(), 'data-fk': `pe:${playerId}:${week}`, 'aria-label': `${official.toFixed(1)} points for ${name} in Week ${week}: how they were earned`, on: { click: (e) => openPointsEarned({ playerId, name, week, official, live, pos, opener: e.currentTarget }) } }, children);
+  return h('button', { type: 'button', class: `pe-open ${className}`.trim(), 'data-fk': `pe:${playerId}:${week}`, 'aria-label': `${halfUpText(official)} points for ${name} in Week ${week}: how they were earned`, on: { click: (e) => openPointsEarned({ playerId, name, week, official, live, pos, opener: e.currentTarget }) } }, children);
 }
 /** Every scoring rule MFL has for one position at a time, in MFL's order. */
 export function openScoringRules({ pos = null, opener } = {}) {

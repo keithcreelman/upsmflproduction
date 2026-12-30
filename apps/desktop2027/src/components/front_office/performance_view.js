@@ -4,28 +4,19 @@ import { h } from '../../lib/dom.js';
 import { recentForm } from '../../data/player_stats.js';
 import { boxTotals, statisticsBook, teamWeeks } from '../../data/statistics_model.js';
 import { FIGURES, LEAST, SHOWS, efficiencySums, figureOf, margin, middleOf } from '../../data/efficiency.js';
-import { CATEGORIES, STARTABLE_LEAST, availability, playedWeeks, scoreLadder, scoringSplit, startersAWeek, startableWeeks, usualSplit } from '../../data/starter_level.js';
+import { CHANCES, PRODUCTION, STATS, ZONE, ZONE_POS } from '../../data/football_stats.js';
+import { TEAM_LEAST, redZoneSums } from '../../data/red_zone.js';
+import { CATEGORIES, STARTABLE_LEAST, availability, playedWeeks, scoreLadder, scoringSplit, startersAWeek, startableWeeks, topTwelveWeeks, usualSplit } from '../../data/starter_level.js';
 import { SplitBar, splitWords } from '../player/split.js';
-import { weeksText } from '../standings/as_of.js';
 import { none } from './parts.js';
 import { small } from './desk.js';
 import { SPLITS } from './roster_presets.js';
 import { plural } from '../../format/index.js';
+import { halfUpText } from '../../data/half_up.js';
 
-const n = (o, k) => (typeof o?.[k] === 'number' ? o[k] : null), one = (v) => v.toFixed(1).replace('-', '−');
-const each = (k, d = 1) => [(b) => { const v = [].concat(k).map((x) => n(b.totals, x)); return v.includes(null) ? null : v.reduce((a, x) => a + x, 0) / b.games; }, d], share = (a, b) => [(x) => { const up = n(x.totals, a), all = n(x.totals, b); return up === null || !all ? null : (100 * up) / all; }, 0, '%'], mean = (a, b) => [(x) => { const up = n(x.totals, a), all = n(x.totals, b); return up === null || !all ? null : up / all; }, 1];
-const CATCHER = [['Targets', ...each('targets')], ['Catches', ...each('receptions')], ['Yards', ...each('rec_yds', 0)], ['TD', ...each(['rec_tds', 'rush_tds'], 2)], ['Share of targets', ...share('targets', 'team_targets')], ['Air yards', ...each('receiving_air_yards', 0)]];
-/** What each position does, a game he played in: [name, value(box), decimals, mark]. The first three stand for him when several positions share a table. */
-export const DOES = Object.freeze({
-  QB: [['Pass yards', ...each('pass_yds', 0)], ['Pass TD', ...each('pass_tds', 2)], ['Rush yards', ...each('rush_yds', 0)], ['INT', ...each('pass_ints', 2)], ['Completions', ...share('pass_cmp', 'pass_att')], ['Passes', ...each('pass_att')]],
-  RB: [['Carries', ...each('rush_att')], ['Targets', ...each('targets')], ['Yards', ...each(['rush_yds', 'rec_yds'], 0)], ['TD', ...each(['rush_tds', 'rec_tds'], 2)], ['Share of carries', ...share('rush_att', 'team_rush_att')], ['Share of targets', ...share('targets', 'team_targets')]],
-  WR: CATCHER, TE: CATCHER,
-  DL: [['Sacks', ...each('def_sacks', 2)], ['Tackles', ...each('def_tackles_total')], ['For loss', ...each('def_tfl', 2)], ['QB hits', ...each('def_qb_hits', 2)], ['Forced fumbles', ...each('def_ff', 2)]],
-  LB: [['Tackles', ...each('def_tackles_total')], ['Solo', ...each('def_tackles_solo')], ['For loss', ...each('def_tfl', 2)], ['Sacks', ...each('def_sacks', 2)], ['Passes defended', ...each('def_pass_def', 2)]],
-  DB: [['Tackles', ...each('def_tackles_total')], ['Solo', ...each('def_tackles_solo')], ['Passes defended', ...each('def_pass_def', 2)], ['INT', ...each('def_ints', 2)], ['For loss', ...each('def_tfl', 2)]],
-  PK: [['Field goals', ...each('fg_made')], ['Made', ...share('fg_made', 'fg_att')], ['From 50+', ...each('fg_made_50plus', 2)], ['Extra points', ...each('xp_made')]],
-  PN: [['Punts', ...each('punts')], ['Yards a punt', ...mean('punt_yds', 'punts')], ['Inside the 20', ...each('punt_inside20')]],
-});
+const one = (v) => halfUpText(v).replace('-', '−');
+/** What stands for a player when several positions share one cell: his own position's first three. */
+const MAIN = { QB: ['passyds', 'passtd', 'rushyds'], RB: ['rush', 'tgt', 'td'], WR: ['tgt', 'recyds', 'td'], TE: ['tgt', 'recyds', 'td'], DL: ['sack', 'tkl', 'tfl'], LB: ['tkl', 'solo', 'tfl'], DB: ['tkl', 'solo', 'pd'], PK: ['fg', 'fgp', 'fg50'], PN: ['punts', 'pavg', 'in20'] };
 const shown = (v, d, mark = '') => `${v.toFixed(d).replace('-', '−')}${mark}`;
 /** The value a share of the way through a list, between its neighbors when it falls between them. */
 export function quantile(values, share_) { const a = [...values].sort((x, y) => x - y), at = (a.length - 1) * share_, lo = Math.floor(at); return a.length ? a[lo] + (a[Math.min(lo + 1, a.length - 1)] - a[lo]) * (at - lo) : null; }
@@ -58,12 +49,12 @@ export function middles(index, positions = Object.keys(SHOWS)) {
 function efficiencyColumns(d, pos, early) {
   const { index } = d, box = boxes(index), by = plays(index), here = box && by, get = (k, r) => (here && r.pos in SHOWS ? figureOf(k, r.pos, by.get(r.id), box.byId.get(r.id)?.totals, early) : null), top = pos in SHOWS && here ? new Map(middles(index, [pos]).map(([k, , text]) => [k, text])) : new Map();
   const missing = (r, k) => (!here ? small('Not in this copy') : none(FIGURES[k].pos.includes(r.pos) ? 'No plays on record' : 'Not for his position')), few = (f, got) => h('span', { class: 'mx-proj' }, small('Too few'), small(`${got.count} ${f.unit}`));
-  const cell = (k, r) => { const f = FIGURES[k], got = get(k, r); if (!got) return missing(r, k); if (got.value === null) return few(f, got); if (!got.enough) return h('span', { class: 'mx-proj' }, Early(k, got), small(`${got.count} ${f.unit}`)); const games = box.byId.get(r.id).games; return h('span', { class: 'mx-proj' }, h('b', null, asText(f, got.value)), f.unit ? small(`${got.count} ${f.unit}`) : f.part ? null : small(`${one(got.value / games)} a game`)); };
+  const cell = (k, r) => { const f = FIGURES[k], got = get(k, r); if (!got) return missing(r, k); if (got.value === null) return few(f, got); if (!got.enough) return h('span', { class: 'mx-proj' }, Early(k, got), small(`${got.count} ${f.unit}`)); return h('span', { class: 'mx-proj' }, h('b', null, asText(f, got.value)), small(`${got.count} ${f.unit}`)); };
   return {
     ...Object.fromEntries(Object.entries(FIGURES).map(([k, f]) => [k, { label: f.label, phoneLabel: f.short, menuLabel: `${f.pos.join(' and ')}: ${f.label.toLowerCase().replace('epa', 'EPA').replace('cpoe', 'CPOE')}`, num: true, ...(top.has(k) ? { sub: `NFL middle ${top.get(k)}` } : {}), sortValue: (r) => get(k, r)?.value ?? null, render: (r) => cell(k, r) }])),
     // several positions in one table: his own position's rate and chances, each named. It has no order, because one position's rate can't be set against another's
-    ef: { label: 'Efficiency and chances', sub: 'by his position', sortable: false, render: (r) => { const list = SHOWS[r.pos]; if (!list) return none('Not kept for his position'); if (!here) return small('Not in this copy'); const parts = [list[0], ...list.filter((k) => !FIGURES[k].unit && k !== 'ctgt')].map((k) => [FIGURES[k], get(k, r)]).filter(([, g]) => g); if (!parts.length) return none('No plays on record');
-      return h('span', { class: 'mx-does' }, parts.map(([f, g]) => h('span', null, g.enough ? h('b', null, asText(f, g.value)) : g.value !== null ? Early(list[0], g) : small('Too few plays:'), small(g.value !== null ? ` ${f.short === 'EPA' ? f.label : f.label.toLowerCase()}${f.unit ? ` (${g.count})` : ''}` : ` ${g.count} of ${LEAST[r.pos]} ${f.unit}`)))); } },
+    ef: { label: 'Efficiency and chances', sub: 'by his position', sortable: false, render: (r) => { const list = SHOWS[r.pos]; if (!list) return none('Not kept for his position'); if (!here) return small('Not in this copy'); const parts = list.map((k) => [FIGURES[k], get(k, r), k]).filter(([, g]) => g); if (!parts.length) return none('No plays on record');
+      return h('span', { class: 'mx-does' }, parts.map(([f, g, k]) => h('span', null, g.enough ? h('b', null, asText(f, g.value)) : g.value !== null ? Early(k, g) : small('Too few plays:'), small(g.value !== null ? ` ${/^[A-Z]{3}/.test(f.label) ? f.label : f.label.toLowerCase()} (${g.count})` : ` ${g.count} of ${LEAST[r.pos]} ${f.unit}`)))); } },
   };
 }
 /** A rate from a small sample: lighter than one that can be compared, with a sign that says so and how far off it could be. */
@@ -81,11 +72,27 @@ function splitColumns(index, pos, early, headed) {
   return Object.fromEntries(CATEGORIES.map(([k, name]) => [`c${k}`, { label: name, phoneLabel: short[k], sub: first[k], num: true, sortValue: (r) => { const t = scoringSplit(r.player, index); return t && (!t.few || early) ? t.share[k] : null; }, render: (r) => { const t = scoringSplit(r.player, index); if (!t) return none('No games'); const usual = usualSplit(r.pos, index), v = `${Math.round(t.share[k])}%`;
     return h('span', { class: 'mx-proj' }, h('span', null, t.few ? h('span', { class: 'mx-early' }, v) : h('b', null, v), small(` ${t.count[k]} of ${t.games}${t.few ? ', few' : ''}`)), usual && !(headed && ALONE.has(r.pos)) ? h('small', { class: 'fo-mu mx-usual' }, ` ${r.pos} starters ${Math.round(usual.share[k])}%`) : null); } }]));
 }
-/** pos: the position the table is narrowed to, or 'all': then each of his statistics has a column of its own. early: small samples are showing. */
-export function formColumns(d, pos, early = false, headed = false) {
-  const { index } = d, box = boxes(index), trends = new Map(), trend = (r) => { if (!trends.has(r.id)) trends.set(r.id, r.player ? recentForm(r.player) : null); return trends.get(r.id); }, range = (r) => (r.player ? usualRange(r.player, index) : null), of = (r) => box?.byId.get(r.id) ?? null;
-  const weeks = weeksText(1, index.regularThrough), cell = (r, [, value, digits, mark]) => { const b = of(r), v = b ? value(b) : null; return v === null ? null : shown(v, digits, mark); };
-  const list = Object.hasOwn(DOES, pos) ? DOES[pos] : null, missing = () => (box ? none('No NFL statistics') : small('Not in this copy'));
+let zones = null;
+/** Rushes near the goal line for the same weeks: Map(id -> sums), or null when this copy has none. */
+function redZone(index) { const book = statisticsBook(); if (zones?.index !== index || zones.book !== book) zones = { index, book, by: book && book.season === index.season ? redZoneSums(book, index.season, 1, index.regularThrough) : null }; return zones.by; }
+/**
+ * The NFL statistics, one column for each whatever the position. whole: the season's total instead of a game. A dash is a statistic his position doesn't have; "No data" and "No games" say
+ * why a figure he could have isn't here; 0 means he had none.
+ */
+function statColumns(index, whole) {
+  const box = boxes(index), of = (r) => box?.byId.get(r.id) ?? null, digits = (s) => (whole ? 0 : s.digits), gone = (r, here) => (!here ? small('Not in this copy') : small(r.player && playedWeeks(r.player, index).length ? 'No data' : 'No games')), other = () => none('Not a statistic for his position');
+  const value = (s, r) => { const b = s.pos.includes(r.pos) ? of(r) : null; if (!b) return null; if (s.rate) return s.rate(b.totals); const v = s.amount(b.totals); return v === null ? null : whole ? v : v / b.games; };
+  const out = Object.fromEntries(Object.entries(STATS).map(([k, s]) => [k, { label: s.label, menuLabel: s.name, sub: s.sub, num: true, sortValue: (r) => value(s, r), render: (r) => { if (!s.pos.includes(r.pos)) return other(); if (!of(r)) return gone(r, box); const v = value(s, r); return v === null ? small(s.rate ? 'None to count' : 'No data') : shown(v, s.rate ? s.digits : digits(s), s.mark); } }]));
+  const near = redZone(index), zone = (r) => near?.get(r.id) ?? null, field = { rz20: 'in20', rz10: 'in10', rz5: 'in5', rztd: 'td', kneel: 'kneels' };
+  for (const [k, [label, sub, name]] of Object.entries(ZONE)) { const mine = (r) => ZONE_POS[k].includes(r.pos), amount = (r) => { const z = mine(r) ? zone(r) : null, v = z ? (k === 'rzshare' ? z.share : z[field[k]]) : null; return typeof v !== 'number' ? null : whole || k === 'rzshare' || !z.games ? v : v / z.games; };
+    out[k] = { label, menuLabel: name, sub: sub ?? undefined, num: true, sortValue: amount, render: (r) => { if (!mine(r)) return other(); const z = zone(r), v = amount(r); if (!z) return gone(r, near); if (k === 'rzshare') return v === null ? (typeof z.team20 === 'number' && z.team20 > 0 ? h('span', { class: 'mx-early', title: `His team had under ${TEAM_LEAST}, too few for a share.` }, `${z.in20} of ${z.team20}`) : small('No data')) : h('span', { class: 'mx-proj' }, h('b', null, `${Math.round(v)}%`), small(`${z.in20} of ${z.team20}`)); return v === null ? small('No data') : shown(v, whole ? 0 : 1); } }; }
+  return { ...out, main: { label: 'Main statistics', menuLabel: 'Main statistics, by his position', sub: whole ? 'season' : 'a game', sortable: false, render: (r) => { const list = (MAIN[r.pos] ?? []).map((k) => [value(STATS[k], r), STATS[k]]).filter(([v]) => v !== null); return list.length ? h('span', { class: 'mx-does' }, list.map(([v, s]) => h('span', null, h('b', null, shown(v, s.rate ? s.digits : digits(s), s.mark)), small(` ${s.label}`)))) : gone(r, box); } } };
+}
+/** Is this column an amount, which can be read a game or for the season? */
+export const isAmount = (k) => k === 'main' || Boolean(STATS[k]?.amount) || (Object.hasOwn(ZONE, k) && k !== 'rzshare');
+/** pos: the position the table is narrowed to, or 'all'. early: small samples are showing. whole: amounts are the season's total, not a game. */
+export function formColumns(d, pos, early = false, headed = false, whole = false) {
+  const { index } = d, trends = new Map(), trend = (r) => { if (!trends.has(r.id)) trends.set(r.id, r.player ? recentForm(r.player) : null); return trends.get(r.id); }, range = (r) => (r.player ? usualRange(r.player, index) : null);
   return {
     gms: { label: 'Games played', phoneLabel: 'Played', sub: 'of his team’s', num: true, sortValue: (r) => { const a = r.player ? gamesOf(r.player, index) : null; return a ? a.share : null; }, render: (r) => { const a = r.player ? gamesOf(r.player, index) : null, got = r.player ? playedWeeks(r.player, index).length : null; return !got ? none('No games') : !a ? h('span', { title: 'No NFL team has him now, so there is no count of games he missed.' }, String(got)) : h('span', { title: a.missed.length ? `No MFL score in Week ${a.missed.join(', ')}. MFL doesn’t say why.` : 'He missed none.' }, `${a.played} of ${a.of}`); } },
     apr: { label: 'PPG rank', num: true, sortValue: (r) => r.player?.ppgRank?.rank ?? null, render: (r) => (r.player?.ppgRank ? r.pos + r.player.ppgRank.rank : none('Too few games to rank')) },
@@ -95,11 +102,11 @@ export function formColumns(d, pos, early = false, headed = false) {
     stw: { label: 'Startable weeks', phoneLabel: 'Startable wks', sub: startersAWeek(index)?.[pos] ? `boom + startable only, top ${startersAWeek(index)[pos]} at ${pos}` : 'boom + startable only', num: true, sortValue: (r) => { const t = startableWeeks(r.player, index); return t && (!t.few || early) ? t.share : null; }, render: (r) => { const t = startableWeeks(r.player, index), four = t && scoringSplit(r.player, index); return t ? h('span', { class: 'split-cell', title: `${plural(t.top, 'week')} in the top ${t.line} at ${r.pos}, about how many UPS teams start, of the ${plural(t.games, 'game')} he played. Games he missed aren’t in it.${four ? ` ${splitWords(four)}.` : ''}${t.few ? ` Under ${STARTABLE_LEAST} games, so he isn’t put in order.` : ''}` }, h('span', null, t.few ? h('span', { class: 'mx-early' }, `${Math.round(t.share)}%`) : h('b', null, `${Math.round(t.share)}%`), small(` ${t.top} of ${t.games}${t.few ? ', few' : ''}`, h('span', { class: 'mx-long' }, t.few ? ' games' : ' played'))), four ? [SplitBar(four), h('span', { class: 'sr-only' }, ` ${splitWords(four)}`)] : null) : none('No games'); } },
     ...splitColumns(index, pos, early, headed),
     ...efficiencyColumns(d, pos, early),
-    ...(list ? Object.fromEntries(list.map((s, i) => [`st${i}`, { label: s[0], num: true, sortValue: (r) => { const b = of(r); return b ? s[1](b) : null; }, render: (r) => cell(r, s) ?? missing() }])) : {}),
-    key: { label: 'Main statistics', sub: `NFL, ${weeks}`, render: (r) => { const some = (DOES[r.pos] ?? []).slice(0, 3).map((s) => [cell(r, s), s[0]]).filter(([v]) => v !== null); return some.length ? h('span', { class: 'mx-does' }, some.map(([v, word]) => h('span', null, h('b', null, v), small(` ${word}`)))) : missing(); } },
+    ...statColumns(index, whole),
+    t12: { label: 'Top-12 Weeks', phoneLabel: 'Top-12 wks', sub: 'of his games, QB only', num: true, sortValue: (r) => { const t = topTwelveWeeks(r.player, index); return t && (!t.few || early) ? t.share : null; }, render: (r) => { if (r.pos !== 'QB') return none('For quarterbacks only'); const t = topTwelveWeeks(r.player, index); return t ? h('span', { title: `He finished among the week’s top 12 NFL quarterbacks in ${t.top} of the ${plural(t.games, 'game')} he played, in UPS points, whether or not a UPS team started him.${t.few ? ` Under ${STARTABLE_LEAST} games, so he isn’t put in order.` : ''}` }, t.few ? h('span', { class: 'mx-early' }, `${Math.round(t.share)}%`) : h('b', null, `${Math.round(t.share)}%`), small(` ${t.top} of ${t.games}${t.few ? ', few' : ''}`)) : small('No games'); } },
   };
 }
-/** The columns the position's own statistics take, in place of the one that sums them up. how: 'game', what he does a game, 'plays', how well and how often, or 'split', his games in four parts. */
-export const doesKeys = (pos, how = 'game') => (how === 'split' ? SPLITS : how === 'plays' && (SHOWS[pos] || pos === 'all') ? SHOWS[pos] ?? ['ef'] : Object.hasOwn(DOES, pos) ? DOES[pos].map((_, i) => `st${i}`) : ['key']);
-/** Positions whose plays are counted: nobody on defense, and no kickers. */
-export const hasPlays = (pos) => pos === 'all' || Object.hasOwn(SHOWS, pos);
+/** The columns that stand where a view has '*': the chosen position's own. how: 'game', what he does, 'plays', his chances and what he made of them, or 'split', his games in four parts. A table of several offensive positions has none of the first kind. */
+export const doesKeys = (pos, how = 'game') => [...(pos === 'QB' && how !== 'plays' ? ['t12'] : []), ...(how === 'split' ? SPLITS : how === 'plays' ? CHANCES[pos] ?? (pos === 'all' || pos === 'OFF' ? ['ef'] : []) : PRODUCTION[pos] ?? [])];
+/** Does a position have rates from play-by-play, and does it have chances to show at all? */
+export const hasPlays = (pos) => pos === 'all' || pos === 'OFF' || Object.hasOwn(SHOWS, pos), hasChances = (pos) => hasPlays(pos) || Object.hasOwn(CHANCES, pos), hasProduction = (pos) => Object.hasOwn(PRODUCTION, pos);

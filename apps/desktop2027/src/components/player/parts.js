@@ -12,12 +12,13 @@ import {researchChanged} from '../../data/research_event.js';
 import {listingText} from '../../data/injury_list.js';
 import {Face,tablePhotos} from './portrait.js';
 import {readText,missingLine,weeksText} from '../standings/as_of.js';
+import {halfUpText} from '../../data/half_up.js';
 
 export {watchlist};
 export const COMPARE_LIMIT=4;
-export const points=v=>v===null?'No score':v.toFixed(1);
+export const points=v=>v===null?'No score':halfUpText(v);
 /** MFL's projection for the week being played. A dash is "MFL has none", never a zero. */
-export const projectedText=v=>v==null?'–':v.toFixed(1);
+export const projectedText=v=>v==null?'–':halfUpText(v);
 /** Where the projections come from and when they were read, or null when this copy has none for the week. */
 export const projectedNote=index=>index?.projections?'Projected points are MFL’s estimates for Week '+index.projections.week+', read '+etClock(index.projections.readAt)+'. They are not scores. A dash means MFL has none.':null;
 /** Projected total of a group: what is known, and how many have none. total is null when nobody has one. */

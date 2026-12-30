@@ -16,6 +16,7 @@ import { chargesFor } from '../front_office/league_facts.js';
 import { nowOr } from '../../data/today.js';
 import { Chip, Dim, Facts, lastName, roomMost } from './bits.js';
 import { nameOf, team, none, pickParts } from './trade_parts.js';
+import { halfUpText } from '../../data/half_up.js';
 
 const cards = (draft, make) => h('div', { class: `market-looks is-${draft.teams.length}` }, draft.teams.map((t) => h('section', { class: 'market-look' }, h('h4', null, team(t)), make(t))));
 const goingIn = (draft, index) => legs(draft).flatMap((l) => l.players.map((id) => ({ id, p: index.byId.get(id) ?? null, from: l.from, to: l.to })));
@@ -32,10 +33,10 @@ export function ages(ids) {
 }
 
 // ---------- the four, side by side ----------
-const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}`;
+const signed = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${halfUpText(Math.abs(n))}`;
 function Competitive({ index, draft, names }) {
   const moving = goingIn(draft, index), e = lineupBefore(index, draft), weeks = weeksText(1, index.regularThrough);
-  const lines = moving.map(({ id, p }) => [names(id), !p?.games ? none('No score this season') : [`${p.ppg.toFixed(1)} PPG · ${p.games} ${p.games === 1 ? 'game' : 'games'}${p.pointsRank ? ` · ${p.pos}${p.pointsRank.rank}` : ''}`, p.lastFour === null ? null : Dim(`Last ${p.lastFourGames} games ${p.lastFour.toFixed(1)}`)]]);
+  const lines = moving.map(({ id, p }) => [names(id), !p?.games ? none('No score this season') : [`${halfUpText(p.ppg)} PPG · ${p.games} ${p.games === 1 ? 'game' : 'games'}${p.pointsRank ? ` · ${p.pos}${p.pointsRank.rank}` : ''}`, p.lastFour === null ? null : Dim(`Last ${p.lastFourGames} games ${halfUpText(p.lastFour)}`)]]);
   const one = (t) => { const { before, after } = e.teams[t], short = e.spots - after.filled; return h('div', null, `${nameOf(t)} `, h('span', { class: 'num' }, `${before.points.toFixed(1)} → ${after.points.toFixed(1)}`), h('span', { class: 'muted num' }, ` (${signed(after.points - before.points)})`), short > 0 ? Dim(`${short} of ${e.spots} spots with nobody who has scored`) : null, after.unscored ? Dim(`${after.unscored} with no score, not counted`) : null); };
   const groups = [...new Set(moving.map((x) => x.p?.pos).filter(Boolean))], deep = (t) => groups.map((pos) => { const had = index.players.filter((p) => p.franchiseId === t && p.rosterStatus === 'ROSTER' && p.pos === pos).length, out = moving.filter((x) => x.from === t && x.p?.pos === pos && x.p.rosterStatus === 'ROSTER').length, back = moving.filter((x) => x.to === t && x.p?.pos === pos).length; return `${pos} ${had} → ${had - out + back}`; }).join(' · ');
   return [`History: ${weeks}, not a forecast`, Facts([...lines, [e.ok ? `Best legal lineup, ${e.spots} slots, without and with this trade, on those averages` : 'Best legal lineup', e.ok ? draft.teams.map(one) : none(e.why)], groups.length ? ['Active players at these positions', draft.teams.map((t) => h('div', null, `${nameOf(t)} `, h('span', { class: 'num' }, deep(t))))] : null]),
@@ -60,7 +61,7 @@ function Financial({ snapshot, index, draft, names, words }) {
   return ['The league prices it again at send and accept', Facts([...draft.teams.map(row),
     [`Projected ${next} room`, [h('div', null, 'Before and after ', Chip('provisional')), later, h('details', { class: 'mk-leaves' }, h('summary', null, 'What this leaves out'), draft.teams.map((t) => Penalties(snapshot, t, words)), Dim(NEXT_SEASON_LEAVES_OUT))]],
     moving.length ? ['Guarantees (contract record)', each((p) => { const c = p?.contract; return c && !c.guaranteeAmbiguous && Number.isFinite(c.recordedGuarantee) ? h('span', { class: 'num' }, moneyExact(c.recordedGuarantee)) : none('not verified'); })] : null,
-    moving.length ? [PER_THOUSAND, each((p) => { const v = p ? payFacts(index, p).perThousand : null; return v === null ? none('not known') : h('span', { class: 'num' }, v.toFixed(1)); })] : null])];
+    moving.length ? [PER_THOUSAND, each((p) => { const v = p ? payFacts(index, p).perThousand : null; return v === null ? none('not known') : h('span', { class: 'num' }, halfUpText(v)); })] : null])];
 }
 function Dynasty({ snapshot, index, draft, words, names, ageOf, horizon }) {
   const all = laterYears(index, draft), next = index.season + 1, refs = legs(draft).flatMap((l) => l.picks.map((ref) => ({ ref, from: l.from })));

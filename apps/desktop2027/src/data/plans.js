@@ -29,9 +29,9 @@ function lostFrom(p, n) {
   const out = [], put = (words) => out.push(`“${n}”: ${words}`), list = (v, what) => { if (v !== undefined && !Array.isArray(v)) put(`${what} couldn’t be read.`); return Array.isArray(v) ? v : []; };
   const all = list(p.moves, 'its moves'), moves = all.filter(goodMove), rows = list(p.buys, 'its planned auction buys'), buys = rows.filter(goodRow);
   if (all.length > moves.length) put(notKept(all.length - moves.length, 'move'));
-  if (moves.length > MOST_MOVES) put(`${counted(moves.length - MOST_MOVES, 'move')} ${were(moves.length - MOST_MOVES)} left out. The most in one plan is ${MOST_MOVES}.`);
+  if (moves.length > MOST_MOVES) put(`${counted(moves.length - MOST_MOVES, 'move')} ${were(moves.length - MOST_MOVES)} left out. The most in one scenario is ${MOST_MOVES}.`);
   if (rows.length > buys.length) put(notKept(rows.length - buys.length, 'planned auction buy'));
-  if (buys.length > MOST_BUYS) put(`${counted(buys.length - MOST_BUYS, 'planned auction buy')} ${were(buys.length - MOST_BUYS)} left out. The most in one plan is ${MOST_BUYS}.`);
+  if (buys.length > MOST_BUYS) put(`${counted(buys.length - MOST_BUYS, 'planned auction buy')} ${were(buys.length - MOST_BUYS)} left out. The most in one scenario is ${MOST_BUYS}.`);
   if (p.go !== undefined && (!Array.isArray(p.go) || goOf(p).length < p.go.length)) put('some of the players you had decided to let go couldn’t be read.');
   for (const b of buys.slice(0, MOST_BUYS)) if (!goodYears(b.years)) put(`a planned auction buy of $${b.amt.toLocaleString('en-US')} had no length that can be used, so it now counts as one year.`);
   for (const [v, good, one, what] of [[p.pk, goodPick, 'draft pick choice', 'its draft pick choices'], [p.cap, goodCap, 'cap limit', 'its cap limits']]) {
@@ -95,7 +95,7 @@ export function planBook(browser, franchiseId, season) {
   const place = placeFor(browser, franchiseId), { store } = place, key = place.key(`plans.${franchiseId}.${season}`);
   if (!books.has(store)) books.set(store, new Map()); const shelf = books.get(store); if (shelf.has(key)) return shelf.get(key);
   let lost = [], news = []; const lose = (words) => { if (!lost.includes(words)) lost.push(words); }, heard = (words) => { if (!news.includes(words)) news.push(words); };
-  const raw = store.get(key); if (!isObject(raw) && (raw !== null || store.keys?.().includes(key))) lose('Your saved plans couldn’t be read, so this is a new plan.');
+  const raw = store.get(key); if (!isObject(raw) && (raw !== null || store.keys?.().includes(key))) lose('Your saved scenarios couldn’t be read, so this is a new one.');
   let data = read(raw, store.get(place.key(`plan.${franchiseId}.${season}`)), lose), kept = !place.away, base = copy(data), seen = JSON.stringify(raw); const past = [], next = [], told = new Set(), heeded = new Set();
   const tell = () => told.forEach((fn) => fn());
   const join = (d, rows) => { for (const p of PARTS) d[p] = rows(p); if (!d.list.length) d.list = [blankPlan()]; if (!d.list.some((x) => x.id === d.cur)) d.cur = d.list[0].id; return d; };
@@ -109,7 +109,7 @@ export function planBook(browser, franchiseId, season) {
   const bringIn = (cleared = false) => {
     const now = store.get(key), theirs = isObject(now) ? now : cleared ? {} : null, text = JSON.stringify(now); if (!theirs || text === seen) return false; seen = text;
     const other = isObject(now) ? read(now, null, lose) : { ...START(), list: [] }, had = JSON.stringify(PARTS.map((p) => data[p])), parts = Object.fromEntries(PARTS.map((p) => [p, together(base[p], data[p], other[p], p === 'list' ? (t) => ({ ...copy(t), id: newId(), n: secondName(t.n) }) : null)]));
-    for (const t of parts.list.came) if (t.n.endsWith(BOTH) && !parts.list.news.length) heard(`A plan was changed in two tabs. Both are kept, and the other one is “${t.n}”.`);
+    for (const t of parts.list.came) if (t.n.endsWith(BOTH) && !parts.list.news.length) heard(`A scenario was changed in two tabs. Both are kept, and the other one is “${t.n}”.`);
     for (const p of PARTS) parts[p].news.forEach(heard);
     join(data, (p) => parts[p].rows); base = copy(other); if (cleared) { past.length = next.length = 0; } else for (const l of [past, next]) l.splice(0, l.length, ...steps(parts, l, data));
     return JSON.stringify(PARTS.map((p) => data[p])) !== had;
@@ -149,7 +149,7 @@ export function planBook(browser, franchiseId, season) {
     // ---------- plans ----------
     add(from = null, name = null) {
       if (data.list.length >= MOST_PLANS) return null;
-      const made = planFrom({ ...copy(from ?? {}), id: newId() }, `Plan ${data.list.length + 1}`); made.n = text(name, 40) || (from ? made.n : `Plan ${data.list.length + 1}`);
+      const made = planFrom({ ...copy(from ?? {}), id: newId() }, `Scenario ${data.list.length + 1}`); made.n = text(name, 40) || (from ? made.n : `Scenario ${data.list.length + 1}`);
       book.edit((d) => { d.list.push(made); d.cur = made.id; }); return made;
     },
     rename(name) { const n = text(name, 40); if (n && n !== book.plan.n) book.edit((_, p) => { p.n = n; }); },
@@ -171,3 +171,9 @@ export function planBook(browser, franchiseId, season) {
 export const moveKey = (m) => (m.k === 'trade' ? JSON.stringify([m.k, m.fid, [...m.out].sort(), [...m.in].sort(), [...m.po].sort(), [...m.pi].sort(), m.cs, m.cg]) : JSON.stringify([m.k, m.id, m.years ?? null, m.first ?? null, m.at ?? null, m.to ?? null]));
 /** Whether a move touches this player. */
 export const touches = (m, id) => (m.k === 'trade' ? m.out.includes(id) || m.in.includes(id) : m.id === id);
+/** A name no other scenario has, whatever its capitals: the one asked for, or that with a number after it. plans: the book's. but: the id of the one being named. */
+export function unusedName(plans, asked, but = null) {
+  const used = new Set(plans.filter((p) => p.id !== but).map((p) => p.n.toLowerCase())); let name = asked.slice(0, 40).trim();
+  for (let n = 2; used.has(name.toLowerCase()); n += 1) name = `${asked.slice(0, 40 - String(n).length - 1).trim()} ${n}`;
+  return name;
+}

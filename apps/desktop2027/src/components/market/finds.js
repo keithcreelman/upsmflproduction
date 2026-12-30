@@ -10,12 +10,14 @@ import { againstTeam, usableWeek, usableWeeks } from '../../data/usable_week.js'
 import { ordinal } from '../game_day/bits.js';
 import { depthPlaces, depthRows } from '../../live/player_reads.js';
 import { formColumns } from '../front_office/performance_view.js';
-import { PLAYS, SPLITS } from '../front_office/roster_presets.js';
+import { SPLITS } from '../front_office/roster_presets.js';
 import { SHOWS } from '../../data/efficiency.js';
+import { CHANCES, PRODUCTION, STATS, ZONE } from '../../data/football_stats.js';
 import { tagLimit } from '../../data/tag_limits.js';
 import { Opponent, matchColumns, weekFacts } from '../front_office/matchup_view.js';
 import { ageOf, askAges, agesFailed, canAskAges, draftOf } from '../player/ages.js';
 import { ask, dataOf } from '../player/facts.js';
+import { halfUpText } from '../../data/half_up.js';
 
 export const OFFENSE = Object.freeze(['QB', 'RB', 'WR', 'TE']), FIELD = Object.freeze([...OFFENSE, ...DEFENSE]);
 /** Positions whose chances are counted the same way, so one rise can be set beside another: carries and targets. */
@@ -34,12 +36,12 @@ export const FINDS = Object.freeze({
   front: { positions: DEFENSE, cols: ['stw', 'recentPPG', 'change', 'hits', 'passes', 'depth'], sort: 'stw', figure: 'stw', about: 'First at his spot on ESPN’s depth chart. No snap counts here.', why: 'Snap counts aren’t in this copy, so the chart stands in for playing time. Tackles, hits and passes defended are results. They don’t say how often he was on the field.' },
   young: { positions: FIELD, cols: ['age', 'exp', 'draft', 'change', 'now', 'ppg', 'stw'], sort: 'ppg', figure: 'ppg', about: `At least ${YOUNG.games} games this season, highest PPG first.`, why: 'Age is a filter here, not a grade: positions age differently.' },
   mym: { positions: FIELD, cols: ['stw', 'ppg', 'recentPPG', 'now', 'gms', 'age'], sort: 'stw', figure: 'stw', about: `At least ${STARTABLE_LEAST} games, most startable at his own position first.` },
-  perf: { positions: OFFENSE, cols: ['ppg', 'rank', 'recentPPG', 'tr', 'stw', 'gms'], sort: 'ppg', figure: 'ppg', about: `Players with at least ${STARTABLE_LEAST} games.` },
-  eff: { positions: OFFENSE, cols: ['now', ...PLAYS, 'ppg', 'stw'], sort: 'now', figure: 'ppg', about: 'Busiest lately first. Every rate shows its count and ±.' },
+  perf: { positions: OFFENSE, cols: ['ppg', 'rank', 'recentPPG', 'tr', 'stw', 't12', 'gms'], sort: 'ppg', figure: 'ppg', about: `Players with at least ${STARTABLE_LEAST} games.` },
+  eff: { positions: OFFENSE, cols: ['now', 'ef', ...new Set(OFFENSE.flatMap((p) => CHANCES[p])), 'ppg', 'stw'], sort: 'now', figure: 'ppg', about: 'Busiest lately first. Every rate shows its count and ±.' },
 });
 /** The lists that also work for defenders, one tap from the offense. */
 export const BOTH_SIDES = Object.freeze({ increase: 'Growing role', out: 'Next man up' });
-const none = (t) => h('span', { class: 'muted' }, t), small = (...x) => h('small', null, ...x), one = (v) => v.toFixed(1), signed = (v) => { const t = Math.abs(v).toFixed(1); return Number(t) === 0 ? '0.0' : `${v > 0 ? '+' : '−'}${t}`; }, two = (...x) => h('span', { class: 'mx-proj' }, ...x);
+const none = (t) => h('span', { class: 'muted' }, t), small = (...x) => h('small', null, ...x), one = (v) => halfUpText(v), signed = (v) => { const t = halfUpText(Math.abs(v)); return Number(t) === 0 ? '0.0' : `${v > 0 ? '+' : '−'}${t}`; }, two = (...x) => h('span', { class: 'mx-proj' }, ...x);
 /**
  * Everything the lists need to know about one player, read once for a drawing of the page. onNews(): a later answer arrived. when(): { now, run, closes, adds }, how
  * and when a player can be had. start(free, chosen): the page is about to be drawn. free: the free agents on show. chosen: the week the owner picked, or null.
@@ -59,28 +61,30 @@ export function findFacts({ snapshot, index, franchiseId, roles, onNews, when = 
     young: (p) => playing(p) && typeof ageOf(p.id) === 'number' && ageOf(p.id) <= youngAge(), mym: (p) => p.games >= STARTABLE_LEAST && Boolean(p.team) && p.team !== 'FA' && !tagLimit(p.id, p.contract?.contractStatus, index.season, snapshot), perf: (p) => p.games >= STARTABLE_LEAST, eff: (p) => p.games > 0 && Object.hasOwn(SHOWS, p.pos),
   };
   const asked = (p) => (ageOf(p.id) === null ? 'MFL doesn’t say' : !canAskAges() ? 'Not read here' : agesFailed() ? 'Didn’t load' : '…'), season = (p) => { const y = draftOf(p.id)?.year; return y ? index.season - y + 1 : null; };
-  const extra = (key, label, sub) => ({ label, sub, num: true, value: (p) => roles?.(p)[key]?.now ?? null, render: (p) => { const x = roles?.(p)[key]; return !x ? none('Not counted') : two(h('b', null, one(x.now)), x.change === null ? null : small(signed(x.change))); }, csv: [[`${label}, last 4 weeks`, (p) => { const v = roles?.(p)[key]?.now ?? null; return v === null ? null : Math.round(v * 10) / 10; }]] });
+  const extra = (key, label, sub) => ({ label, sub, num: true, value: (p) => roles?.(p)[key]?.now ?? null, render: (p) => { const x = roles?.(p)[key]; return !x ? none('Not counted') : two(h('b', null, one(x.now)), x.change === null ? null : small(signed(x.change))); }, csv: [[`${label.replace(' lately', '')}, last 4 weeks`, (p) => { const v = roles?.(p)[key]?.now ?? null; return v === null ? null : Math.round(v * 10) / 10; }]] });
   const own = () => ({
     projected: { label: 'Projected', phoneLabel: focusWords('Proj.'), sub: `MFL, ${wk()}`, num: true, value: points, render: (p) => { const v = points(p); return v !== null ? one(v) : none(focus === null ? gap() : known() ? 'None from MFL' : 'Not available'); }, csv: [['Projected by MFL', points]] },
     age: { label: 'Age', num: true, value: (p) => { const a = ageOf(p.id); return typeof a === 'number' ? -a : null; }, render: (p) => { const a = ageOf(p.id); return typeof a === 'number' ? String(a) : none(asked(p)); }, csv: [['Age', (p) => ageOf(p.id) ?? null]] },
     exp: { label: 'NFL season', num: true, value: season, render: (p) => { const n = season(p); return n ? ordinal(n) : none(asked(p)); }, csv: [['NFL season', season]] },
     draft: { label: 'NFL draft', render: (p) => { const x = draftOf(p.id); return x?.words ? x.words : none(x === undefined ? '…' : 'MFL doesn’t say'); }, csv: [['NFL draft', (p) => draftOf(p.id)?.words ?? null]] },
     change: { label: 'Rise in his role', phoneLabel: 'Rise', menuLabel: 'Change in his role', sub: 'last 4 weeks vs. before', num: true, value: (p) => roles?.(p).change ?? null, render: (p) => { const r = roles?.(p); return !r || r.change === null ? none(r?.now == null ? 'Not counted' : 'Too few earlier games') : two(h('b', null, `${signed(r.change)} a game`), small(`${one(r.before)} to ${one(r.now)} ${partWord(p.pos)}`)); }, csv: [['Change in his part, a game', (p) => { const v = roles?.(p).change ?? null; return v === null ? null : Math.round(v * 10) / 10; }], ['What is counted', (p) => partWord(p.pos)]] },
-    hits: extra('hits', 'QB hits', 'last 4 weeks, a game'), passes: extra('passes', 'Passes defended', 'last 4 weeks, a game'),
+    hits: extra('hits', 'QB hits lately', 'last 4 weeks, a game'), passes: extra('passes', 'Passes defended lately', 'last 4 weeks, a game'),
     spot: { label: 'His chance', sub: 'depth chart: ESPN’s', render: (p) => { const x = missing(p), { rows, state } = depth(); if (!x) return none('Nobody ahead is out'); const place = x.place ? `${ordinal(x.place)} at ${x.slot}` : rows ? 'not on the chart' : state === 'loading' ? 'reading the chart' : 'chart not here'; return x.listed ? h('span', { class: 'mk-spot' }, h('b', { class: 'mk-listed' }, 'Listed as starter'), small(place)) : h('span', { class: 'mk-spot' }, h('span', null, 'Possible'), small(place)); }, csv: [['His chance', (p) => { const x = missing(p); return !x ? null : `${x.listed ? 'Listed as starter' : 'Possible'}${x.place ? `, ${ordinal(x.place)} at ${x.slot}` : ''}`; }]] },
     away: { label: 'Who is out', sub: 'and his chances a game', render: (p) => { const x = missing(p)?.missing ?? []; return x.length ? h('span', { class: 'mk-out' }, x.slice(0, 2).map((y) => h('span', null, h('b', null, playerName(y.player)), small(` ${y.status}, ${one(y.part)} ${partWord(y.player.pos)}`))), x.length > 2 ? small(`and ${x.length - 2} more`) : null) : none('Nobody'); }, csv: [['Out ahead of him', (p) => (missing(p)?.missing ?? []).map((y) => `${playerName(y.player)} (${y.status})`).join('; ')]] },
     depth: { label: 'Depth chart', sub: 'ESPN’s', render: (p) => { const { state, by } = depth(), x = by?.get(p.id); return x ? `${ordinal(x.place)} at ${x.slot}` : none(by ? 'Not listed' : state === 'loading' ? '…' : 'Not read here'); }, csv: [['Depth chart, ESPN', (p) => { const x = depth().by?.get(p.id); return x ? `${x.slot} ${x.place}` : null; }]] },
     mine: { label: 'Against this roster', phoneLabel: 'This roster', sub: `by projection, ${wk()}`, num: true, value: (p) => { const x = against(p); return x?.of ? x.above / x.of : null; }, render: (p) => { const x = against(p); return !x ? none(known() ? 'No projection' : 'Not available') : !x.of ? none(`No ${p.pos} projected`) : two(h('span', null, 'above ', h('b', null, String(x.above)), ` of ${plural(x.of, p.pos)}`), x.best ? small(`${one(x.best.by)} more than ${playerName(x.best.player)}`) : null); }, csv: [['Projected above', (p) => { const x = against(p); return x ? `${x.above} of ${x.of}` : null; }]] },
   });
   function focusWords(word) { return `${word}${focus === null ? '' : `, Wk ${focus}`}`; }
-  const fromForm = (k, pos) => { const [show, order] = form(pos), c = show[k]; return c && { label: c.label, phoneLabel: c.phoneLabel, menuLabel: c.menuLabel, sub: c.sub, num: c.num, render: (p) => c.render(row(p)), value: c.sortable === false || !order[k].sortValue ? undefined : (p) => order[k].sortValue(row(p)), csv: [[c.menuLabel ?? c.label, (p) => { const v = show[k].sortValue?.(row(p)); return typeof v === 'number' ? Math.round(v * 100) / 100 : null; }]] }; };
-  const FORM = ['stw', 'gms', 'tr', 'con', ...SPLITS, 'key'];
+  /** An amount rather than a rate or a share: here it is always a game's worth, and says so. */
+  const perGame = (k) => Boolean(STATS[k]?.amount) || (Object.hasOwn(ZONE, k) && k !== 'rzshare');
+  const fromForm = (k, pos) => { const [show, order] = form(pos), c = show[k]; return c && { label: c.label, phoneLabel: c.phoneLabel, menuLabel: c.menuLabel, sub: perGame(k) ? (c.sub ? `${c.sub}, a game` : 'a game') : c.sub, num: c.num, render: (p) => c.render(row(p)), value: c.sortable === false || !order[k].sortValue ? undefined : (p) => order[k].sortValue(row(p)), csv: [[`${c.menuLabel ?? c.label}${perGame(k) ? ', a game' : ''}`, (p) => { const v = show[k].sortValue?.(row(p)); return typeof v === 'number' ? Math.round(v * 100) / 100 : null; }]] }; };
+  const FORM = ['stw', 'gms', 'tr', 'con', ...SPLITS];
   /** pos: the one position on show, or 'all'. */
   function columns(pos) {
-    const plays = Object.hasOwn(SHOWS, pos) ? SHOWS[pos] : ['ef'], out = new Map(Object.entries(own())); for (const k of [...FORM, ...plays]) { const c = fromForm(k, pos); if (c) out.set(k, c); }
+    const plays = Object.hasOwn(PRODUCTION, pos) ? [...new Set([...(pos === 'QB' ? ['t12'] : []), ...(CHANCES[pos] ?? []), ...PRODUCTION[pos]])] : ['ef', 'main'], out = new Map(Object.entries(own())); for (const k of [...FORM, ...plays]) { const c = fromForm(k, pos); if (c) out.set(k, c); }
     const week = here() && matchColumns(here(), { isOpen: () => false, openRow() {} });
     out.set('nx', { label: 'Opponent', sub: wk(), render: (p) => (week ? Opponent(here(), row(p)) : none(gap())), csv: [] });
-    out.set('mu', { label: 'Matchup', menuLabel: 'Matchup rank', sub: 'points allowed to his position', num: false, value: (p) => (week ? week.mu.sortValue(row(p)) : null), render: (p) => (week ? week.mu.render(row(p)) : none(gap())), csv: [] });
+    out.set('mu', { label: 'Matchup', menuLabel: 'Matchup rank', sub: 'points allowed', num: false, value: (p) => (week ? week.mu.sortValue(row(p)) : null), render: (p) => (week ? week.mu.render(row(p)) : none(gap())), csv: [] });
     return out;
   }
   const ages = (list) => { const left = list.filter((p) => ageOf(p.id) === undefined); if (left.length) askAges(left.map((p) => p.id), onNews); return left.length; };

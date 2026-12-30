@@ -10,6 +10,7 @@ import { openingNote } from '../../data/cap_team.js';
 import { tagHold } from '../../data/tag_holds.js';
 import { ActionTag, ActionKey } from './action_tag.js';
 import { KIND, NameLink, H, Tag, button, select, small, table, usd, at, leftWords, opensAt, LIM, howMany } from './desk.js';
+import { halfUpText } from '../../data/half_up.js';
 
 const STATES = { open: ['Open', 'Open now'], soon: ['Opens soon', 'Opening soon'], closed: ['Closed', 'Closed in the last four weeks'], off: ['Off-season', 'Off-season'], next: ['Next season', 'Next season'] };
 const KINDS = [['', 'Every kind'], ['extend', 'Extensions'], ['mym', 'MYMs'], ['tag', 'Tags'], ['rs', 'Restructures'], ['opt', 'Rookie options']], FOUR_WEEKS = 28 * 864e5, SOME = 12, NO_DATE = 9e15;
@@ -47,7 +48,7 @@ export function LeagueActions(d) {
     const list = all.filter((a) => a.st === st).sort(order(st)); if ((v.state && v.state !== st) || (!list.length && st !== 'open')) return null;
     const some = !v.state && list.length > SOME, fold = !v.state && (list.length || st === 'open') && !['open', 'soon', ...(d.D.opens?.at != null && d.now >= d.D.opens.at ? ['off'] : [])].includes(st), head = H(title, small(String(list.length)));
     return h(fold ? 'details' : 'section', { class: `fo-state is-${st}`, ...(fold ? { open: unfolded.has(st) || null, on: { toggle: (e) => { unfolded[e.currentTarget.open ? 'add' : 'delete'](st); } } } : {}) }, fold ? h('summary', null, head) : head, note[st] && list.length ? h('p', { class: 'muted' }, note[st]) : null,
-      list.length ? table(title, [['Player', 'l'], ['What', 'l'], ['When', 'l'], ['Price', 'l'], 'PPG'], (some ? list.slice(0, SOME) : list).map((a) => ({ class: a.r.franchiseId === d.me ? 'is-mine' : null, cells: [[NameLink(d, a.r.id), ' ', small([a.r.pos, a.r.player?.team, d.teamOf(a.r.franchiseId)].filter(Boolean).join(' · '))], stageOf(a) ? [ActionTag(a.k, stageOf(a), a.what), ' ', small(word)] : [h('b', null, a.what), ' ', Tag(word, `is-${st}`)], When(d, a), Price(d, a), a.r.ppg == null ? '–' : [a.r.ppg.toFixed(1), h('span', { class: 'fo-unit' }, ' PPG')]] })), { cls: 'fo-acts' }) : h('p', { class: 'muted' }, 'Nothing is open right now.'),
+      list.length ? table(title, [['Player', 'l'], ['What', 'l'], ['When', 'l'], ['Price', 'l'], 'PPG'], (some ? list.slice(0, SOME) : list).map((a) => ({ class: a.r.franchiseId === d.me ? 'is-mine' : null, cells: [[NameLink(d, a.r.id), ' ', small([a.r.pos, a.r.player?.team, d.teamOf(a.r.franchiseId)].filter(Boolean).join(' · '))], stageOf(a) ? [ActionTag(a.k, stageOf(a), a.what), ' ', small(word)] : [h('b', null, a.what), ' ', Tag(word, `is-${st}`)], When(d, a), Price(d, a), a.r.ppg == null ? '–' : [halfUpText(a.r.ppg), h('span', { class: 'fo-unit' }, ' PPG')]] })), { cls: 'fo-acts' }) : h('p', { class: 'muted' }, 'Nothing is open right now.'),
       some ? button(`See all ${list.length}`, () => set({ state: st })) : null);
   };
   return [h('div', { class: 'fo-row fo-planbar sx-tools' }, select('fo-kind', 'Kind of action', KINDS, v.kind, (k) => set({ kind: k })), jump), h('p', { class: 'muted' }, `Tag prices are estimates. Nobody has been tagged for ${d.next} yet.`), all.length ? null : h('p', { class: 'muted' }, 'No action of this kind.'), Object.entries(STATES).map(group), ActionKey()];

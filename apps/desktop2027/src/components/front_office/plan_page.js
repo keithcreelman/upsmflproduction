@@ -1,33 +1,18 @@
-// The parts of a plan under the decisions: which plan is open, every season line by line, every limit, and the roster it would field.
-// What counts today, what is committed, what is only in the plan and what is a guess are kept apart, in that order.
+// The parts of a scenario under the decisions: where each rookie pick could land, every season line by line, and every limit.
+// What counts today, what is committed, what is only in the scenario and what is a guess are kept apart, in that order.
 import { ownOr } from '../kit/own.js';
-import { h, $ } from '../../lib/dom.js';
+import { h } from '../../lib/dom.js';
 import { sectionHref } from '../kit/kit.js';
-import { moneyExact, plural, POSITIONS } from '../../format/index.js';
-import { R1, add, neg } from '../../data/planner.js';
-import { AREA, NameLink, Go, Amount, words, known, lo, usd, howMany, button, select, small, say, table, byPay, LIM, CAP, tagTotals } from './desk.js';
-import { PlanSelect, UndoRedo } from './plan_panel.js';
+import { moneyExact, plural } from '../../format/index.js';
+import { R1, neg } from '../../data/planner.js';
+import { AREA, Go, Amount, words, known, lo, usd, howMany, button, select, small, table, LIM, CAP, tagTotals } from './desk.js';
 
-const charges = () => sectionHref(AREA, 'Adjustments & Penalties'), full = () => say('Eight plans is the most. Delete one first.');
-const later = (sel) => setTimeout(() => $(sel)?.focus());
-function PlanBar(d) {
-  const { book, view } = d, p = book.plan;
-  if (view.naming !== null) {
-    const input = h('input', { class: 'field', id: 'fo-name', maxlength: 40, value: view.naming, on: { input: (e) => { view.naming = e.target.value; }, keydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); done(); } } } });
-    const done = () => { const name = view.naming.trim(); view.naming = null; if (name && name !== p.n) d.change(() => book.rename(name), `Now called “${name}”.`); else d.draw(); later('[data-fk="fo-rename"]'); };
-    return h('div', { class: 'fo-row fo-planbar' }, h('label', { class: 'fo-inline' }, 'Name ', input), button('Save name', done, { variant: 'pri' }));
-  }
-  const manage = (label, run, fk) => button(label, run, { fk, variant: 'is-manage' });
-  return h('div', { class: `fo-row fo-planbar${view.managing ? ' is-managing' : ''}` }, h('label', { class: 'fo-inline' }, 'Plan ', PlanSelect(d, 'fo-plan-open')), button('Plan options', () => d.show({ managing: !view.managing }), { variant: 'is-manager', expanded: view.managing, fk: 'fo-manage' }),
-    manage('Save as a scenario', () => { d.show({ saving: true }); later('#fo-scenario-name'); }, 'fo-save-scenario'),
-    manage('New', () => { if (book.plans.length >= book.most) return full(); d.change(() => book.add(), () => `“${book.plan.n}” started, with no moves.`); }, 'fo-new'), manage('Copy', () => { if (book.plans.length >= book.most) return full(); d.change(() => book.add(p, `${p.n}, copy`), () => `“${book.plan.n}” is a copy. “${p.n}” stays as it is.`); }, 'fo-copy'),
-    manage('Rename', () => { d.show({ naming: p.n }); later('#fo-name'); }, 'fo-rename'), manage('Delete', () => d.change(() => book.remove(), `“${p.n}” deleted. Undo brings it back.`), 'fo-delete'), h('span', { class: 'fo-gap' }), UndoRedo(d));
-}
+const charges = () => sectionHref(AREA, 'Adjustments & Penalties');
 
 // ---------- draft picks and auction money ----------
 /** Each pick with its cost in the plan. A round 1 cost depends on the spot, which nobody knows yet, so the owner may try one. */
 export const PickRows = (d) => d.x.picks.map((p) => {
-  const set = (more) => d.change(() => d.book.edit((_, plan) => { plan.pk = { ...plan.pk, [p.key]: more }; })), from = p.via ? `from ${d.teamOf(p.via)}, in this plan` : p.o === d.me ? ownOr(d.me, 'your own', 'its own') : `from ${d.teamOf(p.o)}`;
+  const set = (more) => d.change(() => d.book.edit((_, plan) => { plan.pk = { ...plan.pk, [p.key]: more }; })), from = p.via ? `from ${d.teamOf(p.via)}, in this scenario` : p.o === d.me ? ownOr(d.me, 'your own', 'its own') : `from ${d.teamOf(p.o)}`;
   const spot = (n) => `1.${String(n).padStart(2, '0')}`, can = p.r === 1 ? d.E.spotsOf(p.o) : null, spots = can ?? Array.from({ length: 12 }, (_, i) => i + 1), lost = p.slot && !spots.includes(p.slot);
   return h('div', { class: 'fo-pick' }, h('span', null, h('b', null, `Round ${p.r}`), ' ', small(from)), p.r === 1
     ? select(`fo-slot-${p.key}`, `Where in round 1, ${from}`, [['', 'Spot not set'], ...(lost ? [[String(p.slot), `${spot(p.slot)}, not possible now`]] : []), ...spots.map((n) => [String(n), `If ${spot(n)}, ${usd(R1(n))}`])], p.slot ? String(p.slot) : '', (v) => set(v ? { slot: Number(v) } : {}))
@@ -45,7 +30,7 @@ export function outlookRows(d) {
   return [['Cap limit', x.caps], [small('How firm the limit is'), ['In force', ...[1, 2, 3].map((k) => (guess(d.Y[k]) ? 'Your guess' : k === c ? 'In force' : k === 1 ? 'Rule today' : 'Only if it stays'))], 'fo-as'],
     { group: 'Actual', note: 'what counts today' }, ['Active salaries', today(cap.active)], ['Injured reserve, at half', today(cap.ir)], [Charges('Penalties and traded salary'), today(cap.adjustments)],
     { group: 'Committed', note: 'signed or already charged' }, ['Contracts signed', [null, x.base[1], x.base[2], x.base[3]]], [Charges('Penalties already charged'), [null, x.booked[1] ?? 'Not known', 'None yet', 'None yet']],
-    { group: 'Only in this plan', note: 'nothing here has happened' }, ...(moves ? [['Salary added', x.added.map(orNone)], ['Salary taken off', x.off.map((v) => (known(v) && v === 0 ? null : neg(v)))], ['New penalties', [null, orNone(x.pen[1]), null, null]], ...(x.cash.every((v) => known(v) && v === 0) ? [] : [['Traded salary', x.cash.map(orNone)]])] : [[small('No moves'), dash]]),
+    { group: 'Only in this scenario', note: 'nothing here has happened' }, ...(moves ? [['Salary added', x.added.map(orNone)], ['Salary taken off', x.off.map((v) => (known(v) && v === 0 ? null : neg(v)))], ['New penalties', [null, orNone(x.pen[1]), null, null]], ...(x.cash.every((v) => known(v) && v === 0) ? [] : [['Traded salary', x.cash.map(orNone)]])] : [[small('No moves'), dash]]),
     [h('b', null, 'Room before rookies'), x.room.map((v, k) => (k === c && cap.room === null ? 'Not known' : v)), 'fo-total'], { group: 'Expected', note: 'not set yet' }, [Go('Rookies from draft picks', '#/rookie-draft/my-picks'), [null, x.rook, x.rook, x.rook]],
     ...(x.buy[1] ? [['Auction spending you plan', [null, ...x.buy.slice(1).map((v) => v || null)]]] : []), [h('b', null, `Room after rookies${x.buy[1] ? ' and auction' : ''}`), [null, ...x.after.slice(1)], 'fo-total'],
     ...(x.need ? [[`${x.need} more to reach ${LIM.min} players, at ${usd(1000)} each`, [null, x.fill, null, null]]] : [])].filter(Boolean);
@@ -53,15 +38,15 @@ export function outlookRows(d) {
 const OPEN_RULES = [['When a week’s salary is earned.', 'As soon as the week’s last game is over, not on Thursday.'], ['Restructuring a contract that already counts as loaded.', 'It keeps its place and doesn’t use another one.'], ['The hour a 14-day or 28-day window ends.', 'At the hour of the pickup or trade. A change of the clocks doesn’t move it.']];
 function Outlook(d) {
   const { x, book, next } = d, caps = book.plan.cap, set = (y, v) => d.change(() => book.edit((_, p) => { if (v === CAP) delete p.cap[y]; else p.cap[y] = v; })), booked = x.booked[1];
-  return [seasonTable(d, 'Cap by season, with this plan', outlookRows(d)), tagTotals(x, next), h('p', { class: 'muted' }, `A team must reach ${moneyExact(LIM.floor)} by the end of the auction or the contract deadline, whichever is later.`),
-    h('details', { class: 'fo-how' }, h('summary', null, 'Change the cap limits you’re assuming'), h('p', null, `The rule today is ${usd(CAP)} a season. That rule has no end date, and nothing else has been announced for ${next + 1} or ${next + 2}, so room in those seasons holds only if it stays. A change here is only in this plan.`),
+  return [seasonTable(d, 'Cap by season, with this scenario', outlookRows(d)), tagTotals(x, next), h('p', { class: 'muted' }, `A team must reach ${moneyExact(LIM.floor)} by the end of the auction or the contract deadline, whichever is later.`),
+    h('details', { class: 'fo-how' }, h('summary', null, 'Change the cap limits you’re assuming'), h('p', null, `The rule today is ${usd(CAP)} a season. That rule has no end date, and nothing else has been announced for ${next + 1} or ${next + 2}, so room in those seasons holds only if it stays. A change here is only in this scenario.`),
       h('div', { class: 'fo-row' }, d.Y.slice(1).map((y) => h('label', { class: 'fo-inline' }, `${y} `, h('input', { class: 'field', id: `fo-limit-${y}`, type: 'number', step: '1000', min: '0', inputmode: 'numeric', value: caps[y] ?? CAP, on: { change: (e) => { const v = Math.round(Number(e.target.value)); set(y, e.target.value === '' || !(v >= 0) ? CAP : v); } } }))),
         Object.keys(caps).length ? button(`Back to ${usd(CAP)}`, () => d.change(() => book.edit((_, p) => { p.cap = {}; }))) : null)),
-    h('details', { class: 'fo-how' }, h('summary', null, 'What these numbers leave out'), h('p', null, `For ${next + 1} and ${next + 2}, only contracts signed today, this plan and the ${next} rookies are counted, against a limit that may change.`),
+    h('details', { class: 'fo-how' }, h('summary', null, 'What these numbers leave out'), h('p', null, `For ${next + 1} and ${next + 2}, only contracts signed today, this scenario and the ${next} rookies are counted, against a limit that may change.`),
       h('p', null, `Not counted, because nobody knows them yet: cuts still to come this season, salary traded after the season, and ${next + 1} draft picks.`),
       h('p', null, `Penalties are exact until the auction. Then each team’s total is rounded to the nearest ${usd(1000)}.${known(booked) && booked ? ` Today it would round to ${usd(Math.floor((booked + 500) / 1000) * 1000)}.` : ''}`),
       h('p', null, 'There is no cap limit between the end of the season and the Free Agent Auction. The rules don’t settle whether it returns when the auction starts or when it ends.')),
-    h('details', { class: 'fo-how', id: 'fo-open-rules' }, h('summary', null, 'Open rules this plan reads one way'), h('p', null, 'The rules don’t settle these. This is how they are counted here.'), h('ul', null, OPEN_RULES.map(([what, how]) => h('li', null, h('b', null, what), ` ${how}`))), h('p', { class: 'muted' }, 'Any other open rule is named beside the move it touches.'))];
+    h('details', { class: 'fo-how', id: 'fo-open-rules' }, h('summary', null, 'Open rules this scenario reads one way'), h('p', null, 'The rules don’t settle these. This is how they are counted here.'), h('ul', null, OPEN_RULES.map(([what, how]) => h('li', null, h('b', null, what), ` ${how}`))), h('p', { class: 'muted' }, 'Any other open rule is named beside the move it touches.'))];
 }
 
 // ---------- limits and roster ----------
@@ -79,13 +64,4 @@ function Limits(d) {
     h('details', { class: 'fo-how' }, h('summary', null, 'How the quarterback limits work'), h('p', null, 'Five quarterbacks at most on the active roster, checked once, at the contract deadline in September. Adding more later in the season is allowed.'),
       h('p', null, `A second limit, checked the same day, is four NFL starting quarterbacks, counting the taxi squad. It isn’t checked here, because who starts for each NFL team in ${next} isn’t known yet.`), h('p', null, 'A lineup can start two quarterbacks at most.'))];
 }
-const STARTERS = { QB: '1, or 2 with the superflex', RB: '2 to 5', WR: '2 to 5', TE: '1 to 4', DL: '2 or 3', LB: '2 or 3', DB: '2 or 3', PK: '1', PN: '1' };
-function Roster(d) {
-  const { x, next } = d, { lineup } = x, on = [...x.state.values()].filter((r) => r.y[1] != null && !r.taxi && !r.ghost), sum = (l) => l.reduce((a, r) => add(a, r.y[1]), 0);
-  const missing = [...Object.entries(lineup.short).map(([q, n]) => `${n} ${q}`), lineup.flex ? `${lineup.flex} flex (RB, WR or TE)` : null, lineup.sf ? '1 superflex (QB, RB, WR or TE)' : null, lineup.df ? '1 more defender' : null].filter(Boolean);
-  const who = (l) => (l.length ? l.sort(byPay).map((r, i) => [i ? ', ' : '', NameLink(d, r.id), ' ', small(r.did.length && !r.did.includes('up') ? 'plan' : words(r.y[1]))]) : small('Nobody signed'));
-  const row = (label, l, need) => [label, String(l.length), l.length ? words(sum(l)) : usd(0), small(need), who(l)], unlisted = on.filter((r) => !r.pos);
-  return [h('p', null, missing.length ? ['Fills ', h('b', null, `${lineup.filled} of 18`), ` starting spots. Still needed: ${missing.join(', ')}.`] : 'A full starting lineup is signed.'),
-    table(`Players signed for ${next}, by position`, [['Position', 'l'], 'Signed', `${next} salary`, ['Starters needed', 'l'], ['Who', 'l wrap']], [...POSITIONS.map((q) => row(q, on.filter((r) => r.pos === q), STARTERS[q])), ...(unlisted.length ? [row('Not listed', unlisted, '')] : [])], { stack: true })];
-}
-export { PlanBar, Outlook, Limits, Roster };
+export { Outlook, Limits };

@@ -7,13 +7,14 @@ import { readPinnedProjection } from '../scripts/lib/hosted_snapshot.mjs';
 import { readStatistics } from '../scripts/lib/statistics_snapshot.mjs';
 import { onPage, drawn } from './lib/planner_page.mjs';
 import { FIGURES, FLOOR, LEAST, SHOWS, efficiencySums, figureOf, margin, middleOf } from '../src/data/efficiency.js';
+import { CHANCES, STATS } from '../src/data/football_stats.js';
 import { CATEGORIES, LINEUPS, STARTABLE_LEAST, categoryOf, scoreLadder, scoringSplit, splitReady, usualSplit, availability, playedWeeks, startersAWeek, startableWeeks } from '../src/data/starter_level.js';
 import { indexBefore, playerIndex } from '../src/data/player_index.js';
 import { officeTeam } from '../src/data/cap_team.js';
 import { openDesk } from '../src/components/front_office/desk.js';
-import { doesKeys, formColumns, usualFor, hasPlays } from '../src/components/front_office/performance_view.js';
+import { doesKeys, formColumns, usualFor, hasChances, hasPlays } from '../src/components/front_office/performance_view.js';
 import { weekFacts, runWeeks, runAverage } from '../src/components/front_office/matchup_view.js';
-import { EXTRA, SPLITS, PLAYS, PRESETS } from '../src/components/front_office/roster_presets.js';
+import { EVERY, SPLITS, PLAYS, PRESETS } from '../src/components/front_office/roster_presets.js';
 
 const S = readPinnedProjection(APP), index = playerIndex(S), real = readStatistics(APP), posOf = (id) => index.byId.get(id)?.pos, near = (a, b, by = 1e-9, why = '') => assert.ok(Math.abs(a - b) <= by, `${why} ${a} is not ${b}`);
 // A quarterback, a running back and a receiver over three weeks
@@ -25,18 +26,18 @@ test('sums stop at the last week asked for, and a copy without those weeks has n
 });
 test('each figure, by hand: what it is divided by, and how many plays that was', () => {
   const s = efficiencySums(made, 2026, 1, 2, (id) => pos[id]), qb = { pass_att: 90, rush_att: 12 }, rb = { rush_att: 120, rush_yds: 540, targets: 30 }, wr = { targets: 50, receptions: 33, team_targets: 200 };
-  assert.deepEqual(figureOf('qepa', 'QB', s.get('1'), qb), { value: 0.05, count: 100, enough: true }); assert.deepEqual(figureOf('qcpoe', 'QB', s.get('1'), qb), { value: 0.5, count: 100, enough: true }); assert.deepEqual(figureOf('qatt', 'QB', s.get('1'), qb), { value: 90, count: null, enough: true });
-  assert.deepEqual(figureOf('rypc', 'RB', s.get('2'), rb), { value: 4.5, count: 120, enough: true }); assert.deepEqual(figureOf('cepa', 'WR', s.get('3'), wr), { value: -0.1, count: 50, enough: true }); assert.equal(figureOf('cshr', 'WR', s.get('3'), wr).value, 25); assert.equal(figureOf('ccat', 'WR', s.get('3'), wr).value, 66);
+  assert.deepEqual(figureOf('qepa', 'QB', s.get('1'), qb), { value: 0.05, count: 100, enough: true }); assert.deepEqual(figureOf('qcpoe', 'QB', s.get('1'), qb), { value: 0.5, count: 100, enough: true }); assert.equal(STATS.passatt.amount(qb), 90, 'an amount is a statistic of its own, with no least number of plays');
+  assert.deepEqual(figureOf('ypr', 'RB', s.get('2'), rb), { value: 4.5, count: 120, enough: true }); assert.deepEqual(figureOf('cepa', 'WR', s.get('3'), wr), { value: -0.1, count: 50, enough: true }); assert.equal(STATS.tshare.rate(wr), 25); assert.equal(figureOf('catchp', 'WR', s.get('3'), wr).value, 66);
 });
 test('too few plays: no value to show or to sort by, only the count; one more play and there is one', () => {
   assert.deepEqual(figureOf('rsucc', 'RB', { runs: 99, good_runs: 50 }, { rush_att: 99 }), { value: null, count: 99, enough: false }); near(figureOf('rsucc', 'RB', { runs: 100, good_runs: 50 }, {}).value, 50); assert.deepEqual([LEAST.QB, LEAST.RB, LEAST.WR, LEAST.TE], [100, 100, 50, 50]);
-  assert.equal(figureOf('rsucc', 'RB', undefined, { rush_att: 200 }), null, 'no plays on record isn’t a zero'); assert.equal(figureOf('qepa', 'RB', { dropbacks: 200, dropback_epa: 1 }, {}), null, 'another position’s figure'); assert.equal(figureOf('ctgt', 'WR', {}, {}), null); assert.equal(figureOf('ctgt', 'WR', {}, undefined), null);
+  assert.equal(figureOf('rsucc', 'RB', undefined, { rush_att: 200 }), null, 'no plays on record isn’t a zero'); assert.equal(figureOf('qepa', 'RB', { dropbacks: 200, dropback_epa: 1 }, {}), null, 'another position’s figure'); assert.equal(STATS.tgt.amount({}), null); assert.equal(figureOf('catchp', 'WR', {}, {}), null); assert.equal(figureOf('catchp', 'WR', {}, undefined), null);
   const boxes = new Map([['a', { totals: {} }], ['b', { totals: {} }], ['c', { totals: {} }], ['d', { totals: {} }]]), sums = new Map([['a', { looks: 50, look_epa: 5 }], ['b', { looks: 50, look_epa: 10 }], ['c', { looks: 50, look_epa: 20 }], ['d', { looks: 3, look_epa: 30 }]]); assert.deepEqual(middleOf('cepa', 'WR', sums, boxes, () => 'WR'), { value: 0.2, players: 3 }, 'three plays at ten points each don’t move the middle');
 });
 test('small samples: shown only when asked for, from ten plays up, never called enough, and with how far off they could be', () => {
   const few = { looks: 25, look_epa: 10 }, box = { targets: 25, receptions: 20 }; assert.deepEqual(figureOf('cepa', 'WR', few, box), { value: null, count: 25, enough: false }, 'the default list'); assert.deepEqual(figureOf('cepa', 'WR', few, box, true), { value: 0.4, count: 25, enough: false });
   assert.equal(FLOOR, 10); assert.equal(figureOf('cepa', 'WR', { looks: 9, look_epa: 9 }, box, true).value, null, 'nine is a count and nothing more'); assert.equal(figureOf('cepa', 'WR', { looks: 50, look_epa: 5 }, box, true).enough, true);
-  near(margin('cepa', 25), 0.528, 1e-9, 'twice 1.32 over 5'); near(margin('rsucc', 100), 9.82); near(margin('qepa', 25), 0.5); assert.equal(margin('rypc', 25), null, 'never measured, so no figure is made up'); assert.equal(margin('cepa', 0), null);
+  near(margin('cepa', 25), 0.528, 1e-9, 'twice 1.32 over 5'); near(margin('rsucc', 100), 9.82); near(margin('qepa', 25), 0.5); assert.equal(margin('ypr', 25), null, 'never measured, so no figure is made up'); assert.equal(margin('cepa', 0), null);
   const boxes = new Map([['a', { totals: {} }], ['b', { totals: {} }]]); assert.deepEqual(middleOf('cepa', 'WR', new Map([['a', { looks: 50, look_epa: 5 }], ['b', few]]), boxes, () => 'WR'), { value: 0.1, players: 1 }, 'the NFL middle never counts a small sample');
 });
 test('the saved plays add up to the league server’s own totals, Weeks 1–15', () => {
@@ -45,8 +46,8 @@ test('the saved plays add up to the league server’s own totals, Weeks 1–15',
   assert.equal(real.efficiency.season, 2026); assert.deepEqual(Object.keys(real.efficiency).sort(), ['fields', 'players', 'season', 'through'], 'one season, and no way to add another in');
 });
 test('efficiency is for its own position, is there to add, and is in no view’s usual columns', () => {
-  assert.deepEqual(doesKeys('QB', 'plays'), SHOWS.QB); assert.deepEqual(doesKeys('all', 'plays'), ['ef']); assert.deepEqual(doesKeys('LB', 'plays'), doesKeys('LB')); assert.deepEqual([hasPlays('TE'), hasPlays('DB'), hasPlays('PK'), hasPlays('all')], [true, false, false, true]);
-  assert.deepEqual(PLAYS.slice(1).sort(), Object.keys(FIGURES).sort()); for (const k of PLAYS) { assert.ok(EXTRA.includes(k)); for (const [n, p] of Object.entries(PRESETS)) assert.ok(!p.columns.some(([c]) => c === k), `${n} has ${k}`); }
+  for (const pos of Object.keys(SHOWS)) { assert.deepEqual(doesKeys(pos, 'plays'), CHANCES[pos], pos); assert.deepEqual(CHANCES[pos].slice(0, 2), SHOWS[pos], `${pos}: his rates come first`); } assert.deepEqual(doesKeys('all', 'plays'), ['ef']); assert.deepEqual(doesKeys('LB', 'plays'), ['qbh', 'tfl'], 'a defender has chances and no rate'); assert.deepEqual([hasPlays('TE'), hasPlays('DB'), hasPlays('PK'), hasPlays('all')], [true, false, false, true]); assert.deepEqual([hasChances('TE'), hasChances('DB'), hasChances('PK'), hasChances('all')], [true, true, false, true]);
+  assert.deepEqual(PLAYS.slice(1).sort(), Object.keys(FIGURES).sort()); for (const k of PLAYS) { assert.ok(EVERY.includes(k)); for (const [n, p] of Object.entries(PRESETS)) assert.ok(!p.columns.some(([c]) => c === k), `${n} has ${k}`); }
 });
 test('starters a week are counted from the lineups, and a week counts when he is among that many', () => {
   const by = {}; for (const p of index.players) for (let w = 0; w < 14; w++) if (p.lineups?.[w]?.started) by[p.pos] = (by[p.pos] ?? 0) + 1; const got = startersAWeek(index); for (const k of Object.keys(got)) assert.equal(got[k], Math.round(by[k] / 14), k); assert.equal(got.PK, 12); assert.equal(got.PN, 12); assert.ok(got.WR > 2.5 * 12, `${got.WR} receivers start`);
@@ -150,6 +151,6 @@ test('each category has a column with his share, his count and his position’s,
     const d = openDesk(S, officeTeam(S, '0008')), row = (id) => ({ id, pos: index.byId.get(id).pos, player: index.byId.get(id) }), c = formColumns(d, 'all'), text = (k, id, cols = c) => drawn(cols[k].render(row(id))).textContent.replace(/\s+/g, ' ');
     assert.match(text('cboom', '14832'), /62%\s?8 of 13\s?WR starters 20%/); assert.match(text('cbust', '14832'), /8%\s?1 of 13\s?WR starters 17%/); near(c.cboom.sortValue(row('14832')), 800 / 13); assert.equal(c.cbust.sortValue(row('14168')), null); assert.match(text('cbust', '14168'), /of 5, few/);
     const headed = formColumns(d, 'all', false, true); assert.doesNotMatch(text('cboom', '14832', headed), /starters/, 'said once, in the heading'); assert.match(text('cboom', index.players.find((p) => p.pos === 'LB' && p.ppg > 8).id, headed), /LB starters \d+%/, 'defenders share a heading, so theirs stays'); assert.equal(usualFor([row('14832')], index, 'cboom'), 'UPS starters 20%'); assert.match(usualFor([row('14832')], index), /^UPS starters: boom 20%, startable only \d+%, below \d+%, bust 17%$/); assert.equal(usualFor([row('14832'), row('9064')], index), null);
-    assert.match(text('stw', '14832'), /Boom 8, startable only 4, below starter level 0, bust 1/); assert.match(c.stw.sub, /boom \+ startable only/); assert.match(formColumns(d, 'WR').cboom.sub, /top 10 at WR/); for (const p of ['all', 'WR', 'LB', 'PK']) assert.deepEqual(doesKeys(p, 'split'), SPLITS); for (const k of SPLITS) assert.ok(EXTRA.includes(k));
+    assert.match(text('stw', '14832'), /Boom 8, startable only 4, below starter level 0, bust 1/); assert.match(c.stw.sub, /boom \+ startable only/); assert.match(formColumns(d, 'WR').cboom.sub, /top 10 at WR/); for (const p of ['all', 'WR', 'LB', 'PK']) assert.deepEqual(doesKeys(p, 'split'), SPLITS); assert.deepEqual(doesKeys('QB', 'split'), ['t12', ...SPLITS], 'beside the four, and not one of them'); for (const k of SPLITS) assert.ok(EVERY.includes(k));
   });
 });

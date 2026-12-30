@@ -12,7 +12,7 @@ import {Saved} from '../src/components/front_office/scenarios.js';
 import {deal,league,run,world,MINE,OTHER,OPENS,ROOKIE} from './lib/planner_world.mjs';
 import {onPage,buttons,drawn,read,leagueSays,leagueSilent} from './lib/planner_page.mjs';
 
-const K=n=>n*1000,THIRD='0003',START=/^Start a live plan from it$/,DOWN={pk:{'2027-6-0001':{taxi:true}}};
+const K=n=>n*1000,THIRD='0003',START=/^Start a scenario from it$/,DOWN={pk:{'2027-6-0001':{taxi:true}}};
 const vet=(id,left,o={})=>({id,pos:'WR',type:'Vet-FAA',left:left.map(K),...o}),LOADED={type:'Vet-FAA-BL',average:K(12)};
 const trade=(fid,out,get,o={})=>({k:'trade',tid:`${fid}-${out}-${get}`,fid,out,in:get,po:[],pi:[],cs:0,cg:0,...o});
 /** The page on a made-up league, with a plan of these moves open. fn gets the desk, what the page last said, and the page again on another league. */
@@ -56,7 +56,7 @@ test('review: a plan that leaves the taxi squad with no defender breaks a rule, 
  assert.deepEqual(only(run(TAXI,[{k:'up',id:'T1'}],{taxi:0,filler:27,plan:DOWN,now:OPENS+1})),[]);
 });
 test('review: a taxi squad already without a defender is said that way, and no move is blamed for it',()=>{
- const x=run([TAXI[1],['1',deal([K(9),K(9)])]],[{k:'cut',id:'1',at:'end'}],{taxi:0,plan:DOWN});assert.deepEqual(only(x),['The taxi squad already had no defender before this plan. It needs at least 1.']);
+ const x=run([TAXI[1],['1',deal([K(9),K(9)])]],[{k:'cut',id:'1',at:'end'}],{taxi:0,plan:DOWN});assert.deepEqual(only(x),['The taxi squad already had no defender before this scenario. It needs at least 1.']);
  assert.deepEqual(only(run([TAXI[1]],[],{taxi:0,plan:DOWN})),[],'nothing planned, so nothing to say about a plan');
 });
 test('review: next season without a taxi defender is a note, not a broken rule',()=>{
@@ -113,7 +113,7 @@ test('review: an extension window that moved is reported for a player this plan 
 test('review: a scenario saved under other rules says so; one that kept no rules says that',()=>{
  const E=make(world([['1',deal([K(9),K(9)])]])),s=E.capture({moves:[{k:'cut',id:'1',at:'end'}],...DOWN}),of=o=>E.recheck({...s,...o});
  assert.doesNotMatch(of({}).found.map(f=>f.x).join(' '),/rules/i);
- const other=of({rules:'UPS rules read Dec 1, 2026'}).found;assert.deepEqual(other,[{t:'rule',x:`It was saved under “UPS rules read Dec 1, 2026”. Plans now use “${RULES}”, so a move that counted then may not now.`}]);
+ const other=of({rules:'UPS rules read Dec 1, 2026'}).found;assert.deepEqual(other,[{t:'rule',x:`It was saved under “UPS rules read Dec 1, 2026”. Scenarios now use “${RULES}”, so a move that counted then may not now.`}]);
  for(const rules of [undefined,null,7])assert.match(of({rules}).gaps.join(' '),/The rules it was saved under weren’t kept/);
 });
 

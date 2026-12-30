@@ -5,8 +5,9 @@
 //   SeasonLines(rows, {years, now})   a line a player over the same seasons, with every figure in line under its season
 import { h } from '../../lib/dom.js';
 import { s } from '../../lib/svg.js';
+import { halfUpText } from '../../data/half_up.js';
 
-const one = (v) => v.toFixed(1), NARROW = 520;
+const one = (v) => halfUpText(v), NARROW = 520;
 /** Draws now and again whenever its width changes. */
 function sized(host, draw) {
   let width = 0;

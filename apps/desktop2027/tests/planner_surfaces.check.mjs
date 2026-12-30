@@ -7,7 +7,7 @@ import {CAP,known,lo,hi,pickKey} from '../src/data/planner.js';
 import {officeTeam} from '../src/data/cap_team.js';
 import {openDesk} from '../src/components/front_office/desk.js';
 import {PlanBarBelow,PlanSelect} from '../src/components/front_office/plan_panel.js';
-import {PlanSide} from '../src/components/front_office/decisions_page.js';
+import {PlanSide,DecisionsTab} from '../src/components/front_office/decisions_page.js';
 import {CapHead,warningOf} from '../src/components/front_office/cap_head.js';
 import {Saved} from '../src/components/front_office/scenarios.js';
 import {Compare} from '../src/components/front_office/compare_plans.js';
@@ -79,7 +79,7 @@ const BAD=/The most allowed is|breaks a rule|broke a rule|can’t stand as it is
 function surfaces(d,team){
  const {book}=d,plan=book.plan,out={},page={isConnected:true};
  globalThis.innerWidth=375;const bar=PlanBarBelow(page,()=>d,{shown:true,fill:PlanSide});bar.draw();out['panel, bar']=bar.host.textContent;
- globalThis.innerWidth=1600;out['the plan']=read(PlanSide(d));out['the line above']=`${warningOf(d)??''} ${drawn(CapHead(d)).all(p=>String(p.className).split(' ').includes('fo-bar'))[0].textContent}`;
+ globalThis.innerWidth=1600;out['the plan']=read(DecisionsTab(d,'plan',{refresh(){}}));out['the line above']=`${warningOf(d)??''} ${drawn(CapHead(d)).all(p=>String(p.className).split(' ').includes('fo-bar'))[0].textContent}`;
  const id=book.keep('Kept',{snap:d.E.capture(d.counted(book.plan),{now:d.now}),txt:[],pk:[],at:d.now});
  const fresh=()=>openDesk(d.snapshot,team);d.view.scenario=null;out['saved list']=drawn(Saved(fresh())).all(p=>p.className==='fo-saved')[0].textContent;
  d.view.scenario=id;d.view.check=null;out['saved scenario']=read(Saved(fresh()));d.view.scenario=null;

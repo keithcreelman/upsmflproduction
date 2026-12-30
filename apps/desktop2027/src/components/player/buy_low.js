@@ -12,8 +12,9 @@ import { nextColumns, weekFacts } from '../front_office/matchup_view.js';
 import { PlayerButton } from './parts.js';
 import { openPlayerProfile } from './profile.js';
 import { Help } from '../market/bits.js';
+import { halfUpText } from '../../data/half_up.js';
 
-const one = (v) => v.toFixed(1), small = (t) => h('small', null, t), none = (t) => h('span', { class: 'muted' }, t), two = (...x) => h('span', { class: 'mx-proj' }, ...x);
+const one = (v) => halfUpText(v), small = (t) => h('small', null, t), none = (t) => h('span', { class: 'muted' }, t), two = (...x) => h('span', { class: 'mx-proj' }, ...x);
 /** The players: on another UPS team, a starter by season PPG at his position, down in his last four games, with his chances held. Best season first. */
 export function buyLow(index, franchiseId, roles) {
   return index.players.filter((p) => p.franchiseId && p.franchiseId !== franchiseId).map((p) => ({ id: p.id, pos: p.pos, player: p, dip: dipOf(p, index, roles) })).filter((r) => r.dip).sort((a, b) => b.player.ppg - a.player.ppg || a.id.localeCompare(b.id));
