@@ -73,7 +73,7 @@ test('Account menu: commissioner rows only for a commissioner, no claim that any
  for(const k of ['site','discord','classic'])assert.match(LEAGUE_LINKS[k].href,/^https:/);
 });
 test('Page line: rules that exist, and commissioner tools only where there are some',()=>{
- assert.deepEqual(rulesFor('#/game-day/lineup').map(t=>t.id),['lineups']);assert.ok(rulesFor('#/auctions/room').length);assert.deepEqual(rulesFor('#/home'),[]);assert.deepEqual(rulesFor('#/marketing'),[]);
+ assert.deepEqual(rulesFor('#/game-day/my-matchup').map(t=>t.id),['lineups']);assert.ok(rulesFor('#/auctions/room').length);assert.deepEqual(rulesFor('#/home'),[]);assert.deepEqual(rulesFor('#/marketing'),[]);
  assert.equal(toolsFor('#/auctions/room'),'Seasonal events');assert.equal(toolsFor('#/home'),null);
 });
 test('Saved views: one list from both pages, each person’s own; a new name keeps its place and the table using it follows',()=>{

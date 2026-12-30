@@ -732,7 +732,7 @@ test('Game Day: stage a sample starter, review without sending, keep draft on na
   await p.page.getByRole('link',{name:'Scoreboard',exact:true}).click();
   await p.page.getByRole('region',{name:'Week 13 sample scoreboard'}).waitFor();
   assert.equal(await p.page.getByRole('region',{name:'Week 13 sample scoreboard'}).locator('tbody tr').count(),12);
-  await p.page.getByRole('link',{name:'Lineup',exact:true}).click();
+  await p.page.getByRole('link',{name:/^(My )?Matchup$/}).click();
   await p.page.locator('.gd-sticky').waitFor();
   assert.match(await p.page.locator('.gd-sticky').innerText(),/18 of 18 slots filled/);
   await p.page.getByRole('button',{name:'Discard',exact:true}).click();

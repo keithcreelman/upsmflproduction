@@ -16,6 +16,7 @@ import {REQUIRED_LABELS} from '../scripts/lib/test_suites.mjs';
 import {readPlayoffHistory} from '../scripts/lib/playoffs_history_snapshot.mjs';
 import {readDraftBook} from '../scripts/lib/draft_book_snapshot.mjs';
 import {readStatistics} from '../scripts/lib/statistics_snapshot.mjs';
+import {readPrimeReplay} from '../scripts/lib/prime_replay_snapshot.mjs';
 import {readLeagueHistory} from '../scripts/lib/league_history_snapshot.mjs';
 import {readRooms} from '../scripts/lib/live_rooms_snapshot.mjs';
 import {HELD_TEAM} from '../src/components/league/history_model.js';
@@ -76,7 +77,7 @@ test('the two old team names that wait for the commissioner are in no built file
  const dir=fs.mkdtempSync(path.join(tmpdir(),'ups-held-')),commit='a'.repeat(40);
  try{
   const tests={commit,artwork:'none',at:'2026-12-24T15:00:00Z',pass:1,fail:0,skipped:0,browser:true,rows:REQUIRED_LABELS.map(label=>({label,pass:1,fail:0,skipped:0}))};
-  buildCandidate(APP,dir,S,{commit,tests,articles:readPinnedArticles(APP,S),history:readPlayoffHistory(APP),draftBook:readDraftBook(APP),statistics:readStatistics(APP),leagueHistory:readLeagueHistory(APP),rooms:readRooms(APP),callups:{2026:{1:[1]}},contractHistory:process.env.UPS_CONTRACT_HISTORY?readContractHistory(process.env.UPS_CONTRACT_HISTORY):{book:madeUpHistory(),review:JSON.stringify(MADE_UP_REVIEW)}});   // the call-up record exists only after the season; it holds player numbers and weeks
+  buildCandidate(APP,dir,S,{commit,tests,articles:readPinnedArticles(APP,S),history:readPlayoffHistory(APP),draftBook:readDraftBook(APP),statistics:readStatistics(APP),primeReplay:readPrimeReplay(),leagueHistory:readLeagueHistory(APP),rooms:readRooms(APP),callups:{2026:{1:[1]}},contractHistory:process.env.UPS_CONTRACT_HISTORY?readContractHistory(process.env.UPS_CONTRACT_HISTORY):{book:madeUpHistory(),review:JSON.stringify(MADE_UP_REVIEW)}});   // the call-up record exists only after the season; it holds player numbers and weeks
   const files=everyFile(dir),built=f=>f.startsWith('js/data/');assert.ok(['_headers','MANIFEST.sha256','robots.txt','index.html'].every(f=>files.has(f)),'every type of file is read');
   // Every data file the build fills in is really filled in, so none is passed over because it is empty.
   assert.deepEqual([...files].filter(([f,b])=>built(f)&&/^export const [A-Z_]+ ?= ?null;$/m.test(b.toString())).map(([f])=>f),[]);

@@ -8,14 +8,14 @@ import {sectionHref} from '../kit/kit.js';
 /** [address, rule topics]. The first address that fits is used, so the longer ones come first. */
 const RULES=Object.freeze([
  ['#/front-office/decisions-and-cap-plan',['extending-restructuring','tags','cutting']],['#/rookie-draft/my-picks',['trades']],['#/front-office/adjustments-and-penalties',['cutting']],['#/front-office',['salary-cap','contracts']],
- ['#/game-day/lineup',['lineups']],['#/game-day/playoffs',['standings']],['#/game-day',['scoring']],['#/market/trade-war-room',['trades']],['#/market',['acquiring']],['#/auctions',['acquiring']],
+ ['#/game-day/my-matchup',['lineups']],['#/game-day/playoffs',['standings']],['#/game-day',['scoring']],['#/market/trade-war-room',['trades']],['#/market',['acquiring']],['#/auctions',['acquiring']],
  ['#/league/standings',['standings']],['#/league/calendar',['deadlines']],['#/league/transactions',['acquiring','trades']],['#/calendar',['deadlines']],['#/statistics',['scoring']],['#/players',['contracts']]]);
 export function rulesFor(hash){
  const here=(hash||'').split('?')[0].toLowerCase(),ids=here==='#/league'?['standings']:RULES.find(([at])=>here===at||here.startsWith(at+'/'))?.[1]??[];
  return ids.map(id=>RULEBOOK.topics.find(t=>t.id===id)).filter(Boolean);
 }
 /** Pages with a matching set of commissioner tools (CM-23): [address, section]. */
-const TOOLS=Object.freeze([['#/rookie-draft','Seasonal events'],['#/auctions','Seasonal events'],['#/league/calendar','League administration'],['#/calendar','League administration'],['#/league/transactions','Transactions and repairs'],['#/front-office','Transactions and repairs'],['#/rules-help','Rules and compliance'],['#/game-day/lineup','Rules and compliance'],['#/ups-center','Communications'],['#/build','System health']]);
+const TOOLS=Object.freeze([['#/rookie-draft','Seasonal events'],['#/auctions','Seasonal events'],['#/league/calendar','League administration'],['#/calendar','League administration'],['#/league/transactions','Transactions and repairs'],['#/front-office','Transactions and repairs'],['#/rules-help','Rules and compliance'],['#/game-day/my-matchup','Rules and compliance'],['#/ups-center','Communications'],['#/build','System health']]);
 export const toolsFor=hash=>{const here=(hash||'').split('?')[0].toLowerCase();return TOOLS.find(([at])=>here===at||here.startsWith(at+'/'))?.[1]??null;};
 export function PageAux({hash,commissioner=false}){
  const rules=rulesFor(hash),tools=commissioner?toolsFor(hash):null;if(!rules.length&&!tools)return null;

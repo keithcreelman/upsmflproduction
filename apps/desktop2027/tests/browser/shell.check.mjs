@@ -34,7 +34,7 @@ const cases = {
   },
   'signed out, a page about one team asks which team, and never opens on one by itself': async (b) => {
     const D = await visit(b, { at: '#/front-office' });
-    for (const at of ['front-office', 'front-office/decisions-and-cap-plan', 'market', 'market/trade-war-room', 'game-day', 'game-day/lineup', 'rookie-draft', 'auctions/prepare']) {   // nobody has chosen a team, so none is shown
+    for (const at of ['front-office', 'front-office/decisions-and-cap-plan', 'market', 'market/trade-war-room', 'game-day', 'game-day/my-matchup', 'rookie-draft', 'auctions/prepare']) {   // nobody has chosen a team, so none is shown
       await D.to(at); const text = await D.main.innerText(); assert.match(text, /Which team would you like to see\?/, at); assert.doesNotMatch(text, /\$\d|\bmy\b|You send/i, at); assert.equal(await D.page.locator('.whose-list button').count(), 12, at); assert.equal(await D.band.innerText(), '', at);
     }
     await D.axe('whose'); await D.fits(1440); await D.to('game-day/scoreboard'); assert.doesNotMatch(await D.main.innerText(), /Which team would you like/);
@@ -49,7 +49,7 @@ const cases = {
     const D = await visit(b, { at: '#/home' }), asked = []; D.page.on('request', (r) => asked.push(new URL(r.url()).pathname + new URL(r.url()).search)); await D.look(ME);
     // Words that would say the visitor owns this team. What a visitor tries here (a plan, a star) is their own, so "your plan" is allowed.
     const claims = /\b(?:your|my) (?:roster|team|players|picks|contracts|cap|cap room|snapshot|bids|offers|results|winning bids|board|queue|matchups|starters|tags?|taxi squad|offseason|penalties|expiring contracts|own \d{4} picks)\b/i, all = [];
-    for (const p of ['home', 'front-office/roster', 'front-office/decisions-and-cap-plan', 'front-office/decisions-and-cap-plan/roster', 'front-office/decisions-and-cap-plan/mym', 'front-office/decisions-and-cap-plan/tags', 'front-office/decisions-and-cap-plan/extend', 'front-office/decisions-and-cap-plan/restructure', 'rookie-draft/all-picks', 'front-office/adjustments-and-penalties', 'front-office/activity-and-history', 'market/results', 'market/trade-war-room', 'auctions/prepare', 'rookie-draft/my-picks', 'rookie-draft/my-board', 'game-day/my-matchups', 'game-day/lineup', 'league/standings', 'calendar']) {
+    for (const p of ['home', 'front-office/roster', 'front-office/decisions-and-cap-plan', 'front-office/decisions-and-cap-plan/roster', 'front-office/decisions-and-cap-plan/mym', 'front-office/decisions-and-cap-plan/tags', 'front-office/decisions-and-cap-plan/extend', 'front-office/decisions-and-cap-plan/restructure', 'rookie-draft/all-picks', 'front-office/adjustments-and-penalties', 'front-office/activity-and-history', 'market/results', 'market/trade-war-room', 'auctions/prepare', 'rookie-draft/my-picks', 'rookie-draft/my-board', 'game-day/my-matchups', 'game-day/my-matchup', 'league/standings', 'calendar']) {
       await D.to(p); assert.match(await D.band.innerText(), /Visiting[\s\S]*you’re not signed in[\s\S]*Read-only/, p); const said = (await D.main.innerText()).split('\n').filter((x) => claims.test(x) && !/^My bids|^Sign in to see /.test(x)); for (const x of said) all.push(`${p}: ${x}`);
     }
     assert.deepEqual(all, []);
@@ -68,7 +68,7 @@ const cases = {
       await D.page.evaluate(([id, s]) => { localStorage.setItem('ups2.f0.plans.' + id + '.2027', JSON.stringify({ v: 2, list: [{ id: 'a', n: s, moves: [] }], saved: [], checks: [], cur: 'a' })); localStorage.setItem('ups2.f0.auctionplan.' + id, JSON.stringify({ 101: { target: 77123, note: s } })); }, [OTHER, SECRET]);
       await D.look(OTHER);
       assert.match(await D.key('acct').getAttribute('class'), /ush-acct/); assert.match(await D.key('acct').textContent(), /Real Deal Creel/); assert.equal(await D.key('alerts').getAttribute('aria-label'), mine, 'the count stays the reader’s own'); assert.equal(await D.key('cm').count(), signIn === CM ? 1 : 0);
-      for (const p of ['home', 'front-office/roster', 'front-office/decisions-and-cap-plan', 'market', 'auctions', 'rookie-draft', 'game-day/lineup', 'league', 'settings']) {
+      for (const p of ['home', 'front-office/roster', 'front-office/decisions-and-cap-plan', 'market', 'auctions', 'rookie-draft', 'game-day/my-matchup', 'league', 'settings']) {
         await D.to(p); assert.match(await D.band.innerText(), width < 600 ? /Visiting\s+(?:\S+\s+)*CBP\s+\(not yours\)\s+Read-only/ : /Visiting\s+(?:\S+\s+)*CBP\s+\(not your team: yours is Real Deal Creel\)\s+Read-only/, p); const html = await D.page.evaluate(() => document.body.outerHTML); assert.ok(!html.includes(SECRET) && !html.includes('77123') && !html.includes('77,123'), p); await D.fits(p);
       }
       await D.to('home'); const text = await D.main.innerText(); assert.doesNotMatch(text, /My bids|Trade offers|Action required|\bMy (team|snapshot|path|matchups|starters|latest)\b/); assert.match(text, /private to its owner, so it isn’t shown here/);

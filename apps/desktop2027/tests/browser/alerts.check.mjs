@@ -30,7 +30,7 @@ const cases = {
     for (const theme of THEMES) {
       const a = await visit(b, { change: (L) => { legal(L); L.starters = L.starters.slice(0, START - 2); }, theme, width: theme === 'light' ? 375 : 1440 });
       assert.match(await a.home(), /2 empty lineup spots in Week 16/); assert.doesNotMatch(await a.home(), /No actions required/);
-      if (await a.button.isVisible()) { assert.equal(await a.button.getAttribute('aria-label'), 'Alerts, 1 action required'); await a.button.click(); const menu = a.page.getByRole('dialog', { name: 'Alerts' }); assert.match(await menu.innerText(), /2 empty lineup spots in Week 16/); assert.deepEqual(await runAxe(a.page, tools.axeSource), []); await menu.getByRole('link', { name: 'Set lineup' }).click(); await a.page.waitForFunction(() => location.hash === '#/game-day/lineup'); }
+      if (await a.button.isVisible()) { assert.equal(await a.button.getAttribute('aria-label'), 'Alerts, 1 action required'); await a.button.click(); const menu = a.page.getByRole('dialog', { name: 'Alerts' }); assert.match(await menu.innerText(), /2 empty lineup spots in Week 16/); assert.deepEqual(await runAxe(a.page, tools.axeSource), []); await menu.getByRole('link', { name: 'Set lineup' }).click(); await a.page.waitForFunction(() => location.hash === '#/game-day/my-matchup'); }
       else assert.deepEqual(await runAxe(a.page, tools.axeSource), []);
       await a.page.evaluate(() => { location.hash = '#/home'; }); await a.page.locator('#home-alerts').waitFor(); await a.end();
     }

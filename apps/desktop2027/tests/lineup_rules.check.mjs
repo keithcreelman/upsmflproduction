@@ -338,3 +338,28 @@ test('fast enough to run on every click: a 35-player roster in well under 50 ms'
   assert.equal(players.length, 35); const args = { players, games: GAMES, week: WEEK, now: NOW, submitted: ids(submitted), projected: (id) => points[Number(id) - 1] }, times = [];
   for (let i = 0; i < 40; i++) { const t = performance.now(), best = L.optimalLineup(submitted, args); L.suggestionChanges(submitted, best.slots, args); times.push(performance.now() - t); } times.sort((a, b) => a - b); if (process.env.SHOW) console.log({ first: times.at(-1), median: times[20] }); assert.ok(times[20] < 25, `${times[20]} ms`);
 });
+
+// ---------- the picker on My Matchup: trades of place, who can't go in and why, and one change taken back at a time ----------
+test('a trade of place keeps the same eighteen, both spots stay legal, and nobody whose game has started is offered', () => {
+  const was = lineup(), here = L.swapsForSlot(was, 's6', ctx()); assert.deepEqual(here.map((x) => x.playerId).sort(), ['104', '105', '111'], 'an RB in Flex can trade with either RB and with the WR in the other Flex; the QB in Superflex can’t come here');
+  for (const key of Object.keys(was)) for (const x of L.swapsForSlot(was, key, ctx())) { const r = L.putPlayer(was, key, x.playerId, ctx()); assert.equal(r.ok, true); assert.deepEqual(ids(r.slots).sort(), [...FULL].sort(), 'MFL would see no change'); assert.equal(L.checkLineup(r.slots, ctx()).state, 'legal'); assert.equal(r.slots[key], x.playerId); }
+  const begun = { set: { 104: { nflTeam: 'STA' } } }; assert.ok(!L.swapsForSlot(was, 's6', ctx(begun)).some((x) => x.playerId === '104')); assert.deepEqual(L.swapsForSlot(was, 's1', ctx(begun)), [], 'his own spot is locked too');
+  assert.deepEqual(L.swapsForSlot(lineup({ s6: null }), 's6', ctx()), [], 'an empty spot has nobody to trade');
+});
+test('everyone who can’t go in a spot is listed once with a reason, and nobody is both offered and refused', () => {
+  const c = ctx({ set: { 107: { status: 'taxi' }, 108: { status: 'ir' }, 112: { nflTeam: 'BYE', bye: WEEK }, 113: { nflTeam: 'FIN' }, 104: { nflTeam: 'STA' } } }), was = lineup(), held = L.heldFromSlot(was, 's6', c), by = Object.fromEntries(held.map((x) => [x.playerId, x]));
+  for (const id of ['107', '108', '112', '113', '104']) { assert.ok(by[id], id); assert.ok(by[id].why.length > 8, id); } assert.equal(new Set(held.map((x) => x.playerId)).size, held.length);
+  for (const key of Object.keys(was)) { const no = new Set(L.heldFromSlot(was, key, c).map((x) => x.playerId)); for (const id of [...L.choicesForSlot(was, key, c).map((x) => x.playerId ?? x.id), ...L.swapsForSlot(was, key, c).map((x) => x.playerId)]) assert.ok(!no.has(id), `${key} ${id}`); }
+});
+test('the review names each player who comes in with the one he replaces, and taking one change back keeps the others', () => {
+  const c = ctx(); let d = L.startDraft({ franchiseId: '0001', week: WEEK, slots: lineup() });
+  d = L.stage(d, L.putPlayer(d.slots, 's6', '107', c).slots); d = L.stage(d, L.putPlayer(d.slots, 's13', '126', c).slots);
+  const two = L.changePairs(d, c); assert.deepEqual(two.map((x) => [x.in, x.out]).sort(), [['107', '106'], ['126', '124']]);
+  const back = L.undoChange(d.slots, two.find((x) => x.in === '107'), c); assert.equal(back.ok, true); assert.deepEqual(ids(back.slots).sort(), FULL.filter((x) => x !== '124').concat('126').sort());
+  assert.deepEqual(L.changePairs(L.stage(d, back.slots), c).map((x) => [x.in, x.out]), [['126', '124']]);
+  // a trade of place is no change, so there is nothing to review
+  const same = L.stage(L.startDraft({ franchiseId: '0001', week: WEEK, slots: lineup() }), L.putPlayer(lineup(), 's6', '104', c).slots); assert.deepEqual(L.changePairs(same, c), []); assert.equal(L.countChanges(same), 0);
+  // the man who would come back has kicked off since: the change can't be taken back, and it says so
+  const late = L.undoChange(d.slots, two.find((x) => x.in === '107'), ctx({ submitted: ids(d.slots), set: { 106: { nflTeam: 'STA' } } })); assert.equal(late.ok, false); assert.ok(late.why.length > 8);
+  assert.equal(L.undoChange(lineup(), two[0], c).code, 'gone');
+});

@@ -55,7 +55,7 @@ function spotlight(ctx, fx) {
       link('Open Front Office', 'front-office')] });
   }
   const m = fx.matchup;
-  return Card({ id: 'spotlight', title: `My matchups · ${m.week}`, right: [sc.markers['Game Day']?.includes('live') ? Marker({ kind: 'live', onSurface: true }) : null, link('Open My Matchups', 'game-day')], collapse: { locked: true }, children: [
+  return Card({ id: 'spotlight', title: `My matchups · ${m.week}`, right: [sc.markers['Game Day']?.includes('live') ? Marker({ kind: 'live', onSurface: true }) : null, link('Open My Matchup', 'game-day')], collapse: { locked: true }, children: [
     h('div', { class: 'hmatch-board' },
       h('div', { class: 'hmatch-own' }, FranchiseCell({ franchise: ctx.franchise, slot: 'homeSpotlight' }),
         h('strong', { class: 'hmatch-own-score num' }, m.myProjected),

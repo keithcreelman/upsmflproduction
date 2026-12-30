@@ -6,7 +6,7 @@ import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {season} from './sample_league.mjs';
 import { simLeague, simSite, SIGN_IN, ME, signInAs } from './sim_league.mjs';
 const tools=loadTools(),commit='f'.repeat(40);
-const PAGES=['#/game-day','#/game-day/lineup','#/game-day/scoreboard','#/game-day/playoffs','#/league/standings','#/league/standings/divisions','#/league/standings/all-play','#/league/standings/weekly','#/league/standings/playoff-picture','#/league/scores-and-schedule','#/league/franchises','#/league/history','#/league/calendar'];
+const PAGES=['#/game-day','#/game-day/my-matchup','#/game-day/scoreboard','#/game-day/playoffs','#/league/standings','#/league/standings/divisions','#/league/standings/all-play','#/league/standings/weekly','#/league/standings/playoff-picture','#/league/scores-and-schedule','#/league/franchises','#/league/history','#/league/calendar'];
 test('Game Day and League: every section in every theme has no accessibility finding, page overflow, build word or outside request',{skip:!tools},async()=>{
  const {s,ids}=season(),server=createLocalPreview(s,{commit});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const base='http://127.0.0.1:'+server.address().port;let browser;
@@ -44,7 +44,7 @@ test('Game Day and League: current week, section addresses, slots, brackets, sta
   await page.getByRole('link',{name:'Playoffs',exact:true}).press('Enter');await page.locator('.po').waitFor();
   assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Playoffs');
   await page.locator('.po-yours').waitFor();assert.equal(await page.locator('.po-switch button').count(),2,'both brackets');assert.ok(await page.getByRole('heading',{name:/stakes/i}).first().isVisible());
-  await page.goBack();await page.locator('#gd-week').waitFor();assert.equal(await page.locator('.kit-tabs [aria-current="page"]').innerText(),'Matchups');assert.equal(await page.locator('#gd-week').inputValue(),'14','the chosen week is kept');
+  await page.goBack();await page.locator('#gd-week').waitFor();assert.equal(await page.locator('.kit-tabs [aria-current="page"]').innerText(),'Matchup');assert.equal(await page.locator('#gd-week').inputValue(),'14','the chosen week is kept');
   await page.goto(base+'/#/league/standings');await page.locator('.lg-overall').waitFor();const seeds=page.locator('.lg-overall td[data-column="order"]');
   assert.deepEqual((await seeds.allInnerTexts()).map(x=>x.trim()),['1','2','3','4','5','6','H1','H2','H3','H4','H5','H6']);
   await page.goto(base+'/#/league/history');await page.locator('.ch-pennants').waitFor();assert.equal(await page.locator('.ch-pennants li').count(),16);await page.getByRole('button',{name:/Dynasty era/}).click();assert.equal(await page.locator('.ch-pennants li').count(),15);
@@ -82,16 +82,16 @@ test('Game Day connected: live scores, both lineups, and a lineup change that is
    await page.evaluate(()=>{location.hash='#/game-day';});await page.locator('.gd-now').waitFor();
    assert.match(await page.locator('main').innerText(),/42\.0/);assert.match(await page.locator('main').innerText(),/Not started/);assert.equal(await page.locator('.gd-now tbody tr').filter({has:page.locator('.gd-player')}).count(),18);await clean('matchup');
    await page.getByRole('link',{name:'Scoreboard',exact:true}).click();await page.locator('[data-fk="gd-board:All teams"]').waitFor();assert.match(await page.locator('.gd-head').innerText(),/Scores as of|Scores last read/);await clean('scoreboard');
-   await page.locator('[data-fk="gd-board:By game"]').click();await clean('by game');
-   await page.getByRole('link',{name:'Lineup',exact:true}).click();await page.locator('.gd-edit').waitFor();assert.equal(await page.locator('#gd-review').count(),0,'nothing to review before a change');await clean('lineup');
-   const pick=page.getByRole('button',{name:/^Change .*Test RB/}).first(),id=await pick.getAttribute('id');await pick.click();const choices=page.getByRole('dialog');await choices.locator('.gd-options').waitFor();
-   assert.doesNotMatch(await choices.innerText(),/RB 21/,'a taxi player is never offered');assert.deepEqual(await runAxe(page,tools.axeSource,'.udlg'),[],theme+' choices');await choices.getByRole('button',{name:'Start Test RB 18'}).click();
+   await page.locator('[data-fk="gd-board:By game"]').click();await clean('by game');await page.getByRole('link',{name:'My Matchup',exact:true}).click();
+   await page.locator('.gd-edit').waitFor();assert.equal(await page.locator('#gd-review').count(),0,'nothing to review before a change');await clean('lineup');
+   const pick=page.getByRole('button',{name:/: change .*Test RB/}).first(),id=await pick.getAttribute('id');await pick.click();const choices=page.getByRole('dialog');await choices.locator('.gd-opts').first().waitFor();
+   assert.doesNotMatch(await choices.innerText(),/RB 21/,'a taxi player is never offered');assert.deepEqual(await runAxe(page,tools.axeSource,'.udlg'),[],theme+' choices');await choices.getByRole('radio',{name:/Test RB 18/}).check();await choices.getByRole('button',{name:'Apply to my draft'}).click();
    assert.equal(await page.evaluate(()=>document.activeElement.id),id,'focus stays on the slot');assert.match(await page.locator('.gd-staged').innerText(),/Test RB 18/);await clean('staged');
    await page.click('#gd-review');await page.getByRole('button',{name:/^Continue/}).click();await page.getByRole('button',{name:'Submit lineup'}).click();await page.getByText('Sending is turned off in this version. Nothing was sent.').first().waitFor();
    const [[action,args]]=await page.evaluate(()=>window.asked);assert.equal(action,'lineup');assert.equal(new Set(args.starters).size,18);assert.ok(args.starters.includes('9118'));
    await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).last().click();await page.click('#gd-undo');assert.equal(await page.locator('.gd-staged').count(),0,'back to no changes');
-   await connect(page,{mine:ids[2],games:false});await page.evaluate(()=>{location.hash='#/help';});await page.locator('#gd-body').waitFor({state:'detached'});await page.evaluate(()=>{location.hash='#/game-day/lineup';});await page.getByText(/Game times didn’t load/).waitFor();assert.equal(await page.locator('.gd-pick').count(),0,'no change without game times');
-   await connect(page,{mine:ids[2],fid:ids[0]});await page.evaluate(()=>{location.hash='#/help';});await page.locator('#gd-body').waitFor({state:'detached'});await page.evaluate(()=>{location.hash='#/game-day/lineup';});await page.getByText(/looking at another team/).waitFor();assert.equal(await page.locator('.gd-pick').count(),0);
+   await connect(page,{mine:ids[2],games:false});await page.evaluate(()=>{location.hash='#/help';});await page.locator('#gd-body').waitFor({state:'detached'});await page.evaluate(()=>{location.hash='#/game-day/my-matchup';});await page.getByText(/Game times didn’t load/).waitFor();assert.equal(await page.locator('.gd-pick').count(),0,'no change without game times');
+   await connect(page,{mine:ids[2],fid:ids[0]});await page.evaluate(()=>{location.hash='#/help';});await page.locator('#gd-body').waitFor({state:'detached'});await page.evaluate(()=>{location.hash='#/game-day/my-matchup';});await page.getByText(/looking at another team/).waitFor();assert.equal(await page.locator('.gd-pick').count(),0);
    assert.deepEqual(errors,[]);await page.close();
   }
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
@@ -120,10 +120,10 @@ test('Projections: beside the score and never in its place, a dash where MFL has
    await page.evaluate(()=>{location.hash='#/game-day';});await page.locator('.gd-now').waitFor();const main=page.locator('main');
    const band=page.locator('#gd-band');assert.deepEqual(await band.locator('.gd-projected').allInnerTexts(),['127.0','85.0'],'42.0 scored and 17 starters at 5.0; the other team has 17 at 5.0 and no score');assert.match(await band.innerText(),/1 starter has no projection/);assert.match(await main.innerText(),/42\.0/,'the real score is still there');
    assert.match(await page.locator('#gd-about').evaluate(e=>e.textContent),/Projected points are MFL’s estimates for Week 16, read .* ET\. They are not scores\./);assert.doesNotMatch(await main.innerText(),/chance|win probability/i);await clean('matchup');
-   await page.getByRole('link',{name:'Lineup',exact:true}).click();await page.locator('.gd-edit').waitFor();assert.match(await page.locator('.gd-edit tfoot').innerText(),/42\.0\s+127\.0/);assert.match(await page.locator('#gd-about').evaluate(e=>e.textContent),/Average is the regular season, Weeks 1–14\. Last 4 is the last four scored games, through Week 15\./);
+   await page.locator('.gd-edit').waitFor();assert.match(await page.locator('.gd-tools').innerText(),/Projected 127\.0/);assert.match(await page.locator('#gd-about').evaluate(e=>e.textContent),/Average is the regular season, Weeks 1–14\. Last 4 is the last four scored games, through Week 15\./);
    assert.equal(await page.locator('.gd-staged').count(),0,'nothing is chosen for him');await page.click('#gd-optimal');const dialog=page.getByRole('dialog');
    assert.match(await dialog.innerText(),/Test RB 18 for Test [\s\S]*\+15\.0 projected with 1 of 1 change[\s\S]*127\.0 now 142\.0[\s\S]*MFL has no projection for Test PK 9, so nobody is suggested in his place/);assert.equal(await page.locator('.gd-staged').count(),0,'opening it changes nothing');await clean('suggestion');assert.deepEqual(await runAxe(page,tools.axeSource,'.udlg'),[],theme+' suggestion dialog');
-   await dialog.getByRole('button',{name:'Add 1 change to my draft'}).click();assert.match(await page.locator('.gd-staged').innerText(),/In: Test RB 18/);assert.match(await page.locator('.gd-edit tfoot').innerText(),/42\.0\s+142\.0/);
+   await dialog.getByRole('button',{name:'Add 1 change to my draft'}).click();assert.match(await page.locator('.gd-staged').innerText(),/In: Test RB 18/);assert.match(await page.locator('.gd-tools').innerText(),/142\.0/);
    await page.click('#gd-optimal');assert.match(await dialog.innerText(),/No change to suggest among the players MFL has a projection for\./);await page.keyboard.press('Escape');assert.equal((await page.evaluate(()=>window.asked)).length,0,'nothing was sent or checked');await clean('taken');
    assert.deepEqual(errors,[]);await page.close();
   }
@@ -226,9 +226,9 @@ test('Regular season connected: this week’s scores on every page that has them
    for(const hash of ['#/home',...PAGES,'#/statistics','#/players','#/front-office','#/help']){const text=await to(hash);assert.doesNotMatch(text,/(?<!rookie draft, )Round 1|undefined|NaN|Week 0|Weeks 1–0|Weeks 1 to 0/,week+' '+hash);assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[],week+' '+hash);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),week+' '+hash);}
    const home=await to('#/home');assert.match(home,new RegExp('Week '+week));assert.match(home,/41\.5/);assert.match(home,/Live · as of/);assert.match(await to('#/game-day'),/41\.5/);assert.equal(await page.locator('#gd-week').inputValue(),String(week));
    // a starter changed but not sent, then half a minute goes by and the score moves
-   await to('#/game-day/lineup');const pick=page.locator('.gd-pick').first();await pick.waitFor();const slot=await pick.getAttribute('id');await pick.click();await page.locator('.gd-options button').first().click();await page.locator('#gd-review').waitFor();const staged=await page.locator('.gd-staged').innerText();assert.match(staged,/In: /);
+   await to('#/game-day/my-matchup');const pick=page.locator('.gd-pick').first();await pick.waitFor();const slot=await pick.getAttribute('id');await pick.click();await page.locator('.gd-opt').first().click();await page.getByRole('button',{name:'Apply to my draft'}).click();await page.locator('#gd-review').waitFor();const staged=await page.locator('.gd-staged').innerText();assert.match(staged,/In: /);
    await page.evaluate(()=>document.activeElement?.blur());const before=L.live;L.points=55.5;await page.clock.runFor(31000);await page.waitForFunction(async()=>(await import('/js/data/league_now.js')).LEAGUE.liveWeek.teams.some(t=>t.points===55.5));assert.equal(L.live,before+1);
-   await page.locator('#'+slot).waitFor();assert.equal(await page.locator('.gd-staged').innerText(),staged,'the change is still staged');assert.match(await to('#/game-day'),/55\.5/);assert.match(await to('#/game-day/lineup'),/In: /);assert.deepEqual(L.posts,[]);
+   await page.locator('#'+slot).waitFor();assert.equal(await page.locator('.gd-staged').innerText(),staged,'the change is still staged');assert.match(await to('#/game-day'),/55\.5/);assert.match(await to('#/game-day/my-matchup'),/In: /);assert.deepEqual(L.posts,[]);
    assert.deepEqual(errors,[]);await page.close();
   }finally{server.closeAllConnections();await new Promise(r=>server.close(r));}
  }}finally{await browser.close();}

@@ -1,4 +1,4 @@
-// The scores at the top of My Matchups: the viewing team once, its opponents beside it, and the strip that keeps them in view while the page scrolls.
+// The scores at the top of My Matchup: the viewing team once, its opponents beside it, and the strip that keeps them in view while the page scrolls.
 import {h} from '../../lib/dom.js';
 import {etClock} from '../../live/when.js';
 import {record,EN_DASH} from '../../format/index.js';

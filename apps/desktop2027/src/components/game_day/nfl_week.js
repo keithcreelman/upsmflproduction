@@ -40,7 +40,7 @@ export function upsLine(model,id){
  if(!model.final)return null;const who=model.index?.byId.get(id),points=who?.weeks?.[model.week-1]??null;
  return points===null?null:{p:{id,week:model.week,name:who.name??'MFL player '+id,pos:who.pos,team:who.team,points,state:'final'},teamId:null,spot:'Not in a UPS team’s week'};
 }
-function openBox({model,ids,game,opener}){
+export function openBox({model,ids,game,opener}){
  const box=h('div',{class:'gd-dialog gd-box'}),codes=[game.away.code,game.home.code];
  const load=async force=>{box.replaceChildren(StatePanel({kind:'loading',title:'Loading the box score…'}));const read=await liveRead('nflGame',{event:game.id},force?{force:true}:undefined);if(box.isConnected)box.replaceChildren(...[FromRead({read,what:'the box score',onRetry:()=>load(true),ready:draw})].flat(Infinity).filter(Boolean));};
  const draw=data=>{

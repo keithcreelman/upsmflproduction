@@ -21,7 +21,7 @@ export const changedLabel=r=>r.changed?'Changed '+snapshotDateLabel(r.changed):'
 const fo=(view,slug)=>[['Front Office','Decisions & Cap Plan',...(view?[view]:[])].join(' › '),sectionHref('front-office','Decisions & Cap Plan')+(slug?'/'+slug:'')],at=(area,name,slug)=>[area+' › '+name,sectionHref(slug,name)];
 /** The pages a rule can be used on: [what it's called, its address]. */
 export const PLACES=Object.freeze({
- lineup:at('Game Day','Lineup','game-day'),playoffs:at('Game Day','Playoffs','game-day'),
+ lineup:at('Game Day','My Matchup','game-day'),playoffs:at('Game Day','Playoffs','game-day'),
  roster:at('Front Office','Roster','front-office'),cap:at('Front Office','Decisions & Cap Plan','front-office'),adjustments:at('Front Office','Adjustments & Penalties','front-office'),
  actions:fo(),tags:fo('Tag','tags'),extend:fo('Extension','extend'),restructure:fo('Restructure','restructure'),options:fo('Rookie option','rookie-options'),
  agents:at('Market','Free agents','market'),bids:at('Market','My bids','market'),trades:at('Market','Trade war room','market'),waivers:at('Market','Results','market'),

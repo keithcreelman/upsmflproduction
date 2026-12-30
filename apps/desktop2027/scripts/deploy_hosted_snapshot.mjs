@@ -10,6 +10,7 @@ import {BOOK_PATH} from './lib/draft_book_snapshot.mjs';
 import {CALLUPS_PATH} from './lib/taxi_callups.mjs';
 import {CONTRACT_HISTORY_PATH} from './lib/contract_history_snapshot.mjs';
 import {STATISTICS_PATH} from './lib/statistics_snapshot.mjs';
+import {PRIME_REPLAY_PATH} from './lib/prime_replay_snapshot.mjs';
 import {LEAGUE_HISTORY_PATH} from './lib/league_history_snapshot.mjs';
 import {ROOMS_PATH} from './lib/live_rooms_snapshot.mjs';
 import {sha256,digestOf,parseManifest} from './lib/dist_manifest.mjs';
@@ -35,10 +36,16 @@ export const PIN=Object.freeze({
  contractHistorySha256:'1ce47895527e4b75aa6da5fe3a812120bdf4c7302e682f67ae127b317c67af66',
  sourceDate:'2026-12-24',pass:2638,network:'read-only'
 });
+/** Approved builds that may still be uploaded besides PIN, so a newer build never breaks the command already given for an earlier one. A folder is matched by its manifest alone. */
+export const EARLIER=Object.freeze([]);
+export function pinFor(dir){
+ const f=path.join(dir,'MANIFEST.sha256'),m=fs.existsSync(f)&&fs.lstatSync(f).isFile()?sha256(fs.readFileSync(f)):null;
+ return EARLIER.find(p=>p.manifest===m)??PIN;
+}
 const MAIN='https://ups-desktop2-test.pages.dev';
 const PREVIOUS='https://eeba6a80.ups-desktop2-test.pages.dev';
 const refuse=m=>{throw Error(m);};
-export function inspect(dir,pin=PIN,marks=heldMarks(ROOT)){
+export function inspect(dir,pin=pinFor(dir),marks=heldMarks(ROOT)){
  const files=new Map();
  function walk(d){
   for(const e of fs.readdirSync(d,{withFileTypes:true})){
@@ -62,6 +69,7 @@ export function inspect(dir,pin=PIN,marks=heldMarks(ROOT)){
  if(pin.historySha256?sha256(read(HISTORY_PATH))!==pin.historySha256:files.has(HISTORY_PATH)&&!/PLAYOFF_HISTORY = null;\s*$/.test(read(HISTORY_PATH).toString()))refuse('past playoffs differ from the approved ones');
  if(pin.draftBookSha256?sha256(read(BOOK_PATH))!==pin.draftBookSha256:files.has(BOOK_PATH)&&!/DRAFT_BOOK = null;\s*$/.test(read(BOOK_PATH).toString()))refuse('past drafts differ from the approved ones');
  if(pin.statisticsSha256?sha256(read(STATISTICS_PATH))!==pin.statisticsSha256:files.has(STATISTICS_PATH)&&!/STATISTICS_TEXT = null;\s*$/.test(read(STATISTICS_PATH).toString()))refuse('statistics differ from the approved ones');
+ if(pin.primeReplaySha256?sha256(read(PRIME_REPLAY_PATH))!==pin.primeReplaySha256:files.has(PRIME_REPLAY_PATH)&&!/PRIME_REPLAY_TEXT = null;\s*$/.test(read(PRIME_REPLAY_PATH).toString()))refuse('the Prime Time replay differs from the approved one');
  if(pin.leagueHistorySha256?sha256(read(LEAGUE_HISTORY_PATH))!==pin.leagueHistorySha256:files.has(LEAGUE_HISTORY_PATH)&&!/LEAGUE_HISTORY = null;\s*$/.test(read(LEAGUE_HISTORY_PATH).toString()))refuse('past seasons differ from the approved ones');
  if(pin.roomsSha256?sha256(read(ROOMS_PATH))!==pin.roomsSha256:files.has(ROOMS_PATH)&&!/ROOMS_REPLAY = null;\s*$/.test(read(ROOMS_PATH).toString()))refuse('the 2026 replay differs from the approved one');
  if(pin.callupsSha256?sha256(read(CALLUPS_PATH))!==pin.callupsSha256:files.has(CALLUPS_PATH)&&!/CALLUP_HISTORY = null;\s*$/.test(read(CALLUPS_PATH).toString()))refuse('last season’s call-ups differ from the approved ones');
@@ -86,23 +94,23 @@ export async function anonymous(addresses,check=checkLoggedOut){
  }
  return ok;
 }
-export function command(dir){return ['--no-install','wrangler','pages','deploy',dir,'--project-name',PROJECT,'--branch','main','--commit-hash',PIN.commit,'--commit-message',PIN.buildId,'--no-bundle'];}
+export function command(dir,pin=PIN){return ['--no-install','wrangler','pages','deploy',dir,'--project-name',PROJECT,'--branch','main','--commit-hash',pin.commit,'--commit-message',pin.buildId,'--no-bundle'];}
 // The same first read wrangler makes. A refused token or wrong account stops here, before the one attempt is recorded and before any upload.
 export async function tokenWorks(env,get=fetch){
  const r=await get('https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID+'/pages/projects/'+PROJECT,{method:'GET',redirect:'error',headers:{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN}});
  if(r.status!==200)refuse('Cloudflare did not accept the token or account ID ('+r.status+'). Nothing was uploaded and no attempt was used.');
 }
 async function main(args,env=process.env){
- const {dir,execute,access}=parseArgs(args);
+ const {dir,execute,access}=parseArgs(args),pin=pinFor(dir);
  const git=(...a)=>execFileSync('git',a,{cwd:ROOT,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
  const repo=fs.realpathSync(git('rev-parse','--show-toplevel'));
  if(git('status','--porcelain')||git('branch','--show-current')!=='claude/desktop2-chatgpt-m2'||git('rev-parse','HEAD')!==git('rev-parse','origin/claude/desktop2-chatgpt-m2'))refuse('clean pushed approved draft branch required');
- execFileSync('git',['merge-base','--is-ancestor',PIN.commit,'HEAD'],{cwd:ROOT,stdio:'ignore'});
+ execFileSync('git',['merge-base','--is-ancestor',pin.commit,'HEAD'],{cwd:ROOT,stdio:'ignore'});
  const candidate=assertPrivateCandidate(dir,repo);
- console.log('PASS exact approved candidate: '+PIN.buildId+' ('+inspect(candidate)+' files)');
+ console.log('PASS exact approved candidate: '+pin.buildId+' ('+inspect(candidate,pin)+' files)');
  const decl=JSON.parse(fs.readFileSync(tokenDeclarationPath(env),'utf8'));
  if(!Array.isArray(decl.permissions)||decl.permissions.length!==1||decl.permissions[0]!=='pages_edit'||!(Date.parse(decl.expires_utc)-Date.now()>=MIN_TOKEN_HOURS*36e5))refuse('Pages-only token declaration/expiry');
- const log=logPath(env),marker=path.join(privateDir(env),'t1-'+PIN.buildId+'.attempt');
+ const log=logPath(env),marker=path.join(privateDir(env),'t1-'+pin.buildId+'.attempt');
  if(fs.existsSync(marker))refuse('this exact release already attempted; inspect dashboard, do not retry');
  const now=new Date().toISOString(),entries=parseLog(fs.readFileSync(log,'utf8'));
  if(dropsOnDay(entries,now.slice(0,10))>=MAX_DROPS_PER_UTC_DAY)refuse('daily drop limit');
@@ -113,18 +121,18 @@ async function main(args,env=process.env){
  await tokenWorks(env);
  console.log('PASS Cloudflare accepts the token for this project');
  // Recheck bytes immediately before upload. No archive or release-note copy.
- inspect(candidate);
+ inspect(candidate,pin);
  const started=new Date().toISOString();
  if(dropsOnDay(parseLog(fs.readFileSync(log,'utf8')),started.slice(0,10))>=MAX_DROPS_PER_UTC_DAY)refuse('daily drop limit');
- fs.writeFileSync(marker,started+' '+PIN.manifest+'\n',{flag:'wx',mode:0o600});
- const append=(kind,note)=>fs.appendFileSync(log,formatLine(new Date().toISOString(),kind,PIN.commit,PIN.digest,PROJECT,'Commissioner',note)+'\n');
- append('attempt','snapshot candidate; '+PIN.buildId);
- const r=spawnSync('npx',command(candidate),{cwd:ROOT,env,encoding:'utf8',maxBuffer:4*1024*1024});
+ fs.writeFileSync(marker,started+' '+pin.manifest+'\n',{flag:'wx',mode:0o600});
+ const append=(kind,note)=>fs.appendFileSync(log,formatLine(new Date().toISOString(),kind,pin.commit,pin.digest,PROJECT,'Commissioner',note)+'\n');
+ append('attempt','snapshot candidate; '+pin.buildId);
+ const r=spawnSync('npx',command(candidate,pin),{cwd:ROOT,env,encoding:'utf8',maxBuffer:4*1024*1024});
  const hash=((r.stdout||'')+'\n'+(r.stderr||'')).match(/https:\/\/[a-z0-9]+\.ups-desktop2-test\.pages\.dev\b/g)?.at(-1);
  if(r.status!==0||!hash)refuse('upload result uncertain; inspect Pages deployment history immediately. Remove any new data-bearing deployment if not verified. Do not retry.');
  console.log('Uploaded exact candidate: '+hash);
  if(!await anonymous([MAIN,hash]))refuse('POST-UPLOAD PRIVACY FAILURE: restore prior simulated deployment, remove this data-bearing deployment and verify its hash no longer serves data: '+hash);
- append('deployed','snapshot candidate; '+PIN.buildId+'; '+hash);
+ append('deployed','snapshot candidate; '+pin.buildId+'; '+hash);
  console.log('Logged-out checks passed. Signed-in verification still required on both addresses. Confirm build ID and direct data-module no-store headers; if any failure restore prior simulated deployment and delete this data-bearing deployment.');
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main(process.argv.slice(2)).catch(e=>{console.error('Snapshot release STOPPED: '+e.message);process.exitCode=1;});

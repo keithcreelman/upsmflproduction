@@ -218,7 +218,7 @@ test('actions: what can’t be done says so, including what this site’s relay 
 });
 test('actions: starters MFL only names in one line are still the lineup the change is made from', async () => {
   const L = league(); L.body.weeklyResults = { weeklyResults: { week: '10', matchup: [{ franchise: [{ id: '0001', score: '0', starters: L.starters.join(',') + ',' }, { id: '0002', score: '0' }] }] } };
-  const { actions, reads } = await open(L), plan = await actions.prepare('lineup', { starters: FULL.swap }); assert.equal(plan.ok, true, plan.why); assert.deepEqual([plan.lines[0], plan.lines[1]], ['Starting: First Last118', 'To the bench: First Last101']);
+  const { actions, reads } = await open(L), plan = await actions.prepare('lineup', { starters: FULL.swap }); assert.equal(plan.ok, true, plan.why); assert.deepEqual([plan.lines[0], plan.lines[1]], ['Starting: First Last118 (RB)', 'To the bench: First Last101 (RB)']);
   const r = await reads.load('rosters'); assert.deepEqual(r.data.teams[0].starters.toSorted(), L.starters.toSorted()); assert.deepEqual(r.data.teams[1].starters, []);
 });
 // ---- a week without a game: MFL lists that team under franchise, beside the matchups. A lineup is still due every week, playoffs included (league_context_v1 §G3). ----
@@ -226,7 +226,7 @@ const noGame = (week, mine) => ({ weeklyResults: { week: String(week), matchup: 
 test('a team without a game this week has its lineup read, and can set, change and review it like any other', async () => {
   const full = league(); full.body.weeklyResults = noGame(10, { score: '0', starters: full.starters.join(',') + ',' }); let o = await open(full), r = await o.reads.load('rosters');
   assert.deepEqual(r.data.teams[0].starters.toSorted(), full.starters.toSorted()); assert.deepEqual(r.data.teams[1].starters, []); assert.equal(r.data.teams[0].players.filter((p) => p.starting).length, 18);
-  let plan = await o.actions.prepare('lineup', { starters: FULL.swap }); assert.equal(plan.ok, true, plan.why); assert.deepEqual([plan.lines[0], plan.lines[1]], ['Starting: First Last118', 'To the bench: First Last101']); assert.equal(full.sent().length, 0);
+  let plan = await o.actions.prepare('lineup', { starters: FULL.swap }); assert.equal(plan.ok, true, plan.why); assert.deepEqual([plan.lines[0], plan.lines[1]], ['Starting: First Last118 (RB)', 'To the bench: First Last101 (RB)']); assert.equal(full.sent().length, 0);
   // nobody submitted yet: an empty lineup to fill, not one that couldn’t be read; and the only such team comes as one row, not a list
   for (const mine of [{}, { score: '0', starters: '' }]) for (const one of [false, true]) {
     const L = league(); L.body.weeklyResults = noGame(10, mine); if (one) L.body.weeklyResults.weeklyResults.franchise = L.body.weeklyResults.weeklyResults.franchise[0]; o = await open(L); r = await o.reads.load('rosters');
@@ -255,7 +255,7 @@ test('reads: later weeks can be set only when the league server says true', asyn
 test('actions: a later week is reviewed and sent as that week, from the lineup MFL lists for it', async () => {
   const L = league({ takesLater: true, ahead: aheadOf({}) }), { actions } = await open(L), plan = await actions.prepare('lineup', { starters: L.starters, week: 12 }); assert.equal(plan.ok, true, plan.why); assert.equal(plan.title, 'Week 12 lineup');
   assert.equal(plan.lines[0].split(', ').length, 18, 'everyone is new: MFL had nobody'); assert.equal(plan.lines[1], 'To the bench: no one'); assert.equal((await actions.send(plan)).outcome, 'sending_off'); assert.equal(L.sent().length, 0);
-  const some = league({ takesLater: true, ahead: aheadOf({ starters: L.starters.slice(0, 17).join(',') }) }), next = await (await open(some)).actions.prepare('lineup', { starters: L.starters, week: 12 }); assert.match(next.lines[0], /^Starting: First Last117$/);
+  const some = league({ takesLater: true, ahead: aheadOf({ starters: L.starters.slice(0, 17).join(',') }) }), next = await (await open(some)).actions.prepare('lineup', { starters: L.starters, week: 12 }); assert.match(next.lines[0], /^Starting: First Last117 \(DB\)$/);
   const same = league({ takesLater: true, ahead: aheadOf({ starters: L.starters.join(',') }) }); assert.match((await (await open(same)).actions.prepare('lineup', { starters: L.starters, week: 12 })).why, /already your Week 12 lineup/);
 });
 test('actions: a later week is stopped when the server doesn’t take it, MFL’s list can’t be read or trusted, someone is on a bye, or the week is over', async () => {

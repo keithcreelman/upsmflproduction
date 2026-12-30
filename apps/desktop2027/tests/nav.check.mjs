@@ -13,7 +13,7 @@ test('every main page is in one group, and the phone bar holds four of them', ()
   assert.deepEqual(Object.keys(NAV).filter((n) => !all.includes(n)), []);
 });
 test('every page a menu names is a real tab of that page', () => {
-  const where = { 'Front Office': ['components/front_office/office.js', 'screens/front_office.js', 'components/front_office/desk.js'], 'Game Day': ['screens/game_day.js'], Players: ['screens/players.js'], Market: ['screens/market.js'], 'Rookie Draft': ['components/draft/league_draft.js', 'screens/rookie_draft.js'], Auctions: ['screens/auctions.js', 'components/auction/auction_head.js', 'components/auction/auctions.js'], Statistics: ['screens/statistics.js', 'components/statistics/ui.js', 'components/statistics/state.js'], League: ['screens/league.js'] };
+  const where = { 'Front Office': ['components/front_office/office.js', 'screens/front_office.js', 'components/front_office/desk.js'], 'Game Day': ['components/standings/game_day_verified.js'], Players: ['screens/players.js'], Market: ['screens/market.js'], 'Rookie Draft': ['components/draft/league_draft.js', 'screens/rookie_draft.js'], Auctions: ['screens/auctions.js', 'components/auction/auction_head.js', 'components/auction/auctions.js'], Statistics: ['screens/statistics.js', 'components/statistics/ui.js', 'components/statistics/state.js'], League: ['screens/league.js'] };
   const read = (p) => { try { return src(p); } catch { return ''; } };
   for (const [name, a] of Object.entries(NAV)) { const text = where[name].map(read).join('\n'); for (const [page, words] of a.pages) { assert.ok(text.includes(`'${page}'`), `${name}: no tab named ${page}`); assert.ok(words.length > 3 && words.length < 60, `${name}, ${page}: ${words}`); } }
 });

@@ -21,7 +21,7 @@ const HOUR=3600000,CONTRACTS=['tagDeadline','cutDeadline','contractDeadline','my
 const OPEN={tradeDeadline:['Open trades','market/trade-war-room'],cutDeadline:['Open roster','front-office/roster']},OPEN_CONTRACTS=['Open Decisions & Cap Plan','front-office/decisions-and-cap-plan'];
 const days=(from,to)=>Math.round((Date.parse(to)-Date.parse(from))/86400000),listed=xs=>xs.length>1?xs.slice(0,-1).join(', ')+' and '+xs.at(-1):xs[0];
 /** Lineup, at the first spot that needs fixing. */
-const FIX='game-day/lineup/fix';
+const FIX='game-day/my-matchup/fix';
 /** Is a week of the season being played by the calendar? A copy that stopped in Week 16 doesn't owe anyone a lineup in March. Without the league's dates it is still in season. */
 export const playingNow=snapshot=>!snapshot.calendar||PLAYING.includes(phaseOf(snapshot,homeNow(snapshot)).id);
 /** Why this copy can't say what applies today, or null when it can: the league copy is old, or its calendar is old or ends before today. */
@@ -40,10 +40,10 @@ export function leagueAlerts(snapshot,id,{rosters=null,games=null,now=null}={}){
  const note=(key,name,state,text,link,mark,more)=>checks.push({key,name,state,text,...(link?{link}:{}),...(mark?{mark}:{}),...more}),noTeams=!snapshot.live?.teams||Boolean((snapshot.notUpdated??{}).teams),index=playerIndex(snapshot),stale=snapshot.notUpdated??{};
  const read=snapshot.liveLineups?.week===week&&!stale.lineups&&snapshot.liveLineups.rows.length>0,lineup=read?snapshot.liveLineups.rows.find(l=>l.franchiseId===id)??null:null;
  if(off)note('lineup','Lineup','off','No week is being played.');
- else if(blind)note('lineup','Lineup','failed',gap??'It isn’t clear which week is being played.',['Open lineup','game-day/lineup']);
+ else if(blind)note('lineup','Lineup','failed',gap??'It isn’t clear which week is being played.',['Open lineup','game-day/my-matchup']);
  // MFL gave the other teams' lineups and none for this one: that is a lineup nobody has set, not a failed read
- else if(snapshot.live?.teams&&read&&!lineup){required.push({key:'lineup:'+week,title:'No lineup set yet for Week '+week,text:'Every team starts '+STARTERS+' players each week.',link:['Set lineup','game-day/lineup']});note('lineup','Week '+week+' lineup','ran','Needs a change.');}
- else if(!snapshot.live?.teams||!lineup||!index)note('lineup','Week '+week+' lineup','failed','The lineups couldn’t be read. Make sure yours is set.',['Open lineup','game-day/lineup'],null,noTeams?{why:'team'}:null);
+ else if(snapshot.live?.teams&&read&&!lineup){required.push({key:'lineup:'+week,title:'No lineup set yet for Week '+week,text:'Every team starts '+STARTERS+' players each week.',link:['Set lineup','game-day/my-matchup']});note('lineup','Week '+week+' lineup','ran','Needs a change.');}
+ else if(!snapshot.live?.teams||!lineup||!index)note('lineup','Week '+week+' lineup','failed','The lineups couldn’t be read. Make sure yours is set.',['Open lineup','game-day/my-matchup'],null,noTeams?{why:'team'}:null);
  else{
   // empty spots, byes and starters listed out, and doubtful ones apart from them: the same function Game Day asks
   const {empty,bye,out,doubtful}=lineupToFix(snapshot,id,week,{rosters,games,now});
@@ -53,8 +53,8 @@ export function leagueAlerts(snapshot,id,{rosters=null,games=null,now=null}={}){
   if(doubtful.length)warnings.push({key:'doubtful:'+week,title:plural(doubtful.length,'starter')+' listed doubtful in Week '+week,text:doubtful.map(p=>p.name).join(', ')+'. Starting a doubtful player is allowed. If one doesn’t play, it’s a lineup violation.',players:doubtful.map(p=>p.id),link:['Open lineup',FIX]});
   // next week only, and only a gap that is certain: a distant week, or one that depends on something, stays in Weeks Ahead
   const short=week<lastWeek(snapshot)?nextWeekGap(snapshot,id,week,{rosters,games,now}):null;
-  if(short)warnings.push({key:'next:'+(week+1),title:'Week '+(week+1)+' lineup is short '+short.map(s=>s.spots+' '+s.slot).join(', '),text:'Next week, not this one. With the players you have now, you can’t fill every spot.',link:['Open Weeks Ahead','game-day/lineup/ahead']});
-  if(!snapshot.injuries?.rows||stale.injuries)note('injuries','Injured starters','failed',snapshot.injuries?.rows?'MFL’s injury list wasn’t read just now, so this uses an earlier one.':'MFL’s injury list isn’t available.',['Open lineup','game-day/lineup']);
+  if(short)warnings.push({key:'next:'+(week+1),title:'Week '+(week+1)+' lineup is short '+short.map(s=>s.spots+' '+s.slot).join(', '),text:'Next week, not this one. With the players you have now, you can’t fill every spot.',link:['Open Weeks Ahead','game-day/my-matchup/ahead']});
+  if(!snapshot.injuries?.rows||stale.injuries)note('injuries','Injured starters','failed',snapshot.injuries?.rows?'MFL’s injury list wasn’t read just now, so this uses an earlier one.':'MFL’s injury list isn’t available.',['Open lineup','game-day/my-matchup']);
   note('lineup','Week '+week+' lineup','ran',empty||bye.length||out.length?'Needs a change.':'All '+STARTERS+' spots filled.');
  }
  const mine=index&&snapshot.rosters?index.players.filter(p=>p.franchiseId===id&&p.rosterStatus==='ROSTER').length:null;

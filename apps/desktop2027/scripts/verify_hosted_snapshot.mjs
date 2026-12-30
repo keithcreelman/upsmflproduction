@@ -15,6 +15,7 @@ export const ARTICLES=Object.freeze(['/js/data/center_articles.js','js/data/cent
 export const HISTORY=Object.freeze(['/js/data/playoffs_history.js','js/data/playoffs_history.js']);   // past owners' names: the same
 export const BOOK=Object.freeze(['/js/data/draft_book.js','js/data/draft_book.js']);   // past drafts
 export const STATISTICS=Object.freeze(['/js/data/statistics_book.js','js/data/statistics_book.js']);   // and in the league records
+export const PRIME_REPLAY=Object.freeze(['/js/data/prime_replay.js','js/data/prime_replay.js']);   // the week Prime Time plays back
 export const CALLUPS=Object.freeze(['/js/data/callup_history.js','js/data/callup_history.js']);   // last season's taxi call-ups
 export const CONTRACT_HISTORY=Object.freeze(['/js/data/contract_history_book.js','js/data/contract_history_book.js']);   // every player's reviewed contracts
 export const LEAGUE_HISTORY=Object.freeze(['/js/data/league_history.js','js/data/league_history.js']);
@@ -37,8 +38,8 @@ export async function verifyHost(base,read,pin=PIN,log=console.log){
  const hashes=new Map(entries.map(r=>[r.path,r.sha256]));
  if(hashes.size!==entries.length)fail('duplicate manifest entry');
  log('PASS '+manifestUrl+' — exact bytes, no-store, security headers');
- if(pin.articlesSha256&&hashes.get(ARTICLES[1])!==pin.articlesSha256||pin.historySha256&&hashes.get(HISTORY[1])!==pin.historySha256||pin.draftBookSha256&&hashes.get(BOOK[1])!==pin.draftBookSha256||pin.statisticsSha256&&hashes.get(STATISTICS[1])!==pin.statisticsSha256||pin.leagueHistorySha256&&hashes.get(LEAGUE_HISTORY[1])!==pin.leagueHistorySha256||pin.callupsSha256&&hashes.get(CALLUPS[1])!==pin.callupsSha256||pin.contractHistorySha256&&hashes.get(CONTRACT_HISTORY[1])!==pin.contractHistorySha256)fail('snapshot digest differs');
- const files=[...FILES,...[ARTICLES,HISTORY,BOOK,STATISTICS,LEAGUE_HISTORY,CALLUPS,CONTRACT_HISTORY].filter(f=>hashes.has(f[1]))];
+ if(pin.articlesSha256&&hashes.get(ARTICLES[1])!==pin.articlesSha256||pin.historySha256&&hashes.get(HISTORY[1])!==pin.historySha256||pin.draftBookSha256&&hashes.get(BOOK[1])!==pin.draftBookSha256||pin.statisticsSha256&&hashes.get(STATISTICS[1])!==pin.statisticsSha256||pin.primeReplaySha256&&hashes.get(PRIME_REPLAY[1])!==pin.primeReplaySha256||pin.leagueHistorySha256&&hashes.get(LEAGUE_HISTORY[1])!==pin.leagueHistorySha256||pin.callupsSha256&&hashes.get(CALLUPS[1])!==pin.callupsSha256||pin.contractHistorySha256&&hashes.get(CONTRACT_HISTORY[1])!==pin.contractHistorySha256)fail('snapshot digest differs');
+ const files=[...FILES,...[ARTICLES,HISTORY,BOOK,STATISTICS,PRIME_REPLAY,LEAGUE_HISTORY,CALLUPS,CONTRACT_HISTORY].filter(f=>hashes.has(f[1]))];
  for(const [route,file] of files){
   const expected=hashes.get(file);
   if(!expected)fail('missing manifest entry: '+file);

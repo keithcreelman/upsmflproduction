@@ -9,7 +9,8 @@ import {announce,releaseAnnouncement} from '../../core/announcer.js';
 import {weekModel} from './week_model.js';
 import {editing,changesFor,unsavedWeeks} from './draft.js';
 import {Lineup} from './lineup_table.js';
-import {Tools,Callouts,NotStarting,PickDialog} from './editor.js';
+import {Tools,Callouts,NotStarting} from './editor.js';
+import {PickDialog} from './picker.js';
 import {Section,plural} from './bits.js';
 const said=text=>h('p',{class:'gd-soft'},text),warn=(...body)=>h('div',{class:'gd-callout is-warn',role:'status'},...body);
 /** The reads one later week needs. Only the signed-in owner's own team is asked for. */
@@ -47,5 +48,5 @@ export function LaterWeek({id,week,model,edit,rosters,answers,pos,filter,size,al
   edit.copied?.left.length?warn(h('p',null,h('b',null,'Left out of the copy: '),edit.copied.left.map(x=>x.text).join('; ')+'.')):null];
  if(!edit.may&&!edit.ctx.submitted.length)return [Section({id:'later',title},top)];
  return [h('div',{class:'gd-split'},Section({id:'later',title,note:'Its own draft. Injury codes are today’s'},top,[Tools({model,edit,redraw}),Callouts({model,id,edit,redraw,retry}),filter,
-   Lineup({model,mine:edit.team,edit,pos,size,allowed,folded,onPick:pick})]),NotStarting({model,team:edit.team,edit,pos,folds,allowed,notes:null,redraw}))];
+   Lineup({model,mine:edit.team,edit,pos,size,allowed,folded,onPick:pick,redraw})]),NotStarting({model,team:edit.team,edit,pos,folds,allowed,notes:null,redraw}))];
 }

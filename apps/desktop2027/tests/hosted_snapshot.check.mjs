@@ -121,6 +121,12 @@ test('the contract history is a file of its own, and what only the commissioner 
  for(const [f,l] of [[facts,log27],[facts27,log],[facts27,null]])assert.match(fit(next,2027,f,l).join(),/2027 contract log yet/);assert.match(historyFit(next,2026,facts,log).refuse,/claims the 2026 season/);
  inTemp(d=>{const plain=buildCandidate(APP,d,sample(),options);assert.ok(!('contractHistorySha256' in plain.stamp));assert.match(fs.readFileSync(path.join(d,'js/data/contract_history_book.js'),'utf8'),/CONTRACT_HISTORY_TEXT = null;\s*$/);assert.match(fs.readFileSync(path.join(d,'_worker.js'),'utf8'),/CONTRACT_REVIEW = null;/);});
 }));
+test('the Prime Time replay: the saved week reaches one file only, and the stamp pins it',()=>inTemp(dir=>{
+ const primeReplay={schema:1,week:16,games:{'AAA-BBB':{plays:[]}},people:{1:['Sample Runner','RB','AAA','0001',1]}},r=buildCandidate(APP,dir,sample(),{...options,primeReplay});assert.match(r.stamp.primeReplaySha256,/^[0-9a-f]{64}$/);
+ const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):[path.join(d,e.name)]);
+ assert.throws(()=>verifyCandidate(APP,dir,sample(),options),/differ/);
+ assert.deepEqual(walk(dir).filter(f=>fs.readFileSync(f).includes('Sample Runner')).map(f=>path.relative(dir,f)),['js/data/prime_replay.js']);
+}));
 test('statistics: the saved copy reaches one file only, and the stamp pins it',()=>inTemp(dir=>{
  const statistics={schema:1,season:2026,teams:{2026:{'0001':['Sample Team','Sample Owner']}}},r=buildCandidate(APP,dir,sample(),{...options,statistics});
  assert.match(r.stamp.statisticsSha256,/^[0-9a-f]{64}$/);

@@ -15,19 +15,20 @@ import {dateTimeLabel,timeLabel,orNotAvailable} from '../format/index.js';
 import {franchiseById} from '../data/sim_franchises.js';
 import {gameModel,lineupRows,availablePlayers,projection} from '../data/sim_game_day.js';
 import {halfUpText} from '../data/half_up.js';
-const sampleSections=['My Matchups','Lineup','Scoreboard','Playoffs'];
+const sampleSections=['My Matchup','Scoreboard','Playoffs'];
 const drafts=new Map(),chosen=followState('game-day',new Map());   // staged sample lineups; the week and opponent picked during this visit
 const fmt=n=>orNotAvailable(n,v=>halfUpText(v));
 const player=p=>p?h('span',null,PlayerCell({name:p.name,pos:p.pos,team:p.team}),p.injury?h('small',{class:'state sample'},p.injury):null):'Empty slot';
 const lock=p=>p?h('span',null,h('span',{class:'state '+(p.locked?'replay':'confirmed')},p.locked?'Locked':'Unlocked'),h('small',{class:'muted gd-block'},dateTimeLabel(p.kickoff))):'Not set';
 // With league data in the build, every section is recorded data and the sample lineup is not offered at all.
 function recordedGameDay(snapshot,franchise){
- const active=sectionFrom(GAME_DAY_SECTIONS);let state={week:currentWeek(snapshot),opponent:null,mode:'lineups',tab:'week',pos:'All',show:'mine',view:'All teams',sort:'points',open:null,...chosen.get(franchise.id)};
+ const active=sectionFrom(GAME_DAY_SECTIONS);let state={week:currentWeek(snapshot),opponent:null,tab:'week',pos:'All',show:'both',view:'All teams',sort:'points',open:null,...chosen.get(franchise.id)};
  const asked=/^week-(\d+)$/.exec(viewParts()[0]??'')?.[1];if(asked)state.week=Number(asked);
  const against=/^vs-(\d{4})$/.exec(viewParts()[1]??'')?.[1];if(asked&&against)state.opponent=against;
  const pair=/^game-(\d{4})-(\d{4})$/.exec(viewParts()[1]??'');if(asked&&active==='Scoreboard'&&pair)state={...state,view:'By game',game:[pair[1],pair[2]]};
+ state.replay=active==='Prime Time'&&viewParts()[0]==='replay';
  // an alert's link: fix goes to the first spot that needs fixing, ahead opens Weeks Ahead
- const part=active==='Lineup'?viewParts()[0]:null;if(part==='fix'||part==='ahead'){state={...state,week:currentWeek(snapshot),later:null,tab:part==='ahead'?'ahead':'week',pos:'All',fix:part==='fix'};chosen.set(franchise.id,{...state,fix:false});}
+ const part=active==='My Matchup'?viewParts()[0]:null;if(part==='fix'||part==='ahead'){state={...state,week:currentWeek(snapshot),later:null,tab:part==='ahead'?'ahead':'week',pos:'All',fix:part==='fix'};chosen.set(franchise.id,{...state,fix:false});}
  const heading=h('h2',{id:'gd-heading',tabindex:'-1',class:'sr-only'},tabFor(franchise.id)(active)),body=h('section',{class:'fo-panel',id:'gd-body','aria-labelledby':'gd-heading'});
  const set=(change,focus)=>{state={...state,...('week' in change?{game:null}:{}),...change};chosen.set(franchise.id,state);if('week' in change)keepView('game-day',active,'week-'+state.week);draw();if(focus)(find(focus)??document.getElementById('gd-week'))?.focus();};
  const find=key=>body.querySelector('[id="'+CSS.escape(key)+'"]:not([disabled]),[data-fk="'+CSS.escape(key)+'"]:not([disabled])');
@@ -87,14 +88,14 @@ export const gameDayScreen=defineScreen({id:'game-day',title:'Game Day',destinat
    h('div',{class:'fo-controls'},Button({label:'Optimal Lineup',disabled:true}),Button({label:'Clear unlocked',disabled:!rows.some(s=>s.player&&!s.player.locked),onClick:()=>{for(const s of rows.filter(s=>s.player&&!s.player.locked)){if(s.playerId==null)delete changes[s.key];else changes[s.key]=null;}drafts.set(key,{...changes});draw();title.focus();}}),Button({label:'Discard',disabled:!changed,onClick:()=>{changes={};drafts.delete(key);draw();title.focus();}}),Button({label:'Review and save',variant:'pri',disabled:!changed,onClick:e=>review(e.currentTarget)})));
    const filtered=rows.filter(s=>filter==='All'||s.allowed.includes(filter));
    const cols=[{key:'name',label:'Slot',id0:true},{key:'player',label:franchise.name,render:s=>player(s.player)},{key:'lock',label:'Lock · kickoff',render:s=>lock(s.player)},{key:'projection',label:'Sample projection',num:true,render:s=>fmt(s.player?.projection)},{key:'ppg',label:'Season PPG',num:true,render:s=>fmt(s.player?.ppg)},{key:'action',label:'Action',render:s=>s.changed?Button({label:'Undo '+s.name,disabled:s.playerId!=null&&rows.some(other=>other.key!==s.key&&other.player?.id===s.playerId),onClick:()=>setChange(s,s.playerId)}):Button({label:(s.player?'Swap ':'Fill ')+s.name,disabled:!!s.player?.locked,onClick:e=>pick(s,e.currentTarget)})}];
-   if(active==='My Matchups')cols.push({key:'opponent',label:franchiseById(model.home.opponents[0].franchiseId).name,render:()=> 'Not available'},{key:'opponentProjection',label:'Opponent points',num:true,render:()=> 'Not available'});
+   if(active==='My Matchup')cols.push({key:'opponent',label:franchiseById(model.home.opponents[0].franchiseId).name,render:()=> 'Not available'},{key:'opponentProjection',label:'Opponent points',num:true,render:()=> 'Not available'});
    const grouped={groups:['Offense','Kicker and punter','Defense'],key:s=>s.group,collapsed:new Set()};
    const benchCols=[{key:'name',label:'Player',id0:true,render:player},{key:'lock',label:'Lock · kickoff',render:lock},{key:'projection',label:'Sample projection',num:true,render:p=>fmt(p.projection)},{key:'ppg',label:'Season PPG',num:true,render:p=>fmt(p.ppg)}];
    const filters=h('div',{class:'research-presets',role:'group','aria-label':'Lineup position filter'},['All','QB','RB','WR','TE','PK','PN','DL','LB','DB'].map(pos=>h('button',{type:'button',class:'ubtn sm','aria-pressed':String(pos===filter),on:{click:()=>{filter=pos;draw();body.querySelector('[aria-pressed="true"]')?.focus();}}},pos)));
    const ledger=h('div',{class:'gd-ledger'},filters,
-     h('p',{class:'muted cap gd-ledger-note'},'Slot order: illustrative · shared lineup engine not connected',active==='My Matchups'?' · Opponent starting lineup not available in sample data':''),
+     h('p',{class:'muted cap gd-ledger-note'},'Slot order: illustrative · shared lineup engine not connected',active==='My Matchup'?' · Opponent starting lineup not available in sample data':''),
      DataTable({caption:'Sample starting lineup',tableClass:'gd-starters',columns:cols,rows:filtered,grouping:grouped,mineKey:s=>s.changed}),
-     h('div',{class:'gd-total'},h('strong',null,'Submitted lineup projection · '+fmt(model.home.myProjected)),h('span',null,'If staged · '+fmt(projection(rows))),active==='My Matchups'?h('span',null,'Opponent projected final · '+fmt(model.home.opponents[0].projected)):null),
+     h('div',{class:'gd-total'},h('strong',null,'Submitted lineup projection · '+fmt(model.home.myProjected)),h('span',null,'If staged · '+fmt(projection(rows))),active==='My Matchup'?h('span',null,'Opponent projected final · '+fmt(model.home.opponents[0].projected)):null),
      h('h3',null,'Bench, taxi and IR'),
      DataTable({caption:'Sample non-starting players',tableClass:'gd-bench',columns:benchCols,rows:bench}),
      Note('Taxi and IR assignment is not available in the sample roster. Promotion never starts a player automatically.'));
@@ -119,8 +120,8 @@ export const gameDayScreen=defineScreen({id:'game-day',title:'Game Day',destinat
  function draw(){
    title.textContent=active;
    body.replaceChildren(title);
-   if(active==='My Matchups'||active==='Lineup'){
-     if(active==='My Matchups')body.append(h('div',{class:'gd-matches'},matchCards()));
+   if(active==='My Matchup'){
+     body.append(h('div',{class:'gd-matches'},matchCards()));
      body.append(...lineup());
    }else if(active==='Scoreboard'){
      body.append(...scoreboard());

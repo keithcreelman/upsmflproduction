@@ -49,8 +49,8 @@ const cutOne = async ({ page, to }) => {   // the first owner's plan: cut one pl
   assert.match(await to('front-office/decisions-and-cap-plan'), /Secret rebuild/, 'the owner’s own plan is on their own page');
 };
 const stageOne = async ({ page, to }) => {
-  await to('game-day/lineup'); await page.locator('.gd-edit').waitFor();
-  await page.getByRole('button', { name: /^Change / }).first().click(); const box = page.getByRole('dialog'); await box.getByRole('button', { name: /^(Start|Leave|Empty|Take)/ }).first().click(); await page.waitForTimeout(150);
+  await to('game-day/my-matchup'); await page.locator('.gd-edit').waitFor();
+  await page.getByRole('button', { name: /: change / }).first().click(); const box = page.getByRole('dialog'); await box.locator('.gd-opt').first().click(); await box.getByRole('button', { name: 'Apply to my draft' }).click(); await page.waitForTimeout(150);
   assert.ok(await page.locator('.gd-staged').count(), 'a change is waiting, not saved');
 };
 
@@ -75,7 +75,7 @@ test('Two owners: a saved plan is not shown to another signed-in team', { skip: 
   for (const route of ['front-office/decisions-and-cap-plan', 'front-office/decisions-and-cap-plan/compare', 'front-office/decisions-and-cap-plan/saved', 'front-office/roster']) assert.doesNotMatch(await p.to(route), /Secret rebuild/, route);
 }));
 test('Two owners: an unsaved lineup is not shown to another signed-in team', { skip: !tools }, () => household(async (p) => {
-  await stageOne(p); await p.signIn(SECOND, OTHER); await p.view(ME); await p.to('home'); await p.to('game-day/lineup');
+  await stageOne(p); await p.signIn(SECOND, OTHER); await p.view(ME); await p.to('home'); await p.to('game-day/my-matchup');
   assert.equal(await p.page.locator('.gd-staged').count(), 0, 'the first team’s unsaved change is on the second team’s screen');
 }));
 test('One owner: signing out hides the plan at once, on the open page and in Quick look; signing in again brings it back', { skip: !tools }, () => household(async (p) => {
@@ -91,5 +91,5 @@ test('Two tabs of one browser: a plan made in one shows in the other, and neithe
 }));
 test('Two owners: nothing private is left on the screen after a sign-out', { skip: !tools }, () => household(async (p) => {
   await cutOne(p); await stageOne(p); await p.page.evaluate(() => { location.hash = '#/home'; }); await p.signOut();
-  assert.doesNotMatch(await p.to('market/my-bids'), /47,000/); assert.doesNotMatch(await p.to('front-office/decisions-and-cap-plan'), /Secret rebuild/, 'the plan stays'); await p.to('game-day/lineup'); assert.equal(await p.page.locator('.gd-staged').count(), 0, 'the lineup stays');
+  assert.doesNotMatch(await p.to('market/my-bids'), /47,000/); assert.doesNotMatch(await p.to('front-office/decisions-and-cap-plan'), /Secret rebuild/, 'the plan stays'); await p.to('game-day/my-matchup'); assert.equal(await p.page.locator('.gd-staged').count(), 0, 'the lineup stays');
 }));

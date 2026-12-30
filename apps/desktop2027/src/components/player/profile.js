@@ -140,7 +140,7 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
     if (!p.franchiseId) { const b = AcquireButton({ snapshot: x.snapshot, franchiseId: x.me, player: p, describedBy: noteId, className: 'pp-mi is-main' }); now.push(b.node, b.reason); watchAdds((r) => { b.set(r); note.textContent = [actionNote(x.me), addsLine(r)].filter(Boolean).join(' '); }); }
     if (p.franchiseId) now.push(item(mine ? 'Offer in a trade' : 'Offer a trade', 'Opens the trade builder with this player in it.', () => go(tradeHref(p.franchiseId, p.id))));
     if (mine) now.push(item('Put on the trade block', 'Opens your trade block with this player on it. You review it before anything is saved.', () => go(viewHref('block', p.id))));
-    if (mine) now.push(item('Compare his contract choices', 'Plan or execute one, side by side.', () => x.tab('Contract')), item('Open your lineup', null, () => go(sectionHref('game-day', 'Lineup'))));
+    if (mine) now.push(item('Compare his contract choices', 'Plan or execute one, side by side.', () => x.tab('Contract')), item('Open your lineup', null, () => go(sectionHref('game-day', 'My Matchup'))));
     if (!p.franchiseId && canStart(x.me)) now.push(item('Your waiver bids', null, () => go(sectionHref('market', 'My bids'))));
     const pick = () => { if (picks.has(p.id)) picks.remove(p.id); else if (!picks.add(p.id)) { say(`Compare holds ${COMPARE_LIMIT} players. Remove one first.`); return; } say(picks.has(p.id) ? `${name} added to Compare.` : `${name} removed from Compare.`); redraw(); };
     box.append(h('div', { class: 'pp-pop', role: 'group', 'aria-label': `Actions for ${name}` }, h(level, null, 'Now'), now, now.length ? note : null, later.length ? [h(level, null, 'Later'), later] : null,

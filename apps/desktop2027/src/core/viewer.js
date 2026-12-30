@@ -18,7 +18,7 @@ export const TEAM_PAGES = Object.freeze(['front-office', 'game-day', 'market', '
 export function asksWhose(viewer, hash) {
   if (viewer.mode !== 'out' || viewer.checking) return false;
   const [area, page = '', more = ''] = (hash || '').replace(/^#\//, '').split('?')[0].split('/');
-  return area === 'front-office' || (area === 'market' && !['results', 'my-bids'].includes(page) && !(page === 'trade-war-room' && ['offers', 'trade-block', 'history'].includes(more))) || (area === 'game-day' && ['', 'my-matchups', 'matchup', 'lineup'].includes(page)) || (['auctions', 'rookie-draft'].includes(area) && ['', 'prepare'].includes(page));
+  return area === 'front-office' || (area === 'market' && !['results', 'my-bids'].includes(page) && !(page === 'trade-war-room' && ['offers', 'trade-block', 'history'].includes(more))) || (area === 'game-day' && ['', 'my-matchup'].includes(page)) || (['auctions', 'rookie-draft'].includes(area) && ['', 'prepare'].includes(page));
 }
 /** Whether the band is drawn over this page, and which: 'viewing', 'guest', 'out' or null. */
 export function bandFor(viewer, page) {

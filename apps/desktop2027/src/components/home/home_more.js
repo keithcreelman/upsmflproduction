@@ -70,7 +70,7 @@ export function weekTotal(s,id,week){
 const STATE={playing:'Playing',over:'Clock at 0:00',final:'Final',bye:'Bye',noGame:'Bye',notStarted:'Not started'};
 export function MyPlayers(snapshot,id,week,{own=true}={}){
  const index=playerIndex(snapshot);if(!index||!myStarters(snapshot,id,week))return null;
- const title=h('h2',{id:'home-players-h'}),host=h('div'),go=()=>h('a',{class:'ulink',href:'#/game-day/lineup'},'Lineup ',icon('arrow-right')),section=h('section',{class:'hsec',id:'home-starters','aria-labelledby':'home-players-h'});
+ const title=h('h2',{id:'home-players-h'}),host=h('div'),go=()=>h('a',{class:'ulink',href:'#/game-day/my-matchup'},'Lineup ',icon('arrow-right')),section=h('section',{class:'hsec',id:'home-starters','aria-labelledby':'home-players-h'});
  const draw=()=>{
   const mine=myStarters(snapshot,id,week),all=mine.rows??[],known=all.filter(p=>p.points!==null).sort((a,b)=>b.points-a.points),blank=all.filter(p=>p.points===null);
   const going=mine.live&&all.some(p=>p.points!==null||['playing','over','final'].includes(p.state));

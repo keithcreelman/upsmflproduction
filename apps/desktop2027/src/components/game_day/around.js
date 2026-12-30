@@ -1,4 +1,4 @@
-// What sits below the lineups on My Matchups: who is still to play, how the two teams compare, the NFL games that matter, and the best lineup in hindsight.
+// What sits below the lineups on My Matchup: who is still to play, how the two teams compare, the NFL games that matter, and the best lineup in hindsight.
 import {h} from '../../lib/dom.js';
 import {sectionHref} from '../kit/kit.js';
 import {record} from '../../format/index.js';

@@ -55,7 +55,7 @@ test('trade offers on Home: only offers made to me are counted, and one that can
  for(const r of [null,{state:'unavailable',data:null},{state:'failed'}])assert.equal(offersText(r),'Not available');
 });
 test('the footer offers the MFL page for the same job, and guides open pages that exist',()=>{
- for(const [hash,page] of [['#/game-day/lineup','lineup'],['#/market/free-agents','add_drop'],['#/market/trade-war-room','MODULE=MESSAGE6'],['#/auctions/prepare','O=43'],['#/calendar','O=123']])assert.ok(classicFor(hash).href.includes(page),hash);
+ for(const [hash,page] of [['#/game-day/my-matchup','lineup'],['#/market/free-agents','add_drop'],['#/market/trade-war-room','MODULE=MESSAGE6'],['#/auctions/prepare','O=43'],['#/calendar','O=123']])assert.ok(classicFor(hash).href.includes(page),hash);
  assert.equal(classicFor('#/home'),null);
  const pages=new Set(sitePages([]).map(p=>p.href));for(const [job,,[,href]] of GUIDES)assert.ok(pages.has(href),job);
  assert.equal(helpPlace('#/rules-help/rule-changes').tab,'Proposals and changes');for(const t of HELP_TABS)assert.equal(helpPlace('#/rules-help/'+t.toLowerCase().replace(/[^a-z]+/g,'-').replace(/-$/,'')).tab,t);

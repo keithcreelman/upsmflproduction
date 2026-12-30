@@ -41,5 +41,11 @@ export function barIcon(name) {
   for (const [k, v] of [['viewBox', '0 0 24 24'], ['class', 'uicon-bar'], ['aria-hidden', 'true'], ['focusable', 'false']]) svg.setAttribute(k, v);
   path.setAttribute('d', BAR_PATHS[name]); svg.append(path); return svg;
 }
+/** A closed padlock for a lineup spot whose player's game has started. The words beside it, or the button's own name, say so too. */
+export function lockIcon() {
+  const svg = document.createElementNS(SVG_NS, 'svg'), path = document.createElementNS(SVG_NS, 'path');
+  for (const [k, v] of [['viewBox', '0 0 16 16'], ['class', 'uicon-lock'], ['aria-hidden', 'true'], ['focusable', 'false']]) svg.setAttribute(k, v);
+  path.setAttribute('d', 'M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z'); svg.append(path); return svg;
+}
 /** "Open Front Office →": an internal go-link label ends in the arrow (XA-3). */
 export const goLabel = (text) => [text, ' ', icon('arrow-right')];

@@ -187,5 +187,5 @@ export function BeforeWeekOne(snapshot,facts,id,phase){
   ['Active roster at '+least+' to '+limit,'Required',whenLabel(phase.row),n===null?'The roster isn’t available, so this can’t be checked.':over>0?n+' active: '+plural(over,'player')+' to release, trade or move by the deadline.':n<least?n+' active: '+plural(least-n,'player')+' short of '+least+'.':n+' active. Within the limit.'+asOf,['Roster','front-office/roster'],n===null?'Couldn’t check':over>0||n<least?'Not met':'Met'],
   ['Multi-year deals and final-year extensions','Optional',whenLabel(phase.row),'They close at the contract deadline.',['Decisions & Cap Plan','front-office/decisions-and-cap-plan'],null],
   ['First blind-bid run','Optional','Not set','In the season, blind bids run '+BID_RUNS+'.',['Market','market'],null],
-  ['Week 1 lineup','Required','Not set',STARTERS+' starters. Each one locks at his own kickoff.',['Lineup','game-day/lineup'],null]].map(step)));
+  ['Week 1 lineup','Required','Not set',STARTERS+' starters. Each one locks at his own kickoff.',['Lineup','game-day/my-matchup'],null]].map(step)));
 }

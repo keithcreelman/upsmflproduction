@@ -69,7 +69,7 @@ test('a past team name leads to its owner’s career, and a name under review is
 });
 test('a matchup opens in Game Day: your own with that opponent, others on the scoreboard',()=>{
  const g=allGames(S).find(x=>x.week===5&&x.franchiseA==='0008'||x.week===5&&x.franchiseB==='0008'),other=g.franchiseA==='0008'?g.franchiseB:g.franchiseA;
- assert.equal(matchupHref(g,'0008'),'#/game-day/my-matchups/week-5/vs-'+other);
+ assert.equal(matchupHref(g,'0008'),'#/game-day/my-matchup/week-5/vs-'+other);
  const away=S.rows.map(r=>r.franchiseId).find(id=>id!==g.franchiseA&&id!==g.franchiseB);assert.equal(matchupHref(g,away),'#/game-day/scoreboard/week-5/game-'+g.franchiseA+'-'+g.franchiseB,'the address names the game');
 });
 test('every season view of the standings says All-Play and points are regular season only',()=>{

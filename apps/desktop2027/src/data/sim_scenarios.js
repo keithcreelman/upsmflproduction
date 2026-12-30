@@ -17,10 +17,10 @@ export const UTILITIES = Object.freeze([
   { id: 'ups-center', label: 'UPS Center', fold: 'f-ups' },
 ]);
 
-const injury = { key: 'injury:player-z:q', source: 'Game Day', kind: 'injury', text: 'Injury update: Sample Player Z (starter) is Questionable', link: { label: 'Game Day › Lineup', route: 'game-day' }, atMs: -70 * MIN };
+const injury = { key: 'injury:player-z:q', source: 'Game Day', kind: 'injury', text: 'Injury update: Sample Player Z (starter) is Questionable', link: { label: 'Game Day › My Matchup', route: 'game-day' }, atMs: -70 * MIN };
 const injuryDup = { ...injury, source: 'Injury report', atMs: -64 * MIN };
 const outbid = { key: 'outbid:player-m', source: 'Auctions', kind: 'outbid', text: 'Outbid update: Sample Player M, current bid $15,000', link: { label: 'Auctions › My bids', route: 'auctions' }, atMs: -20 * MIN };
-const lineup = { key: 'lineup:wk13:flex', source: 'Game Day', kind: 'required', text: 'Lineup: a starting slot is empty', link: { label: 'Game Day › Lineup', route: 'game-day' }, dueMs: 90 * MIN, why: 'a rule-defined obligation' };
+const lineup = { key: 'lineup:wk13:flex', source: 'Game Day', kind: 'required', text: 'Lineup: a starting slot is empty', link: { label: 'Game Day › My Matchup', route: 'game-day' }, dueMs: 90 * MIN, why: 'a rule-defined obligation' };
 const lineupDup = { ...lineup, source: 'Home' };
 const roster = { key: 'roster:active-limit', source: 'Front Office', kind: 'required', text: 'Roster: one player over the active limit after an injured reserve return', link: { label: 'Front Office › Roster', route: 'front-office' }, dueMs: 26 * HOUR, why: 'a rule-defined obligation' };
 const contract = { key: 'contract:deadline', source: 'Front Office', kind: 'required', text: 'Contract deadline: two decisions are due', link: { label: 'Front Office › Decisions & Cap Plan', route: 'front-office' }, dueMs: 20 * HOUR, why: 'a deadline set in the calendar' };

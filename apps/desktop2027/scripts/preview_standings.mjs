@@ -16,6 +16,7 @@ import { ROOMS_PATH,roomsModule,readRooms } from './lib/live_rooms_snapshot.mjs'
 import { HISTORY_PATH,historyModule,readPlayoffHistory } from './lib/playoffs_history_snapshot.mjs';
 import { BOOK_PATH,bookModule,readDraftBook } from './lib/draft_book_snapshot.mjs';
 import { STATISTICS_PATH,statisticsModule,readStatistics } from './lib/statistics_snapshot.mjs';
+import { PRIME_REPLAY_PATH,primeReplayModule,readPrimeReplay } from './lib/prime_replay_snapshot.mjs';
 import { LEAGUE_HISTORY_PATH,leagueHistoryModule,readLeagueHistory } from './lib/league_history_snapshot.mjs';
 
 const ROOT=join(dirname(fileURLToPath(import.meta.url)),'..');
@@ -38,6 +39,7 @@ export function createLocalPreview(snapshot,{commit='unknown',reviewZip=null,obs
   files.set(module,Buffer.from('export const LOCAL_STANDINGS = '+JSON.stringify(data)+';\n'));
   files.set('/'+HISTORY_PATH,Buffer.from(historyModule(readPlayoffHistory(ROOT))));
   files.set('/'+BOOK_PATH,Buffer.from(bookModule(readDraftBook(ROOT))));
+  files.set('/'+PRIME_REPLAY_PATH,Buffer.from(primeReplayModule(readPrimeReplay())));
   files.set('/'+LEAGUE_HISTORY_PATH,Buffer.from(leagueHistoryModule(readLeagueHistory(ROOT))));
   files.set('/'+ROOMS_PATH,rooms??=Buffer.from(roomsModule(readRooms(ROOT))));
   if(articles)files.set('/js/data/center_articles.js',Buffer.from('export const CENTER_ARTICLES = '+JSON.stringify(articles)+';\n'));

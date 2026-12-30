@@ -45,6 +45,8 @@ export function Face(p, bio = null) {
   if (img) box.append(img); return box;
 }
 const Logo = (p) => picture([teamLogo(p.team)], { class: 'pp-logo', alt: '' });
+/** An NFL team's logo by itself, or nothing in a copy that loads no pictures. */
+export const NflLogo = (team) => picture([teamLogo(team)], { class: 'pp-logo', alt: '' });
 const Watermark = (p) => picture([teamLogo(p.team)], { class: 'pp-mark', alt: '' });
 
 /** MFL's listing in words. Nothing is shown for a player who isn't listed: that is not proof he is healthy. */

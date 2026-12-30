@@ -123,8 +123,9 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
       for (const id of into) { const st = P.startable(S, S.model.byId[id], week); if (!st.ok) stop(`${nameOf(S, id)} can’t be started: ${st.why.toLowerCase()}.`); }
       for (const id of out) { const p = S.model.byId[id]; const st = P.lockOf(S, p, week); if (st.locked && !U.roster.onBye(p, week)) stop(`${p.name} can’t be benched: ${st.why.toLowerCase()}.`); }
       const v = P.validate(S, team, draft); if (v.problems) stop(`${v.errors[0]}.`);
+      const withPos = (id) => { const pos = S.model.byId[id]?.pos; return nameOf(S, id) + (pos ? ` (${pos})` : ''); };
       return { key: `${fid}:lineup`, fid, title: `Week ${week} lineup`, confirm: 'Submit lineup',
-        lines: [`Starting: ${into.map((id) => nameOf(S, id)).join(', ') || 'no one new'}`, `To the bench: ${out.map((id) => nameOf(S, id)).join(', ') || 'no one'}`, ...(v.complete ? [] : [`${plural(v.total - v.filled, 'slot')} left empty`])],
+        lines: [`Starting: ${into.map(withPos).join(', ') || 'no one new'}`, `To the bench: ${out.map(withPos).join(', ') || 'no one'}`, ...(v.complete ? [] : [`${plural(v.total - v.filled, 'slot')} left empty`])],
         async run() {
           const wrong = U.submit.weekCheck(await loader.loadWeekNow(), week, later);   // MFL's week again, right before sending
           return result(wrong || await U.submit.lineup(cfg, fid, week, P.SLOTS.map((s) => draft[s.id]).filter(Boolean), later ? { future: true } : null));

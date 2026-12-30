@@ -125,7 +125,7 @@ for(const theme of THEMES)test('axe: Game Day sample lineup and scoreboard in '+
   await p.page.getByRole('button',{name:'Fill Def flex',exact:true}).click();
   let v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
   await p.page.keyboard.press('Escape');
-  for(const section of ['Lineup','Scoreboard','Playoffs']){
+  for(const section of ['Scoreboard','Playoffs']){
    await p.page.getByRole('navigation',{name:'Game Day sections'}).getByRole('link',{name:section,exact:true}).click();
    await p.page.waitForFunction(name=>document.querySelector('.kit-tabs a[aria-current]')?.textContent===name,section);
    v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));

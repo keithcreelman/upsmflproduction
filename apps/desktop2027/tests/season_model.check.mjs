@@ -67,8 +67,8 @@ test('the calendar month puts an event on each of its days and marks days outsid
  assert.equal(days.filter(d=>d.events.length&&!d.inside).length,1);
 });
 test('sections have addresses, and a view after the section does not change which section opens',()=>{
- const s=['My Matchups','Playoffs'];assert.equal(sectionHref('game-day','Playoffs'),'#/game-day/playoffs');
- assert.equal(sectionFrom(s,'#/game-day/playoffs'),'Playoffs');assert.equal(sectionFrom(s,'#/game-day'),'My Matchups');assert.equal(sectionFrom(['Standings','History'],'#/league/standings/divisions'),'Standings');
+ const s=['My Matchup','Playoffs'];assert.equal(sectionHref('game-day','Playoffs'),'#/game-day/playoffs');
+ assert.equal(sectionFrom(s,'#/game-day/playoffs'),'Playoffs');assert.equal(sectionFrom(s,'#/game-day'),'My Matchup');assert.equal(sectionFrom(['Standings','History'],'#/league/standings/divisions'),'Standings');
 });
 
 test('playoff lineups: starters must add up to the recorded score and match the published result',()=>{

@@ -1,4 +1,4 @@
-// The playoff line on My Matchups, for every team in every playoff week: the game and what it decides, a bye and what comes next, or where the season ended.
+// The playoff line on My Matchup, for every team in every playoff week: the game and what it decides, a bye and what comes next, or where the season ended.
 import {your} from '../kit/own.js';
 import {h} from '../../lib/dom.js';
 import {isPostseason} from '../league/season_model.js';

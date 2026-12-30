@@ -82,6 +82,35 @@ export function choicesForSlot(slots, slotKey, ctx) {
   const c = read(ctx), now = new Set(startersOf(slots));
   return c.players.filter((p) => !now.has(p.id)).map((p) => ({ p, r: putPlayer(slots, slotKey, p.id, c) })).filter(({ r }) => r.ok).map(({ p, r }) => ({ playerId: p.id, shifts: r.shifted }));
 }
+/** Starters who can trade places with whoever is in this slot now, both still open: [{playerId, from}]. The same people start, so MFL sees no change. */
+export function swapsForSlot(slots, slotKey, ctx) {
+  const c = read(ctx), here = slots?.[slotKey] ?? null, open = (id) => benchable(c.lock(id)); if (here === null || !open(here)) return [];
+  return Object.keys(slots).filter((k) => k !== slotKey && slots[k] && open(slots[k]) && putPlayer(slots, slotKey, slots[k], c).ok).map((k) => ({ playerId: slots[k], from: k }));
+}
+/** Everyone whose position fits this slot and who can't go in it now, with the reason: [{playerId, code, why}]. */
+export function heldFromSlot(slots, slotKey, ctx) {
+  const c = read(ctx), slot = c.rules.slots.find((s) => s.key === slotKey), now = new Set(startersOf(slots)); if (!slot) return [];
+  return c.players.filter((p) => slot.allowed.includes(p.pos) && p.id !== slots?.[slotKey]).flatMap((p) => {
+    if (now.has(p.id)) { const lock = c.lock(p.id); return benchable(lock) ? [] : [{ playerId: p.id, code: 'starting', why: 'Already starting, and he can’t be moved' }]; }
+    const r = putPlayer(slots, slotKey, p.id, c); return r.ok ? [] : [{ playerId: p.id, code: r.code, why: r.why }];
+  });
+}
+/** The spots two sets of slots fill differently: [{key, from, to}]. */
+export const slotChanges = (before, after) => [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((k) => (before[k] ?? null) !== (after[k] ?? null)).map((k) => ({ key: k, from: before[k] ?? null, to: after[k] ?? null }));
+/** The draft's changes one at a time: who came in, for whom, and the slot he is in. The one he took the slot from first, then the same position, then anyone who is left. [{in, out, key}] */
+export function changePairs(draft, ctx) {
+  const c = read(ctx), { start, sit } = compareDraft(draft), pos = (id) => c.byId.get(id)?.pos, at = (id) => Object.keys(draft.slots).find((k) => draft.slots[k] === id) ?? null, ins = [...start], outs = [...sit], done = [];
+  for (const same of [(a, b) => draft.submitted[at(a)] === b, (a, b) => pos(a) === pos(b), () => true]) for (const a of [...ins]) { const b = outs.find((x) => same(a, x)); if (b === undefined) continue; done.push({ in: a, out: b, key: at(a) }); ins.splice(ins.indexOf(a), 1); outs.splice(outs.indexOf(b), 1); }
+  return [...done, ...ins.map((a) => ({ in: a, out: null, key: at(a) })), ...outs.map((b) => ({ in: null, out: b, key: null }))];
+}
+/** One change taken back, the others kept → the same answer putPlayer gives. */
+export function undoChange(slots, pair, ctx) {
+  const c = read(ctx), at = pair.in === null ? null : Object.keys(slots).find((k) => slots[k] === pair.in) ?? null;
+  if (pair.in !== null && at === null) return { slots, ok: false, code: 'gone', why: 'That change isn’t in the draft anymore', shifted: [] };
+  if (pair.in !== null) return putPlayer(slots, at, pair.out, c);
+  for (const s of c.rules.slots) { if (slots[s.key]) continue; const r = putPlayer(slots, s.key, pair.out, c); if (r.ok) return r; }
+  return { slots, ok: false, code: 'no_room', why: SAID.no_room, shifted: [] };
+}
 
 /**
  * The draft against fresh rosters, games and MFL's lineup (ctx.submitted). The draft always comes back exactly as it was: what changed is flagged and the owner decides.

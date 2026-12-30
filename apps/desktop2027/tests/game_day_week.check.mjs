@@ -89,3 +89,18 @@ test('Weeks Ahead says what is certain and never calls an open question a shorta
  const short=[{slot:'PK',spots:1},{slot:'DL',spots:2}];assert.equal(coverText({state:'short',short,certainlyShort:short}),'Short 1 PK, 2 DL');
  assert.equal(coverText({state:'covered'}),'Covered');assert.equal(coverText({state:'short',short,certainlyShort:[short[0]]}),'Short 1 PK');assert.equal(coverText({state:'uncertain',short,certainlyShort:[]}),'Not certain');
 });
+
+test('All-Play for the season: finished weeks apart from the same with this week, counted here from the scores themselves',async()=>{
+ const {seasonAllPlay,highScore,movement}=await import('../src/components/game_day/season_all_play.js'),{model,snapshot}=played({stage:'live',opponents:2}),got=seasonAllPlay(model),ids=model.teams.map(t=>t.id);
+ const score=(id,w)=>{const g=snapshot.matchups.find(g=>g.week===w&&[g.franchiseA,g.franchiseB].includes(id));return g.franchiseA===id?g.pointsA:g.pointsB;};
+ assert.equal(got.through,model.week-1);
+ for(const id of ids){const r={w:0,l:0,t:0};for(let w=1;w<model.week;w++)for(const o of ids)if(o!==id){const a=score(id,w),b=score(o,w);r[a>b?'w':a<b?'l':'t']++;}assert.deepEqual(got.teams.get(id).done,r,id);
+  const mine=model.team(id).points;for(const o of ids)if(o!==id){const b=model.team(o).points;r[mine>b?'w':mine<b?'l':'t']++;}assert.deepEqual(got.teams.get(id).now,r,id+' with this week');}
+ const race=highScore(model),top=Math.max(...model.teams.map(t=>t.points));assert.equal(race[0].points,top);for(const r of race)assert.ok(Math.abs(r.behind-(top-r.points))<.051);
+ // before any game the season stands alone, and nothing is counted for this week
+ const early=played({stage:'before',opponents:2});assert.ok([...seasonAllPlay(early.model).teams.values()].every(t=>t.now===null&&t.done!==null));
+ // what moved: nothing on the first read, then only what changed since the read before
+ const other=played({stage:'live',opponents:2},w=>{const all=w.liveRead.data.games.flat(),who=all[0].id;for(const t of new Set(all.filter(t=>t.id===who))){t.score+=300;t.players.find(p=>p.starter&&p.points!==null).points+=300;}w.liveRead.readAt+=10000;});
+ assert.equal(movement(model),null);const m=movement(other.model),id=other.w.liveRead.data.games[0][0].id;assert.equal(m.teams.get(id).points,300);assert.equal(m.teams.get(id).places,race.find(r=>r.id===id).rank-1);assert.equal([...m.teams.values()].filter(x=>x.points).length,1);
+ assert.equal(movement(weekModel({snapshot,week:model.week-1,now:other.w.now})),null,'a finished week doesn’t move');
+});

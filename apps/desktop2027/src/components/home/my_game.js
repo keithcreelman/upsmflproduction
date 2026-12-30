@@ -45,7 +45,7 @@ export function MyGame(s,facts,id){
  const lead=open?['g1','g2'].includes(now.id)?{win:'Semifinal in Week '+(week+1),rival:nextRival(path.side,now,id),lose:later(find('placement'))}:['g3','g4'].includes(now.id)?{win:later(find('final'),true),lose:later(find('third'))}:null:null,decided=now?picksDecided(path.side,now):null;
  return Spot((mine?'My game':'This week’s game')+' · Week '+week,link('Open brackets','game-day/playoffs'),
   MatchupOpen(s,now),now?Duel(s,now,id):h('p',null,(mine?'You have':name(id)+' has')+' no game in Week '+week+(next?'. The next one is the '+round(s,next).toLowerCase()+' in Week '+next.week+'.':'.')),
-  now&&now.slots.every(x=>x.franchiseId)?h('p',{class:'hduel-go'},h('a',{class:'ubtn pri',href:matchupHref({week,franchiseA:now.slots[0].franchiseId,franchiseB:now.slots[1].franchiseId},id)},'Open the scoreboard'),mine&&open?h('a',{class:'ubtn',href:'#/game-day/lineup'},'My lineup'):null):null,
+  now&&now.slots.every(x=>x.franchiseId)?h('p',{class:'hduel-go'},h('a',{class:'ubtn pri',href:matchupHref({week,franchiseA:now.slots[0].franchiseId,franchiseB:now.slots[1].franchiseId},id)},'Open the scoreboard'),mine&&open?h('a',{class:'ubtn',href:'#/game-day/my-matchup'},'My lineup'):null):null,
   lead?h('dl',{class:'ukv hfacts hnext'},h('dt',null,mine?'If you win':'With a win'),h('dd',null,lead.win,lead.rival?' against '+name(lead.rival.franchiseId)+', seed '+lead.rival.seed:''),h('dt',null,mine?'If you lose':'With a loss'),h('dd',null,lead.lose)):null,
   decided?h('p',{class:'hstake'},h('b',null,open?'At stake ':'Decided '),'First-round picks by league rule: '+picks(decided)+'.'):null,
   done.length?h('ul',{class:'hdone','aria-label':'Playoff games played'},done.map(g=>played(s,g,id))):null,...pickLines(facts,id));

@@ -26,7 +26,7 @@ export function freshness({snapshot,model=null,area}){
  if(model.state==='live'&&readAt!==null)return {live:true,text:'Scores as of '+etDayClock(readAt)};
  const kicks=Object.values(model.games??{}).map(g=>g.kickoff*1000).filter(k=>k>model.now);
  if(model.state==='before'&&kicks.length)return {live:false,text:'Lineups open · first kickoff '+etDayClock(Math.min(...kicks))};
- return {live:false,text:area==='Lineup'&&model.state==='later'?'Week '+model.week+' hasn’t come yet':gamesLine(snapshot)};
+ return {live:false,text:area==='My Matchup'&&model.state==='later'?'Week '+model.week+' hasn’t come yet':gamesLine(snapshot)};
 }
 /** node: the header. show(what): the week (or own, a page's own picker), the freshness line and whether a refresh is any use. The picker keeps its focus. */
 export function Head(){
@@ -34,7 +34,7 @@ export function Head(){
   const r=await readAgain().catch(()=>({state:'failed'}));again.disabled=false;releaseAnnouncement('gd-scores');announce('gd-scores',['failed','stale'].includes(r?.state)?'The scores couldn’t be read again. Your unsaved changes are kept.':'Scores read again. Your unsaved changes are kept.');}});let shown='';
  const node=h('div',{class:'pg-title kit-head gd-head'},h('h1',{id:'ups-h1',tabindex:'-1'},'Game Day'),week,line,again);
  return {node,show({picker=null,own=null,fresh}){
-  const key=picker?[picker.week,picker.last].join():'';if(key!==shown||!picker){shown=key;const on=week.contains(document.activeElement);week.replaceChildren(...(picker?[WeekPicker(picker)]:own?[own]:[]));if(on)week.querySelector('select')?.focus({preventScroll:true});}
+  const key=picker?[picker.week,picker.last,picker.current].join():'';if(key!==shown||!picker){shown=key;const on=week.contains(document.activeElement);week.replaceChildren(...(picker?[WeekPicker(picker)]:own?[own]:[]));if(on)week.querySelector('select')?.focus({preventScroll:true});}
   line.replaceChildren(...(fresh.live?[h('b',{class:'gd-live'},'Live'),' ']:[]),fresh.text);again.textContent=fresh.again??'Refresh';again.hidden=!(fresh.live||fresh.text==='Live scores not available'||fresh.text.startsWith('Scores last'))||!connected();
  }};
 }

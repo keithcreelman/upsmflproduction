@@ -27,7 +27,7 @@ function myWeek(snapshot,id,phase){
  if(!PLAYING.includes(phase.id)||!Number.isInteger(phase.week))return [];
  const week=phase.week,rivals=[...new Set(gamesOf(snapshot,week).filter(g=>g.franchiseA===id||g.franchiseB===id).map(g=>rival(g,id)))],out=[],view=alertsFor(snapshot,id),check=view?.checks.find(c=>c.key==='lineup');
  if(rivals.length)out.push({name:'Week '+week+(rivals.length===1?': '+franchiseById(id)?.name+' and '+rivals[0]:': '+rivals.length+' matchups'),text:rivals.length===1?weekName(snapshot,week):rivals.join(', '),state:'official',link:['Game Day','game-day']});
- if(check&&check.state!=='off'){const todo=view.required.find(a=>/^(lineup|out):/.test(a.key));out.push({name:'Week '+week+' lineup',text:'Required · '+(todo?todo.title:check.text),state:check.state==='failed'?'unknown':todo?'todo':'done',link:['Lineup','game-day/lineup']});}
+ if(check&&check.state!=='off'){const todo=view.required.find(a=>/^(lineup|out):/.test(a.key));out.push({name:'Week '+week+' lineup',text:'Required · '+(todo?todo.title:check.text),state:check.state==='failed'?'unknown':todo?'todo':'done',link:['Lineup','game-day/my-matchup']});}
  return out;
 }
 /** Everything the panel says: {gap, today, asOf, week, soon, after, unset, moved}. Pure, so a test can prove it. */

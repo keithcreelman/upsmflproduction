@@ -12,7 +12,7 @@ export const OLD_NAMES=Object.freeze([
  row('Home Hub','ups','Home','#/home'),
  row('Stats leaderboards','ups','Statistics','#/statistics'),
  row('Contract Command Center','ups','Front Office › Decisions & Cap Plan',at(FO,'Decisions & Cap Plan'),'ccc'),
- row('Lineup Submission','mfl','Game Day › Lineup',at(GD,'Lineup'),'submit lineup set lineup'),
+ row('Lineup Submission','mfl','Game Day › My Matchup',at(GD,'My Matchup'),'submit lineup set lineup'),
  row('Live Scoring','mfl','Game Day › Scoreboard',at(GD,'Scoreboard')),
  row('Add/Drop Players','mfl','Market › Free agents',at(MK,'Free agents'),'add drop'),
  row('Blind Bid Waiver Request','mfl','Market › My bids',at(MK,'My bids'),'waiver request bbid'),

@@ -33,7 +33,7 @@ const hurt=(...rows)=>({injuries:{snapshotDate:'2026-12-22',rows:rows.map(([play
 test('a starter listed Out is required, by name; a doubtful one is a strong warning and never counted; questionable ones and bench players are neither',()=>{
  const v=leagueAlerts(league({over:hurt(['3','Out'],['5','Doubtful'],['7','Questionable'],['25','Out'])}),ME);
  assert.deepEqual(v.required.map(a=>[a.key,a.title,a.text]),[['out:16','1 starter listed out in Week 16','Player 3 (out).']]);assert.deepEqual(v.warnings.map(a=>[a.key,a.title]),[['doubtful:16','1 starter listed doubtful in Week 16']]);assert.match(v.warnings[0].text,/^Player 5\. .*allowed.*violation/);
- const only=leagueAlerts(league({over:hurt(['5','Doubtful'])}),ME);assert.deepEqual([only.required,only.warnings.length,only.clear,leagueCount(only).state],[[],1,true,'none']);assert.equal(v.clear,false);assert.equal(leagueCount(v).n,1);for(const x of [v.required[0],v.warnings[0]])assert.equal('#/'+x.link[1],sectionHref('game-day','Lineup')+'/fix','it goes to the spot that needs fixing');
+ const only=leagueAlerts(league({over:hurt(['5','Doubtful'])}),ME);assert.deepEqual([only.required,only.warnings.length,only.clear,leagueCount(only).state],[[],1,true,'none']);assert.equal(v.clear,false);assert.equal(leagueCount(v).n,1);for(const x of [v.required[0],v.warnings[0]])assert.equal('#/'+x.link[1],sectionHref('game-day','My Matchup')+'/fix','it goes to the spot that needs fixing');
  // injured reserve is the same as Out; a holdout counts, so he isn't something to fix
  const ir=leagueAlerts(league({over:hurt(['3','IR'],['5','IR-R'],['7','Holdout'])}),ME);assert.deepEqual(ir.required.map(a=>[a.title,a.text]),[['2 starters listed on injured reserve in Week 16','Player 3 (on injured reserve), Player 5 (on injured reserve).']]);
  assert.equal(leagueAlerts(league({over:hurt(['7','Holdout'])}),ME).required.length,0);
@@ -78,7 +78,7 @@ test('next week’s certain gap is a warning kept apart from this week’s, and 
   return leagueAlerts({...s,live:{...s.live,teams:w.now},notUpdated:{},liveLineups:{week:w.week,rows:w.reads.rosters.teams.map(t=>({franchiseId:t.id,starters:t.starters}))}},w.me,{rosters:w.reads.rosters,games:w.reads.games,now:w.now});
  };
  const kickers=(list,bye)=>{for(const p of list)if(p.position==='PK')p.bye=bye;},of=v=>v.warnings.filter(a=>a.key.startsWith('next:')),base=alerts((l,week)=>kickers(l,week+4));assert.deepEqual(of(base),[],'no gap, no warning');
- const gap=alerts((l,week)=>kickers(l,week+1)),[one]=of(gap);assert.equal(of(gap).length,1);assert.equal(one.title,'Week 12 lineup is short 1 PK');assert.match(one.text,/^Next week, not this one\./);assert.equal(one.link[1],'game-day/lineup/ahead');assert.equal(gap.required.length,base.required.length,'not counted');assert.ok(!gap.required.some(a=>/12/.test(a.key)));
+ const gap=alerts((l,week)=>kickers(l,week+1)),[one]=of(gap);assert.equal(of(gap).length,1);assert.equal(one.title,'Week 12 lineup is short 1 PK');assert.match(one.text,/^Next week, not this one\./);assert.equal(one.link[1],'game-day/my-matchup/ahead');assert.equal(gap.required.length,base.required.length,'not counted');assert.ok(!gap.required.some(a=>/12/.test(a.key)));
  assert.deepEqual(of(alerts((l,week)=>kickers(l,week+2))),[],'two weeks off stays in Weeks Ahead');
  assert.deepEqual(of(alerts((l,week,w)=>{kickers(l,week+1);const t=l.find(p=>p.status==='taxi');t.position=w.s.rosters.rows.find(r=>r.playerId===t.id).position='PK';t.bye=week+3;})),[],'a promotion could fill it, so it isn’t certain');
 });
