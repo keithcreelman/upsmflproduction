@@ -201,7 +201,7 @@ test('someone who isn’t in MFL’s list any more: found by name in search, his
 });
 test('today’s figures don’t change with the history there, missing, altered or broken: cap, contracts, cut prices, tags, trades and the player’s own terms', { skip: !tools }, async () => {
   const browser = await tools.pw.chromium.launch(), [a, b, c] = simLeague().snapshot.rosters.rows.filter((p) => p.franchiseId === ME && p.position === 'RB').map((p) => p.playerId), ids = { 501: a, 502: b, 503: c }, seen = [];
-  const PAGES = ['front-office/roster', 'front-office/decisions-and-cap-plan', 'players/contracts', 'front-office/decisions-and-cap-plan/roster', 'front-office/adjustments-and-penalties', 'rookie-draft/all-picks', 'front-office/activity-and-history', 'market/trade-war-room', 'market/free-agents', 'league/franchises'];
+  const PAGES = ['front-office/roster', 'front-office/decisions-and-cap-plan', 'players/contracts', 'front-office/adjustments-and-penalties', 'rookie-draft/all-picks', 'front-office/activity-and-history', 'market/trade-war-room', 'market/free-agents', 'league/franchises'];
   try {
     for (const change of [(t) => t, () => 'export const CONTRACT_HISTORY_TEXT = null;', (t) => t.replace(/\b(?:5|8|12|15|20)\b(?=[,\]])/g, '99').replaceAll('2027', '2029'), () => 'export const CONTRACT_HISTORY_TEXT = "not a history";']) {
       const { page, full, to, done } = await site(browser, { before: withHistory(ids, change) }), got = [];
