@@ -18,7 +18,7 @@ export function world(extra=[],o={}){
  // the taxi squad needs a defender, so there is one unless a test names its own taxi players or says taxi: 0
  if(o.taxi!==0&&!extra.some(([,,p])=>p?.st==='TAXI_SQUAD'&&(p.fid??MINE)===MINE))put('990',deal([2000,2000],ROOKIE),{pos:'LB',st:'TAXI_SQUAD'});
  extra.forEach(e=>put(...e));
- return {fid:MINE,now:NOW,asOf:NOW,players,x,booked:{[MINE]:0,[OTHER]:0},picks:[],used:{mym:{[MINE]:0,[OTHER]:0},rsNext:{[MINE]:0,[OTHER]:0}},
+ return {season:2026,plan:2027,fid:MINE,now:NOW,asOf:NOW,players,x,booked:{[MINE]:0,[OTHER]:0},picks:[],used:{mym:{[MINE]:0,[OTHER]:0},rsNext:{[MINE]:0,[OTHER]:0}},
   cal:{tagDeadline:'2027-05-20',contractDeadline:'2027-09-01',freeAgentAuction:'2027-07-20'},opens:{at:OPENS},names:{[MINE]:'Home Team',[OTHER]:'Away Team'},room:{[MINE]:200000,[OTHER]:200000},...o.D};
 }
 export const run=(extra,moves,o={})=>make(world(extra,o)).evaluate({moves,...o.plan},{now:o.now??NOW,f:o.f??MINE});

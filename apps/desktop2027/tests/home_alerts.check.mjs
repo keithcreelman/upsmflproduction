@@ -86,7 +86,7 @@ test('M1: a deadline with no date is named, is never "Clear", and stops the chec
 test('M2: last cuts reach Alerts, in the board’s two checks and its 72 hours',()=>{
  assert.equal(DEADLINE_HOURS,72);const on=t=>leagueAlerts(league(t),ME);
  const near=on('2027-07-26T17:00:00Z'),far=on('2027-07-26T15:00:00Z');   // noon ET on July 29 is 71 and 73 hours away
- assert.deepEqual(near.deadlines.map(d=>[d.key,d.link[1]]),[['cutDeadline:2027-07-29','front-office/roster-and-contracts']]);assert.deepEqual(far.deadlines,[]);assert.match(check(far,'contracts').text,/^None in the next 72 hours\./);assert.equal(check(near,'contracts').mark,'Coming up');
+ assert.deepEqual(near.deadlines.map(d=>[d.key,d.link[1]]),[['cutDeadline:2027-07-29','front-office/roster']]);assert.deepEqual(far.deadlines,[]);assert.match(check(far,'contracts').text,/^None in the next 72 hours\./);assert.equal(check(near,'contracts').mark,'Coming up');
  assert.deepEqual(near.checks.map(c=>c.name).slice(-3),['Contract deadlines','Draft and auctions','Trade deadline']);assert.match(check(on('2027-05-28T17:00:00Z'),'events').text,/Rookie Draft/);assert.match(check(on('2026-12-22T17:00:00Z'),'events').text,/^No event in the next 72 hours\.$/);
 });
 test('M3: while an auction or the draft is on, what this site can’t see is a failed check',()=>{

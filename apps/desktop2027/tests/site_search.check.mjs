@@ -27,6 +27,7 @@ import { SEARCH_ACTIONS, searchActions, seasonAsked } from '../src/data/search_a
 import { playerIndex, matchesPlayer } from '../src/data/player_index.js';
 import { PAST_SEASONS } from '../src/data/past_seasons.js';
 import { SIM_FRANCHISES } from '../src/data/sim_franchises.js';
+import { KINDS } from '../src/components/front_office/decision.js';
 import { codeFor } from '../src/components/identity/identity.js';
 const NAMES = ['Christian McSample', 'J.J. Sample', 'Bernard Prdson', 'Jordan Addsample', 'Rex Doe', 'Tagg Sample', 'Pgor Tester'], TEAMS = ['0008', '0004'];
 const world = { season: 2026, throughWeek: 14, snapshotDate: '2026-12-20', rosters: { rows: NAMES.map((name, i) => ({ playerId: String(i + 1), franchiseId: TEAMS[i % 2], rosterStatus: 'ROSTER', name, position: 'WR', nflTeam: 'DAL' })) }, playerScores: { throughWeek: 14, rows: [] }, contracts: { snapshotDate: '2026-12-20', rows: [] } };
@@ -40,7 +41,7 @@ test('a word for a move finds the tool first, then the rules about it', () => {
   assert.ok(keys('restructure').includes('rules')); assert.ok(first('waiver').rows.some((a) => a.id === 'add')); assert.ok(!keys('zzzz').length);
 });
 test('every tool opens a page that exists, by a plain address: nothing about a player, and nothing filled in', () => {
-  const places = new Set([...pages.map((p) => p.href), '#/front-office/contract-actions/all-actions', '#/front-office/contract-actions/by-player', ...['restructure', 'extend', 'tags', 'rookie-options'].map((v) => `#/front-office/contract-actions/${v}`), '#/market/trade-war-room/offers']);
+  const places = new Set([...pages.map((p) => p.href), ...KINDS.map(([slug]) => `#/front-office/decisions-and-cap-plan/${slug}`), '#/market/trade-war-room/offers']);
   for (const a of SEARCH_ACTIONS) { assert.ok(places.has(a.href), a.href); assert.doesNotMatch(a.href, /\d|\?/); assert.ok(a.title && a.where && a.line && a.words.length); }
   assert.equal(new Set(SEARCH_ACTIONS.map((a) => a.id)).size, SEARCH_ACTIONS.length);
   assert.deepEqual(searchActions('a'), { rows: [], sure: false }); assert.deepEqual(searchActions('nobody').rows, []);

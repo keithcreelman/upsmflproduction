@@ -26,7 +26,7 @@ test('a full lineup and a legal roster: nothing required, and every check says i
 test('empty spots and roster size are required and counted, at the exact limits',()=>{
  const short=leagueAlerts(league({starters:16}),ME);assert.equal(short.required[0].title,'2 empty lineup spots in Week 16');assert.equal(short.clear,false);assert.deepEqual(leagueCount(short),{state:'count',n:1,show:'1',label:'Alerts, 1 action required'});
  for(const [active,title] of [[30,null],[31,'1 player over the active roster limit'],[27,null],[26,'1 player short on your active roster']])assert.equal(leagueAlerts(league({active}),ME).required[0]?.title??null,title,String(active));
- assert.equal('#/'+leagueAlerts(league({active:31}),ME).required[0].link[1],sectionHref('front-office','Roster & Contracts'));
+ assert.equal('#/'+leagueAlerts(league({active:31}),ME).required[0].link[1],sectionHref('front-office','Roster'));
 });
 const hurt=(...rows)=>({injuries:{snapshotDate:'2026-12-22',rows:rows.map(([playerId,status])=>({playerId,status,detail:'',expectedReturn:null}))}});
 // GV1-Q1: Doubtful gets a strong warning, and counts only when a league rule needs a change. No rule needs one until he misses the game (canon G3), so he is never counted.

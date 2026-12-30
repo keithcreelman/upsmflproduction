@@ -85,7 +85,7 @@ const contractLine=slot=>{const c=contractFor(slot);return c?.salary?moneyExact(
 function Move(d,redraw){
  const left=(d.current?[d.current,...d.next]:d.next).filter(s=>s.round!==6),slot=h('select',{id:'cm-slot',class:'field'},left.map(s=>h('option',{value:s.label},s.label+', '+nameOf(s.holder)))),to=h('select',{id:'cm-to',class:'field'},TEAMS.map(id=>h('option',{value:id},nameOf(id)))),error=h('p',{role:'alert',class:'cm-error'});
  return left.length?h('details',{class:'cm-more'},h('summary',null,'Move a pick to another team'),h('p',null,'For a trade MFL already has, when the draft page still shows the old team. Round 6 picks can’t be traded.'),h('div',{class:'filters'},h('label',{class:'fo-field',for:'cm-slot'},'Pick',slot),h('label',{class:'fo-field',for:'cm-to'},'New team',to),h('button',{type:'button',class:'ubtn',on:{click:e=>{const s=left.find(x=>x.label===slot.value);if(to.value===s.holder){error.textContent=nameOf(s.holder)+' already has it.';return;}error.textContent='';
-  lastStep({title:'Move pick '+s.label,confirm:'Move the pick',opener:e.currentTarget,review:['From '+nameOf(s.holder)+' to '+nameOf(to.value),'Check that both owners agreed and that MFL shows the trade.']});}}},'Review the move')),error):null;
+  lastStep({mfl:true,title:'Move pick '+s.label,confirm:'Move the pick',opener:e.currentTarget,review:['From '+nameOf(s.holder)+' to '+nameOf(to.value),'Check that both owners agreed and that MFL shows the trade.']});}}},'Review the move')),error):null;
 }
 /** A fair shuffle: each order is as likely as any other. rand(n) gives a whole number from 0 to n-1. */
 export function shuffled(list,rand){const out=[...list];for(let i=out.length-1;i>0;i--){const j=rand(i+1);[out[i],out[j]]=[out[j],out[i]];}return out;}

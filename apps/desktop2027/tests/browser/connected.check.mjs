@@ -66,11 +66,12 @@ test('Connected site: sign in, live updates, reviewed actions, and nothing but p
 
     // the live answer replaced the saved copy everywhere
     await page.locator('[data-more="exact"] > summary').click(); assert.match(await page.locator('[data-more="exact"]').innerText(), /Cap 2026\s*\$96,000 counted · \$204,000 room/, 'limit 300 less 94 in salaries less 2 in adjustments'); assert.match(await page.locator('#spotlight').innerText(), /33\.5/); await page.locator('#home-market').getByText('1 bid in 1 group').waitFor(); /* bids moved from My snapshot to the Market section (R02-3, board f02) */ await axe();
-    await to('front-office/roster-and-contracts'); assert.match(await page.locator('.fo-head').innerText(), /\$204,000\s*2026 room/); assert.match(await page.locator('.fo-page').innerText(), /\$9K/); await axe();
+    await to('front-office/roster'); assert.match(await page.locator('.fo-head').innerText(), /\$204,000\s*2026 room/); assert.match(await page.locator('.fo-page').innerText(), /\$9K/); await axe();
     await to('front-office/adjustments-and-penalties'); assert.match(await page.locator('.fo-page').innerText(), /Cut penalty[\s\S]*\$2,000/); assert.doesNotMatch(await page.locator('.fo-page').innerText(), /Some Name/);
 
     // a cut: checked, reviewed, and stopped at the send
-    await to('front-office/contract-actions/by-player'); await page.locator('#fo-action-player').selectOption(league.star.playerId); await page.locator('.fo-one').getByRole('button', { name: 'Cut', exact: true }).click();
+    await to('front-office/decisions-and-cap-plan/cut'); await page.locator(`.dc-row[data-row="${league.star.playerId}"] .dc-cut`).first().click(); await page.locator('.dc-card', { hasText: 'Cut now' }).getByRole('button', { name: /^Execute/ }).click();
+    await dialog.getByText('This is a live transaction and will be submitted to MFL.').waitFor();
     await dialog.getByText('Worked out here').waitFor(); await axe(); await dialog.getByRole('button', { name: 'Cut', exact: true }).click(); await dialog.getByText('Nothing was sent').waitFor(); await finish();
 
     // a bid: each mistake is named, then reviewed, then stopped

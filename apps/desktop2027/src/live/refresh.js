@@ -67,10 +67,14 @@ export function createRefresh({ live, onChange, doc = document, now = leagueNow,
   let state = Object.freeze({ state: live.connected ? 'loading' : 'not_connected', readAt: null }), running = null, scoring = null, tried = 0, scoredAt = 0, missed = false, held = 0, reads = null, shown = null;
   const set = (s) => { state = Object.freeze(s); onChange(state); };
   const load = (name, args, opts) => live.reads.load(name, args, opts).catch(() => null);
+  /** Which season MFL has open. The answer is kept for a while unless the next one is already open: from then on it changes as often as any roster. */
+  const yearNow = (force) => (offered.includes('newSeason') ? load('newSeason', {}, { force: force && reads?.newSeason?.data?.active > Number(built.season) }) : null);
+  /** What the league has already told the signed-in owner, for the check when the league year turns (overlay.js). Nothing is asked for it. */
+  const told = () => { const of = (name) => live.reads.snapshot?.(name)?.data ?? null, next = of('nextSeason'); return { contractLog: of('contractLog')?.rows ?? null, charges: next && { season: next.season, byTeam: Object.fromEntries(next.teams.map((t) => [t.id, t.rows.filter((r) => r.amount)])) } }; };
   const finished = live.connected && built ? createFinished({ built, load, now, offered }) : null, memory = {};
   /** Puts a set of answers into the pages. Something has to be new: when every part is an earlier copy, the pages stay as they are and the ribbon says the try failed. */
   function show(answers) {
-    const next = overlay(built, answers, { adjustmentRows: live.reads.adjustmentRows(), memory });
+    const next = overlay(built, answers, { adjustmentRows: live.reads.adjustmentRows(), memory, ...told() });
     const fresh = ['teams', 'injuries', 'moves', 'week', 'weeks'].filter((k) => next.live[k] && !next.notUpdated[k]);
     if (next.live.teams && fresh.length) { shown = next; put(next); set({ state: Object.keys(next.notUpdated).length ? 'partly' : 'ready', readAt: Math.min(...fresh.map((k) => next.live[k])) }); }
     else set({ state: LEAGUE?.live?.teams ? 'stale' : 'failed', readAt: LEAGUE?.live?.teams ?? null });
@@ -81,8 +85,8 @@ export function createRefresh({ live, onChange, doc = document, now = leagueNow,
     if (running) return running;
     tried = scoredAt = now(); missed = false;
     if (state.state !== 'loading' && !quiet) set({ ...state, updating: true });
-    running = Promise.all([scoring, finished.read(force), ...READS.map((n) => load(n, {}, { force }))]).then(([, rest, ...all]) => {
-      reads = { ...rest, ...Object.fromEntries(READS.map((n, i) => [n, all[i]])) };
+    running = Promise.all([scoring, finished.read(force), yearNow(force), ...READS.map((n) => load(n, {}, { force }))]).then(([, rest, newSeason, ...all]) => {
+      reads = { ...rest, ...(newSeason ? { newSeason } : {}), ...Object.fromEntries(READS.map((n, i) => [n, all[i]])) };
       finished.accept(show(reads), reads);
       return state;
     }).finally(() => { running = null; });

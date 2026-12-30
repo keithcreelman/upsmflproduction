@@ -2,8 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {officeTeam,extensionPrice} from '../src/data/cap_team.js';
-import {starts} from '../src/components/front_office/actions_tab.js';
-import {optionLines} from '../src/components/front_office/option_view.js';
+import {starts,optionLines} from '../src/components/front_office/starts.js';
 import {createActions} from '../src/live/actions.js';
 import {league,MINE} from './lib/planner_world.mjs';
 

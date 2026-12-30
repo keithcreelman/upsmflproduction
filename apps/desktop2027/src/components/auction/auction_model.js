@@ -23,8 +23,8 @@ export function byDay(rows){
  const days=new Map();for(const r of rows){const d=day(r.at);if(!days.has(d))days.set(d,[]);days.get(d).push(r);}
  return [...days].sort((a,b)=>a[0].localeCompare(b[0])).map(([date,list])=>({date,...totals(list)}));
 }
-/** Where a team stands: this season's room, and next season from what is signed today. */
+/** Where a team stands: the room its contracts give now, and the season of the coming auction from what is signed today. Once contracts have rolled over those are the same season. */
 export function teamStanding(snapshot,franchiseId){
- const now=capRoom({snapshot,franchiseId}),next=capRoom({snapshot,franchiseId,season:snapshot.season+1}),rows=snapshot.contracts?.rows.filter(r=>r.franchiseId===franchiseId)??[],last=rows.filter(r=>r.remainingYears>1);
+ const now=capRoom({snapshot,franchiseId}),next=capRoom({snapshot,franchiseId,season:snapshot.season+1}),rows=snapshot.contracts?.rows.filter(r=>r.franchiseId===franchiseId)??[],last=rows.filter(r=>r.endSeason>snapshot.season);
  return {franchiseId,now,next,signed:rows.length?last.length:null,ending:rows.length?rows.length-last.length:null};
 }

@@ -34,9 +34,9 @@ const wordsOf=q=>q.split(/\s+/).map(searchKey).filter(Boolean),has=holds;
 /** The signed-in owner's own named work, from their own things in this browser: [{title, note, href, open?}]. Nobody signed in: nothing. */
 export function privateWork(me,season){
  if(!me)return [];
- const book=planBook(store,me,season+1),plan=sectionHref('front-office','Cap Plan'),trade=sectionHref('market','Trade war room');
- return [...book.plans.filter(p=>!untouched(p)).map(p=>({title:'Cap plan “'+p.n+'”',note:'Front Office › Cap Plan',href:plan,open:()=>book.open(p.id)})),
-  ...book.saved.map(s=>({title:'Saved scenario “'+s.n+'”',note:'Front Office › Cap Plan',href:plan})),
+ const book=planBook(store,me,season+1),plan=sectionHref('front-office','Decisions & Cap Plan'),trade=sectionHref('market','Trade war room');
+ return [...book.plans.filter(p=>!untouched(p)).map(p=>({title:'Cap plan “'+p.n+'”',note:'Front Office › Decisions & Cap Plan',href:plan,open:()=>book.open(p.id)})),
+  ...book.saved.map(s=>({title:'Saved scenario “'+s.n+'”',note:'Front Office › Decisions & Cap Plan',href:plan})),
   ...savedDrafts(me).map(d=>({title:'Trade draft with '+d.draft.teams.filter(t=>t!==me).map(t=>franchiseById(t)?.name).filter(Boolean).join(' and '),note:'Market › Trade war room',href:trade}))];
 }
 /** A franchise by its whole name or its short code: "hawks", "RD", "RDC". */

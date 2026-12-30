@@ -1,18 +1,16 @@
-// A plan that breaks a limit is never shown as fine, anywhere it is shown: the plan panel in all three shapes, the list of plans, the Cap Plan page and the
-// line above it, a saved scenario, Compare, and what "Add to Cap Plan" says. What nobody knows reads as not known. Made-up teams, each from a numbered seed:
+// A plan that breaks a limit is never shown as fine, anywhere it is shown: the plan beside the decisions, the bar along the bottom of a phone, the list of plans,
+// the line above, a saved scenario, Compare, and what "Add to Plan" says. What nobody knows reads as not known. Made-up teams, each from a numbered seed:
 // PLANNER_SEED=123 node --test tests/planner_surfaces.check.mjs runs one. The limits are counted again here from the contracts, never with the planner's counts.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SEASON,CAP,known,lo,hi,pickKey} from '../src/data/planner.js';
+import {CAP,known,lo,hi,pickKey} from '../src/data/planner.js';
 import {officeTeam} from '../src/data/cap_team.js';
 import {openDesk} from '../src/components/front_office/desk.js';
-import {PlanPanel,PlanSelect} from '../src/components/front_office/plan_panel.js';
-import {MyPlan} from '../src/components/front_office/plan_page.js';
+import {PlanBarBelow,PlanSelect} from '../src/components/front_office/plan_panel.js';
+import {PlanSide} from '../src/components/front_office/decisions_page.js';
 import {CapHead,warningOf} from '../src/components/front_office/cap_head.js';
 import {Saved} from '../src/components/front_office/scenarios.js';
-import {PlanTrade} from '../src/components/front_office/trade_plan.js';
 import {Compare} from '../src/components/front_office/compare_plans.js';
-import {plansFor} from '../src/components/front_office/deals.js';
 import {dice,league,MINE,OTHER} from './lib/planner_world.mjs';
 import {onPage,drawn,read,leagueSays,leagueSilent} from './lib/planner_page.mjs';
 
@@ -71,21 +69,18 @@ function broken({people,filler,plan,used,charges},items){
  say(count(on,c=>c.taxi)+down>10,'taxi squad');say(plan.moves.length&&!count(all,c=>c.taxi&&c.guard),'no taxi defender');say(count(on,c=>!c.taxi)+up+plan.buys.length>30,'players for 2027');
  say(count([...at],([id,c])=>c.y.length>1&&!c.taxi&&posOf(id)==='QB')>5,'quarterbacks');
  const pays=k=>on.reduce((a,c)=>a+(c.taxi?0:c.y[k]??0),0),cost=Object.entries(plan.pk).reduce((a,[key,v])=>{const r=Number(key.split('-')[1]);return a+(r===1?K(Math.max(5,16-v.slot)):v.taxi?0:K({2:5,3:2,4:2,5:2,6:1}[r]));},0),buy=k=>plan.buys.filter(b=>b.years>=k).reduce((a,b)=>a+b.amt,0);
- for(const k of [1,2,3])say(CAP-pays(k)-cost-buy(k)-(k===1?charge:0)<0,'cap in '+(SEASON+k));
+ for(const k of [1,2,3])say(CAP-pays(k)-cost-buy(k)-(k===1?charge:0)<0,'cap in '+(2026+k));
  const ready=count(on,c=>!c.taxi)+up+plan.buys.length,left=CAP-pays(1)-cost-buy(1)-charge;say(left>=0&&ready<27&&(27-ready)*1000>left,'money to reach 27 players');
  return {out,hidden};
 }
 
-const BAD=/breaks a rule|broke a rule|can’t stand as it is|not counted|isn’t counted|to check|over a limit/i,OPEN=/(is|was)n’t (known|settled)|not known|at most|breaks a rule|broke a rule|can’t stand as it is|not counted|to check|over a limit/i;
+const BAD=/The most allowed is|breaks a rule|broke a rule|can’t stand as it is|not counted|isn’t counted|to check|over a limit/i,OPEN=/(is|was)n’t (known|settled)|not known|at most|breaks a rule|broke a rule|can’t stand as it is|not counted|to check|over a limit/i;
 /** The words on every surface that shows this plan, by name. */
 function surfaces(d,team){
  const {book}=d,plan=book.plan,out={},page={isConnected:true};
- for(const [name,width] of [['panel, open',1600],['panel, strip',1200],['panel, bar',375]]){globalThis.innerWidth=width;const p=PlanPanel(page,()=>d,{shown:true});p.draw();out[name]=p.host.textContent;}
- globalThis.innerWidth=1600;out['Cap Plan page']=read(MyPlan(d));out['the line above']=`${warningOf(d)??''} ${drawn(CapHead(d)).all(p=>String(p.className).split(' ').includes('fo-bar'))[0].textContent}`;
- // Add to Cap Plan: the last move goes in on its own, so what it says is about the plan it makes. When it takes another move's place the plan is a different one
- const last=plan.moves.at(-1),old=last&&{cut:last.at==='now'?{id:last.id,kind:'cut'}:null,tag:{id:last.id,kind:'tag'},ext:{id:last.id,kind:'extend',years:last.years,...(last.first==null?{}:{first:last.first})},rs:{id:last.id,kind:'restructure',to:last.to}}[last.k];
- if(old){const kept=plan.moves;book.setMoves(kept.slice(0,-1));void d.x;const d2=openDesk(d.snapshot,team);const said=plansFor(team).put(old);void d2;if(book.plan.moves.length===kept.length)out['Add to Cap Plan']=said;book.setMoves(kept);}
- const id=book.keep('Kept',{snap:d.E.capture(book.plan,{now:d.now}),txt:[],pk:[],at:d.now});
+ globalThis.innerWidth=375;const bar=PlanBarBelow(page,()=>d,{shown:true,fill:PlanSide});bar.draw();out['panel, bar']=bar.host.textContent;
+ globalThis.innerWidth=1600;out['the plan']=read(PlanSide(d));out['the line above']=`${warningOf(d)??''} ${drawn(CapHead(d)).all(p=>String(p.className).split(' ').includes('fo-bar'))[0].textContent}`;
+ const id=book.keep('Kept',{snap:d.E.capture(d.counted(book.plan),{now:d.now}),txt:[],pk:[],at:d.now});
  const fresh=()=>openDesk(d.snapshot,team);d.view.scenario=null;out['saved list']=drawn(Saved(fresh())).all(p=>p.className==='fo-saved')[0].textContent;
  d.view.scenario=id;d.view.check=null;out['saved scenario']=read(Saved(fresh()));d.view.scenario=null;
  // the list of plans and Compare, with an empty plan open so this one is only named there
@@ -124,7 +119,7 @@ test('surfaces: a plan with something nobody knows reads as not known, never as 
 });
 test('surfaces: a plan with nothing wrong and nothing unknown gets no warning',()=>{
  const t={people:[{id:'1',pos:'WR',type:'Vet-FAA',left:[K(20),K(20),K(20)]},{id:'2',pos:'LB',type:'Rookie-Draft',left:[K(2),K(2)],paid:[K(2)],st:'TAXI_SQUAD',draft:{year:2025,round:3}}],plan:{moves:[{k:'cut',id:'1',at:'end'}],pk:{'2027-6-0001':{taxi:true}},buys:[]},o:{},used:0,charges:0};
- withTeam(t,(d,team)=>{assert.deepEqual([d.x.stop,d.x.warn,d.x.asks],[[],[],[]]);for(const name of ['panel, strip','panel, bar','plan list','the line above','Add to Cap Plan','Compare, live','Compare, saved','saved list']){const text=surfaces(d,team)[name];if(text!==undefined)assert.doesNotMatch(text,OPEN,name+': '+text);d.book.edit(b=>{b.list=b.list.slice(0,1);b.cur='mine';b.saved=[];});}});
+ withTeam(t,(d,team)=>{assert.deepEqual([d.x.stop,d.x.warn,d.x.asks],[[],[],[]]);for(const name of ['panel, bar','plan list','the line above','Compare, live','Compare, saved','saved list']){const text=surfaces(d,team)[name];if(text!==undefined)assert.doesNotMatch(text,OPEN,name+': '+text);d.book.edit(b=>{b.list=b.list.slice(0,1);b.cur='mine';b.saved=[];});}});
 });
 
 // ---- every pair of moves on one player ----
@@ -144,19 +139,11 @@ test('surfaces: of two moves on one player, one that can’t follow the other is
  assert.deepEqual(first(missed),{});assert.ok(left>300&&both>10,`${left} left out, ${both} both counted`);
 });
 
-test('surfaces: the trade page says which limit a trade breaks for the other team, not only for yours',()=>{
- const people=[{id:'1',pos:'WR',type:'Vet-FAA',left:[K(5),K(5)]},{id:'2',pos:'LB',type:'Vet-FAA',left:[K(5),K(5)]},...Array.from({length:30},(_,i)=>({id:String(100+i),pos:'WR',type:'Vet-FAA',left:[K(2),K(2)],fid:OTHER}))],t={people,plan:{moves:[],pk:{},buys:[]},o:{},used:0,charges:0};
- withTeam(t,d=>{
-  const page=(out,get)=>{d.view.trade={k:'trade',tid:'t',fid:OTHER,out,in:get,po:[],pi:[],cs:0,cg:0};return read(PlanTrade(d));};
-  assert.match(page(['1','2'],['100']),/With this trade, .*31 players for 2027/);assert.doesNotMatch(page(['1'],['100']),/With this trade, /);d.view.trade=null;
- });
-});
-
 test('surfaces: a change that breaks a rule says which one at once: adding, taking out, undo and redo',()=>{
  const t={people:[{id:'1',pos:'WR',type:'Vet-FAA',left:[K(5)]},{id:'2',pos:'QB',type:'Vet-FAA',left:[K(5)]},{id:'5',pos:'LB',type:'Rookie-Draft',left:[K(2),K(2)],paid:[K(2)],st:'TAXI_SQUAD',draft:{year:2025,round:3}}],filler:25,plan:{moves:[],pk:{'2027-6-0001':{taxi:true}},buys:[]},o:{filler:25},used:0,charges:0};
  withTeam(t,(d,team,said)=>{
   const TWO=/This breaks a rule\. .*tag/i,FEW=/This breaks a rule\. That leaves 26 on the active roster/;
   d.toggle({k:'tag',id:'1'});assert.doesNotMatch(said(),/breaks a rule/);d.toggle({k:'tag',id:'2'});assert.match(said(),TWO);d.undo();assert.doesNotMatch(said(),/breaks a rule/);d.redo();assert.match(said(),TWO);
-  d.change(()=>d.book.setMoves([]));d.toggle({k:'up',id:'5'});d.toggle({k:'cut',id:'901',at:'now'});assert.doesNotMatch(said(),/breaks a rule/);d.takeOut(0);assert.match(said(),FEW);
+  d.change(()=>d.book.setMoves([]));d.toggle({k:'up',id:'5'});d.toggle({k:'cut',id:'901',at:'now'});assert.doesNotMatch(said(),/breaks a rule/);d.takeOut(d.book.plan.moves[0]);assert.match(said(),FEW);
  });
 });

@@ -77,6 +77,6 @@ export function AdjustmentsTab(d) {
   const mine = () => (past && part !== 'owed' && part !== 'past' ? Earlier(d, adj.season, part) : part === 'all' ? h('div', { class: 'fo-split is-even' }, h('div', null, pieces.money(), pieces.owed(), pieces.past()), h('div', null, pieces.next(), pieces.rulings()))
     : part === 'money' ? h('div', { class: 'fo-split is-even' }, h('div', null, pieces.money()), h('div', null, pieces.next())) : h('div', { class: 'fo-one-part' }, pieces[part]()));
   return [h('div', { class: 'fo-row fo-planbar' }, Choice('Whose charges', [['me', ownOr(d.me, 'My team', 'This team')], ['league', 'Whole league']], league ? 'league' : 'me', (k) => d.show({ league: k === 'league' })), league ? null : Choice('What to show', PARTS, part, (k) => show({ part: k })), h('span', { class: 'fo-gap' }),
-    seasons.length > 1 ? select('fo-adj-season', 'Season', seasons.map((y) => [String(y), String(y)]), String(adj.season), (v) => show({ season: Number(v) }), { hidden: false }) : null, button('What each cut would cost', () => { showCuts(d); location.hash = sectionHref(AREA, 'Roster & Contracts'); })),
+    seasons.length > 1 ? select('fo-adj-season', 'Season', seasons.map((y) => [String(y), String(y)]), String(adj.season), (v) => show({ season: Number(v) }), { hidden: false }) : null, button('What each cut would cost', () => { showCuts(d); location.hash = sectionHref(AREA, 'Roster'); })),
     ...(league ? (past ? PastLeague(d, adj.season) : League(d)) : [mine()])];
 }

@@ -90,7 +90,7 @@ export function Trends({snapshot,full:index,book,franchiseId,stamp,redraw,applyV
 
  // ---- what each contract does next
  function Contracts(){
-  const season=index.season,next=season+1,all=index.players.filter(p=>p.franchiseId&&p.contract),kinds={up:0,down:0,flat:0,end:0},moves=new Map(all.map(p=>[p.id,nextSalary(p.contract)]));for(const m of moves.values())if(m)kinds[m.kind]++;
+  const season=index.contractSeason,next=season+1,all=index.players.filter(p=>p.franchiseId&&p.contract),kinds={up:0,down:0,flat:0,end:0},moves=new Map(all.map(p=>[p.id,nextSalary(p.contract)]));for(const m of moves.values())if(m)kinds[m.kind]++;
   const unread=index.players.filter(p=>p.franchiseId).length-Object.values(kinds).reduce((a,b)=>a+b,0),ending=lens==='ending',d=view.deal,term=ending?view.ending:d,types=[...new Set(all.map(p=>contractType(p.contract.contractStatus).label))].sort(),ends=[...new Set(all.map(p=>p.contract.endSeason))].filter(Boolean).sort();
   const set=(bag,key,id)=>v=>{bag[key]=v;redraw(id);},expires=term.expires==='now'?season:term.expires==='all'?null:Number(term.expires);
   const basic=p=>inPosition(p.pos,pos)&&(d.type==='all'||contractType(p.contract.contractStatus).label===d.type)&&p.contract.currentSalary>=Number(d.salary)&&(d.ppg==='0'||(p.ppg??-1)>=Number(d.ppg))&&(d.team==='all'||p.franchiseId===d.team);

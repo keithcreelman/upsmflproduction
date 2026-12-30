@@ -5,7 +5,7 @@
 import { h } from '../../lib/dom.js';
 import { openDialog } from '../dialog/dialog.js';
 import { StatePanel } from '../state/state.js';
-import { openAction } from './kit.js';
+import { openAction, LiveNotice } from './kit.js';
 import { acceptOver } from './accept_over.js';
 import { openSignIn } from '../league/sign_in.js';
 import { LEAGUE } from '../../data/league_now.js';
@@ -76,6 +76,13 @@ export function actionNote(franchiseId) {
 /** Whether an action button is live for this team. */
 export const canStart = (franchiseId) => !!live && live.connected && (!session().signedIn || !franchiseId || session().fid === franchiseId);
 
+let effectOf = null;
+/** f(id, args, fid, lines) -> what the move does to the contract, the cap and the limits, as nodes, or null. Set once by the Front Office, so every page's last step shows the same sum. */
+export const setEffect = (f) => { effectOf = f; };
+/** The action's own lines. The table under them already has each season's salary, so it isn't said twice. */
+const linesOf = (lines, shown) => h('ul', { class: 'kit-lines' }, (shown ? lines.filter((t) => !/^\d{4}: \$[\d,]+$/.test(t)) : lines).map((t) => h('li', null, t)));
+const effect = (id, args, lines) => { try { return effectOf?.(id, args, session().fid, lines) ?? null; } catch { return null; } };
+
 // `estimate` is what this page already worked out ({ title, lines, confirm }). It is shown only when the league's own price can't be read here,
 // is labeled as this site's own figure, and can never be sent: its last step is always "sending is off".
 // restart: how to begin again once an owner has accepted an amount, for a page that wraps this (trade_parts.js).
@@ -86,15 +93,16 @@ export async function startAction({ id, args = {}, opener, estimate = null, rest
   const plan = await live.actions.prepare(id, args);
   if (!wait.dialog.isConnected) return null;   // canceled while checking
   wait.close('go');
+  const does = effect(id, args, (plan.ok ? plan : estimate)?.lines);
   // early: right, but MFL hasn't opened that season. The review shows what it would be; it can't be sent, and nothing says a request would be kept.
   if (!plan.ok && estimate && (plan.early || (/^This can’t be done here yet/.test(plan.why) && !canSend()))) return openAction({ title: estimate.title, opener, confirm: estimate.confirm, run: async () => (canSend() ? { outcome: 'refused', message: plan.why } : { outcome: 'sending_off' }),
-    review: [h('ul', { class: 'kit-lines' }, estimate.lines.map((t) => h('li', null, t))), plan.early ? h('p', null, h('strong', null, plan.why)) : null, h('p', { class: 'muted' }, (estimate.source || 'Worked out here from MFL’s contract.') + ' The league checks it again before anything is sent.' + (canSend() ? '' : ' Sending is off.'))].filter(Boolean) });
+    review: [linesOf(estimate.lines, does), does, plan.early ? h('p', null, h('strong', null, plan.why)) : null, h('p', { class: 'muted' }, (estimate.source || 'Worked out here from MFL’s contract.') + ' The league checks it again before anything is sent.'), LiveNotice(canSend())].flat().filter(Boolean) });
   // the league asks this owner to accept being over the cap by an exact amount: the same review again, with that amount accepted
   const askAgain = (ask) => acceptOver({ ask, opener, go: (accepted) => restart({ id, args: { ...args, accepted }, opener, estimate }) });
   if (!plan.ok && plan.ask) return askAgain(plan.ask);
-  if (!plan.ok) return openDialog({ title: 'This can’t be done now', returnFocus: opener, body: h('p', null, plan.why), actions: [{ label: 'Close', reason: 'cancel' }] });
+  if (!plan.ok) return openDialog({ title: plan.pending ? 'Still pending' : 'This can’t be done now', returnFocus: opener, body: h('p', null, plan.why), actions: [{ label: 'Close', reason: 'cancel' }] });
   const sheet = openAction({ title: plan.title, opener, confirm: plan.confirm, run: async () => { const r = await sendAndReport(plan, HAS_TERMS.includes(id) ? () => changedTerms(plan, () => live.actions.prepare(id, args), () => restart({ id, args, opener, estimate })) : null); if (r.ask) setTimeout(() => { if (!sheet.dialog.isConnected) return; sheet.close('go'); askAgain(r.ask); }); return r; },
-    review: [h('ul', { class: 'kit-lines' }, plan.lines.map((t) => h('li', null, t))), canSend() ? null : h('p', { class: 'muted' }, 'Sending is off, so the last step changes nothing.')].filter(Boolean) });
+    review: [linesOf(plan.lines, does), does, LiveNotice(canSend())].flat().filter(Boolean) });
   return sheet;
 }
 

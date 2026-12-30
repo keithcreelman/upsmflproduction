@@ -14,10 +14,13 @@ import { boardFrom, boxFrom, newsFrom } from '../data/nfl_board.js';
 import { pointsFrom, rulesFrom } from '../data/points_earned.js';
 import { PLAYER_NEWS_ON } from '../data/news_switch.js';
 import { readTagLocks } from '../data/tag_limits.js';
+import { activeSeasonOf } from '../data/league_season.js';
+import { buildRoster } from './roster_source.js';
 import { seasonGames, pointsAllowed, gameNotes, STAT_GROUPS } from '../data/player_stats.js';
 const MIN = 60 * 1000;
 export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contracts: 5 * MIN, tagLocks: 5 * MIN, adjustments: 5 * MIN, nextSeason: 10 * MIN, schedule: 6 * 60 * MIN, scores: 5 * MIN,
   laterLineups: 5 * MIN, liveScores: MIN, standings: 10 * MIN, players: 6 * 60 * MIN, transactions: 5 * MIN, injuries: 5 * MIN, games: 5 * MIN, gameNotes: 30 * MIN, myBids: 2 * MIN, projections: 30 * MIN, allScores: 60 * MIN,
+  newSeason: 10 * MIN,   // which season MFL has open, and once that is the next one, its rosters, contracts, charges and moves
   tradeBlock: 5 * MIN, threeTeam: MIN,   // every team's trade block; the three-team trades this owner is part of
   // the league's own answers (answers.js): "unavailable" until the league server has them, and asked only by the page that needs one
   myOffers: MIN, addsNow: MIN, cutPrices: 5 * MIN, extensionTerms: 5 * MIN, midYear: 5 * MIN, restructures: 5 * MIN, deadlines: 60 * MIN, contractLog: 30 * MIN, lineupRulings: 30 * MIN, taxiCallups: 60 * MIN,
@@ -157,6 +160,16 @@ export function createReads({ phone, now = Date.now }) {
   }
   // the contract text without its extension note, which names the owners who extended him
   const termsOf = (s) => text(s).split('|').map((x) => x.trim()).filter((x) => x && !/^Ext\s*:/i.test(x)).join(' | ') || null;
+  /** The new season's list, reduced to what the check and the pages use. A total MFL's own rows can't settle is null. */
+  function newBooks(b) {
+    return { season: b.season, salaryCap: b.salary_cap_dollars, teams: b.teams.map((t) => {
+      const s = t.summary, adjustmentTotal = s.salary_adjustment_total_dollars;
+      return { id: pad4(t.franchise_id), adjustmentTotal, adjustmentRows: s.salary_adjustment_raw_rows && s.salary_adjustment_raw_rows.map((r) => ({ amount: r.amount, franchise_id: pad4(r.franchise_id), explanation: text(r.explanation), posted: text(r.timestamp) })),
+        // an ended contract counts nothing, so its blank salary leaves nothing open; any other one does
+        salaryTotal: adjustmentTotal === null || t.players.some((p) => p.salary === null && p.years !== 0 && p.status !== 'TAXI_SQUAD' && !p.contract_unknown) ? null : s.cap_total_dollars + adjustmentTotal,
+        players: t.players.map((p) => ({ id: p.id, name: p.name, position: p.position, nflTeam: p.nfl_team || null, status: p.status, salary: p.salary, years: p.years, type: p.type || null, terms: termsOf(p.special) })) };
+    }) };
+  }
   function contractsOf(r) {
     const src = rawPlayers(r);
     return { salaryCap: r.model.capLimit, teams: r.model.teams.map((t) => {
@@ -214,6 +227,18 @@ export function createReads({ phone, now = Date.now }) {
     allScores: async (args, force) => { const w = await wk(args); if (!w) return noWeek; return shaped(await loader.loadScores(w, force), (d) => (d.week === w && Object.keys(d.scores).length >= 500 && Object.values(d.scores).every(Number.isFinite) ? { week: w, players: d.scores } : null)); },
     standings: async (args, force) => shaped(await loader.loadStandings(force), (d) => (d.rows.length ? plain(d) : null)),
     players: async (args, force) => shaped(await loader.loadPlayers(force), (d) => d),
+    // The league server says which season is open; nothing is worked out from the date. Only when it is the one after this copy's are that season's own lists asked
+    // for, all together, and only the overlay decides whether they prove anything. books: null when they can't be read, never an empty league.
+    newSeason: async () => {
+      const said = await phone.read('/api/active-season'), active = said?.status === 200 ? activeSeasonOf(said.body) : null, own = Number(phone.cfg.season);
+      if (active === null) return said?.status === 404 || phone.notOffered('/api/active-season') ? { state: 'absent', error: 'HTTP 404' } : { state: 'error', error: said ? `HTTP ${said.status}` : 'No answer' };
+      if (active === own) return { state: 'ok', data: { active, books: null, moves: null }, at: now() };
+      if (active !== own + 1) return { state: 'error', error: 'Unexpected answer' };
+      const ask = (type) => phone.read('/api/mfl-export', { TYPE: type, YEAR: String(active), JSON: 1 }).then((r) => (r.status === 200 && r.body && !r.body.error ? r.body : null), () => null);
+      const [league, rosters, players, adjustments, moves] = await Promise.all(['league', 'rosters', 'players', 'salaryAdjustments', 'transactions'].map(ask));
+      const built = buildRoster({ league, rosters, players, adjustments, byes: null, season: active, at: new Date(now()).toISOString() });
+      return { state: 'ok', data: { active, books: built && newBooks(built), moves: moves && Object.hasOwn(moves, 'transactions') ? arr(moves.transactions?.transaction).map(plain) : null }, at: now() };
+    },
     transactions: async (args, force) => shaped(await loader.loadTransactions(force), (d) => ({ rows: arr(d.transactions.transaction).map(plain) })),
     // the owner's own waiver bids, as MFL holds them; null is "couldn't be read", an empty list is "none"
     myBids: async () => { if (!U.submit.token()) return { state: 'error', error: 'signed out' }; const r = await U.submit.waivers.pending(phone.cfg); return r.ok ? shaped({ state: 'ok', data: r.body }, (d) => { const g = U.market.pendRounds(d); return g && { groups: g }; }) : { state: 'error', error: `HTTP ${r.status}` }; },

@@ -9,7 +9,7 @@ const thousands = (v) => Math.floor(v / 1000) * 1000;
 /** Why next season's total is the most it can be, or '' when it is exact. */
 export function whyAtMost(d) {
   const { x, next } = d, why = [x.booked[1] == null ? `${next} penalties for players already cut aren’t known here` : !known(x.booked[1]) ? `some ${next} penalties aren’t priced yet` : null, tagCounted(x) ? 'a tag price is still an estimate' : null, ...(known(x.rook) ? [] : [x.picks.some((p) => !known(p.cost)) ? 'a round 1 pick has no spot yet' : null, x.picks.some((p) => p.taxi === null) ? 'a later pick costs nothing on the taxi squad' : null])].filter(Boolean);
-  return known(x.after[1]) || !why.length ? '' : `${lo(x.after[1]) === null ? '“At most”' : 'A range'} because ${why.join(', and ')}.`;
+  return known(x.after[1]) || !why.length ? '' : `${lo(x.after[1]) === null ? '“At most”' : 'A range'} because ${why.length > 2 ? `${why.slice(0, -1).join(', ')}, and ${why.at(-1)}` : why.join(' and ')}.`;
 }
 /** { room, rookies, auction, left, spots, each, most, floor }: what is left to spend and what it has to cover. most: the highest price one more player can have. */
 export function spendOf(d) {
@@ -19,7 +19,7 @@ export function spendOf(d) {
 /** Room, less rookies, less what the plan sets aside, is what is left. */
 export function MoneyLine(d) {
   const s = spendOf(d), { next } = d, step = (label, v, cls) => h('div', { class: cls ?? null }, h('dt', null, label), h('dd', null, Amount(v)));
-  return h('dl', { class: 'fo-money', 'aria-label': `Money for ${next}` }, step(`${next} room, before rookies`, s.room), step(d.x.picks.length ? `Projected rookie salaries, ${plural(d.x.picks.length, 'pick')}` : 'Projected rookie salaries', known(s.rookies) && s.rookies === 0 ? 0 : neg(s.rookies)), step('Auction, planned', s.auction ? neg(s.auction) : 0), step(['Left to spend', h('small', { class: 'gd-block' }, `after rookies${s.auction ? ' and planned auction' : ''}`)], s.left, 'is-sum'));
+  return h('dl', { class: 'fo-money', 'aria-label': `Money for ${next}` }, step(`${next} room, before rookies`, s.room), step(d.x.picks.length ? `Projected rookies, ${plural(d.x.picks.length, 'pick')}` : 'Projected rookies', known(s.rookies) && s.rookies === 0 ? 0 : hi(s.rookies) === null && !lo(s.rookies) ? null : neg(s.rookies)), step('Auction, planned', s.auction ? neg(s.auction) : 0), step(['Left to spend', h('small', { class: 'gd-block' }, `after rookies${s.auction ? ' and planned auction' : ''}`)], s.left, 'is-sum'));
 }
 /** What the money left has to cover, in one or two short lines. */
 export function MoneyNeeds(d) {

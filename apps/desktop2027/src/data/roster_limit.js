@@ -6,6 +6,7 @@
 import { ceilingApplies, nextLimitsApply } from './cap_room.js';
 import { etDay } from '../live/when.js';
 import { lockTime } from '../live/league_clock.js';
+import { contractView } from './league_season.js';
 
 /** The most a team may have during an auction, which always comes before the contract deadline (§A2, §B1). */
 export const AUCTION_LIMIT = 35;
@@ -30,7 +31,8 @@ const seasonOver = (s, day) => (start(s, s.season, 'finals') ? ceilingApplies(s,
  *   applies  false in the off-season, null when the auction or title game date isn't known
  * at: milliseconds, to ask about another moment.
  */
-export function rosterLimit(snapshot, { at } = {}) {
+export function rosterLimit(league, { at } = {}) {
+  const snapshot = contractView(league);   // from the day contracts are proven rolled over, the new season's deadline is the one that counts
   const read = snapshot ? readAt(snapshot) : null, now = snapshot ? at ?? timeNow(read) : null;
   // Once the season is over it is the next one's deadline that counts, even while the data is still last season's.
   const next = now !== null && seasonOver(snapshot, etDay(now)), deadline = start(snapshot, snapshot?.season + (next ? 1 : 0), 'contractDeadline');

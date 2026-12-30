@@ -64,7 +64,7 @@ export const auctionsScreen=defineScreen({id:'auctions',title:'Auctions',destina
     h('h3',null,'Franchise research'),tracker(m,true)),
     h('aside',{class:'au-rail','aria-label':'Auction preparation context'},h('h3',null,'Auction rehearsal'),Note('Practice nominations and proxy bidding in an isolated sample auction.'),Button({label:'Open auction rehearsal',variant:'pri',onClick:()=>{active='Room';redraw();}}),
     h('h3',null,'Event rules'),Note(faa?'FAA: nominations and bidding use the configured calendar and auction rules.':'ERA: separate event and eligible player pool. The draft is not held concurrently.'),facts([['Practice bid increment',money(INCREMENT)],['Practice nominations per day',2],['Actual auction opening','Not configured'],['Roster eligibility','Not verified']]),
-    h('h3',null,'Where you stand'),h('a',{class:'ulink',href:'#/front-office'},'Front Office · Cap Plan'),h('h3',null,'Research'),h('div',{class:'au-links'},h('a',{class:'ulink',href:'#/players'},'Players'),h('a',{class:'ulink',href:'#/statistics'},'Statistics'),h('a',{class:'ulink',href:'#/market'},'Market'))))];
+    h('h3',null,'Where you stand'),h('a',{class:'ulink',href:'#/front-office'},'Front Office · Decisions & Cap Plan'),h('h3',null,'Research'),h('div',{class:'au-links'},h('a',{class:'ulink',href:'#/players'},'Players'),h('a',{class:'ulink',href:'#/statistics'},'Statistics'),h('a',{class:'ulink',href:'#/market'},'Market'))))];
  }
  function room(m){
   const s=spending(m),ordered=[...m.rows].sort((a,b)=>a.closes-b.closes),next=ordered[0],outbid=ordered.filter(r=>myStatus(m,r)==='Outbid'),leading=ordered.filter(r=>r.leader===id);

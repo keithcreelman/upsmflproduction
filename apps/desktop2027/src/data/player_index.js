@@ -9,6 +9,7 @@
 // Two different "through" weeks. Season figures (games, points, ppg, ranks, gaps, ppgMinimum) cover the UPS regular season only: `regularThrough`.
 // The weekly list (weeks, finishes, lineups) and the recent averages (lastFour, recentPPG) run through `through`, playoff weeks included.
 // A finished week whose scores for every player didn't load is `missing`: it is never ranked or averaged, and a player's own recorded score for it is in `later`.
+import {contractSeason} from './league_season.js';
 import {position,nflTeam,contractType,POSITIONS} from '../format/index.js';
 import {etDay} from '../live/when.js';
 import {listingOf} from '../live/listing.js';
@@ -136,7 +137,7 @@ export function buildIndex(s,asked=RANK_BASIS){
  rankAll(players,1,regularThrough,ppgMinimum);
  placeWeeks(players,through);
  const byId=new Map(players.map(p=>[p.id,Object.freeze(p)]));
- return Object.freeze({season,through,regularThrough,ppgMinimum,basis,
+ return Object.freeze({season,contractSeason:contractSeason(s),through,regularThrough,ppgMinimum,basis,
   // How far free agents' scores go (null: this copy has only the weeks they were in a UPS lineup), and whose week the projections are for.
   everyoneThrough:whole?Math.min(whole.throughWeek,through):null,everyoneReads:whole?.readAt?Object.freeze(readsOf(whole.throughWeek,etDay(Date.parse(whole.readAt)),whole.later)):null,
   // Finished weeks the figures leave out: {from, to}.

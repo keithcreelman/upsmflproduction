@@ -6,7 +6,7 @@ import {boardBook} from '../data/draft_board.js';
 import {announce,releaseAnnouncement} from '../core/announcer.js';
 import {etClock,etDay} from '../live/when.js';
 import {weekdayDateLabel,plural} from '../format/index.js';
-import {openAction} from '../components/kit/kit.js';
+import {openAction,LiveNotice} from '../components/kit/kit.js';
 import {openDialog} from '../components/dialog/dialog.js';
 import {canSend} from '../components/kit/act.js';
 import {replayClock,nextMoment} from './replay.js';
@@ -129,7 +129,7 @@ const OUTCOME={confirmed:'confirmed',refused:'refused',not_confirmed:'not_confir
 const PRACTICE='Practice only. Nothing went to MFL.';
 /** Review, one press, a receipt: the app's one action window. practice(): sends to the stand-in; without it the last step says that sending is off. */
 export function finalStep({title,lines,confirm,opener,practice=null,after}){
- return openAction({title:practice?'Practice: '+title:title,confirm,opener,review:[h('ul',{class:'kit-lines'},lines.map(t=>h('li',null,t))),h('p',{class:'muted'},practice?'This is a practice step. Nothing goes to MFL.':'Sending is off, so the last step changes nothing.')],
+ return openAction({title:practice?'Practice: '+title:title,confirm,opener,review:[h('ul',{class:'kit-lines'},lines.map(t=>h('li',null,t))),practice?h('p',{class:'muted'},'This is a practice step. Nothing goes to MFL.'):LiveNotice(canSend())],
   run:async()=>{
    if(!practice)return {outcome:canSend()?'refused':'sending_off'};
    const r=await practice();after?.(r);

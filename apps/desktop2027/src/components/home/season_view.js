@@ -20,6 +20,7 @@ import {RULES} from '../../data/cap_team.js';
 import {STARTERS} from '../../data/alerts_league.js';
 import {offersText,draftCapital,tagsAhead} from './rail.js';
 import {eligibleWords,allowedWords} from '../../data/tag_status.js';
+import {lastConfirmed} from '../../data/league_season.js';
 import {lineupGap} from './home_league.js';
 import {Unofficial,isUnofficial,matchupOpen} from '../league/result_label.js';
 const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text,' ',icon('arrow-right'));
@@ -162,14 +163,14 @@ const step=([title,kind,date,text,to,state])=>h('li',null,h('div',null,h('p',nul
 const dateOf=(rows,key,from)=>rows.find(r=>r.key===key&&(r.end??r.start)>=from)??null;
 /** The offseason checklist (board 7): what is ahead, in the calendar's order, with which parts are a choice. Nothing here is counted as an alert. */
 export function offseasonSteps(snapshot,facts,id,phase){
- const rows=(snapshot.calendar?.rows??[]).filter(r=>r.start).sort((a,b)=>a.start<b.start?-1:1),get=k=>dateOf(rows,k,phase.today),tags=tagsAhead(snapshot,id),year=snapshot.season+1,when=r=>r?whenLabel(r):'Not set',left=r=>r?(n=>n>0?'in '+plural(n,'day'):'today')(daysBetween(phase.today,r.start)):null;
+ const rows=(snapshot.calendar?.rows??[]).filter(r=>r.start).sort((a,b)=>a.start<b.start?-1:1),get=k=>dateOf(rows,k,phase.today),tags=tagsAhead(snapshot,id),last=lastConfirmed(snapshot),ends=last?last.contracts.rows.filter(r=>r.franchiseId===id&&r.remainingYears===1).length:facts.expiring,year=snapshot.season+1,when=r=>r?whenLabel(r):'Not set',left=r=>r?(n=>n>0?'in '+plural(n,'day'):'today')(daysBetween(phase.today,r.start)):null;
  const tag=get('tagDeadline'),draft=get('rookieDraft'),era=get('expiredRookieAuction'),cut=get('cutDeadline'),faa=get('freeAgentAuction'),contract=get('contractDeadline');
- const all=[[tag,['Tag and extension choices','Optional',when(tag),(facts.expiring===null?'Which contracts end isn’t available':plural(facts.expiring,'contract')+' end after '+snapshot.season+(tags?' · '+eligibleWords(tags)+'. '+allowedWords(tags):''))+'. Choosing none is allowed.',['Contract Actions','front-office/contract-actions'],left(tag)]],
+ const all=[[tag,['Tag and extension choices','Optional',when(tag),(ends===null?'Which contracts end isn’t available':plural(ends,'contract')+' end after '+snapshot.season+(tags?' · '+eligibleWords(tags)+'. '+allowedWords(tags):''))+'. Choosing none is allowed.',['Decisions & Cap Plan','front-office/decisions-and-cap-plan'],left(tag)]],
   [draft,['Rookie Draft','Automatic',when(draft),'Picks held for '+year+': '+(draftCapital(snapshot,id,year)??'not available')+'.',['Rookie Draft','rookie-draft'],left(draft)]],
   [era,['Expired Rookie Auction','Optional',when(era),'Up to one nomination in each of six 12-hour windows. None is required.',['Auctions','auctions'],left(era)]],
-  [cut,['Last cuts before the Free Agent Auction','Optional',when(cut),'No cuts while the auction is on.',['Roster & Contracts','front-office/roster-and-contracts'],left(cut)]],
+  [cut,['Last cuts before the Free Agent Auction','Optional',when(cut),'No cuts while the auction is on.',['Roster','front-office/roster'],left(cut)]],
   [faa,['Free Agent Auction','Required',when(faa),'Two nominations a day until the roster can fill a legal lineup.',['Auctions','auctions'],left(faa)]],
-  [contract,['Contract deadline','Required',when(contract),'The active roster limit drops from '+AUCTION_LIMIT+' to '+SEASON_LIMIT+'. Multi-year deals for auction wins close.',['Contract Actions','front-office/contract-actions'],left(contract)]]];
+  [contract,['Contract deadline','Required',when(contract),'The active roster limit drops from '+AUCTION_LIMIT+' to '+SEASON_LIMIT+'. Multi-year deals for auction wins close.',['Decisions & Cap Plan','front-office/decisions-and-cap-plan'],left(contract)]]];
  const shown=all.filter(([r])=>r).sort((a,b)=>a[0].start<b[0].start?-1:1).map(([,x])=>x),unset=all.filter(([r])=>!r).map(([,x])=>x[0]);
  return [phase.unrecorded?h('p',{class:'muted'},'The '+snapshot.season+' final isn’t on record yet, so no champion is shown.'):null,
   shown.length?h('ol',{class:'hsteps'},shown.map(step)):h('p',null,'No league date is set yet.'),h('p',{class:'muted cap'},'Dates from the league calendar as of '+(snapshot.calendar?snapshotDateLabel(snapshot.calendar.snapshotDate):'not available')+(unset.length?'. No date set yet: '+unset.join(', '):'')+'.')];
@@ -181,9 +182,9 @@ export const NoCalendar=phase=>Spot(phase.ends?'League calendar':'This week',lin
 /** Between the Free Agent Auction and Week 1 (board 12). */
 export function BeforeWeekOne(snapshot,facts,id,phase){
  const n=facts.active,limit=SEASON_LIMIT,least=RULES.rosterMin,over=n===null?null:n-limit,asOf=n===null?'':' Rosters as of '+snapshotDateLabel(snapshot.rosters.snapshotDate)+'.';
- return Spot('Before Week 1',link('Roster & Contracts','front-office/roster-and-contracts'),h('ol',{class:'hsteps'},[
-  ['Active roster at '+least+' to '+limit,'Required',whenLabel(phase.row),n===null?'The roster isn’t available, so this can’t be checked.':over>0?n+' active: '+plural(over,'player')+' to release, trade or move by the deadline.':n<least?n+' active: '+plural(least-n,'player')+' short of '+least+'.':n+' active. Within the limit.'+asOf,['Roster & Contracts','front-office/roster-and-contracts'],n===null?'Couldn’t check':over>0||n<least?'Not met':'Met'],
-  ['Multi-year deals and final-year extensions','Optional',whenLabel(phase.row),'They close at the contract deadline.',['Contract Actions','front-office/contract-actions'],null],
+ return Spot('Before Week 1',link('Roster','front-office/roster'),h('ol',{class:'hsteps'},[
+  ['Active roster at '+least+' to '+limit,'Required',whenLabel(phase.row),n===null?'The roster isn’t available, so this can’t be checked.':over>0?n+' active: '+plural(over,'player')+' to release, trade or move by the deadline.':n<least?n+' active: '+plural(least-n,'player')+' short of '+least+'.':n+' active. Within the limit.'+asOf,['Roster','front-office/roster'],n===null?'Couldn’t check':over>0||n<least?'Not met':'Met'],
+  ['Multi-year deals and final-year extensions','Optional',whenLabel(phase.row),'They close at the contract deadline.',['Decisions & Cap Plan','front-office/decisions-and-cap-plan'],null],
   ['First blind-bid run','Optional','Not set','In the season, blind bids run '+BID_RUNS+'.',['Market','market'],null],
   ['Week 1 lineup','Required','Not set',STARTERS+' starters. Each one locks at his own kickoff.',['Lineup','game-day/lineup'],null]].map(step)));
 }

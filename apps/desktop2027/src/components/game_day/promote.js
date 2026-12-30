@@ -39,7 +39,7 @@ export function PromoteDialog({model,id,line,opener}){
    row('Week '+model.week,deadline)),
   h('p',null,'He goes to your bench. A promotion never starts him.'),
   h('p',{class:'gd-soft'},(n?'Your '+plural(n,'unsaved lineup change')+' '+(n===1?'stays':'stay')+' as '+(n===1?'it is':'they are')+'. ':'')+'Discarding lineup changes later does not undo this promotion.'),
-  p.full?h('p',{class:'gd-callout is-warn'},'Open a spot on your active roster first, in ',h('a',{href:'#/front-office/roster-and-contracts'},'Front Office'),'.'):may?null:h('p',{class:'gd-soft'},actionNote(id)??'This can’t be started here.')),
+  p.full?h('p',{class:'gd-callout is-warn'},'Open a spot on your active roster first, in ',h('a',{href:'#/front-office/roster'},'Front Office'),'.'):may?null:h('p',{class:'gd-soft'},actionNote(id)??'This can’t be started here.')),
   actions:may?[{label:'Promote',variant:'pri',onClick:go}]:[]});
 }
 export const PromoteButton=({model,id,line,small=true})=>h('button',{type:'button',class:'ubtn'+(small?' sm':''),'data-fk':'gd-promote:'+line.id,'aria-label':'Promote '+line.name,'aria-haspopup':'dialog',on:{click:e=>PromoteDialog({model,id,line,opener:e.currentTarget})}},'Promote');

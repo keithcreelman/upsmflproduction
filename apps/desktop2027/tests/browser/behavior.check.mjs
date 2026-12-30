@@ -361,10 +361,9 @@ test('Front Office: filters, sort, detail focus return, cap plan and new section
       assert.equal(await pg.getByRole('dialog').count(), 1);
       await pg.keyboard.press('Escape');
       assert.equal(await pg.locator('.fo-player').first().evaluate(el => el === document.activeElement), true);
-      await pg.getByRole('button', { name:'Cap Plan', exact:true }).click();
-      assert.equal(await pg.locator('#fo-panel tbody tr').count(), 3);
+      await pg.getByRole('button', { name:'Decisions & Cap Plan', exact:true }).click();
+      assert.equal(await pg.locator('#fo-panel table').first().locator('tbody tr').count(), 3);
       assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      await pg.getByRole('button', { name:'Contract Actions', exact:true }).click();
       await pg.getByRole('button',{name:'Preview action'}).click();
       assert.match(await pg.getByRole('dialog').innerText(), /action validation pending/);
       await pg.keyboard.press('Escape');
@@ -377,9 +376,8 @@ test('Front Office: filters, sort, detail focus return, cap plan and new section
       assert.match(await pg.locator('.fo-rehearsal').innerText(),/Sample response: Applied/);
       await pg.getByRole('button',{name:'Reset rehearsal'}).click();
       assert.equal(await pg.getByRole('button',{name:'Start response rehearsal'}).isEnabled(),true);
-      await pg.getByRole('button',{name:'Draft Picks',exact:true}).click();
       await pg.selectOption('#fo-pick-status','Forfeited');
-      assert.equal(await pg.locator('#fo-panel tbody tr').count(),1);
+      assert.equal(await pg.getByRole('table',{name:'Sample draft picks'}).locator('tbody tr').count(),1);
       await pg.getByRole('button',{name:'Adjustments & Penalties',exact:true}).click();
       await pg.selectOption('#fo-ledger-year','2027');
       assert.match(await pg.locator('#fo-panel').innerText(),/Not available/);
@@ -539,7 +537,7 @@ test('Front Office visual evidence: grouped roster, cap reconciliation and contr
       assert.match(await p.page.getByRole('dialog').innerText(),/Net cap impact/);
       await p.page.screenshot({path:path.join(EVIDENCE,`front-office-contract-sheet-${theme}.png`),fullPage:true});
       await p.page.getByRole('button',{name:'Review contract actions',exact:true}).click();
-      assert.match(await p.page.locator('#fo-panel-title').innerText(),/Contract Actions/);
+      assert.match(await p.page.locator('#fo-panel-title').innerText(),/Decisions & Cap Plan/);
       const selected=await p.page.locator('#fo-action-player').inputValue();
       assert.equal(selected,playerId,'contract action preselects the exact player ID from the ledger');
       const label=await p.page.locator('#fo-action-player option:checked').textContent();

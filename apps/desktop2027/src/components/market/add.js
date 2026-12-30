@@ -70,7 +70,7 @@ function addRows({ snapshot, franchiseId, index, mine, most, drop, closes }) {
     ['Adds close', closes ? `${dateLabel(closes * 1000)}, ${timeLabel(closes * 1000)}, or when the player’s game starts` : [Chip('unverified'), ' The player’s kickoff isn’t known here. MFL locks the player when the game starts.']]];
 }
 /** What the answer can be, in the words of the approved window. */
-const After = () => h('p', { class: 'mk-dim' }, h('b', null, 'After you confirm: '), Status('Applied', 'ok'), ' MFL shows the add. ', Status('Not confirmed', 'warn'), ' The answer was lost, so check MFL before you add again. ', Status('Not changed'), ' MFL said no, with its reason.');
+const After = () => h('p', { class: 'mk-dim' }, h('b', null, 'After you confirm: '), Status('Completed', 'ok'), ' MFL shows the add. ', Status('Pending', 'warn'), ' The answer was lost, so check MFL before you add again. ', Status('Failed'), ' MFL said no, with its reason.');
 export function openAddSheet({ snapshot, franchiseId, playerId, opener }) {
   if (!session().signedIn) return startAction({ id: 'add_player', opener });   // opens the sign-in panel
   const index = playerIndex(snapshot), player = index.byId.get(String(playerId)), name = playerName(player);

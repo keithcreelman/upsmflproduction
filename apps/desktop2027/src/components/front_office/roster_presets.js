@@ -1,14 +1,14 @@
-// The roster's six ready-made views: what each one is for, its columns in order, how early a column gives way on a narrower screen (0 stays), the headings over them,
+// The roster's five ready-made views: what each one is for, its columns in order, how early a column gives way on a narrower screen (0 stays), the headings over them,
 // and where each figure goes on a phone. An owner's own order and choice of columns is kept beside these and never changes them.
 /** The weeks Upcoming Schedule can show at once, counted from the first one it is looking at. */
 export const RUN = Object.freeze(['w0', 'w1', 'w2', 'w3', 'w4', 'w5']), PLAYS = Object.freeze(['ef', 'qepa', 'qcpoe', 'qatt', 'qrun', 'rsucc', 'rypc', 'rcar', 'rtgt', 'cepa', 'ctgt', 'cshr', 'ccat']), SPLITS = Object.freeze(['cboom', 'cstart', 'cbelow', 'cbust']);
 /** groups(season, week, span) -> [[key, heading, short heading, columns]]. span: { regular, latest }, the weeks a season's figures and a player's latest games cover. phone: figure (beside the name), then the rest; compact: the few that stay in the short list. */
 export const PRESETS = Object.freeze({
-  'Roster Overview': {
+  Overview: {
     about: 'Who plays next, how he has been doing, and what can be done with him.',
     columns: [['av', 1], ['nx', 0], ['mu', 1], ['pj', 0], ['tw', 2], ['ppg', 3], ['pr', 5], ['l4', 7], ['win', 2], ['y0', 1], ['y1', 4], ['end', 8]],
     groups: () => [['week', 'Next game', null, ['nx', 'mu', 'pj']], ['now', 'This week', null, ['tw']], ['play', 'Form', null, ['ppg', 'pr', 'l4']], ['plays', 'Efficiency', null, PLAYS], ['acts', 'What you can do', 'Actions', ['win']], ['cost', 'Salary', null, ['y0', 'y1', 'end']]],
-    phone: { figure: 'pj', full: ['nx', 'mu', 'tw', 'ppg', 'l4', 'pr', 'y0', 'y1', 'av', 'win'], compact: ['nx', 'mu', 'tw'] },
+    phone: { figure: 'pj', full: ['nx', 'mu', 'tw', 'ppg', 'l4', 'pr', 'y0', 'y1', 'av', 'win'], compact: ['nx', 'mu', 'win'] },
   },
   'Matchups & Projections': {
     about: 'One week’s lineup question: the game, the opponent, and what each player has done.',
@@ -37,7 +37,7 @@ export const PRESETS = Object.freeze({
   'Next Season': {
     about: 'Who is signed, who isn’t, and what is still to be decided.',
     columns: [['st27', 0], ['y1', 0], ['y2', 3], ['len', 4], ['win', 1], ['x1', 2], ['tagv', 3], ['cend', 7], ['ppg', 2], ['pr', 5], ['age', 6]],
-    groups: (season) => [['deal', `Confirmed for ${season + 1}`, 'Confirmed', ['st27', 'y1', 'y2', 'len']], ['acts', 'Still to decide', 'To decide', ['win']], ['later', 'What a choice would cost', 'Choices', ['x1', 'tagv', 'cend']], ['play', 'Worth keeping?', 'Form', ['ppg', 'pr', 'l4', 'age']]],
+    groups: (season) => [['deal', `Confirmed for ${season}`, 'Confirmed', ['st27', 'y0', 'y1', 'y2', 'len']], ['acts', 'Still to decide', 'To decide', ['win']], ['later', 'What a choice would cost', 'Choices', ['x1', 'tagv', 'cend']], ['play', 'Worth keeping?', 'Form', ['ppg', 'pr', 'l4', 'age']]],
     phone: { figure: 'y1', full: ['st27', 'y2', 'len', 'x1', 'tagv', 'ppg', 'pr', 'age', 'win'], compact: ['st27', 'win'] },
   },
 });
@@ -52,10 +52,12 @@ export const LEAGUE_VIEWS = Object.freeze({
   Efficiency: { columns: [['own', 0], ['y0', 0], ['key', 0], ['stw', 2], ['ppg', 3], ['l4', 5], ['y1', 4], ['end', 6]], phone: { figure: 'y0', full: ['own', 'stw', 'ppg', 'key', ...PLAYS, 'l4', 'y1', 'end'], two: true } },
   'Off-season': { columns: [['own', 0], ['y1', 0], ['end', 1], ['ppg', 2], ['x1', 1], ['tagv', 2], ['cend', 4], ['y2', 3], ['age', 6]], phone: { figure: 'y1', full: ['own', 'end', 'ppg', 'x1', 'tagv', 'cend', 'y2', 'age'] } },
 });
+/** The five an owner picks from, in order (approved December 29, 2026). Several weeks side by side is the other half of Matchups & Projections, with columns of its own. */
+export const VIEWS = Object.freeze(['Overview', 'Contracts & Cuts', 'Performance', 'Next Season', 'Matchups & Projections']);
 export const WEEKLY = 'Matchups & Projections', SCHEDULE = 'Upcoming Schedule', NEXT = 'Next Season', CUTS = 'Contracts & Cuts', FORM = 'Performance';
-/** A view kept under the name it had before December 27, 2026. */
-export const RENAMED = Object.freeze({ Contracts: CUTS, 'Off-season': NEXT, Usual: 'Roster Overview' });
-/** Columns an owner can add to any view, beside the ones already in one of the six. */
+/** A view kept under a name it had before December 29, 2026. */
+export const RENAMED = Object.freeze({ Contracts: CUTS, 'Off-season': NEXT, Usual: 'Overview', 'Roster Overview': 'Overview' });
+/** Columns an owner can add to any view, beside the ones already in one of the views. */
 export const EXTRA = Object.freeze([...PLAYS, ...SPLITS, 't12', 'apr', 'l4s', 'foe', 'ga', 'po', 'type', 'stat', 'calls', 'yl', 'end', 'aav', 'tcv', 'gtd', 'ern', 'epw', 'pcap', 'bye', 'age']);
-/** These belong to one chosen week, so only Matchups & Projections offers them; the ones for his next game are the other way round. The weeks side by side belong to Upcoming Schedule. */
+/** These belong to one chosen week, so only Matchups & Projections offers them; the ones for his next game are the other way round. The weeks side by side belong to its next weeks. */
 export const WEEK_ONLY = Object.freeze(['gm', 'act', 'lv', 'ga', 'foe', 'l4s', 'ah', 'po']), NEXT_ONLY = Object.freeze(['nx', 'tw']), RUN_ONLY = Object.freeze([...RUN, 'savg']);

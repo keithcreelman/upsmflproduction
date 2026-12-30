@@ -1,6 +1,7 @@
 // What every Front Office page works from: the planner for this team, its saved plans, and one place that changes a plan.
 // The rules are in data/planner.js and the plans in data/plans.js. Nothing here sends anything.
-import { easternDay } from '../../data/cap_team.js';
+import { easternDay, officeTeam } from '../../data/cap_team.js';
+import { tagStatus } from '../../data/tag_status.js';
 import { leagueNow } from '../../live/league_clock.js';
 import { h } from '../../lib/dom.js';
 import { store } from '../../core/store.js';
@@ -8,33 +9,36 @@ import { whose, placeFor } from '../../core/whose.js';
 import { announce, releaseAnnouncement } from '../../core/announcer.js';
 import { make, planStatus, seasonOf, words, known, lo, hi, usd, LIM, CAP } from '../../data/planner.js';
 import { plannerInputs } from '../../data/planner_inputs.js';
-import { planBook, moveKey, touches } from '../../data/plans.js';
+import { seasonState, movesOf, lastConfirmed } from '../../data/league_season.js';
+import { planBook, moveKey, touches, untouched } from '../../data/plans.js';
 import { playerIndex, playerName } from '../../data/player_index.js';
 import { moneyCompact } from '../../format/index.js';
 import { sectionHref } from '../kit/kit.js';
 import { openPlayerProfile } from '../player/profile.js';
 import { leagueAnswer } from '../../data/league_answers.js';
-import { doneFinder } from '../../data/plan_done.js';
+import { doneFinder, shownFinder } from '../../data/plan_done.js';
+import { pending } from '../../live/pending.js';
 import { contractLog } from './contract_log_view.js';
 
-export const AREA = 'front-office', PLAN = 'Cap Plan';
-export const PLAN_PAGES = Object.freeze([['plan', 'My plan'], ['saved', 'Saved scenarios'], ['compare', 'Compare'], ['trade', 'Plan a trade'], ['teams', 'Teams'], ['contracts', 'Every contract'], ['dates', 'Dates']]);
+export const AREA = 'front-office', PLAN = 'Decisions & Cap Plan';
 export const planHref = (page) => sectionHref(AREA, PLAN) + (page === 'plan' ? '' : `/${page}`);
 export const KIND = Object.freeze({ extend: 'Extension', mym: 'MYM' });
 const DAY = 864e5;
 
 // ---------- what this visit remembers, one set for each person and team looked at ----------
 const views = new Map();
-export const viewOf = (franchiseId) => { const key = `${whose()}|${franchiseId}`; if (!views.has(key)) views.set(key, { edit: null, naming: null, managing: false, scenario: null, check: null, compareOff: null, trade: null, season: null, board: null, openRow: null, groups: {}, moves: null, find: { mine: '', theirs: '' }, state: '', kind: '', league: false, used: false, year: null, activity: null, tables: {} }); return views.get(key); };
+export const viewOf = (franchiseId) => { const key = `${whose()}|${franchiseId}`; if (!views.has(key)) views.set(key, { edit: null, naming: null, managing: false, scenario: null, check: null, compareOff: null, trade: null, season: null, decide: null, find: { mine: '', theirs: '' }, state: '', kind: '', league: false, used: false, year: null, activity: null, tables: {} }); return views.get(key); };
 
 const made = new WeakMap();
 /** The planner for one team as the league stands now. Made again when the team is, or when the league says what is already charged to next season. */
 function engineFor(snapshot, team) {
   // the league's answers the planner reads for itself. One that has just arrived changes a price, so the planner is made again.
-  const me = team.franchiseId, said = ['nextSeason', 'cutPrices', 'midYear'].map((name) => leagueAnswer(me, name)), one = team.rows.filter((r) => r.finalYear).flatMap((r) => ['extensionTerms', 'midYear'].map((name) => leagueAnswer(me, name, { playerId: r.id }))), all = [...said, ...one, leagueAnswer(me, 'contractLog')], had = made.get(team);
+  const me = team.franchiseId, said = ['nextSeason', 'cutPrices', 'midYear'].map((name) => leagueAnswer(me, name)), one = team.rows.filter((r) => r.finalYear).flatMap((r) => ['extensionTerms', 'midYear'].map((name) => leagueAnswer(me, name, { playerId: r.id }))), all = [...said, ...one, leagueAnswer(me, 'contractLog'), pending.list(me).filter((r) => r.state === 'completed').map((r) => r.id).join()], had = made.get(team);
   if (had && had.all.length === all.length && all.every((a, i) => a === had.all[i])) return had;
   const D = plannerInputs(snapshot, { franchiseId: me, now: Math.round(team.asOf * 1000) }), index = playerIndex(snapshot);
-  D.done = doneFinder({ franchiseId: me, moves: snapshot.transactions?.rows, log: contractLog({ team, player: (id) => index.byId.get(id) })?.rows });   // which steps have really happened
+  // which steps have really happened: on the league's record, or already in the contract MFL shows
+  const onRecord = doneFinder({ franchiseId: me, moves: movesOf(snapshot), log: contractLog({ team, player: (id) => index.byId.get(id) })?.rows }), shown = shownFinder({ yearsOf: (id) => D.x[id]?.y ?? null, sends: pending.list(me), now: D.now });
+  D.done = (m) => onRecord(m) ?? shown(m);
   const now = { snapshot, all, D, E: make(D) };
   made.set(team, now); return now;
 }
@@ -43,20 +47,25 @@ function engineFor(snapshot, team) {
 export const deskFor = (team) => { const had = made.get(team); return had ? openDesk(had.snapshot, team) : null; };
 /** draw(): fills the page again when only the view changed. A change to a plan reaches the page, the plan panel and Quick look through book.watch. */
 export function openDesk(snapshot, team, draw = () => {}) {
-  const { D, E } = engineFor(snapshot, team), me = team.franchiseId, book = planBook(store, me, team.season + 1), index = playerIndex(snapshot), view = viewOf(me), now = D.now;
-  const Y = [0, 1, 2, 3].map((k) => team.season + k);
+  const { D, E } = engineFor(snapshot, team), me = team.franchiseId, leagueYear = seasonState(snapshot, easternDay(D.now / 1000)), book = planBook(store, me, E.planned), index = playerIndex(snapshot), view = viewOf(me), now = D.now;
+  // The planner's own places (planner.js): 1 is always the season being planned. Once contracts have rolled over, 0 is a finished season, so it isn't drawn.
+  const Y = [0, 1, 2, 3].map((k) => E.base + k), shown = [0, 1, 2, 3].filter((k) => k >= E.cur);
   let x = null, none = null;
   const plain = ({ was, n, since, ...m }) => m;
-  const withMoves = (moves, more = {}) => E.evaluate({ ...book.plan, moves, ...more }, { now });
+  const withMoves = (moves, more = {}) => E.evaluate({ ...book.plan, moves: moves.filter((m) => m.k !== 'trade'), ...more }, { now });
+  /** A plan as it is worked out: a trade nobody has accepted is never part of a team's cap or roster, so one kept from before stays saved and isn't counted. */
+  const counted = (plan) => ({ ...plan, moves: plan.moves.filter((m) => m.k !== 'trade') });
   const d = {
-    snapshot, team, D, E, book, index, view, now, me, Y, next: Y[1], draw, kept: placeFor(store, me),
+    snapshot, team, D, E, book, index, view, now, me, Y, shown, next: E.planned, leagueYear, draw, kept: placeFor(store, me),
+    /** The plans for the season before this one, kept as they were: to read, never to change. null when there are none. */
+    get earlier() { const had = leagueYear.stage === 'next' ? planBook(store, me, E.planned - 1) : null; return had && (had.saved.length || had.plans.some((p) => !untouched(p))) ? Object.freeze({ season: had.season, plans: had.plans, saved: had.saved }) : null; },
     /** The plan being worked on, worked out. */
-    get x() { return x ??= E.evaluate(book.plan, { now }); },
+    get x() { return x ??= E.evaluate(counted(book.plan), { now }); },
     /** The same team with no moves. */
     get none() { return none ??= E.evaluate({ moves: [] }, { now }); },
-    of: (franchiseId) => E.evaluate({ moves: [] }, { f: franchiseId, now }), withMoves,
+    of: (franchiseId) => E.evaluate({ moves: [] }, { f: franchiseId, now }), withMoves, counted,
     /** What is wrong, left out or not known about one of the plans, in a few words, or null. */
-    statusOf: (plan) => planStatus(plan.id === book.plan.id ? d.x : E.evaluate(plan, { now })),
+    statusOf: (plan) => planStatus(plan.id === book.plan.id ? d.x : E.evaluate(counted(plan), { now })),
     terms: (id) => D.x[id] ?? null, player: (id) => index.byId.get(id) ?? null,
     nameOf: (id, was) => { const p = index.byId.get(id); return p ? playerName(p) : D.players.find((q) => q.id === id)?.n ?? was ?? 'Player not named'; },
     teamOf: (id) => D.names[id] ?? 'Another team',
@@ -93,7 +102,7 @@ export function openDesk(snapshot, team, draw = () => {}) {
     // what it came to on the day it was added, so a later change of price can be pointed out
     return d.change(() => book.setMoves(next.map((z) => (z === m ? { ...m, n: who, was: r.d, since: leagueNow() } : z))), () => `${gone.length ? `${gone.map((g) => moveWords(d, g)).join(' and ')} taken out, because it can’t go with this. ` : ''}${moved ? 'Now last in the plan, because it needs the moves before it. ' : ''}In “${book.plan.n}”. ${d.next} cap room: ${words(d.x.room[1])}.${book.kept ? '' : ' This browser won’t keep it after this visit.'}`);
   };
-  d.takeOut = (i) => d.change(() => book.setMoves(book.plan.moves.filter((_, j) => j !== i)), () => `Taken out. ${d.next} cap room: ${words(d.x.room[1])}.`);
+  d.takeOut = (m) => d.change(() => book.setMoves(book.plan.moves.filter((z) => moveKey(z) !== moveKey(m))), () => `Taken out. ${d.next} cap room: ${words(d.x.room[1])}.`);
   d.undo = () => d.change(() => book.undo(), 'Undone.'); d.redo = () => d.change(() => book.redo(), 'Done again.');
   d.inPlan = (id) => book.plan.moves.some((m) => touches(m, id));
   d.movesOf = (id) => book.plan.moves.filter((m) => m.k !== 'trade' && m.id === id);
@@ -105,7 +114,7 @@ export function openDesk(snapshot, team, draw = () => {}) {
 export const midway = (t) => (/^[A-Z]{2}/.test(t) ? t : t[0].toLowerCase() + t.slice(1));
 /** A saved scenario in its own season, with the contracts and prices it was saved with, for the words about it. */
 export function savedView(d, s) {
-  const season = seasonOf(s.snap) ?? d.team.season, Y = [0, 1, 2, 3].map((k) => season + k), fixed = (value) => ({ value, enumerable: true });
+  const season = seasonOf(s.snap) ?? d.E.base, Y = [0, 1, 2, 3].map((k) => season + k), fixed = (value) => ({ value, enumerable: true });
   const terms = (id) => { const t = s.snap.team?.[id] ?? s.snap.other?.[id] ?? null; return t && { ...t, tg: t.tag }; };
   return Object.create(d, { Y: fixed(Y), next: fixed(Y[1]), season: fixed(season), terms: fixed(terms) });
 }
@@ -117,7 +126,7 @@ export function moveWords(d, m) {
   const x = d.terms(m.id);
   if (m.k === 'trade') return `Trade with ${d.teamOf(m.fid)}`;
   if (m.k === 'cut') return m.at === 'end' ? 'Cut after the season' : 'Cut now';
-  if (m.k === 'mym') return `MYM, ${YEARS[m.years]}${x ? ` at ${usd(x.y[0])}` : ''}`;
+  if (m.k === 'mym') return `MYM, ${YEARS[m.years]}${x ? ` at ${usd(x.y[d.E.cur])}` : ''}`;
   if (m.k === 'up') return 'Move up from the taxi squad';
   if (m.k === 'opt') return `Use the rookie option${x?.op ? `, ${usd(x.op)}` : ''}`;
   if (m.k === 'tag') return `Tag, ${tagPrice(x)}`;
@@ -197,10 +206,18 @@ export function say(text) {
   line.textContent = text; line.hidden = false; clearTimeout(timer); timer = setTimeout(() => { line.hidden = true; }, Math.max(6000, text.length * 70));
   releaseAnnouncement('front-office'); announce('front-office', text);
 }
-/** To another page of the Cap Plan, taking along what was just said: drawing the next page clears this one. */
+/** To another page of the plan, taking along what was just said: drawing the next page clears this one. */
 export function goTo(href) {
   if (location.hash === href) return;
   addEventListener('hashchange', () => setTimeout(() => { if (line && !line.hidden && !line.isConnected) (document.querySelector('#ups-main') ?? document.body).append(line); }, 0), { once: true });
   location.hash = href;
 }
 export { words, known, lo, hi, usd, LIM, CAP };
+
+/** The team as last season's contracts leave it: whose ended, who can be tagged. Once contracts have rolled over that is the last confirmed copy, for the players MFL still
+ *  lists here; gone: it lists none of them any more, so who can be tagged can't be shown. */
+export function endingOf(d){
+ const last=lastConfirmed(d.snapshot);if(d.team.season!==d.next||!last)return {team:d.team,tags:tagStatus(d.team),gone:false};
+ const team=officeTeam(last,d.me),here=rows=>rows.filter(r=>d.terms(r.id)&&d.player(r.id)?.franchiseId===d.me),all=tagStatus(team),sides=all.sides.map(s=>({...s,can:here(s.can),review:here(s.review)})),sum=k=>sides.reduce((n,s)=>n+s[k].length,0);
+ const total=sum('can'),review=sum('review');return {team,tags:{...all,sides,total,review},gone:!total&&!review&&all.total+all.review>0};
+}

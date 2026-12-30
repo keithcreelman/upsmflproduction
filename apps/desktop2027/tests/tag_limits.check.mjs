@@ -75,7 +75,7 @@ test('two years left and held: next year’s extension isn’t offered',()=>{
 test('after the rollover: last season’s tag still holds until the auction is over, and only an answer about the season on screen counts',()=>{
  const lock={season:2027,players:readTagLocks(said({[CLAIMED]:entry('locked')}),2026).players};setLeagueAnswers(n=>n==='tagLocks'?lock:null);
  assert.equal(tagLimit(CLAIMED,'Vet',2027).state,'locked');assert.equal(tagLimit(CLAIMED,'Vet',2026),null,'another season’s answer isn’t used');assert.equal(tagLimit(PLAIN,'Tag',2027).tagged,true,'an old contract that still says "Tag" is held too');
- const s=world();s.season=2027;s.sourceCommitUtc='2027-06-01T12:00:00Z';s.snapshotDate='2027-06-01';Object.assign(s.contracts.rows.find(r=>r.playerId===CLAIMED),{endSeason:2027});assert.deepEqual(offered(rowOf(s,CLAIMED)),[]);
+ const s=world();s.season=2027;s.contracts={...s.contracts,season:2027};s.sourceCommitUtc='2027-06-01T12:00:00Z';s.snapshotDate='2027-06-01';Object.assign(s.contracts.rows.find(r=>r.playerId===CLAIMED),{endSeason:2027});assert.deepEqual(offered(rowOf(s,CLAIMED)),[]);
 });
 test('through the auction, won or unsold and then claimed: the server no longer lists him, and he is like anyone else',()=>{
  league({[TRADED]:entry('locked')});const s=world({[CLAIMED]:{contractStatus:'Vet-FAA'}});assert.equal(limitFrom(readTagLocks(said({}),2026),CLAIMED,'Vet-FAA'),null);assert.ok(offered(rowOf(s,CLAIMED)).includes('tag'));

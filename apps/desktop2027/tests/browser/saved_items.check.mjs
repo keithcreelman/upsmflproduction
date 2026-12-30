@@ -44,21 +44,21 @@ const names = (account) => [...account.rows.values()].map((r) => r.name || r.kin
 
 test('Saved to an account: the first copy, then a second device, a change on both, an answer that never comes, a scenario, a file, and deleting', { skip: !tools }, () => site(async ({ account, device }) => {
   // before a sign-in it says this browser; the first sign-in offers once, and nothing goes before a yes
-  const a = await device(); await a.signIn(); await a.dialog.waitFor({ state: 'detached' }).catch(() => {}); await a.to('front-office/cap-plan'); await a.plan(cut); await a.main.getByText('Saved to your account.').first().waitFor();
+  const a = await device(); await a.signIn(); await a.dialog.waitFor({ state: 'detached' }).catch(() => {}); await a.to('front-office/decisions-and-cap-plan'); await a.plan(cut); await a.main.getByText('Saved to your account.').first().waitFor();
   assert.deepEqual(names(account).filter((n) => n === 'Spring'), ['Spring']); await a.shot('plan-saved-1440');
 
   // a scenario saved the way an owner saves it
-  await a.to('front-office/cap-plan/saved'); await a.page.getByRole('button', { name: 'Save “Spring” as a scenario' }).click(); await a.page.locator('#fo-scenario-name').fill('Before the draft'); await a.page.keyboard.press('Enter'); await a.page.waitForTimeout(200);
+  await a.to('front-office/decisions-and-cap-plan/saved'); await a.page.getByRole('button', { name: 'Save “Spring” as a scenario' }).click(); await a.page.locator('#fo-scenario-name').fill('Before the draft'); await a.page.keyboard.press('Enter'); await a.page.waitForTimeout(200);
   await a.saved(); assert.ok(names(account).includes('Before the draft'));
 
   // the second device already has a plan of its own: it is offered, and closing the window changes nothing
-  const b = await device(); await b.page.goto('about:blank'); await b.signIn(); await b.main.waitFor(); await b.to('front-office/cap-plan/saved'); await b.main.getByText('Before the draft').first().waitFor();
+  const b = await device(); await b.page.goto('about:blank'); await b.signIn(); await b.main.waitFor(); await b.to('front-office/decisions-and-cap-plan/saved'); await b.main.getByText('Before the draft').first().waitFor();
   const text = await b.main.innerText(); assert.match(text, /Not a current plan/); assert.match(text, /Not checked since/); assert.equal(await b.plan((book) => book.plans.length), 1, 'the scenario made no plan by itself');
   await b.main.getByRole('button', { name: 'Before the draft', exact: true }).click(); await b.main.getByText('Saved, never changes').waitFor(); await b.main.getByRole('button', { name: 'Check against today' }).click(); await b.main.getByText('Checked against today').first().waitFor();
 
   // changed on both: both are shown, neither is replaced
   await b.plan((book) => book.setMoves([{ k: 'cut', id: '503' }])); await b.saved();
-  await a.to('front-office/cap-plan'); await a.plan((book) => book.setMoves([{ k: 'cut', id: '504' }])); await a.main.getByText('You need to choose').first().waitFor(); assert.doesNotMatch(await a.main.innerText(), /Saved to your account\./); await a.shot('choose-1440');
+  await a.to('front-office/decisions-and-cap-plan'); await a.plan((book) => book.setMoves([{ k: 'cut', id: '504' }])); await a.main.getByText('You need to choose').first().waitFor(); assert.doesNotMatch(await a.main.innerText(), /Saved to your account\./); await a.shot('choose-1440');
   const see = a.main.getByRole('button', { name: 'See both: “Spring”' }).first(); await see.focus(); await a.page.keyboard.press('Enter'); await a.dialog.waitFor(); assert.match(await a.dialog.innerText(), /In this browser[\s\S]*Changed[\s\S]*On your account[\s\S]*Changed/); assert.doesNotMatch(await a.dialog.innerText(), /not known/); await a.axe(); await a.shot('both-1440');
   await a.page.keyboard.press('Escape'); assert.ok(await see.evaluate((n) => n === document.activeElement), 'focus goes back'); assert.equal((await a.plan((book) => book.plans.length)), 1, 'closing it decides nothing');
   await see.click(); await a.dialog.getByRole('button', { name: 'Keep mine as a new copy' }).click(); await a.main.getByText('Saved to your account.').first().waitFor(); assert.deepEqual(await a.plan((book) => Object.fromEntries(book.plans.map((p) => [p.n, p.moves[0].id]))), { Spring: '503', 'Spring, this device': '504' });
@@ -87,5 +87,5 @@ for (const [width, colorScheme] of [[1440, 'light'], [375, 'dark'], [320, 'light
 }));
 
 test('Saved to an account, switched off as shipped: no card, no offer, nothing asked, and every line says this browser', { skip: !tools }, () => site(async ({ account, device }) => {
-  const a = await device(); await a.signIn(); await a.to('front-office/cap-plan'); await a.plan(cut); await a.main.getByText('Saved in this browser. Nothing here is sent.').first().waitFor(); await a.to('settings'); assert.equal(await a.page.locator('#set-account').count(), 0); assert.match(await a.main.innerText(), /Kept in this browser only/); await a.page.waitForTimeout(2000); assert.equal(account.log.length, 0); assert.equal(await a.dialog.count(), 0);
+  const a = await device(); await a.signIn(); await a.to('front-office/decisions-and-cap-plan'); await a.plan(cut); await a.main.getByText('Saved in this browser. Nothing here is sent.').first().waitFor(); await a.to('settings'); assert.equal(await a.page.locator('#set-account').count(), 0); assert.match(await a.main.innerText(), /Kept in this browser only/); await a.page.waitForTimeout(2000); assert.equal(account.log.length, 0); assert.equal(await a.dialog.count(), 0);
 }, { enabled: false }));

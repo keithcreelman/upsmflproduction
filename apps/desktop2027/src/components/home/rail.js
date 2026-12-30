@@ -32,7 +32,7 @@ export function capText(c){
 export function bandFigures(snapshot,facts){
  const r=facts.row,c=facts.cap,n=facts.capNext,known=x=>x&&isAmount(x.room)&&!x.missing.length;
  return [r?['Record',record(r.wins,r.losses,r.ties),facts.path?'seed '+facts.path.seed:null]:null,
-  known(c)?['Cap room '+snapshot.season,moneyAbout(Math.abs(c.room))+(c.room<0?' over':''),'confirmed']:null,known(n)?['Cap room '+(snapshot.season+1),nextRoomAbout(n),'projected, before rookies']:null].filter(Boolean);
+  known(c)?['Cap room '+c.season,moneyAbout(Math.abs(c.room))+(c.room<0?' over':''),'confirmed']:null,known(n)?['Cap room '+n.season,nextRoomAbout(n),'projected, before rookies']:null].filter(Boolean);
 }
 /** Next season's tags for this team, from the one place that counts them; null when it can't say. */
 export function tagsAhead(snapshot,id){try{const t=officeTeam(snapshot,id);return t?.rows?.length&&t.off.ahead?tagStatus(t):null;}catch{return null;}}
@@ -48,7 +48,7 @@ const rosterText=(n,l)=>l.applies===false?n+' · no limit until the Free Agent A
 export function Snapshot(snapshot,facts,id,phase){
  const off=!PLAYING.includes(phase.id),taxi=snapshot.rosters?snapshot.rosters.rows.filter(p=>p.franchiseId===id&&p.rosterStatus==='TAXI_SQUAD').length:null,tags=facts.expiring===null?null:tagsAhead(snapshot,id),year=snapshot.season+1;
  const fig=(label,value,note)=>h('li',null,h('span',null,label),value,h('small',null,note));
- return [h('ul',{class:'hfigs'},fig('Contracts ending',facts.expiring===null?h('b',{class:'is-none'},NONE):h('b',null,facts.expiring),'after '+snapshot.season),tags?fig('Can be tagged',h('b',null,tags.total),link('See tags','front-office/contract-actions/tags')):null),
+ return [h('ul',{class:'hfigs'},fig('Contracts ending',facts.expiring===null?h('b',{class:'is-none'},NONE):h('b',null,facts.expiring),'after '+snapshot.season),tags?fig('Can be tagged',h('b',null,tags.total),link('See tags','front-office/decisions-and-cap-plan/tags')):null),
   kv([['Active roster',facts.active===null?NONE:rosterText(facts.active,rosterLimit(snapshot))],['Taxi squad',taxi===null?NONE:plural(taxi,'player')],off?[year+' picks',draftCapital(snapshot,id,year)??NONE]:null]),
   h('details',{class:'h-more','data-more':'exact'},h('summary',null,'Exact cap figures'),h('div',{class:'h-more-b'},kv([['Cap '+snapshot.season,capText(facts.cap)],['Cap '+year,capText(facts.capNext)],tags?[year+' tags',eligibleWords(tags)+'. '+allowedWords(tags)]:null]))),
   h('p',null,link('Open Front Office','front-office'))];

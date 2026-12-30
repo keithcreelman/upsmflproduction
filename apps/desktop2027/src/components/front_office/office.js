@@ -1,5 +1,5 @@
-// The Front Office with league data: one line of cap and limits that stays in view, six sections, and the plan being worked on beside them.
-// Each section and each Cap Plan page has its own address. Redrawing a part never moves the reader.
+// The Front Office with league data: one line of cap and limits that stays in view, and four sections. Each section and each page of the plan has its own address.
+// Redrawing a part never moves the reader.
 import { h } from '../../lib/dom.js';
 import { Page } from '../../screens/shared.js';
 import { keepPlace } from '../../lib/keep_place.js';
@@ -9,46 +9,48 @@ import { whose } from '../../core/whose.js';
 import { officeTeam } from '../../data/cap_team.js';
 import { TAXI } from '../../data/taxi_rule.js';
 import { snapshotDateLabel } from '../../format/index.js';
-import { openDesk, select } from './desk.js';
-import { CapHead, ClosingSoon } from './cap_head.js';
-import { PlanPanel } from './plan_panel.js';
+import { onPending } from '../../live/pending.js';
+import { openDesk, select, PLAN, AREA } from './desk.js';
+import { CapHead } from './cap_head.js';
+import { PlanBarBelow } from './plan_panel.js';
 import { RosterTab } from './roster_tab.js';
-import { PlanTab, PlanNav, planPage, IS_PLAN } from './plan_tab.js';
-import { ActionsTab } from './actions_tab.js';
-import { PicksTab } from './picks_tab.js';
+import { DecisionsTab, PlanNav, PlanSide, planPage } from './decisions_page.js';
 import { AdjustmentsTab } from './adjustments_tab.js';
 import { ActivityTab } from './activity_tab.js';
+import { Outcomes } from './outcomes.js';
+import './effect.js';   // what a move comes to, for every confirmation in the app
 
-export const AREA = 'front-office';
-export const SECTIONS = Object.freeze(['Roster & Contracts', 'Cap Plan', 'Contract Actions', 'Draft Picks', 'Adjustments & Penalties', 'Activity & History']);
-const picked = new Map();   // the player last chosen under Contract Actions, for this visit
+export { AREA };
+export const SECTIONS = Object.freeze(['Roster', PLAN, 'Adjustments & Penalties', 'Activity & History']);
+const picked = new Map();   // the player last chosen on the auction-contract page, for this visit
 const typing = (n) => /^(INPUT|SELECT|TEXTAREA)$/.test(n?.tagName);
 
 export function FrontOffice(snapshot, franchise) {
-  const active = sectionFrom(SECTIONS), planning = active === SECTIONS[1], at = planning ? planPage() : null, me = franchise.id, chose = () => `${whose()}|${me}`;
-  const roster = active === SECTIONS[0], head = h('div', { class: 'fo-head' }), soon = h('div', { class: 'fo-soon-at' }), body = h('div', { class: 'fo-body' }), title = h('h2', { id: 'fo-panel-title', class: 'sr-only' }, active);
+  const active = sectionFrom(SECTIONS), planning = active === PLAN, at = planning ? planPage() : null, me = franchise.id, chose = () => `${whose()}|${me}`;
+  const roster = active === SECTIONS[0], head = h('div', { class: 'fo-head' }), body = h('div', { class: 'fo-body' }), title = h('h2', { id: 'fo-panel-title', class: 'sr-only' }, active);
   const desk = () => openDesk(snapshot, officeTeam(snapshot, me), () => refresh());
   let d = desk();
-  const draw = { [SECTIONS[0]]: () => RosterTab(d), [SECTIONS[1]]: () => PlanTab(d, at), [SECTIONS[2]]: () => ActionsTab(d, { selected: picked.get(chose()), onSelect: (id) => picked.set(chose(), id) }), [SECTIONS[3]]: () => PicksTab(d), [SECTIONS[4]]: () => AdjustmentsTab(d), [SECTIONS[5]]: () => ActivityTab(d) }[active];
+  const draw = { [SECTIONS[0]]: () => RosterTab(d), [PLAN]: () => DecisionsTab(d, at, { refresh: () => refresh(), selected: picked.get(chose()), onSelect: (id) => picked.set(chose(), id) }), [SECTIONS[2]]: () => AdjustmentsTab(d), [SECTIONS[3]]: () => [Outcomes(d), ActivityTab(d)] }[active];
   // pages that show nothing of the plan aren't drawn again when it changes
-  const showsPlan = planning ? !['teams', 'contracts', 'dates'].includes(at) : active !== SECTIONS[5];
-  // once, above what it is about: the plan, the actions, and the roster's own column of actions
-  const limits = () => (active === SECTIONS[2] || showsPlan && (planning || roster) ? TagNote('p', 'muted cap fo-limits') : null);
-  const drawHead = () => { keepPlace(head, null, () => head.replaceChildren(...CapHead(d, { slim: at === 'plan', soon: !roster && active !== SECTIONS[2] }).filter(Boolean))); if (roster) keepPlace(soon, null, () => soon.replaceChildren(...[ClosingSoon(d, { cls: 'sx-do' })].filter(Boolean))); };
-  const drawBody = () => keepPlace(body, null, () => body.replaceChildren(...[title, planning ? PlanNav(d, at) : null, limits(), draw()].flat(4).filter(Boolean)), () => page.querySelector('#ups-h1'));
-  const refresh = ({ plan = false } = {}) => { d = desk(); follow(); drawHead(); if (!plan || showsPlan) drawBody(); panel.draw(); };
+  const showsPlan = planning ? at !== 'dates' : roster;
+  const limits = () => (at === 'compare' ? TagNote('p', 'muted cap fo-limits') : null);
+  const drawHead = () => keepPlace(head, null, () => head.replaceChildren(...CapHead(d).filter(Boolean)));
+  const drawBody = () => keepPlace(body, null, () => body.replaceChildren(...[title, planning ? PlanNav(d, at) : null, limits(), draw()].flat(5).filter(Boolean)), () => page.querySelector('#ups-h1'));
+  const refresh = ({ plan = false } = {}) => { d = desk(); follow(); drawHead(); if (!plan || showsPlan) drawBody(); below.draw(); };
 
   // someone else signing in, or signing out, puts other plans on this page
   let off = () => {}, book = null; const follow = () => { if (d.book === book) return; off(); const { book: now } = d; book = now; off = now.watch(() => (page.isConnected ? refresh({ plan: true }) : stop())); };
   const jump = h('div', { class: 'fo-jump' }, select('fo-section', 'Front Office section', SECTIONS.map((s) => [s, s]), active, (s) => { location.hash = sectionHref(AREA, s); }));
-  const page = Page(head, SectionTabs({ area: AREA, label: 'Front Office sections', sections: SECTIONS, active }), jump, soon, h('section', { class: 'fo-panel', 'aria-label': active }, body),
+  const page = Page(head, SectionTabs({ area: AREA, label: 'Front Office sections', sections: SECTIONS, active }), jump, h('section', { class: 'fo-panel', 'aria-label': active }, body),
     h('p', { class: 'muted fo-stamp' }, `MFL rosters and contracts, ${snapshotDateLabel(snapshot.contracts.snapshotDate)}.`));
   page.classList.add('fo-page', 'fo-real'); page.dataset.section = sectionSlug(active);
-  const panel = PlanPanel(page, () => d, { shown: !(planning && IS_PLAN.includes(at)), bar: at === 'plan' }); page.append(panel.host);
-  drawHead(); drawBody(); panel.draw(); follow();
+  const below = PlanBarBelow(page, () => d, { shown: at === 'plan', fill: PlanSide }); page.append(below.host);
+  drawHead(); drawBody(); below.draw(); follow();
 
   const keys = (e) => { if (!page.isConnected) return stop(); if (!(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== 'z' || typing(e.target)) return; if (!(e.shiftKey ? d.book.canRedo : d.book.canUndo)) return; e.preventDefault(); (e.shiftKey ? d.redo : d.undo)(); };
-  const stop = () => { off(); document.removeEventListener('keydown', keys); }; document.addEventListener('keydown', keys);
+  // a send that starts, is confirmed or can't be confirmed changes what this page may offer
+  const offSends = onPending(() => (page.isConnected ? refresh() : stop()));
+  const stop = () => { off(); offSends(); document.removeEventListener('keydown', keys); }; document.addEventListener('keydown', keys);
   // the league's own charges, prices and counts, when this copy can ask; each changes what a plan comes to
   let waiting = false; const news = () => { if (waiting) return; waiting = true; queueMicrotask(() => { waiting = false; if (page.isConnected) refresh(); }); };
   const asks = ['nextSeason', 'midYear', 'cutPrices']; if (d.team.season > TAXI.trackedFrom) asks.push('taxiCallups');   // earlier seasons' call-ups

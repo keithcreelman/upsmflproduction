@@ -12,7 +12,7 @@ import {activeIn2025,RECORDED_2025} from '../src/data/taxi_2025.js';
 import {readTaxi2025,taxiText,OUTPUT} from '../scripts/build_taxi_2025.mjs';
 import {countsApart,officeTeam} from '../src/data/cap_team.js';
 import {setLeagueAnswers} from '../src/data/league_answers.js';
-import {starts} from '../src/components/front_office/actions_tab.js';
+import {starts} from '../src/components/front_office/starts.js';
 import {league,MINE} from './lib/planner_world.mjs';
 const APP=fileURLToPath(new URL('..',import.meta.url)),RULE='14c93043fa9f:worker/src/taxi_rule.js';
 const theirs=await import('data:text/javascript;base64,'+Buffer.from(execFileSync('git',['show',RULE],{cwd:APP})).toString('base64'));

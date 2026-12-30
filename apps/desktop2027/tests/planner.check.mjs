@@ -2,7 +2,7 @@
 // The rules are in docs/league_context_v1.md. No network, no league data.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {make,words,known,lo,hi,add,sub,neg,usd,LIM,CAP,YEARS,SEASON,pickCost,firstLeast,pickKey,goodBuy,when,day} from '../src/data/planner.js';
+import {make,words,known,lo,hi,add,sub,neg,usd,LIM,CAP,pickCost,firstLeast,pickKey,goodBuy,when,day} from '../src/data/planner.js';
 import {plannerInputs} from '../src/data/planner_inputs.js';
 
 const at=text=>Date.parse(text),NOW=at('2026-12-15T12:00:00-05:00'),CLOSES=at('2026-12-20T09:00:00-05:00'),EXTEND_BY=at('2027-01-03T09:00:00-05:00');
@@ -15,7 +15,7 @@ function world(extra=[],o={}){
  const players=[],x={},put=(id,contract,p={})=>{x[id]=contract;players.push({id,n:'Player '+id,pos:'WR',st:'ROSTER',fid:MINE,win:[],...p});};
  for(let i=1;i<=(o.filler??28);i++)put('f'+i,deal([2000]),{pos:['QB','RB','WR','TE','PK','PN','DL','LB','DB'][i%9]});
  extra.forEach(e=>put(...e));
- return {fid:MINE,now:NOW,asOf:NOW,players,x,booked:{[MINE]:0,[OTHER]:0},picks:[],used:{mym:{[MINE]:0},rsNext:{[MINE]:0}},cal:{tagDeadline:'2027-05-20',contractDeadline:'2027-09-01',freeAgentAuction:'2027-07-20'},
+ return {season:2026,plan:2027,fid:MINE,now:NOW,asOf:NOW,players,x,booked:{[MINE]:0,[OTHER]:0},picks:[],used:{mym:{[MINE]:0},rsNext:{[MINE]:0}},cal:{tagDeadline:'2027-05-20',contractDeadline:'2027-09-01',freeAgentAuction:'2027-07-20'},
   opens:{at:OPENS},names:{[MINE]:'Home Team',[OTHER]:'Away Team'},room:{[MINE]:200000,[OTHER]:50000},...o.D};
 }
 const plan=(extra,moves,o={})=>make(world(extra,o)).evaluate({moves,...o.plan},{now:o.now??NOW});
@@ -34,7 +34,7 @@ test('amounts: unknown is a range with an open side, never $0',()=>{
  assert.deepEqual([firstLeast(95000),firstLeast(96000),firstLeast(2000)],[19000,20000,1000]);
 });
 test('dates, picks and the seasons',()=>{
- assert.equal(when(NOW),'Tue, Dec 15, 12:00 PM ET');assert.equal(day('2027-05-20'),'May 20, 2027');assert.deepEqual([SEASON,...YEARS],[2026,2027,2028,2029]);assert.equal(pickKey(pick(1,OTHER)),'2027-1-0002');
+ assert.equal(when(NOW),'Tue, Dec 15, 12:00 PM ET');assert.equal(day('2027-05-20'),'May 20, 2027');assert.deepEqual([make(world()).base,make(world()).planned],[2026,2027]);assert.equal(pickKey(pick(1,OTHER)),'2027-1-0002');
  assert.deepEqual([pickCost(1),pickCost(1,1),pickCost(1,4),pickCost(1,12),pickCost(2),pickCost(3),pickCost(5),pickCost(6)],[[5000,15000],15000,12000,5000,5000,2000,2000,1000]);
  assert.deepEqual([{amt:1000},{amt:1500},{amt:0},{amt:5000,years:3},{amt:5000,years:4}].map(goodBuy),[true,false,false,true,false]);
 });
@@ -235,7 +235,7 @@ test('inputs: what the data can’t say stays unknown and is listed in a plain s
  const s=league();delete s.transactions;delete s.draft;delete s.calendar;s.contracts.rows.shift();const bare=plannerInputs(s,{franchiseId:MINE,now:NOW,...told}),words=bare.missing.join(' ');assert.equal(bare.picks,null);assert.equal(bare.x[1],undefined);
  for(const w of [/Who holds each 2027 pick isn’t known/,/moves aren’t available/,/Which season a cut is charged to isn’t known/,/No contract is recorded for Player 1\./])assert.match(words,w);for(const id of [2,3,4,5])assert.equal(bare.x[id].cut,null);
  assert.equal(plannerInputs(league(),{franchiseId:MINE,now:OPENS+1,...told}).used.rsNext[MINE],undefined,'after the off-season opens nobody here can count restructures');
- const next=plannerInputs({...league(),season:2027},{franchiseId:MINE,now:NOW});assert.deepEqual(next.x,{});assert.match(next.missing[0],/data is for 2027/);
+ const next=plannerInputs({...league(),season:2027},{franchiseId:MINE,now:NOW});assert.deepEqual([next.season,next.plan,make(next).base,next.x['1'].y.length],[2027,2028,2027,league().contracts.rows.find(r=>r.playerId==='1').remainingYears],'the season being planned comes from the data, never from here');
 });
 test('inputs: the league data is only read',()=>{const s=league(),before=structuredClone(s);plannerInputs(s,{franchiseId:MINE,now:NOW,...told});assert.deepEqual(s,before);});
 

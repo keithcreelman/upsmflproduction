@@ -7,7 +7,6 @@ import {planBook} from '../src/data/plans.js';
 import {createStore} from '../src/core/store.js';
 import {officeTeam} from '../src/data/cap_team.js';
 import {openDesk} from '../src/components/front_office/desk.js';
-import {plansFor} from '../src/components/front_office/deals.js';
 import {deal,league,run,world,MINE,OTHER} from './lib/planner_world.mjs';
 import {onPage} from './lib/planner_page.mjs';
 
@@ -83,32 +82,27 @@ test('desk: a move that can’t go with the one already there takes its place, a
 test('desk: a move the rules refuse is not added, and says why',()=>desk(({d,said,plan})=>{d.toggle(ext('5'));assert.deepEqual(plan(),[]);assert.ok(said().length>10,said());d.toggle(rs('1',20000));assert.deepEqual(plan(),[]);assert.match(said(),/two years left/);}));
 test('desk: take out the move another one needs, and the other stays listed, not counted, with the reason; undo brings both back',()=>desk(({d,list,plan})=>{
  const before=d.x.room[1];d.toggle(ext('2',2));d.toggle(rs('2',20000,30000));assert.deepEqual(list(),[['ext',true],['rs',true]]);const both=structuredClone(d.x.room);
- d.takeOut(0);assert.deepEqual(list(),[['rs',false]]);assert.match(d.x.items[0].why,/two years left/);assert.deepEqual(d.x.room[1],before,'a move that isn’t counted changes no room');
+ d.takeOut(d.book.plan.moves[0]);assert.deepEqual(list(),[['rs',false]]);assert.match(d.x.items[0].why,/two years left/);assert.deepEqual(d.x.room[1],before,'a move that isn’t counted changes no room');
  d.undo();assert.deepEqual(plan(),['ext','rs']);assert.deepEqual(d.x.room,both);d.undo();d.undo();assert.deepEqual(plan(),[]);assert.deepEqual(d.x.room[1],before);
-}));
-test('desk: a trade that needs an extension first stays listed and not counted when the extension goes',()=>desk(({d,list})=>{
- d.toggle(ext('2'));d.change(()=>d.book.edit((_,p)=>p.moves.push(swap(['2'],['7']))));assert.deepEqual(list(),[['ext',true],['trade',true]]);
- d.takeOut(0);assert.deepEqual(list(),[['trade',false]]);assert.match(d.x.items[0].why,/Extend or tag first in this plan/);
 }));
 
 test('desk: changing an extension keeps its place, so the restructure that needs it still counts',()=>desk(({d,said,list,plan})=>{
  d.toggle(ext('2',2));d.toggle(rs('2',20000,30000));d.toggle(ext('2',2,20000));assert.deepEqual(plan(),['ext','rs']);assert.equal(d.x.items[0].m.first,20000);assert.equal(list()[0][1],true);
- d.change(()=>d.book.setMoves([]));d.toggle(ext('2'));d.change(()=>d.book.edit((_,p)=>p.moves.push(swap(['2'],['7']))));d.toggle(ext('2',2));assert.deepEqual(list(),[['ext',true],['trade',true]]);assert.doesNotMatch(said(),/no longer counts/);
+ d.change(()=>d.book.setMoves([]));d.toggle(ext('2'));d.toggle(ext('2',2));assert.deepEqual(list(),[['ext',true]]);assert.doesNotMatch(said(),/no longer counts/);
 }));
 test('desk: a move that stops counting is named, with the reason, whatever caused it',()=>desk(({d,said,list})=>{
  const both=()=>{d.change(()=>d.book.setMoves([]));d.toggle(ext('2',2));d.toggle(rs('2',20000,30000));};
  both();d.toggle(ext('2',1));assert.deepEqual(list(),[['ext',true],['rs',false]]);assert.match(said(),/Player 2: Restructure, .* no longer counts\. It takes at least two years left/);
- both();d.takeOut(0);assert.match(said(),/^Taken out\..*Player 2: Restructure.*no longer counts\./);
+ both();d.takeOut(d.book.plan.moves[0]);assert.match(said(),/^Taken out\..*Player 2: Restructure.*no longer counts\./);
  both();d.toggle(ext('2',2));assert.match(said(),/out of the plan\..*Restructure.*no longer counts/);
  d.undo();assert.doesNotMatch(said(),/no longer counts/);d.redo();assert.match(said(),/^Done again\..*no longer counts/);
- d.change(()=>d.book.setMoves([]));d.toggle(ext('2'));d.change(()=>d.book.edit((_,p)=>p.moves.push(swap(['2'],['7']))));d.takeOut(0);assert.match(said(),/Trade with .* no longer counts\. Player 2’s contract ends this season/);
 }));
 test('desk: opening another plan is not a change to this one',()=>desk(({d,said})=>{
  d.toggle(ext('2',2));const first=d.book.plan.id;d.change(()=>d.book.add(),'Started.');assert.equal(said(),'Started.');d.change(()=>d.book.open(first),'Open.');assert.equal(said(),'Open.');
 }));
-test('Add to Cap Plan: says what it replaced, keeps the place, and says when the move doesn’t count',()=>desk(({d,plan})=>{
- const put=m=>plansFor(d.team).put(m),again=()=>{d.change(()=>d.book.setMoves([]));};
- assert.match(put({id:'5',kind:'tag'}),/^Added to your plan\. See Cap Plan\./);assert.match(put({id:'5',kind:'cut'}),/^Added to your plan in place of: Tag, .*See Cap Plan/);assert.deepEqual(plan(),['cut']);assert.match(put({id:'5',kind:'cut'}),/^Already in your plan/);
- again();put({id:'2',kind:'extend',years:2});d.toggle(rs('2',20000,30000));const said=put({id:'2',kind:'extend',years:1});assert.deepEqual(plan(),['ext','rs']);assert.match(said,/in place of: Extend two years/);assert.match(said,/Player 2: Restructure.*no longer counts/);
- again();assert.match(put({id:'1',kind:'tag'}),/^Added to your plan, but it isn’t counted\. /);assert.match(put({kind:'nonsense'}),/couldn’t be added/);
+test('Add to Plan: says what it replaced, keeps the place, and says when the move doesn’t count',()=>desk(({d,plan,said})=>{
+ const put=m=>{d.toggle(m);return said();},again=()=>{d.change(()=>d.book.setMoves([]));};
+ assert.match(put({k:'tag',id:'5'}),/^In “My plan”\. 2027 cap room/);assert.match(put({k:'cut',id:'5'}),/^Tag, .* taken out, because it can’t go with this\. In “My plan”/);assert.deepEqual(plan(),['cut']);
+ again();put({k:'ext',id:'2',years:2});d.toggle(rs('2',20000,30000));const last=put({k:'ext',id:'2',years:1});assert.deepEqual(plan(),['ext','rs']);assert.match(last,/Player 2: Restructure.*no longer counts/);
+ again();assert.doesNotMatch(put({k:'tag',id:'1'}),/^In “/);assert.deepEqual(plan(),[],'a move the rules don’t allow stays out, with the reason said');
 }));

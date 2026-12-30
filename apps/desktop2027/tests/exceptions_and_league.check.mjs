@@ -9,7 +9,7 @@ import {PulseRows} from '../src/components/home/pulse.js';
 import {officeTeam,canTag,tagConfirmed} from '../src/data/cap_team.js';
 import {TAG_HOLDS} from '../src/data/tag_holds.js';
 import {openDesk} from '../src/components/front_office/desk.js';
-import {PlanTab} from '../src/components/front_office/plan_tab.js';
+import {LeagueContracts} from '../src/components/front_office/league_contracts.js';
 import {ActionTag} from '../src/components/front_office/action_tag.js';
 import {moneyAbout,moneyExact} from '../src/format/index.js';
 import {nextRoomText,nextRoomAbout} from '../src/data/cap_room.js';
@@ -33,7 +33,7 @@ test('a rounded amount is only for summaries: it says "about", and never turns s
  assert.equal(nextRoomAbout({...cap,room:-1600}),'about $2,000 over');
 });
 test('the league’s cap page: three-year contracts apart from rookies, another team’s penalties never $0, and an unpriced one is "at least"',()=>{
- const page=(charge)=>{setLeagueAnswers(name=>name==='nextSeason'&&charge?{franchiseId:TEAM,season:2027,teams:[{id:TEAM,...charge}],...charge}:null);try{return onPage(()=>{const d=openDesk(S,officeTeam(S,TEAM));d.view.teams='cap';return drawn(PlanTab(d,'teams'));});}finally{setLeagueAnswers(null);}};
+ const page=(charge)=>{setLeagueAnswers(name=>name==='nextSeason'&&charge?{franchiseId:TEAM,season:2027,teams:[{id:TEAM,...charge}],...charge}:null);try{return onPage(()=>{globalThis.location.hash='#/players/contracts/teams';return drawn(LeagueContracts(S,TEAM));});}finally{setLeagueAnswers(null);}};
  const box=page(),rows=box.all(n=>n.tagName==='TR').filter(n=>n.all(x=>x.tagName==='BUTTON').length);assert.equal(rows.length,12);
  const want=[...new Set(S.contracts.rows.map(r=>r.franchiseId))].map(id=>{const l=S.contracts.rows.filter(r=>r.franchiseId===id&&r.remainingYears===3),rookie=l.filter(r=>/^Rookie-(Draft|FAA|MYM)/.test(r.contractStatus)||r.contractStatus==='Rookie').length;return (l.length-rookie)+(l.length-rookie===6?', full':'')+rookie+' rookie';}).sort();
  const got=rows.map(r=>r.all(n=>/^\d+(, (full|over))?\d+ rookie$/.test(n.textContent)&&n.tagName!=='TR')[0]?.textContent).sort();assert.deepEqual(got,want);
@@ -41,10 +41,6 @@ test('the league’s cap page: three-year contracts apart from rookies, another 
  assert.doesNotMatch(box.textContent,/At most/);assert.match(box.textContent,/As of .*Dec 24/);
 });
 test('a contract action’s short name says what it stands for',()=>{onPage(()=>{const tag=drawn(ActionTag('mym'));assert.equal(tag.textContent,'MYM');assert.match(tag.all(n=>n.tagName==='ABBR')[0].attrs.title,/Mid-Year Multi/);});});
-test('Cap Plan explains itself, closed until asked for, in six steps',()=>{
- const box=onPage(()=>drawn(PlanTab(openDesk(S,officeTeam(S,TEAM)),'plan'))),how=box.all(n=>n.dataset?.more==='plan-how'||n.attrs?.['data-more']==='plan-how')[0];
- assert.ok(how);assert.equal(how.attrs.open,undefined);assert.equal(how.all(n=>n.tagName==='LI').length,6);assert.match(how.textContent,/Nothing here is sent to the league or MFL/);assert.doesNotMatch(read([how]),/mYM/);
-});
 
 test('another team’s extension doesn’t keep a player from being tagged; every other condition is still checked (ruled December 27, 2026)',()=>{
  // Every extension in its last year, with the last team named after "Ext:" in MFL's contract text on December 27, 2026, copied by hand. The seven are the ones whose last extension came from another team.

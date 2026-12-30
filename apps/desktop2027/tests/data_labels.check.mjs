@@ -14,7 +14,7 @@ import { officeTeam, GROUPS } from '../src/data/cap_team.js';
 import { commitments } from '../src/data/cap_adjustments.js';
 import { gameOf } from '../src/components/game_day/lineup_live.js';
 import { tagBoard, tagEstimate } from '../src/data/tag_plan.js';
-import { tiedBelow } from '../src/components/front_office/tags_view.js';
+import { tiedBelow } from '../src/data/tag_plan.js';
 import { snapshotDateLabel } from '../src/format/index.js';
 
 const IDS = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(4, '0')), SAVED = '2026-12-23T16:00:00Z', LATER = Date.parse('2026-12-29T15:00:00Z');

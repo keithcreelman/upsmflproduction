@@ -22,3 +22,20 @@ export function doneFinder({franchiseId,moves,log}){
   return newest(deals.filter(r=>r.kind===kind&&r.player===m.id).filter(after(m)).filter(r=>m.k==='ext'?r.was&&r.now.years.length-r.was.years.length===m.years&&(m.first==null||r.now.years.includes(m.first)):m.k==='mym'?r.now.years.length===m.years:m.k==='rs'?r.now.years.join()===m.to.join():true));
  };
 }
+/**
+ * A planned step the league already shows, or that was sent from this site and confirmed, so it is never counted a second time on top of the real contract.
+ *   yearsOf(id) -> the salaries on record now, or null        sends: this owner's own sends (live/pending.js), completed ones used
+ * A step's `was` is what it changed on the day it was planned. When the first season it added pay to is on the contract now, that year isn't new any more.
+ */
+const ACTION={ext:'extension',mym:'mym',tag:'tag',rs:'restructure',opt:'rookie_option'},nothing=v=>v==null||v===0||Array.isArray(v)&&v[0]===0&&v[1]===0;
+export function shownFinder({yearsOf,sends=[],now}){
+ return m=>{
+  if(!ACTION[m.k])return null;
+  const years=yearsOf(m.id);if(!years)return null;
+  const same=m.k==='rs'?Array.isArray(m.to)&&years.slice(1).join()===m.to.join():true,first=Array.isArray(m.was)?m.was.findIndex((v,i)=>i>0&&!nothing(v)):-1;
+  const sent=sends.find(r=>r.state==='completed'&&r.action===ACTION[m.k]&&r.playerId===String(m.id)&&!(Number.isFinite(m.since)&&r.doneAt<m.since));
+  if(sent&&same&&(!m.years||m.k==='mym'&&years.length===m.years||m.k==='ext'&&years.length>m.years))return {at:sent.doneAt/1000};
+  const added=m.k==='ext'?m.years:m.k==='mym'?m.years-1:0;
+  return added&&first>0&&years.length===first+added?{at:(m.since??now)/1000,guess:true}:null;
+ };
+}

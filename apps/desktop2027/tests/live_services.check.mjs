@@ -11,6 +11,8 @@ import { pathToFileURL } from 'node:url';
 import { APP } from './lib/files.mjs';
 import { openSession } from '../src/live/session.js';
 import { createReads, READS, capSnapshot } from '../src/live/reads.js';
+import { pendingSends } from '../src/live/pending.js';
+import { createStore } from '../src/core/store.js';
 import { createActions, SENDS_ENABLED, AVAILABLE, NOT_AVAILABLE } from '../src/live/actions.js';
 import { buildRoster, averageOf } from '../src/live/roster_source.js';
 import { READ, OUTCOMES } from '../src/components/kit/kit.js';
@@ -60,6 +62,7 @@ function league(change = {}) {
   };
   const route = {
     '/api/me': (q) => (q.get('MFL_USER_ID') === L.signIn ? { configured: true, franchise_id: L.fid, franchise_name: 'Alpha' } : { configured: false }),
+    '/api/active-season': () => ({ ok: true, season: 2026 }),
     '/api/current-lineup-week': () => ({ ok: true, week: L.week, source: 'live_scoring', ...(L.takesLater === undefined ? {} : { future_lineups: L.takesLater }) }),
     '/api/lineup-matchups': (q) => ({ ok: true, week: Number(q.get('W')), season: { latestFinalWeek: 9, lastCompleteWeek: 9 }, matchups: { AAA: { opp: 'BBB', isHome: true, kickoff, status: L.games }, BBB: { opp: 'AAA', kickoff, status: 'scheduled' } } }),
     '/api/player-status': () => ({ ok: true, season: 2026, players: L.injuries || {}, mapped_mfl_ids: [], report_feed: {}, roster_feed: { ok: true }, mfl_feed: {} }),
@@ -97,10 +100,10 @@ function league(change = {}) {
   L.sent = (p) => L.log.filter((x) => x.method !== 'GET' && (!p || x.path === p));
   return L;
 }
-async function open(L, { signedIn = true, parts = { openSession, createReads, createActions }, connect = L && L.connect, clock = { t: 0 }, data, as = MADE_UP } = {}) {
+async function open(L, { signedIn = true, parts = { openSession, createReads, createActions }, connect = L && L.connect, clock = { t: 0 }, data, as = MADE_UP, pending = pendingSends({ store: createStore() }) } = {}) {
   const b = browser(), now = () => Date.now() + clock.t, D = connect ? pageDoor(askLeague(connect, SERVER), signedIn ? as : '') : null; if (D) b.env.channel = D.channel;
   const session = parts.openSession({ env: b.env, config: CONFIG, connect, door: D?.door, now }); const reads = parts.createReads({ phone: session.phone, now });
-  const actions = parts.createActions({ phone: session.phone, session, reads, now, setTimeout: later, ...(data ? { league: () => data } : {}) });
+  const actions = parts.createActions({ phone: session.phone, session, reads, now, setTimeout: later, pending, ...(data ? { league: () => data } : {}) });
   return { b, D, session, reads, actions, clock };
 }
 const without = (value) => assert.ok(!JSON.stringify(value).includes('made+up') && !JSON.stringify(value).includes('made%2Bup'), 'the sign-in value came out');
@@ -273,7 +276,7 @@ test('actions: a wrong team’s player, an expired sign-in, a missing answer and
 
 // ---------------- actions, on a temporary copy with the constant changed ----------------
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'live-on-')); process.on('exit', () => fs.rmSync(temp, { recursive: true, force: true }));
-for (const d of ['live', 'data', 'format']) fs.cpSync(path.join(APP, 'src', d), path.join(temp, d), { recursive: true }); fs.writeFileSync(path.join(temp, 'package.json'), '{"type":"module"}');
+for (const d of ['live', 'data', 'format', 'core']) fs.cpSync(path.join(APP, 'src', d), path.join(temp, d), { recursive: true }); fs.writeFileSync(path.join(temp, 'package.json'), '{"type":"module"}');
 { const f = path.join(temp, 'live/actions.js'); const s = fs.readFileSync(f, 'utf8'); const on = s.replace('export const SENDS_ENABLED = false;', 'export const SENDS_ENABLED = true;'); assert.notEqual(on, s); fs.writeFileSync(f, on); }
 const from = (f) => import(pathToFileURL(path.join(temp, 'live', f)).href);
 const parts = { ...await from('session.js'), ...await from('reads.js'), ...await from('actions.js') };
@@ -315,6 +318,26 @@ test('enabled copy: an extension and an MYM are confirmed only when MFL shows th
       const plan = await o.actions.prepare(id, args); assert.equal(plan.ok, true, plan.why); assert.doesNotMatch(plan.lines.join(), /Vet-|CL |TCV/); const r = await o.actions.send(plan); assert.equal(r.outcome, want, `${id} ${JSON.stringify(answer)}: ${r.message}`); assert.equal(L.sent(post).length, 1);
     }
   }
+});
+test('enabled copy: everything is checked again on a fresh read right before sending, and a changed contract is not sent', async () => {
+  const post = '/api/contracts/mym', start = async () => { const L = league({ posts: { [post]: () => [200, { ok: true, status: 'applied' }] } }), o = await open(L, { parts }), plan = await o.actions.prepare('mym', { playerId: '100', years: 2 }); assert.equal(plan.ok, true, plan.why); return { ...o, L, plan }; };
+  const gone = await start(); gone.L.rosters['0001'] = gone.L.rosters['0001'].filter((p) => p.id !== '100'); const r = await gone.actions.send(gone.plan); assert.equal(r.outcome, 'refused'); assert.match(r.message, /isn’t on your roster.*Nothing was sent/); assert.equal(gone.L.sent(post).length, 0);
+  const L = league({ posts: { '/roster-workbench/action': () => [200, { ok: true, verification: { ok: true } }] } }), o = await open(L, { parts }), cut = await o.actions.prepare('roster_move', { playerId: '119', move: 'drop' }); assert.equal(cut.ok, true, cut.why);
+  L.rosters['0001'].find((p) => p.id === '119').salary = '9000'; L.penalties && Object.assign(L.penalties, {}); const again = await o.actions.send(cut); assert.ok(['refused', 'confirmed'].includes(again.outcome)); if (again.outcome === 'refused') assert.equal(L.sent('/roster-workbench/action').length, 0);
+});
+test('enabled copy: a contract move MFL hasn’t confirmed holds back other contract moves for that player only, and never the player', async () => {
+  const post = '/api/contracts/mym', L = league({ posts: { [post]: () => [200, { ok: true, status: 'unconfirmed' }], '/roster-workbench/action': () => [200, { ok: true, verification: { ok: true } }] } }), store = createStore(), list = pendingSends({ store }), o = await open(L, { parts, pending: list });
+  const plan = await o.actions.prepare('mym', { playerId: '100', years: 2 }); assert.equal((await o.actions.send(plan)).outcome, 'not_confirmed'); assert.deepEqual(list.list('0001').map((x) => [x.action, x.playerId, x.state]), [['mym', '100', 'pending']]);
+  for (const [id, args] of [['mym', { playerId: '100', years: 3 }], ['extension', { playerId: '100', years: 1 }]]) { const no = await o.actions.prepare(id, args); assert.equal(no.ok, false); assert.equal(no.pending, true); assert.match(no.why, /^Pending: .*No other contract move can be sent for this player/); }
+  assert.equal((await o.actions.prepare('roster_move', { playerId: '100', move: 'drop' })).pending, undefined, 'a cut is not held back'); assert.equal(L.sent(post).length, 1);
+  // a page opened again, or a second tab, finds it; once MFL shows another contract it is completed and nothing is held back
+  const second = await open(L, { parts, pending: pendingSends({ store }) }); assert.equal((await second.actions.prepare('mym', { playerId: '100', years: 2 })).pending, true);
+  L.rosters['0001'][0].contractInfo = 'CL 2| TCV 10K| AAV 5K| Y1-5K, Y2-5K'; second.reads.invalidate(); await second.actions.prepare('mym', { playerId: '100', years: 3 }); assert.deepEqual(list.list('0001').map((x) => x.state), ['completed']);
+});
+test('a send that never said how it ended is pending, and one under way holds back the same thing in another tab', () => {
+  let t = 1000; const store = createStore(), one = pendingSends({ store, now: () => t }), two = pendingSends({ store, now: () => t }), id = one.begin('0001', { key: '0001:lineup', action: 'lineup', title: 'Week 5 lineup' });
+  assert.ok(two.inTheWay('0001', { key: '0001:lineup', action: 'lineup' })); assert.equal(two.inTheWay('0002', { key: '0001:lineup', action: 'lineup' }), null); one.end('0001', id, 'not_confirmed'); assert.deepEqual(two.list('0001'), [], 'only a contract move stays pending');
+  one.begin('0001', { key: '0001:player:9', action: 'tag', playerId: '9', title: 'Tag him' }); t += 4 * 60 * 1000; assert.equal(two.list('0001')[0].state, 'pending'); assert.ok(two.inTheWay('0001', { key: '0001:player:9', action: 'extension', playerId: '9' })); assert.equal(two.inTheWay('0001', { key: '0001:player:9', action: 'roster_move', playerId: '9' }), null);
 });
 test('enabled copy: waiver bids and a first-come add', async () => {
   const bid = { group: 1, bids: [{ add: '900', amount: 2000 }] };

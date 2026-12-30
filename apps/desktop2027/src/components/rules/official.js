@@ -18,12 +18,12 @@ export const sectionLabel=r=>numberOf(r.section)+' · '+sectionName(r);
 /** "Changed May 8, 2026", or that the rulebook doesn't say. A date is never worked out from anything else. */
 export const changedLabel=r=>r.changed?'Changed '+snapshotDateLabel(r.changed):'Date not recorded';
 
-const fo=(view,slug)=>[['Front Office','Contract Actions',...(view?[view]:[])].join(' › '),sectionHref('front-office','Contract Actions')+(slug?'/'+slug:'')],at=(area,name,slug)=>[area+' › '+name,sectionHref(slug,name)];
+const fo=(view,slug)=>[['Front Office','Decisions & Cap Plan',...(view?[view]:[])].join(' › '),sectionHref('front-office','Decisions & Cap Plan')+(slug?'/'+slug:'')],at=(area,name,slug)=>[area+' › '+name,sectionHref(slug,name)];
 /** The pages a rule can be used on: [what it's called, its address]. */
 export const PLACES=Object.freeze({
  lineup:at('Game Day','Lineup','game-day'),playoffs:at('Game Day','Playoffs','game-day'),
- roster:at('Front Office','Roster & Contracts','front-office'),cap:at('Front Office','Cap Plan','front-office'),adjustments:at('Front Office','Adjustments & Penalties','front-office'),
- actions:fo(),tags:fo('Tags','tags'),extend:fo('Extend','extend'),restructure:fo('Restructure','restructure'),options:fo('Rookie options','rookie-options'),
+ roster:at('Front Office','Roster','front-office'),cap:at('Front Office','Decisions & Cap Plan','front-office'),adjustments:at('Front Office','Adjustments & Penalties','front-office'),
+ actions:fo(),tags:fo('Tag','tags'),extend:fo('Extension','extend'),restructure:fo('Restructure','restructure'),options:fo('Rookie option','rookie-options'),
  agents:at('Market','Free agents','market'),bids:at('Market','My bids','market'),trades:at('Market','Trade war room','market'),waivers:at('Market','Results','market'),
  prepare:at('Auctions','Prepare','auctions'),room:at('Auctions','Room','auctions'),won:at('Auctions','My results','auctions'),
  picks:at('Rookie Draft','My picks','rookie-draft'),allPicks:at('Rookie Draft','All picks','rookie-draft'),draftRoom:at('Rookie Draft','Draft Room','rookie-draft'),

@@ -74,7 +74,7 @@ export function MyPicks(snapshot,id){
      ['Rounds 2 to 6, not counted while on the taxi squad',Money({value:mine.later})],
      next.penalties?['Known '+mine.year+' penalties',Money({value:next.penalties})]:null,
      ['Contract and cap','None until a selection is confirmed; kept apart from confirmed contracts and cap'],
-     ['Source',link('From Front Office',sectionHref('front-office','Cap Plan'))]]),
+     ['Source',link('From Front Office',sectionHref('front-office','Decisions & Cap Plan'))]]),
      room===null?null:h('p',{class:'dr-src'},nextRoomNote(next)+' MFL contracts, '+readOn(snapshot.rosters?.snapshotDate??snapshot.snapshotDate)+'.'))),
     h('section',null,heading('Mock draft'),h('p',null,'Practice privately against the current order. Nothing is sent to MFL and no one is notified.'),h('div',{class:'dr-acts'},h('a',{class:'ubtn pri',href:sectionHref('rookie-draft','Mock draft')},'Start a mock draft'),h('a',{class:'ubtn',href:sectionHref('rookie-draft','Mock draft')},'Past mocks ('+saved+')'))),
     h('section',null,h('div',{class:'dr-head'},heading('Draft notifications'),h('p',{class:'dr-src'},link('Settings ›','#/settings'))),h('ul',{class:'dr-alerts'},['Draft scheduled · order made official','An owned pick is three picks away · on the clock','Pick confirmed · draft changes and corrections · contract issues'].map(alert)),h('p',{class:'dr-src'},'Factual only. This site can’t send alerts yet, so your choice waits until it can. Discord draft posts continue.')),

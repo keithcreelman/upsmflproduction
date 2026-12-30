@@ -69,9 +69,9 @@ for (const theme of THEMES) test('axe: Front Office detail and cap plan in '+the
     await p.page.locator('.fo-player').first().click();
     let v = await runAxe(p.page, tools.axeSource); assert.equal(v.length,0,fmt(v));
     await p.page.keyboard.press('Escape');
-    await p.page.getByRole('button',{name:'Cap Plan',exact:true}).click();
+    await p.page.getByRole('button',{name:'Decisions & Cap Plan',exact:true}).click();
     v = await runAxe(p.page,tools.axeSource); assert.equal(v.length,0,fmt(v));
-    for (const tab of ['Contract Actions','Draft Picks','Adjustments & Penalties','Activity & History']) {
+    for (const tab of ['Adjustments & Penalties','Activity & History']) {
       await p.page.getByRole('button',{name:tab,exact:true}).click();
       v = await runAxe(p.page,tools.axeSource); assert.equal(v.length,0,fmt(v));
     }

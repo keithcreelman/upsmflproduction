@@ -2,7 +2,7 @@
 // from docs/league_context_v1.md, or from a limit the planner states about itself; each says which. Made-up players only; no network.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {make,known,SEASON} from '../src/data/planner.js';
+import {make,known} from '../src/data/planner.js';
 import {deal,ROOKIE,world,run,at,MINE,OTHER,NOW} from './lib/planner_world.mjs';
 
 const CLOSES=at('2026-12-20T09:00:00-05:00'),EXTEND_BY=at('2027-01-03T09:00:00-05:00');
@@ -61,7 +61,7 @@ test('pairs on two players: both count, and together they change every season by
   const from=id=>EXTRA.find(e=>e[0]===id),people=[twin(from(idA),'31'),twin(from(idB),'32'),['41',deal([6000,6000]),{fid:OTHER}],['42',deal([7000,7000,7000]),{fid:OTHER}]];
   const x=moveA('31','41'),y=moveB('32','42'),none=run(people,[]),one=run(people,[x]),two=run(people,[y]),both=run(people,[x,y]),name=a+' and '+b;
   assert.deepEqual(ok(both),[true,true],name+': '+JSON.stringify(both.items.map(i=>i.why)));assert.ok(both.room.every(known),name);
-  for(let k=0;k<4;k++)assert.equal(both.room[k]-none.room[k],one.room[k]-none.room[k]+two.room[k]-none.room[k],`${name}, ${SEASON+k}`);
+  for(let k=0;k<4;k++)assert.equal(both.room[k]-none.room[k],one.room[k]-none.room[k]+two.room[k]-none.room[k],`${name}, ${2026+k}`);
   const back=run(people,[y,x]);assert.deepEqual([back.room,back.pen,back.lim],[both.room,both.pen,both.lim],name+' in the other order');
   assert.equal(both.stop.some(s=>/offense tags/.test(s)),a==='tag'&&b==='tag',name+': one offense tag a team');checked++;
  }

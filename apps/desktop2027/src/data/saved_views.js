@@ -3,7 +3,7 @@
 import { store } from '../core/store.js';
 import { ownPlace, personal } from '../core/whose.js';
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v), mine = personal(store);
-const SETS = Object.freeze({ roster: 'Front Office › Roster & Contracts', league: 'Front Office › Cap Plan › Compare teams' });
+const SETS = Object.freeze({ roster: 'Front Office › Roster', league: 'Players › Contracts' });
 export const NAME_MOST = Object.freeze({ statistics: 40, roster: 24, league: 24 });
 const statsAt = (id) => { const p = ownPlace(store); return { store: p.store, key: p.key('statsViews.' + id) }; };
 const stats = (id) => { const p = statsAt(id), v = p.store.get(p.key, []); return Array.isArray(v) ? v : []; };

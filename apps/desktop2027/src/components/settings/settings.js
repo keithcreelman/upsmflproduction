@@ -92,7 +92,7 @@ const aboutAppearance = () => aside(['Remembered', (savedAccount() ? 'Kept in th
   ['Also in the account menu', 'The theme switch is one click from any page.'], ['Franchise colors', 'Your franchise colors and artwork appear inside each theme. They never add a theme.']);
 
 // ---------- Saved views (board 7) ----------
-const TAKEN = Object.freeze({ statistics: [], roster: ['Roster Overview', 'Matchups & Projections', 'Contracts & Cuts', 'Performance', 'Next Season', 'Usual', 'Contracts', 'Off-season'], league: ['Usual', 'Contracts', 'Performance', 'Off-season'] });
+const TAKEN = Object.freeze({ statistics: [], roster: ['Overview', 'Roster Overview', 'Matchups & Projections', 'Upcoming Schedule', 'Contracts & Cuts', 'Performance', 'Next Season', 'Usual', 'Contracts', 'Off-season'], league: ['Usual', 'Contracts', 'Performance', 'Off-season'] });
 function rename(id, view, opener, again) {
   const field = h('input', { id: 'set-view-name', class: 'field', type: 'text', maxlength: String(NAME_MOST[view.from]), autocomplete: 'off', value: view.name }), said = h('p', { role: 'status', class: 'muted cap' });
   openDialog({ title: 'Rename this view', returnFocus: opener, initial: '#set-view-name', body: [h('label', { class: 'fo-field', for: 'set-view-name' }, 'Name', field), said],
@@ -104,7 +104,7 @@ function SavedViews({ state, actions }) {
 }
 function SavedList({ state, actions }) {
   const id = whose() || state.franchiseId, list = savedViewList(id), again = () => { actions.refresh(); document.getElementById('set-h')?.focus(); };
-  return whose() === '' ? Note('Sign in to see the views you saved.') : !list.length ? h('p', { id: 'set-views' }, 'You haven’t saved a view yet. In ', h('a', { class: 'ulink', href: sectionHref('statistics', 'Player stats') }, 'Statistics'), ' choose Saved views; in ', h('a', { class: 'ulink', href: sectionHref('front-office', 'Roster & Contracts') }, 'Front Office'), ' choose Change columns.')
+  return whose() === '' ? Note('Sign in to see the views you saved.') : !list.length ? h('p', { id: 'set-views' }, 'You haven’t saved a view yet. In ', h('a', { class: 'ulink', href: sectionHref('statistics', 'Player stats') }, 'Statistics'), ' choose Saved views; in ', h('a', { class: 'ulink', href: sectionHref('front-office', 'Roster') }, 'Front Office'), ' choose Change columns.')
     : h('div', { id: 'set-views' }, DataTable({ caption: 'Your saved views', tableClass: 'dt-text', rows: list.map((v, i) => ({ id: String(i), v })), columns: [{ key: 'name', label: 'View', id0: true, render: ({ v }) => h('b', null, v.name) }, { key: 'page', label: 'Page', render: ({ v }) => v.page },
       { key: 'do', label: 'Change', render: ({ v }) => h('div', { class: 'sx-set-do' }, h('button', { type: 'button', class: 'ubtn sm', 'aria-label': `Rename ${v.name}`, on: { click: (e) => rename(id, v, e.currentTarget, again) } }, 'Rename'), h('button', { type: 'button', class: 'ubtn sm', 'aria-label': `Delete ${v.name}`, on: { click: (e) => remove(id, v, e.currentTarget, again) } }, 'Delete')) }] }));
 }
@@ -136,7 +136,7 @@ function AccessHistory() {
       tier('Would be listed, and you’d be told', 'A change, or exceptional access', 'Any change to your franchise, and any exceptional access to protected information. Exceptional access would also be open to a check that doesn’t depend on the commissioner.')),
     h('div', { id: 'set-access' }, DataTable({ caption: 'Access history', tableClass: 'dt-text', rows: [{ id: 'none' }], columns: [{ key: 'when', label: 'When', id0: true, render: () => 'Not available' }, { key: 'what', label: 'What and why', render: () => 'Not available' }, { key: 'details', label: 'Details', render: () => 'The record starts once it is built and checked. Access to your private items isn’t part of the commissioner’s tools; if it is ever allowed, it needs its own review first.' }] }))];
 }
-const aboutAccess = () => aside(['Designed never to be shown to the commissioner', 'Your watchlist, Cap Plan scenarios and notes, draft board and mock drafts, auction maximums and pending blind bids, including how many you have.'], ['How far this goes', 'Access history is designed, not built or checked yet. Classic MFL and MFL’s own pages would be outside it, including today’s way of switching teams on MFL.']);
+const aboutAccess = () => aside(['Designed never to be shown to the commissioner', 'Your watchlist, plans, scenarios and notes, draft board and mock drafts, auction maximums and pending blind bids, including how many you have.'], ['How far this goes', 'Access history is designed, not built or checked yet. Classic MFL and MFL’s own pages would be outside it, including today’s way of switching teams on MFL.']);
 
 const DRAW = Object.freeze({ Account: [Account, () => null], Notifications: [Notifications, aboutNotifications], 'Appearance and accessibility': [Appearance, aboutAppearance], 'Saved views': [SavedViews, () => null], 'Privacy and data': [Privacy, aboutPrivacy], 'Access history': [AccessHistory, aboutAccess] });
 /** section: for an older address that named one page (#/settings-privacy). */

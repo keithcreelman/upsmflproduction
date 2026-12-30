@@ -1,6 +1,6 @@
 // Small pieces the commissioner's pages share: the form, the last step, and how an answer that isn't here yet is said.
 import {h} from '../../lib/dom.js';
-import {openAction} from '../kit/kit.js';
+import {openAction,LiveNotice} from '../kit/kit.js';
 import {canSend} from '../kit/act.js';
 import {StatePanel} from '../state/state.js';
 import {NotConnected} from '../rules/help_more.js';
@@ -12,9 +12,11 @@ export const teamOptions=(first='Choose a team')=>[['',first],...TEAMS.map(id=>[
 export const H=(text,id=null,note=null)=>h('h2',{class:'cm-h',id},text,note?h('small',null,' ',note):null);
 export const lines=list=>h('ul',{class:'ut-lines'},list.map(x=>h('li',null,x)));
 export const mark=(state,word)=>h('span',{class:'state '+({over:'error',unknown:'not-verified',ok:'confirmed',off:'not-verified',wait:'provisional'}[state]??'')},word);
-/** Review, one press, a receipt. The last step sends nothing in this version, and it asks again who is signed in before it says so. */
-export const lastStep=({title,confirm,opener,review})=>windowFor(()=>openAction({title,confirm,opener,
- review:[h('ul',{class:'kit-lines'},review.filter(Boolean).map(t=>h('li',null,t))),h('p',{class:'muted'},'Sending is off, so the last step changes nothing.')],
+/** The forms that change something on MFL. The others change the league's own site. */
+const ON_MFL=['contract','charge','retired'];
+/** Review, one press, a receipt. mfl: whether it goes to MFL. The last step sends nothing in this version, and it asks again who is signed in before it says so. */
+export const lastStep=({title,confirm,opener,review,mfl=false})=>windowFor(()=>openAction({title,confirm,opener,
+ review:[h('ul',{class:'kit-lines'},review.filter(Boolean).map(t=>h('li',null,t))),mfl?LiveNotice(canSend()):canSend()?null:h('p',{class:'muted'},'Sending is off, so the last step changes nothing.')].filter(Boolean),
  run:async()=>!isCommissioner()?{outcome:'refused',message:'You’re not signed in as the commissioner.'}:canSend()?{outcome:'refused',message:'This isn’t connected to the league yet.'}:{outcome:'sending_off'}}));
 /** What was typed, for this visit and this sign-in only. It is never stored. */
 const typed=new Map();forgetWith(()=>typed.clear());
@@ -35,7 +37,7 @@ export function Form({id,fields,label,check,review,again=null,submit=null}){
  const now=()=>Object.fromEntries(fields.map(f=>[f.key,String(v[f.key]??'').trim()]));
  return h('div',{class:'cm-form',role:'group','aria-label':label},nodes,error,h('div',{class:'filters'},h('button',{type:'button',class:'ubtn pri','data-fk':'cm-go:'+id,on:{click:e=>{
   const values=now(),wrong=check(values);if(wrong){error.textContent=wrong;return;}error.textContent='';
-  if(submit)return submit(values,()=>{typed.delete(id);},error);const r=review(values);lastStep({title:r.title,confirm:r.confirm,review:r.lines,opener:e.currentTarget});}}},label),
+  if(submit)return submit(values,()=>{typed.delete(id);},error);const r=review(values);lastStep({title:r.title,confirm:r.confirm,review:r.lines,mfl:ON_MFL.includes(id),opener:e.currentTarget});}}},label),
   h('button',{type:'button',class:'ubtn','data-fk':'cm-clear:'+id,on:{click:()=>{typed.delete(id);again?.();}}},'Clear')));
 }
 /** An answer from the league server: drawn when it is here, and said plainly when it isn't. An incomplete list never reads as an empty one. */

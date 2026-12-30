@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import {make,planStatus,RULES} from '../src/data/planner.js';
 import {officeTeam} from '../src/data/cap_team.js';
 import {openDesk} from '../src/components/front_office/desk.js';
-import {PlanTrade} from '../src/components/front_office/trade_plan.js';
-import {MyPlan} from '../src/components/front_office/plan_page.js';
+import {PlanSide} from '../src/components/front_office/decisions_page.js';
+import {Limits,Outlook} from '../src/components/front_office/plan_page.js';
+const MyPlan=d=>[PlanSide(d),Outlook(d),Limits(d)];
 import {limitsToday} from '../src/components/front_office/cap_head.js';
 import {Saved} from '../src/components/front_office/scenarios.js';
 import {deal,league,run,world,MINE,OTHER,OPENS,ROOKIE} from './lib/planner_world.mjs';
@@ -23,36 +24,25 @@ function desk(people,moves,fn,o={}){
   try{return fn(at(),said,at);}finally{d.view.trade=null;d.view.scenario=null;}
  });}finally{leagueSilent();}
 }
-const tradePage=(d,t)=>{d.view.trade=structuredClone(t);return read(PlanTrade(d));};
+/** What the plan and then this trade do to the other team's limits, or null when its side can't be worked out. */
+const theirs=(d,t)=>{const x=d.E.across({...d.book.plan,moves:[...d.book.plan.moves,t]},t.fid,{now:d.now});return x&&[...x.stop,...x.warn,...x.info].join(' ');},SIX=/6 loaded contracts/;
 
 // ---- the other team in a trade, after the plan's earlier moves ----
 const FIVE=Array.from({length:5},(_,i)=>vet(String(300+i),[8,12],{...LOADED,fid:OTHER})),CHAIN=[vet('1',[5,5,5]),vet('10',[5,20,10],{...LOADED,fid:THIRD}),vet('20',[5,5],{fid:OTHER}),...FIVE];
 test('review: a player who comes in one trade and goes out in the next still counts toward the next team’s limits',()=>{
- desk(CHAIN,[trade(THIRD,['1'],['10'])],d=>{
-  const text=tradePage(d,trade(OTHER,['10'],['20']));assert.match(text,/With this trade, [^.]*A trade brings them to 6 loaded contracts/);assert.doesNotMatch(text,/couldn’t be checked|isn’t with/);
- });
- // the same trade with a contract that isn't loaded breaks nothing, and says nothing
- desk(CHAIN.map(p=>p.id==='10'?vet('10',[20,20,20],{fid:THIRD}):p),[trade(THIRD,['1'],['10'])],d=>assert.doesNotMatch(tradePage(d,trade(OTHER,['10'],['20'])),/With this trade, |couldn’t be checked/));
+ desk(CHAIN,[trade(THIRD,['1'],['10'])],d=>assert.match(theirs(d,trade(OTHER,['10'],['20'])),SIX));
+ desk(CHAIN.map(p=>p.id==='10'?vet('10',[20,20,20],{fid:THIRD}):p),[trade(THIRD,['1'],['10'])],d=>assert.doesNotMatch(theirs(d,trade(OTHER,['10'],['20'])),SIX));
 });
 test('review: a pick that comes in one trade and goes out in the next is worked out for the next team too',()=>{
- const first=trade(THIRD,['1'],[],{pi:['2027-2-0003']}),t=trade(OTHER,['2'],['20'],{po:['2027-2-0003']}),people=[vet('2',[8,12],LOADED),...CHAIN];
- desk(people,[first],d=>{const text=tradePage(d,t);assert.match(text,/With this trade, [^.]*A trade brings them to 6 loaded contracts/);assert.doesNotMatch(text,/couldn’t be checked/);},{picks:[[2,THIRD]]});
+ const first=trade(THIRD,['1'],[],{pi:['2027-2-0003']}),t=trade(OTHER,['2'],['20'],{po:['2027-2-0003']});desk([vet('2',[8,12],LOADED),...CHAIN],[first],d=>assert.match(theirs(d,t),SIX),{picks:[[2,THIRD]]});
 });
 test('review: two trades with the same team are counted together for it, and so is what this plan did to a contract first',()=>{
- const four=[vet('1',[8,12],LOADED),vet('2',[8,12],LOADED),vet('20',[5,5],{fid:OTHER}),vet('21',[5,5],{fid:OTHER}),...FIVE.slice(0,4)];
- desk(four,[trade(OTHER,['1'],['20'])],d=>assert.match(tradePage(d,trade(OTHER,['2'],['21'])),/With this plan’s trades, [^.]*brings them to 6 loaded contracts/));
- // restructured first, so it is loaded by the time it is traded
- const flat=[vet('3',[10,10,10]),vet('20',[5,5],{fid:OTHER}),...FIVE];
- desk(flat,[],d=>assert.doesNotMatch(tradePage(d,trade(OTHER,['3'],['20'])),/With this trade, /));
- desk(flat,[{k:'rs',id:'3',to:[K(8),K(12)]}],d=>{const text=tradePage(d,trade(OTHER,['3'],['20']));assert.match(text,/With this trade, [^.]*brings them to 6 loaded contracts/);assert.doesNotMatch(text,/isn’t worked out|couldn’t be checked/);});
+ const four=[vet('1',[8,12],LOADED),vet('2',[8,12],LOADED),vet('20',[5,5],{fid:OTHER}),vet('21',[5,5],{fid:OTHER}),...FIVE.slice(0,4)];desk(four,[trade(OTHER,['1'],['20'])],d=>assert.match(theirs(d,trade(OTHER,['2'],['21'])),SIX));
+ const flat=[vet('3',[10,10,10]),vet('20',[5,5],{fid:OTHER}),...FIVE];desk(flat,[],d=>assert.doesNotMatch(theirs(d,trade(OTHER,['3'],['20'])),SIX));desk(flat,[{k:'rs',id:'3',to:[K(8),K(12)]}],d=>assert.match(theirs(d,trade(OTHER,['3'],['20'])),SIX));
+ desk([vet('3',[10,8,12],LOADED),vet('20',[5,5],{fid:OTHER}),...FIVE],[{k:'rs',id:'3',to:[K(10),K(10)]}],d=>assert.match(theirs(d,trade(OTHER,['3'],['20'])),/1 contract can’t be read as loaded or not, so the limit of 5 may be passed/));
 });
-test('review: when the other team’s side can’t be worked out, the page says its limits weren’t checked',()=>{
- desk(CHAIN,[trade(THIRD,['1'],['10'])],d=>{
-  const real=d.E.across;d.E.across=()=>null;try{assert.match(tradePage(d,trade(OTHER,['10'],['20'])),/limits couldn’t be checked/);}finally{d.E.across=real;}
-  assert.doesNotMatch(tradePage(d,trade(OTHER,['999'],['20'])),/limits couldn’t be checked/,'a trade that can’t be made says why instead');
- });
- // made even by a restructure, so nobody can say whether it still counts: it may be their sixth
- desk([vet('3',[10,8,12],LOADED),vet('20',[5,5],{fid:OTHER}),...FIVE],[{k:'rs',id:'3',to:[K(10),K(10)]}],d=>assert.match(tradePage(d,trade(OTHER,['3'],['20'])),/With this trade, [^.]*1 contract can’t be read as loaded or not, so the limit of 5 may be passed/));
+test('a trade kept in a plan from before is never counted: not in the room, the limits, the list of moves or a saved copy',()=>{
+ desk(CHAIN,[trade(OTHER,['1'],['20'])],d=>{assert.deepEqual(d.x.room,d.none.room);assert.deepEqual(d.x.lim,d.none.lim);assert.equal(d.x.items.length,0);assert.equal(d.book.plan.moves.length,1,'it stays saved');assert.match(read(PlanSide(d)),/1 trade saved here before isn’t counted/);});
 });
 
 // ---- the taxi squad needs a defender ----

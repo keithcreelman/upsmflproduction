@@ -14,9 +14,9 @@ import {alertsFor} from '../home/alert_list.js';
 import {weekName,gamesOf,isPostseason} from '../league/season_model.js';
 export const SPAN=30,WEEK=7;
 const DEADLINES=new Set(['tagDeadline','cutDeadline','contractDeadline','mymDeadline','extensionDeadline','tradeDeadline']),WEEKS=new Set(['playoffs1','playoffs2','finals']);
-const CONTRACT=['Contract Actions','front-office/contract-actions'],BRACKET=[null,'Playoffs','game-day/playoffs'];
+const CONTRACT=['Decisions & Cap Plan','front-office/decisions-and-cap-plan'],BRACKET=[null,'Playoffs','game-day/playoffs'];
 /** What each date is for an owner, and where it is done: [Required | Optional | Automatic, page, address]. The same words as Home's offseason checklist. */
-const FOR_ME=Object.freeze({tagDeadline:['Optional',...CONTRACT],rookieDraft:['Automatic','Rookie Draft','rookie-draft'],expiredRookieAuction:['Optional','Auctions','auctions'],cutDeadline:['Optional','Roster & Contracts','front-office/roster-and-contracts'],
+const FOR_ME=Object.freeze({tagDeadline:['Optional',...CONTRACT],rookieDraft:['Automatic','Rookie Draft','rookie-draft'],expiredRookieAuction:['Optional','Auctions','auctions'],cutDeadline:['Optional','Roster','front-office/roster'],
  freeAgentAuction:['Required','Auctions','auctions'],contractDeadline:['Required',...CONTRACT],mymDeadline:['Optional',...CONTRACT],extensionDeadline:['Optional',...CONTRACT],tradeDeadline:['Optional','Trade war room','market/trade-war-room'],
  playoffs1:BRACKET,playoffs2:BRACKET,finals:BRACKET,[OPENS]:[null,'Front Office','front-office']});
 /** How sure a date is, or how an owner's own item stands. */

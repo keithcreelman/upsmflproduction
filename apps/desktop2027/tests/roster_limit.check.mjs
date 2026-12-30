@@ -126,8 +126,10 @@ test('alerts and the plan: nobody is told to cut to 30 before the deadline', () 
   assert.deepEqual([room('2026-08-20T16:00:00Z'), room('2026-10-01T16:00:00Z'), room('2026-08-20T16:00:00Z', { deadline: null })], [35, 30, null]);
   const D = plannerInputs(league({ now: '2026-08-20T16:00:00Z', deadline: null }), { franchiseId: A }); assert.ok(D.missing.some((t) => /active roster limit/.test(t)));
   // calling a taxi player up takes 32 to 33: fine at 35, refused at 30 and while nobody can say which it is
-  const callUp = (now, more) => { const s = league({ now, n: 32, ...more }); s.rosters.rows.push({ franchiseId: A, playerId: '9001', name: 'Taxi, T', position: 'LB', rosterStatus: 'TAXI_SQUAD' }); s.contracts.rows.push({ ...s.contracts.rows[0], playerId: '9001', rosterStatus: 'TAXI_SQUAD', contractStatus: 'Rookie-Draft' }); return make(plannerInputs(s, { franchiseId: A })).evaluate({ moves: [{ k: 'up', id: '9001' }] }).stop.filter((t) => /The most allowed is/.test(t) && /active roster/.test(t)); };
-  assert.deepEqual(callUp('2026-08-20T16:00:00Z'), []); for (const x of [callUp('2026-10-01T16:00:00Z'), callUp('2026-08-20T16:00:00Z', { deadline: null })]) assert.match(x[0], /33 on the active roster this season\. The most allowed is 30/);
+  const callUp = (now, more, about = /active roster/) => { const s = league({ now, n: 32, ...more }); s.rosters.rows.push({ franchiseId: A, playerId: '9001', name: 'Taxi, T', position: 'LB', rosterStatus: 'TAXI_SQUAD' }); s.contracts.rows.push({ ...s.contracts.rows[0], playerId: '9001', rosterStatus: 'TAXI_SQUAD', contractStatus: 'Rookie-Draft' }); return make(plannerInputs(s, { franchiseId: A })).evaluate({ moves: [{ k: 'up', id: '9001' }] }).stop.filter((t) => /The most allowed (is|after)/.test(t) && about.test(t)); };
+  assert.deepEqual(callUp('2026-08-20T16:00:00Z'), []); assert.match(callUp('2026-10-01T16:00:00Z')[0], /33 on the active roster this season\. The most allowed is 30/);
+  // before the deadline the season being planned is this one, so the 30 the team has to come down to is what the plan is held to
+  assert.match(callUp('2026-08-20T16:00:00Z', { deadline: null }, /players for 2026/)[0], /33 players for 2026\. The most allowed after the contract deadline is 30/);
 });
 test('no page keeps its own number: 30 and 35 are written once', () => {
   const root = new URL('../src/', import.meta.url), files = readdirSync(root, { recursive: true }).filter((f) => f.endsWith('.js') && !/^(live\/phone|live_rooms)\//.test(f));

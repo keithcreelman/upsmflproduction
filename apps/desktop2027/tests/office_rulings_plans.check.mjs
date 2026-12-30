@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { rulingHistory, leagueStandings } from '../src/data/penalty_ladder.js';
 import { production } from '../src/components/front_office/compare_plans.js';
 import { sitePages } from '../src/data/site_pages.js';
-import { PLAN_PAGES, planHref } from '../src/components/front_office/desk.js';
+import { planHref } from '../src/components/front_office/desk.js';
 import { owedAmong } from '../src/components/front_office/rulings.js';
 import { cutState } from '../src/components/front_office/price_state.js';
 const team = (franchiseId, rulings, picks = []) => ({ franchiseId, season: 2026, rulings, picks }), bad = (week, offense, more) => ({ week, upheld: true, offense, applied: false, day: null, ...more });
@@ -36,7 +36,7 @@ test('a pick held or owed for a ruling is named when a planned trade sends it; o
   assert.equal(owedAmong(d, ['2027-4-0008'], data('obligation', { year: null, from: null })).length, 1);
   for (const state of ['released', 'secured']) assert.deepEqual(owedAmong(d, ['2027-4-0008'], data(state)), []); assert.deepEqual(owedAmong(d, ['2027-4-0003'], data('reserved')), []); assert.deepEqual(owedAmong(d, ['2027-4-0008'], null), []);
 });
-test('search offers the Cap Plan pages that exist, by the names on them, and the words people used before still find one', () => {
-  const found = sitePages([]).filter((p) => / · Cap Plan$/.test(p.label)); assert.deepEqual(found.map((p) => [p.name, p.href]), PLAN_PAGES.filter(([k]) => k !== 'plan').map(([k, name]) => [name, planHref(k)]));
-  for (const old of ['off-season', 'seasons', 'what if', 'compare teams']) assert.ok(found.some((p) => p.also.includes(old)), old);
+test('search offers the plan’s own pages, by the names on them, and the words people used before still find one', () => {
+  const found = sitePages([]).filter((p) => / · Decisions & Cap Plan$/.test(p.label)); assert.deepEqual(found.map((p) => p.href), ['saved', 'compare', 'dates'].map(planHref));
+  for (const old of ['off-season', 'seasons', 'what if']) assert.ok(found.some((p) => p.also.includes(old)), old); assert.ok(sitePages([]).some((p) => p.href === '#/players/contracts/teams' && p.also.includes('compare teams')));
 });

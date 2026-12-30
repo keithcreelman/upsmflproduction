@@ -48,6 +48,13 @@ test('the money, the picks and the open spots are the other pages’ own figures
  }
  const text=read(EarlyOffseason(L,homeFacts(L,'0008'),'0008',EARLY)),team=officeTeam(L,'0008');assert.ok(text.includes('Contracts ending'+team.rows.filter(r=>r.finalYear).length));assert.match(text,/Nothing is cut or sent from here/);
 }));
+test('on a phone each calculation is one line with its answer that opens and closes; with room, both are simply shown',()=>{
+ const parts=width=>onPage(()=>{const p=drawn(DraftAuctionPrep(L,homeFacts(L,'0008'),'0008',PREP));return {d:p.all(e=>e.tagName==='DETAILS'&&/^hoff-/.test(e.attrs['data-more']??e.dataset.more??'')),text:p.textContent.replace(/\s+/g,' ')};},{width});
+ const wide=parts(1200),phone=parts(390),sum=e=>e.all(x=>x.tagName==='SUMMARY')[0].textContent.replace(/\s+/g,' ');
+ assert.equal(wide.d.length,0);assert.equal(phone.d.length,2);assert.match(sum(phone.d[0]),/^How \d+ adds up · \d+ to sign$/);assert.match(sum(phone.d[1]),/^Auction money · .*\$.* to spend$/);
+ for(const e of phone.d)assert.equal(e.attrs.open,undefined,'closed to begin with');
+ for(const t of ['Active roster','Taxi squad','Left for the auction','Auction plan and targets'])assert.ok(wide.text.includes(t)&&phone.d.some(e=>e.textContent.includes(t)),t);
+});
 test('a filled position is told apart from a strong one, and too few games is never called weak',()=>onPage(()=>{
  const d=offDesk(L,'0008'),rows=depthOf(d);
  for(const r of rows){const s=strengthOf(d,r);assert.ok(s.strong<=r.signed.length);assert.equal(s.players.filter(p=>p.rank!==null&&p.rank<=s.line).length,s.strong);assert.equal(s.players.filter(p=>p.rank===null).length,s.unranked);}

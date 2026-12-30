@@ -4,7 +4,6 @@ import { weeksAhead, CURRENT_RULES } from '../game_day/rules.js';
 import { coverText } from '../game_day/weeks_ahead.js';
 import { SEASON_LIMIT } from '../../data/roster_limit.js';
 import { currentWeek, lastWeek } from '../league/season_model.js';
-import { plural } from '../../format/index.js';
 import { sectionHref } from '../kit/kit.js';
 import { H, Go, NameLink, table, small } from './desk.js';
 
@@ -18,10 +17,11 @@ export function byeWeeks(d) {
   return { now, last, weeks: list.map((week) => ({ week, out: rows.filter((r) => r.player.bye === week), cover: ahead.get(week) ?? null })), unknown: rows.filter((r) => r.player.bye == null && !r.player.noTeam) };
 }
 export function Byes(d) {
-  const { season } = d.team, { now, last, weeks, unknown } = byeWeeks(d), left = weeks.filter((w) => w.cover), gone = weeks.filter((w) => !w.cover), any = left.some((w) => w.out.length);
+  const { season } = d.index, { now, last, weeks, unknown } = byeWeeks(d), left = weeks.filter((w) => w.cover), gone = weeks.filter((w) => !w.cover), any = left.some((w) => w.out.length);
   const names = (list) => (list.length ? list.map((r, i) => [i ? ', ' : '', NameLink(d, r.id), ' ', small([r.pos, SPOT[r.status]].filter(Boolean).join(', '))]) : small('Nobody'));
   const spots = ({ cover: c }) => [h('b', { class: c.state === 'short' ? 'gd-short' : null }, coverText(c)), c.state === 'covered' ? null : h('small', { class: 'gd-block' }, c.state === 'short' ? 'Can’t be filled with the players you have.' : c.short.length ? `Depends on a return or a call-up: ${c.short.map((s) => s.text).join(', ')}.` : 'Something about this week isn’t known.')];
   const show = (caption, list, more) => table(caption, [['Week', 'l'], ['On a bye', 'l wrap'], ...(more ? [['Full lineup', 'l wrap']] : [])], list.map((w) => [`Week ${w.week}`, names(w.out), ...(more ? [spots(w)] : [])]), { stack: true });
+  if (!left.length && !unknown.length && gone.length) return h('details', { class: 'fo-how', id: 'fo-byes' }, h('summary', null, `Byes in ${season}`), show('Byes already played', gone, false));
   return h('section', { class: 'fo-block', id: 'fo-byes', 'aria-label': 'Byes' }, H('Byes', small(`${season}, by week`)),
     left.length ? [any ? null : h('p', null, `Nobody on this roster has a bye after Week ${now}.`), show('Byes in the weeks to come', left, true), h('p', { class: 'muted' }, 'From today’s roster. Questionable and doubtful players count as able to play.')] : h('p', null, now >= last ? 'No weeks are left this season.' : 'No byes are on record for your players.'),
     gone.length ? h('details', null, h('summary', null, `Byes up to Week ${now}`), show('Byes already played', gone, false)) : null,

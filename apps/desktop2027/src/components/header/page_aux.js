@@ -7,7 +7,7 @@ import {topicHref} from '../rules/rulebook.js';
 import {sectionHref} from '../kit/kit.js';
 /** [address, rule topics]. The first address that fits is used, so the longer ones come first. */
 const RULES=Object.freeze([
- ['#/front-office/contract-actions',['extending-restructuring','tags','cutting']],['#/front-office/draft-picks',['trades']],['#/front-office/adjustments-and-penalties',['cutting']],['#/front-office',['salary-cap','contracts']],
+ ['#/front-office/decisions-and-cap-plan',['extending-restructuring','tags','cutting']],['#/rookie-draft/my-picks',['trades']],['#/front-office/adjustments-and-penalties',['cutting']],['#/front-office',['salary-cap','contracts']],
  ['#/game-day/lineup',['lineups']],['#/game-day/playoffs',['standings']],['#/game-day',['scoring']],['#/market/trade-war-room',['trades']],['#/market',['acquiring']],['#/auctions',['acquiring']],
  ['#/league/standings',['standings']],['#/league/calendar',['deadlines']],['#/league/transactions',['acquiring','trades']],['#/calendar',['deadlines']],['#/statistics',['scoring']],['#/players',['contracts']]]);
 export function rulesFor(hash){

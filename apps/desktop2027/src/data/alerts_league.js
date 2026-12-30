@@ -18,7 +18,7 @@ export const STARTERS=18;
 /** How far ahead a deadline or an event is listed (board f04: "None in the next 72 hours"). */
 export const DEADLINE_HOURS=72;
 const HOUR=3600000,CONTRACTS=['tagDeadline','cutDeadline','contractDeadline','mymDeadline','extensionDeadline'],EVENTS=['rookieDraft','expiredRookieAuction','freeAgentAuction'];
-const OPEN={tradeDeadline:['Open trades','market/trade-war-room'],cutDeadline:['Open roster','front-office/roster-and-contracts']},OPEN_CONTRACTS=['Open Contract Actions','front-office/contract-actions'];
+const OPEN={tradeDeadline:['Open trades','market/trade-war-room'],cutDeadline:['Open roster','front-office/roster']},OPEN_CONTRACTS=['Open Decisions & Cap Plan','front-office/decisions-and-cap-plan'];
 const days=(from,to)=>Math.round((Date.parse(to)-Date.parse(from))/86400000),listed=xs=>xs.length>1?xs.slice(0,-1).join(', ')+' and '+xs.at(-1):xs[0];
 /** Lineup, at the first spot that needs fixing. */
 const FIX='game-day/lineup/fix';
@@ -65,7 +65,7 @@ export function leagueAlerts(snapshot,id,{rosters=null,games=null,now=null}={}){
  else if(old||limits!==true||!snapshot.live?.teams||stale.teams||mine===null)note('roster','Roster size','failed',old||limits!==true?gap??'It isn’t clear whether the roster limits apply now.':'Your roster couldn’t be read.',null,null,!old&&limits===true&&noTeams?{why:'team'}:null);
  else{
   const most=rosterLimit(snapshot),unsure=most.limit===null&&mine>most.hold&&mine<=AUCTION_LIMIT,over=unsure?0:mine-(most.limit??AUCTION_LIMIT),under=phase?.id==='faa'?0:RULES.rosterMin-mine;   // a roster may sit below 27 only while the auction is on (§A2)
-  if(over>0)required.push({key:'roster',title:plural(over,'player')+' over the active roster limit',text:'You have '+mine+'. The limit is '+(most.limit??AUCTION_LIMIT)+'.',link:['Open roster','front-office/roster-and-contracts']});
+  if(over>0)required.push({key:'roster',title:plural(over,'player')+' over the active roster limit',text:'You have '+mine+'. The limit is '+(most.limit??AUCTION_LIMIT)+'.',link:['Open roster','front-office/roster']});
   if(under>0)required.push({key:'roster',title:plural(under,'player')+' short on your active roster',text:'You have '+mine+'. The least allowed is '+RULES.rosterMin+'.',link:['Find players','market']});
   if(unsure)note('roster','Roster size','failed','You have '+mine+' active players. '+most.why);
   else note('roster','Roster size','ran',mine+' active players.');

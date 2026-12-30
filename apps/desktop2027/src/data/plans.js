@@ -8,6 +8,9 @@
 //   plan:     { id, n, moves, pk: { pick: { slot?, taxi? } }, buys: [{ id, pos, amt, years, who? }], cap: { season: dollars }, go: [player id] }
 //             buys: money set aside for the auction. With who, one named player counted as won at that price; still only a guess.
 //             go: players whose contract is ending that the owner has decided to let go. It says what they mean to do and changes no figure.
+//             A part this version doesn't know, { v: its own version, … } under its own name, is carried as it is: a plan opened here never loses what a later version of
+//             these pages put in it. It changes nothing here.
+//   A book is for the season it PLANS, so it is the same book before and after contracts roll over to that season (league_season.js), and an earlier one can still be read.
 //   scenario: { id, n, from, at, snap, txt, pk }   a copy of everything a plan rested on and came to on the day it was saved. It is never worked out again.
 import { placeFor, onWhose } from '../core/whose.js';
 
@@ -35,15 +38,19 @@ function lostFrom(p, n) {
     if (v !== undefined && !isObject(v)) { put(`${what} couldn’t be read.`); continue; }
     const bad = Object.entries(v ?? {}).filter((e) => !good(e)).length; if (bad) put(notKept(bad, one));
   }
+  const parts = Object.entries(p).filter(isPart).length, left = parts - Object.keys(partsOf(p)).length; if (left) put(notKept(left, 'part'));
   return out;
 }
 export const goodYears = (y) => [1, 2, 3].includes(y), goodRow = (b) => isObject(b) && whole(b.amt), goodPick = ([k, v]) => isPick(k) && isObject(v), goodCap = ([y, v]) => /^\d{4}$/.test(y) && whole(v);
 const goOf = (p) => (Array.isArray(p.go) ? [...new Set(p.go.filter(isId))].slice(0, MOST_MOVES) : []);
+const OWN = new Set(['id', 'n', 'moves', 'pk', 'buys', 'cap', 'go']), MOST_PARTS = 4, PART_MOST = 20000;
+const isPart = ([k, v]) => !OWN.has(k) && /^[a-z][A-Za-z0-9]{1,23}$/.test(k) && isObject(v) && Number.isInteger(v.v) && v.v > 0;
+const partsOf = (p) => Object.fromEntries(Object.entries(p).filter((e) => isPart(e) && JSON.stringify(e[1]).length <= PART_MOST).slice(0, MOST_PARTS));
 const planFrom = (p, fallback) => ({ id: text(p.id, 20) || newId(), n: text(p.n, 40) || fallback, moves: (Array.isArray(p.moves) ? p.moves : []).filter(goodMove).slice(0, MOST_MOVES),
   pk: isObject(p.pk) ? Object.fromEntries(Object.entries(p.pk).filter(goodPick)) : {}, buys: (Array.isArray(p.buys) ? p.buys : []).filter(goodRow).slice(0, MOST_BUYS).map((b) => ({ id: text(b.id, 20) || newId(), pos: text(b.pos, 2), amt: b.amt, years: goodYears(b.years) ? b.years : 1, ...(isId(b.who) ? { who: b.who } : {}) })),
-  cap: isObject(p.cap) ? Object.fromEntries(Object.entries(p.cap).filter(goodCap)) : {}, go: goOf(p) });
+  cap: isObject(p.cap) ? Object.fromEntries(Object.entries(p.cap).filter(goodCap)) : {}, go: goOf(p), ...partsOf(p) });
 /** A plan nobody has put anything in or named. */
-export const untouched = (p) => p.n === 'My plan' && !p.moves.length && !p.buys.length && !Object.keys(p.pk).length && !Object.keys(p.cap).length && !p.go?.length;
+export const untouched = (p) => p.n === 'My plan' && !p.moves.length && !p.buys.length && !Object.keys(p.pk).length && !Object.keys(p.cap).length && !p.go?.length && !Object.keys(partsOf(p)).length;
 export const blankPlan = (n = 'My plan') => planFrom({}, n);
 const START = () => { const first = blankPlan(); return { v: 1, cur: first.id, list: [first], saved: [], checks: [] }; };
 

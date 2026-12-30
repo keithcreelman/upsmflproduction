@@ -54,9 +54,9 @@ test('stale: a player nobody has heard of is left out, listed and explained',()=
  const r=make(world(TEAM())).evaluate({moves:[ext('7777777'),cut('2')]});assert.deepEqual(r.items.map(i=>[i.ok,i.kind]),[[false,'gone'],[true,undefined]]);assert.match(r.blocked[0].why,/Not on your roster/);
  const c=make(world(TEAM())).recheck(make(world([...TEAM(),['7',deal([3000,3000]),{}]])).capture({moves:[cut('7')]}));assert.match(c.found.map(f=>f.x).join(' | '),/Player 7: Not on your roster anymore\..*Player 7 is no longer on your roster/);
 });
-test('stale: once the league data is for another season, no old contract is read into the wrong years and every saved move is refused by name',()=>{
- const s=saved(),D=plannerInputs({...league([]),season:2027},{franchiseId:MINE,now:OPENS});assert.match(D.missing[0],/data is for 2027/);
- const c=make(D).recheck(s);assert.deepEqual(c.res.items.map(i=>i.ok),[false,false,false]);for(const n of ['1','2','3'])assert.match(c.found.map(f=>f.x).join(' | '),new RegExp('Player '+n+' is no longer on your roster'));
+test('stale: once the league data is for another season, no old contract is read into the wrong years and the saved plan says which season it was for',()=>{
+ const s=saved(),D=plannerInputs({...league([]),season:2027},{franchiseId:MINE,now:OPENS});assert.deepEqual([D.season,D.plan],[2027,2028]);assert.match(make(D).recheck(s).gaps.join(),/saved for 2027, and plans are now for 2028/);
+ const c=make(D).recheck(s);assert.deepEqual([c.res,c.found],[null,[]],'nothing is compared, so nothing is said to have changed');
 });
 test('stale: any trade, cut, new salary or new charge is found, on every made-up team',()=>{
  for(let seed=1;seed<=150;seed++){

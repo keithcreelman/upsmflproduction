@@ -12,6 +12,7 @@ import {PINS} from '../scripts/lib/source_pins.mjs';
 import {parseContract} from '../src/data/contract_text.js';
 import {restructure,restructuredText,loadedKind,firstYearLeast,guaranteeOf,canMove,LIMITS} from '../src/data/restructure.js';
 import {priceExtension,loadExtension,loadedLeast} from '../src/data/cap_extension.js';
+import {contractView} from '../src/data/league_season.js';
 import {offseasonOf,weeksFinished,notOpenYet,cutsAhead,kindOpen,KINDS_ON,OPENINGS} from '../src/data/cap_season.js';
 import {officeTeam,openingNote,offseason,easternDay} from '../src/data/cap_team.js';
 import {make as makePlanner} from '../src/data/planner.js';
@@ -71,7 +72,7 @@ test('the off-season opens Friday, January 8 at 8:00 PM Eastern, for 2027; other
  const at=iso=>offseasonOf(pinned,iso.slice(0,10),Date.parse(iso)/1000);
  assert.equal(new Date(OPENINGS[2027].at).toISOString(),'2027-01-09T01:00:00.000Z');
  assert.equal(offseasonOf(pinned,'2027-01-08',Date.parse('2027-01-09T00:59:59Z')/1000).open,false);const open=offseasonOf(pinned,'2027-01-08',Date.parse('2027-01-09T01:00:00Z')/1000);assert.deepEqual([open.open,open.season,open.ahead],[true,2027,1]);
- const later=structuredClone(pinned);later.season=2027;assert.deepEqual([offseasonOf(later,'2027-03-20',0).season,offseasonOf(later,'2027-03-20',0).ahead,offseasonOf(later,'2027-03-20',0).open],[2027,0,true],'MFL has opened 2027');
+ const later=contractView({...pinned,contracts:{...pinned.contracts,season:2027}});assert.deepEqual([offseasonOf(later,'2027-03-20',0).season,offseasonOf(later,'2027-03-20',0).ahead,offseasonOf(later,'2027-03-20',0).open],[2027,0,true],'MFL has opened 2027');
  assert.equal(offseasonOf(later,'2027-12-30',Date.parse('2027-12-30')/1000).open,null,'2028 isn’t set');assert.equal(at('2027-01-20T12:00:00Z').open,true);
  assert.equal(weeksFinished(2026,'2026-12-22',15),15);assert.equal(weeksFinished(2026,JAN,16),17);assert.match(notOpenYet(2027),/can’t send 2027 moves yet\. MFL shows them after it opens its 2027 season/);
 });

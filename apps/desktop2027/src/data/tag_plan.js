@@ -64,3 +64,7 @@ export const tagPriceList=board=>!board.prices?[]:Object.keys(TAG_BANDS).map(gro
 /** One sentence on how firm the prices are. */
 export const tagBasis=board=>!board.baseline||!board.ranks?'Prices aren’t available here for these tags yet.'
  :'Estimates: ranks count points in Weeks 1 to '+board.through+(board.everyWeek?'':', only weeks on a UPS active roster')+(board.final?'':'. The league’s tag rule uses Weeks 1 to '+LAST_WEEK+', so a rank and its price can still change')+'. The league sets the final price.';
+/** Prices put tied players in name order, so one tied across a price line can be priced a line lower: that is said. */
+export const tiedBelow=({tag})=>tag.tied&&tag.band>0&&TAG_BANDS[tag.group][tag.band].from===tag.rank?'He is tied on points with '+tag.group+' '+(tag.rank-1)+', which has the higher price. Ties go in name order.':null;
+/** How his price was reached, in the words the estimate gives: the rank it reads, the rule that set it, a tie, and anything still open. */
+export const priceReasons=row=>row.tag?[row.tag.rank&&!['PK','PN'].includes(row.pos)?row.tag.group+' '+row.tag.rank+' in points'+(row.tag.through?', Weeks 1 to '+row.tag.through:'')+'.':null,row.tag.why,tiedBelow(row),...(row.tag.notes??[])].filter(Boolean).join(' '):'';

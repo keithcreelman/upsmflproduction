@@ -63,11 +63,14 @@ export function CapLine({ cap, next, spots = [] }) {
 }
 
 export const OUTCOMES = Object.freeze({
-  confirmed: Object.freeze({ kind: 'success', title: 'Done. MFL shows the change.' }),
-  not_confirmed: Object.freeze({ kind: 'stale', title: 'Sent, but not confirmed. Check MFL before trying again.' }),
-  refused: Object.freeze({ kind: 'error', title: 'Not done. Nothing was changed.' }),
+  confirmed: Object.freeze({ kind: 'success', title: 'Completed. MFL shows the change.' }),
+  not_confirmed: Object.freeze({ kind: 'stale', title: 'Pending. It was sent, but MFL hasn’t confirmed it. Check MFL before trying again.' }),
+  refused: Object.freeze({ kind: 'error', title: 'Failed. Nothing was changed.' }),
   sending_off: Object.freeze({ kind: 'unavailable', title: 'Sending is turned off in this version. Nothing was sent.' }),
 });
+/** The last thing an owner reads before a live transaction, the same words everywhere. sending: whether this copy sends at all. */
+export const LIVE_WORDS = 'This is a live transaction and will be submitted to MFL.';
+export const LiveNotice = (sending = true) => h('div', { class: 'kit-live', role: 'note' }, h('strong', null, LIVE_WORDS), sending ? null : h('span', null, 'Sending is off in this private version, so nothing will be sent.'));
 /**
  * openAction({ title, review, confirm, run, opener }): the only way to start a league action.
  * Step 1 reviews what will change. Step 2 sends once: a second click does nothing. Step 3 is a receipt that stays open until closed.

@@ -1,7 +1,7 @@
 // The plans an owner keeps (src/data/plans.js): named plans, undo, saved scenarios and what is refused. Made-up players only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planBook, fromOlder, moveKey, touches, MOST_PLANS, MOST_SCENARIOS } from '../src/data/plans.js';
+import { planBook, blankPlan, untouched, fromOlder, moveKey, touches, MOST_PLANS, MOST_SCENARIOS } from '../src/data/plans.js';
 import { createStore } from '../src/core/store.js';
 
 const storage = (kept = new Map()) => ({ kept, getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, String(v)); }, removeItem: (k) => { kept.delete(k); } });
@@ -46,6 +46,15 @@ test('plans: moves from the earlier one-plan page are carried over once', () => 
   const older = [{ id: '10', kind: 'cut' }, { id: '11', kind: 'extend', years: 2, first: 9000 }, { id: '12', kind: 'restructure', to: [5000, 7000] }, { id: '13', kind: 'tag' }, 'junk', { id: '14', kind: 'send' }];
   const store = fresh(); store.set('plan.0001.2027', older); const a = planBook(store, '0001', 2027);
   assert.deepEqual(a.plan.moves, [cut, deal, { k: 'rs', id: '12', to: [5000, 7000] }, { k: 'tag', id: '13' }]); assert.deepEqual(fromOlder(null), []);
+});
+test('plans: a part from a later version of these pages is carried whole, and never quietly', () => {
+  const kept = new Map(), store = fresh(kept), later = { v: 2, groups: [{ n: 'Quarterbacks', most: 60500 }] }, first = planBook(store, '0001', 2027); first.setMoves([cut]);
+  const key = [...kept.keys()].find((k) => k.includes('plans.0001.2027')), write = (fn) => { const all = JSON.parse(kept.get(key)), book = all.list ? all : all.v?.list ? all.v : all.value; fn(book.list[0]); kept.set(key, JSON.stringify(all)); };
+  write((p) => { p.auction = later; }); let a = planBook(fresh(kept), '0001', 2027); assert.deepEqual(a.plan.auction, later); assert.deepEqual(a.lost, []);
+  a.setMoves([deal]); a.undo(); a.redo(); a.rename('Mine'); assert.deepEqual(a.add(a.plan, 'Copy').auction, later); assert.deepEqual(planBook(fresh(kept), '0001', 2027).plans.map((p) => p.auction), [later, later]);
+  assert.equal(untouched({ ...blankPlan(), auction: later }), false, 'a plan that holds only that part isn’t an empty one');
+  // without a version, or far too large, it isn't one; one that was is named when it can't be kept
+  write((p) => { p.junk = { a: 1 }; p.words = 'x'; p.huge = { v: 1, t: 'x'.repeat(30000) }; }); a = planBook(fresh(kept), '0001', 2027); assert.deepEqual(Object.keys(a.plans[0]).filter((k) => ['junk', 'words', 'huge'].includes(k)), []); assert.match(a.lost.join(' '), /1 part couldn’t be kept/);
 });
 test('moves: the same request reads the same however it was kept, and a trade touches everyone in it', () => {
   assert.equal(moveKey({ ...cut, n: 'x', was: [1] }), moveKey(cut)); assert.notEqual(moveKey(deal), moveKey({ ...deal, first: 8000 }));

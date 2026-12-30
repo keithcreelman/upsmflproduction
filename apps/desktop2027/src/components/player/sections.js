@@ -27,7 +27,7 @@ import { STARTABLE_LEAST, scoreLadder, scoringSplit, startableWeeks, usualSplit 
 import { SplitBar, SplitKey, SplitPanel, SplitSum } from './split.js';
 import { ReviewTag } from './browse.js';
 import { canStart, actionNote, connected, TagNote } from '../kit/act.js';
-import { Choices } from '../front_office/choices.js';
+import { ProfileDecision } from '../front_office/decision.js';
 import { ActionTag, actionKey } from '../front_office/action_tag.js';
 import { ContractHistory } from './contract_past.js';
 import { PointsButton } from './points_earned.js';
@@ -424,7 +424,7 @@ export function body(x, tab) {
   const two = (a, b, cls = '') => (x.full ? [h('div', { class: `pp-two ${cls}`.trim() }, h('div', null, a), h('div', null, b))] : [...a, ...b]);
   if (tab === 'Performance') return [fourParts(x), statistics(x, true), ...two([career(x)], [peers(x)])].filter(Boolean);
   if (tab === 'Game log') return [chart(x), gameLog(x)];
-  if (tab === 'Contract') return two([contract(x, 'Remaining salary schedule'), Choices(x), choices(x), guarantee(x)], [terms(x), original(x), pastContracts(x), trail(x)], 'is-roomy');
+  if (tab === 'Contract') return two([contract(x, 'Remaining salary schedule'), ProfileDecision(x), x.p.franchiseId === x.me ? null : choices(x), guarantee(x)], [terms(x), original(x), pastContracts(x), trail(x)], 'is-roomy');
   if (tab === 'Schedule') { const parts = schedule(x); return parts.length > 1 ? two([parts[0], standing(x)], [parts[1]], 'is-even') : [...parts, standing(x)]; }
   if (tab === 'News') return [news(x)];
   if (tab === 'History') return two([career(x), forTeams(x)], [pastContracts(x), trail(x), stories(x)], 'is-roomy');

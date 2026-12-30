@@ -42,7 +42,7 @@ export function simLeague() {
   s.transactions.rows = [{ at: at(2), kind: 'freeAgent', franchiseId: ME, partnerId: null, added: ['p502'], removed: [], amount: null, byCommissioner: false }, ...s.transactions.rows.map((r) => ({ ...r, at: at(9) }))];
 
   const kickoff = Math.floor(NOW / 1000) + 3 * 86400, posts = [], mode = {}, gone = new Set();
-  const L = { people: {}, snapshot: s, posts, mode, now: NOW, patch: {}, bids: [], offers: { incoming: [], outgoing: [] }, window: 'bbid', nextId: 7, locks: {}, down: gone, used: {}, released: true,
+  const L = { people: {}, snapshot: s, posts, mode, now: NOW, patch: {}, bids: [], offers: { incoming: [], outgoing: [] }, window: 'bbid', nextId: 7, locks: {}, down: gone, used: { closes: at(-12) }, released: true,
     // the trade block and three-team trades. market: false is the site as it is today: its door doesn't pass these two reads.
     market: false, block: [], blockNotes: [], three: [],
     teams: Object.fromEntries(s.rows.map((r) => [r.franchiseId, s.rosters.rows.filter((p) => p.franchiseId === r.franchiseId).map((p) => {

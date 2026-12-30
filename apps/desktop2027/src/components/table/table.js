@@ -79,6 +79,7 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
         const expanded = !grouping.collapsed.has(group);
         const button = h('button', { type:'button', class:'dt-group-toggle', 'aria-expanded':String(expanded), 'aria-label':(expanded?'Collapse ':'Expand ')+group, dataset:{group}, on:{click:()=>{
           if (expanded) grouping.collapsed.add(group); else grouping.collapsed.delete(group);
+          grouping.onFold?.();
           render();
           table.querySelector(`.dt-group-toggle[data-group="${CSS.escape(group)}"]`)?.focus();
         }}}, expanded?'Collapse':'Expand');
@@ -88,7 +89,7 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
         // Where columns can give way to fit, every cell stands on its own, so hiding a column hides it here too.
         const fits=start>0&&columns.some(c=>c.fit),span=start>0?(fits?1:start):columns.length;
         const summaries=start>0 ? columns.slice(span).map((c,i)=>span+i<start?h('td',{'data-column':c.key,class:starts.get(c.key)??null}):h('td',{class:cellClass(c)+' dt-group-total','data-column':c.key,'data-label':listed?nameOf(c)||null:null},grouping.summary(c,members))) : [];
-        table.append(h('tbody', null, h('tr', {class:'dt-group', 'data-group': grouping.tone?.(group) ?? null}, h('th', {scope:'rowgroup',colspan:span>1?span:null,class:fits?'is-free':null}, group, ' · ', members.length, ' ', grouping.note?.(group) ?? null, button), summaries),
+        table.append(h('tbody', null, h('tr', {class:'dt-group', 'data-group': grouping.tone?.(group) ?? null}, h('th', {scope:'rowgroup',colspan:span>1?span:null,class:fits?'is-free':null}, group, ' · ', grouping.count?.(group, members) ?? members.length, ' ', grouping.note?.(group) ?? null, button, grouping.under?.(group) ?? null), summaries),
           expanded ? members.map(rowNode) : []));
       }
     } else table.append(h('tbody', { role: role('rowgroup') }, ordered.map(rowNode)));

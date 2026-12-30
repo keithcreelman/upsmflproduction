@@ -16,7 +16,7 @@ import {GUIDES,NINE_PLACES,OnMfl} from '../src/components/rules/help_more.js';
 import {LEAGUE_LINKS} from '../src/data/league_links.js';
 import {onPage,read} from './lib/planner_page.mjs';
 const source=JSON.parse(fs.readFileSync(RULES_FILE,'utf8')),main=['home','front-office','game-day','players','market','rookie-draft','auctions','statistics','league','calendar','rules-help','ups-center','settings'].map(x=>({label:x,href:'#/'+x,name:x}));
-const pages=new Set(sitePages(main).map(p=>p.href)),TAGS=['tags','extend','restructure','rookie-options'].map(x=>'#/front-office/contract-actions/'+x);   // these four are opened in tests/browser/pages_real.check.mjs
+const pages=new Set(sitePages(main).map(p=>p.href)),TAGS=['tags','extend','restructure','rookie-options'].map(x=>'#/front-office/decisions-and-cap-plan/'+x);   // these four are opened in tests/browser/pages_real.check.mjs
 
 test('the official rules are exactly what the league rules file generates, and a changed rule stops the build',()=>{
  assert.equal(fs.readFileSync(OFFICIAL_FILE,'utf8'),officialModule(buildOfficial(source)));

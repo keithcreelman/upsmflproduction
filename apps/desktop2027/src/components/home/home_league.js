@@ -1,6 +1,7 @@
 // Home on league data: a team's facts. The rest of the page: alert_list.js, season_view.js (the strip and the spotlight by time of year), my_game.js (the playoffs),
 // rail.js (My team news, Coming up, My team, Market), pulse.js, front_issue.js and sections.js.
 // Facts come from the shared models: season_model (weeks, brackets, picks), player_index (players), cap_room (cap). This file adds no rules of its own.
+import {contractSeason} from '../../data/league_season.js';
 import {plural} from '../../format/index.js';
 import {playerIndex} from '../../data/player_index.js';
 import {capRoom} from '../../data/cap_room.js';
@@ -30,7 +31,7 @@ export function homeFacts(snapshot,id){
   notSet:waiting&&read,short:now?Math.max(0,STARTERS-now.starters.length):null,playing,hurtStarters:playing&&hurt&&starters?hurt.filter(p=>starters.has(p.id)):null,hurt,
   active:mine?mine.filter(p=>p.rosterStatus==='ROSTER').length:null,
   expiring:contracts&&contracts.every(r=>Number.isInteger(r.endSeason))?contracts.filter(r=>r.endSeason===snapshot.season).length:null,
-  cap:capRoom({snapshot,franchiseId:id,season:snapshot.season}),capNext:capRoom({snapshot,franchiseId:id,season:snapshot.season+1}),
+  cap:capRoom({snapshot,franchiseId:id}),capNext:capRoom({snapshot,franchiseId:id,season:contractSeason(snapshot)+1}),
   moves:snapshot.transactions?.rows.filter(r=>r.kind!=='commissioner')??null,
   holder:firstRoundHolder(snapshot,id),
   owned:snapshot.draft?.inventory.filter(p=>p.year===snapshot.season+1&&p.round===1&&p.holderFranchiseId===id&&p.originalFranchiseId!==id).map(p=>p.originalFranchiseId)??null};

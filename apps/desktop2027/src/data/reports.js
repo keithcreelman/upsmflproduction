@@ -35,7 +35,7 @@ export const LEAGUE_REPORTS = Object.freeze([
   ['Financials', [
     ['Contract ledger', 'Every contract action in one record', null, 'later', 'League › Transactions'],
     ['Salary adjustments', 'Posted adjustments by year', '2026 · your own team', 'partly', at('Front Office › Adjustments & Penalties', 'front-office/adjustments-and-penalties')],
-    ['Commitments', 'Future salary by franchise', '2026 on', 'ready', at('Cap Plan › Compare teams', 'front-office/cap-plan/compare-teams')],
+    ['Commitments', 'Future salary by franchise', '2026 on', 'ready', at('Players › Contracts', 'players/contracts/teams')],
     ['Contract activity', 'Signings, extensions, tags and cuts', '2026 · your own team', 'partly', at('Front Office › Activity & History', 'front-office/activity-and-history')],
     ['Cut history', 'Releases and their cap charges', 'Many older cut charges lack a player', 'building', 'League › Transactions'],
     ['Disciplinary history', 'Rulings, fines, forfeited picks', 'No public record yet', 'later', 'League › Rulings and penalties']]],
@@ -51,10 +51,10 @@ export const LEAGUE_REPORTS = Object.freeze([
 export const REPORT_GROUPS = Object.freeze([...new Set(LEAGUE_REPORTS.map((r) => r.category))]);
 /** League › Franchises › League trackers: one index, each tracker in its own home. official: the commissioner's own decisions, listed apart from activity. */
 export const LEAGUE_TRACKERS = Object.freeze([
-  ['Franchise tags', 'Tags in place this season, and what a tag would cost', 'ready', at('Front Office › Contract Actions', 'front-office/contract-actions')],
+  ['Franchise tags', 'Tags in place this season, and what a tag would cost', 'ready', at('Players › Contracts', 'players/contracts/tags')],
   ['Contract deadlines', 'Every contract date and window', 'ready', at('League › Calendar', L + 'calendar')],
   ['Draft picks', 'Who holds every pick', 'ready', at('Rookie Draft › All picks', 'rookie-draft/all-picks')],
-  ['Cap commitments', 'Every team’s salary by season', 'ready', at('Cap Plan › Compare teams', 'front-office/cap-plan/compare-teams')],
+  ['Cap commitments', 'Every team’s salary by season', 'ready', at('Players › Contracts', 'players/contracts/teams')],
   ['Playoff status', 'Seeds, byes and both brackets', 'ready', at('Game Day › Playoffs', 'game-day/playoffs')],
   ['Injured reserve and taxi', 'How many each team has', 'ready', at('League › Franchises', L + 'franchises')],
   ['Auction nominations', 'Nominations made and still owed', 'later', null],

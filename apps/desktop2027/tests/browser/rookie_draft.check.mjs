@@ -163,9 +163,9 @@ checked('who earned a pick shows under that season’s name, a gap in the trades
  const said=await page.locator('.dr-trades > li').allInnerTexts(),autumn=said.filter(t=>/(Sep|Oct|Nov)\w* \d+, 2024/.test(t));assert.ok(autumn.length>0);assert.ok(autumn.every(t=>t.includes('The Long Haulers')&&!/^The Main Event Mafia$/m.test(t)));
  await page.selectOption('#pt-owner','all');await page.selectOption('#pt-year','2017');while(await more.count())await more.click();assert.match(await page.locator('.dr-trades').innerText(),/There Can Be Only One or Gride/);await close();
 });
-checked('Front Office: 2028 picks are listed with their cost, and none can be traded yet',async()=>{
- const {page,close}=await open('my-picks');await page.evaluate(()=>{location.hash='#/front-office/draft-picks';});await page.getByText('This team’s 2028 picks').first().waitFor();const said=await page.locator('main').innerText();
- assert.match(said,/No 2028 pick can be traded until the 2027 season opens/);assert.match(said,/Round 1\s+\$5,000 to \$15,000\s+\$15,000 to \$45,000/);await close();
+checked('Front Office’s old Draft Picks address opens My picks: 2028 picks with their cost, and none can be traded yet',async()=>{
+ const {page,close}=await open('prospects');await page.evaluate(()=>{location.hash='#/front-office/draft-picks';});await page.waitForFunction(()=>location.hash==='#/rookie-draft/my-picks');await page.getByText(/2028 picks can’t be traded until the 2027 season opens/).waitFor();const said=await page.locator('main').innerText();
+ assert.match(said,/own pick in all 6 rounds/);assert.match(said,/Round 1 will cost \$5,000 to \$15,000 a season, Round 2 \$5,000/);await close();
 });
 // ---------- the Draft Room, against the approved board ----------
 const names=Object.fromEntries(SIM_FRANCHISES.map(f=>[f.id,f.name]));

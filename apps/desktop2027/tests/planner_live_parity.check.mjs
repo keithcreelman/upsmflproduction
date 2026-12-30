@@ -107,7 +107,7 @@ test('parity: a cut price nobody knows is never shown as free (D1)',async()=>{
  const w=office([],{filler:29});w.D.x['901'].cut=null;const y=w.plan.evaluate({moves:[{k:'cut',id:'901',at:'now'}]});assert.equal(known(y.items[0].pen),false);assert.match(y.items[0].unknown?.join()??y.unknown.join(),/isn’t known/);assert.ok(x.items[0].ok);
 });
 test('parity: a tag needs a contract that has ended, off the taxi squad, never twice, and one a side (C8)',async()=>{
- const scored=people=>({season:2026,calendar:{rows:[{season:2027,key:'contractDeadline',start:'2099-12-31'}]},rosters:{rows:people.map(p=>({playerId:p.id,name:'Player '+p.id,position:p.pos}))},playerScores:{throughWeek:14,rows:people.map((p,i)=>({playerId:p.id,weeks:Array(14).fill(20-i)}))},everyone:{throughWeek:14,rows:people.map((p,i)=>({playerId:p.id,weeks:Array(14).fill(20-i)}))}});
+ const scored=people=>({season:2026,throughWeek:14,calendar:{rows:[{season:2027,key:'contractDeadline',start:'2099-12-31'}]},rosters:{rows:people.map(p=>({playerId:p.id,name:'Player '+p.id,position:p.pos}))},playerScores:{throughWeek:14,rows:people.map((p,i)=>({playerId:p.id,weeks:Array(14).fill(20-i)}))},everyone:{throughWeek:14,rows:people.map((p,i)=>({playerId:p.id,weeks:Array(14).fill(20-i)}))}});
  const one=async(people,id,before=[])=>{
   const a=verdict(plan(people,[...before,id].map(x=>({k:'tag',id:x}))),/tag/),after=people.map(p=>before.includes(p.id)?{...p,type:'Tag',left:[p.left[0],K(9)]}:p),l=await liveSide(after,{season:2027,filler:20,data:scored(people)});return [a,ok(await l.prepare('tag',{playerId:id,season:2027}))];
  };

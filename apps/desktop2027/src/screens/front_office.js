@@ -15,7 +15,7 @@ import { YEARS, SAMPLE_ROSTER_MAX, sampleRoster, rosterSummary, salaryCommitment
 
 import { ACTION_TYPES, REHEARSAL_CASES, sampleOfficeRecords, filterOfficeRecords, sampleSubtotal, createRehearsal } from '../data/sim_front_office.js';
 
-const areas = ['Roster & Contracts','Cap Plan','Contract Actions','Draft Picks','Adjustments & Penalties','Activity & History'];
+const areas = ['Roster','Decisions & Cap Plan','Adjustments & Penalties','Activity & History'];
 const tabsByFranchise = new Map();
 const field = (label, id, options, onChange) => h('label', { class: 'fo-field', for: id }, label,
   h('select', { id, class: 'field', on: { change: e => onChange(e.target.value) } }, options.map(([value, text]) => h('option', { value }, text))));
@@ -68,7 +68,7 @@ export const frontOfficeScreen = defineScreen({ id:'front-office', title:'Front 
       const filtered = filterRoster(rows,filters);
       count.textContent = filtered.length + ' of ' + rows.length + ' sample players';
       const cols = [
-        {key:'name',label:'Player',id0:true,sortable:true,render:r=>h('button',{class:'fo-player ubtn', type:'button','data-player-id':String(r.id),on:{click:e=>rosterDetails(r,e.currentTarget,player=>{selectedActionPlayer=player;navigate('Contract Actions');panel.querySelector('#fo-action-player').focus();})}},r.name, ' ', h('span',{class:'muted cap'},r.team))},
+        {key:'name',label:'Player',id0:true,sortable:true,render:r=>h('button',{class:'fo-player ubtn', type:'button','data-player-id':String(r.id),on:{click:e=>rosterDetails(r,e.currentTarget,player=>{selectedActionPlayer=player;navigate(areas[1]);panel.querySelector('#fo-action-player').focus();})}},r.name, ' ', h('span',{class:'muted cap'},r.team))},
         {key:'pos',label:'Pos',sortable:true, render:r=>PositionChip(r.pos)},
         {key:'injury',label:'Injury status',render:r=>r.injury||'—'},
         {key:'points',label:'Points',num:true,sortable:true,render:r=>metric(r.points)},
@@ -210,7 +210,7 @@ export const frontOfficeScreen = defineScreen({ id:'front-office', title:'Front 
   }
   function draw() {
     panel.replaceChildren(h('h2',{id:'fo-panel-title',class:active===areas[0]?'fo-roster-heading':null},active),
-      ...({[areas[0]]:roster,[areas[1]]:plan,[areas[2]]:contractActions,[areas[3]]:picks,[areas[4]]:adjustments,[areas[5]]:history}[active]()));
+      ...({[areas[0]]:roster,[areas[1]]:()=>[...plan(),h('h3',null,'Contract actions'),...contractActions(),h('h3',null,'Draft picks'),...picks()],[areas[2]]:adjustments,[areas[3]]:history}[active]()));
   }
   draw();
   const page=Page(h('div',{class:'fo-context'},PageTitle('Front Office',franchise.name+' · Sample'),Identity({franchise,slot:'franchiseLockup',optional:true}),h('div',{class:'fo-summary'},

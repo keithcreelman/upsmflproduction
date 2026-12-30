@@ -1,11 +1,11 @@
-// The roster's six views. Figures are worked out here by hand or straight from MFL's own rows, never by the page's code: two pages can share one mistake.
+// The roster's five views. Figures are worked out here by hand or straight from MFL's own rows, never by the page's code: two pages can share one mistake.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { APP } from './lib/files.mjs';
 import { readPinnedProjection } from '../scripts/lib/hosted_snapshot.mjs';
 import { onPage, drawn } from './lib/planner_page.mjs';
 import { schedule, nextGame, allowedBefore, playedIn, formBefore } from '../src/data/matchups.js';
-import { PRESETS, EXTRA, RENAMED, WEEK_ONLY, NEXT_ONLY, RUN } from '../src/components/front_office/roster_presets.js';
+import { PRESETS, VIEWS, EXTRA, RENAMED, WEEK_ONLY, NEXT_ONLY, RUN } from '../src/components/front_office/roster_presets.js';
 import { DOES, quantile, usualRange } from '../src/components/front_office/performance_view.js';
 import { NextSeasonSummary, depthOf } from '../src/components/front_office/next_season_view.js';
 import { officeTeam, cutEffect } from '../src/data/cap_team.js';
@@ -15,12 +15,13 @@ import { playerIndex, indexForWeeks } from '../src/data/player_index.js';
 const S = readPinnedProjection(APP), ME = '0008', team = officeTeam(S, ME), mine = S.contracts.rows.filter((r) => r.franchiseId === ME), near = (a, b, why) => assert.ok(Math.abs(a - b) < 1e-9, `${why ?? ''} ${a} is not ${b}`);
 const game = (week, opponent, more = {}) => ({ week, opponent, home: true, kickoff: 9e9, us: null, them: null, final: false, ...more });
 
-test('six views, each with its own first question, and no two alike', () => {
-  const names = Object.keys(PRESETS); assert.deepEqual(names, ['Roster Overview', 'Matchups & Projections', 'Upcoming Schedule', 'Contracts & Cuts', 'Performance', 'Next Season']);
+test('five views in the approved order, each with its own first question, and no two alike', () => {
+  assert.deepEqual([...VIEWS], ['Overview', 'Contracts & Cuts', 'Performance', 'Next Season', 'Matchups & Projections']);
+  const names = Object.keys(PRESETS); assert.deepEqual(names.filter((n) => !VIEWS.includes(n)), ['Upcoming Schedule'], 'the coming weeks are the second half of Matchups & Projections, with columns of their own');
   const keys = (n) => PRESETS[n].columns.map(([k]) => k); assert.equal(new Set(names.map((n) => PRESETS[n].about)).size, 6);
   for (const n of names) { const p = PRESETS[n], grouped = p.groups(2026, 'Week 16', { regular: 'Weeks 1–14', latest: 'through Week 15' }).flatMap((g) => g[3]); assert.equal(new Set(keys(n)).size, keys(n).length); for (const k of keys(n)) assert.ok(k === 'av' || RUN.includes(k) || grouped.includes(k), `${n}: ${k} has no heading`); for (const k of p.phone.compact) assert.ok(p.phone.full.includes(k)); for (const k of [p.phone.figure, ...p.phone.full]) assert.ok(keys(n).includes(k), `${n}: ${k}`); assert.ok(p.columns.some(([, gives]) => gives === 0)); }
   assert.ok(!keys('Performance').some((k) => /^y\d|cut|n\d|cnet|cend|win|type|len|aav|tcv|gtd|srk|eff/.test(k)), 'Performance has no contract in it'); assert.ok(!names.some((n) => keys(n).some((k) => /xfp|expected/i.test(k))), 'xFP is on hold');
-  assert.ok(!keys('Contracts & Cuts').includes('aav'), 'AAV is there to add, and never stands in for the salary by year'); assert.ok(EXTRA.includes('aav')); assert.ok(!keys('Matchups & Projections').some((k) => NEXT_ONLY.includes(k))); assert.ok(!keys('Roster Overview').some((k) => WEEK_ONLY.includes(k)));
+  assert.ok(!keys('Contracts & Cuts').includes('aav'), 'AAV is there to add, and never stands in for the salary by year'); assert.ok(EXTRA.includes('aav')); assert.ok(!keys('Matchups & Projections').some((k) => NEXT_ONLY.includes(k))); assert.ok(!keys('Overview').some((k) => WEEK_ONLY.includes(k)));
   for (const to of Object.values(RENAMED)) assert.ok(names.includes(to));
 });
 test('the next game is the first one not begun: not a finished one, not one being played, and byes on the way are named', () => {
@@ -63,6 +64,6 @@ test('Next Season: signed players, salaries, needs and limits equal a count of M
     const NEED = { QB: 1, RB: 2, WR: 2, TE: 1, PK: 1, PN: 1, DL: 2, LB: 2, DB: 2 };
     for (const r of rows) { const is = (c) => who.get(String(c.playerId)) === r.pos; assert.deepEqual(r.signed.map((x) => x.id).sort(), next.filter(is).map((c) => String(c.playerId)).sort(), r.pos); assert.deepEqual(r.ending.map((x) => x.id).sort(), mine.filter((c) => c.remainingYears === 1 && is(c)).map((c) => String(c.playerId)).sort(), r.pos); assert.equal(r.need, NEED[r.pos], r.pos); assert.equal(r.short, r.signed.length < NEED[r.pos] ? NEED[r.pos] - r.signed.length : null, r.pos); }
     const lim = d.none.lim[1]; assert.equal(lim.players, next.length); assert.equal(d.none.base[1], rows.reduce((a, r) => a + r.cost, 0), 'the positions add up to the signed salaries'); assert.equal(lim.three, next.filter((r) => r.remainingYears === 4 && !/^Rookie/.test(r.contractStatus)).length, 'three years left next season means four today, which no contract has');
-    const text = drawn(NextSeasonSummary(d)).textContent; assert.match(text, new RegExp(`${next.length} of 27 needed`)); assert.match(text, /Confirmed for 2027[\s\S]*Not decided yet[\s\S]*none of it is counted above/); assert.match(text, /18 could be tagged\. At most two/); assert.match(text, /0 of 6 used/); assert.match(text, /of 5 used/); assert.match(text, /counts only in a season when it still has three years left, whatever length it was signed for/); assert.doesNotMatch(text, /undefined|NaN/);
+    const text = drawn(NextSeasonSummary(d)).textContent; assert.match(text, new RegExp(`^${next.length} of 27 players signed for 2027`)); assert.match(text, /Coverage is how many are signed\. Strength is how often the best of them were startable in 2026/); assert.match(text, /doesn’t assume an injured player returns healthy/); assert.match(text, /0 of 6 used/); assert.match(text, /of 5 used/); assert.match(text, /counts only in a season when it still has three years left, whatever length it was signed for/); assert.doesNotMatch(text, /undefined|NaN|Optional|Closing next/i);
   });
 });

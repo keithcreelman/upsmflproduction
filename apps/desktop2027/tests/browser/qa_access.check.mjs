@@ -44,9 +44,9 @@ async function household(steps) {
   } finally { await browser?.close(); await new Promise((r) => server.close(r)); }
 }
 const cutOne = async ({ page, to }) => {   // the first owner's plan: cut one player, under a name nobody else should read
-  await to('front-office/cap-plan');
+  await to('front-office/decisions-and-cap-plan');
   await page.evaluate(async (fid) => { const [{ planBook }, { store }] = await Promise.all([import('/js/data/plans.js'), import('/js/core/store.js')]); const book = planBook(store, fid, 2027); book.rename('Secret rebuild'); book.setMoves([{ k: 'cut', id: '502' }]); }, ME);
-  assert.match(await to('front-office/cap-plan'), /Secret rebuild/, 'the owner’s own plan is on their own page');
+  assert.match(await to('front-office/decisions-and-cap-plan'), /Secret rebuild/, 'the owner’s own plan is on their own page');
 };
 const stageOne = async ({ page, to }) => {
   await to('game-day/lineup'); await page.locator('.gd-edit').waitFor();
@@ -60,7 +60,7 @@ test('Two owners: bids, offers and the league’s own answers go with the sign-i
   await p.page.waitForTimeout(300); assert.match(await p.page.locator('main').innerText(), note);
   await p.signIn(SECOND, OTHER);
   for (const team of [OTHER, ME]) { await p.view(team);
-    for (const route of ['home', 'market', 'market/my-bids', 'market/trade-war-room/offers', 'market/trade-war-room', 'front-office', 'front-office/contract-actions']) { const text = await p.to(route); assert.doesNotMatch(text, secret, team + ' ' + route); assert.doesNotMatch(text, note, team + ' ' + route); }
+    for (const route of ['home', 'market', 'market/my-bids', 'market/trade-war-room/offers', 'market/trade-war-room', 'front-office', 'front-office/decisions-and-cap-plan']) { const text = await p.to(route); assert.doesNotMatch(text, secret, team + ' ' + route); assert.doesNotMatch(text, note, team + ' ' + route); }
     assert.equal(await p.page.evaluate(async (id) => (await import('/js/data/league_answers.js')).leagueAnswer(id, 'cutPrices')?.players?.['502']?.price ?? null, ME), null, 'the first team’s own price answers are gone');
   }
   const later = p.L.asWhom.slice(p.L.asWhom.findIndex(([who]) => who === SECOND)); assert.ok(later.length && later.every(([who]) => who === SECOND), 'nothing is asked with the first sign-in again');
@@ -71,26 +71,25 @@ test('Two owners: a trade being written, and its note, are not there for the nex
   assert.notEqual(await p.page.locator('#trade-note').inputValue(), 'Between us only'); assert.doesNotMatch(text, /Remove[\s\S]*Sample Extra 502|Sample Extra 502[\s\S]*Remove/);
 }));
 test('Two owners: a saved plan is not shown to another signed-in team', { skip: !tools }, () => household(async (p) => {
-  await cutOne(p); await p.signIn(SECOND, OTHER); assert.doesNotMatch(await p.to('front-office/cap-plan'), /Secret rebuild/); await p.view(ME);
-  for (const route of ['front-office/cap-plan', 'front-office/cap-plan/compare', 'front-office/roster-and-contracts']) assert.doesNotMatch(await p.to(route), /Secret rebuild/, route);
+  await cutOne(p); await p.signIn(SECOND, OTHER); assert.doesNotMatch(await p.to('front-office/decisions-and-cap-plan'), /Secret rebuild/); await p.view(ME);
+  for (const route of ['front-office/decisions-and-cap-plan', 'front-office/decisions-and-cap-plan/compare', 'front-office/decisions-and-cap-plan/saved', 'front-office/roster']) assert.doesNotMatch(await p.to(route), /Secret rebuild/, route);
 }));
 test('Two owners: an unsaved lineup is not shown to another signed-in team', { skip: !tools }, () => household(async (p) => {
   await stageOne(p); await p.signIn(SECOND, OTHER); await p.view(ME); await p.to('home'); await p.to('game-day/lineup');
   assert.equal(await p.page.locator('.gd-staged').count(), 0, 'the first team’s unsaved change is on the second team’s screen');
 }));
-test('One owner: signing out hides the plan and the trade being put together at once, on the open page and in Quick look; signing in again brings them back', { skip: !tools }, () => household(async (p) => {
-  await cutOne(p); await p.to('front-office/cap-plan/trade'); await p.page.locator('#ups-main .fo-split input[type=checkbox]').first().check(); assert.equal(await p.page.locator('#ups-main .fo-chosen').count(), 1);
-  await p.to('front-office/roster-and-contracts'); await p.page.locator('#ups-main [data-player="502"]').first().click(); await p.page.getByText('Planning in “Secret rebuild”').waitFor();
-  await p.signOut(); await p.page.waitForFunction(() => !/Secret rebuild/.test(document.body.textContent)); assert.equal(await p.page.locator('.fo-panel-box,.fo-strip,.fo-bottom').count(), 0, 'signed out, no plan stands beside a team’s page (approved Home board f08); the Cap Plan page asks for the sign-in');
-  assert.match(await p.to('front-office/cap-plan'), /Which team would you like to see\?/); await p.view(ME); const plan = await p.to('front-office/cap-plan'); assert.match(plan, /Sign in to see your saved plans[\s\S]*gone when you close or reload/); assert.match(plan, /won’t keep it after this visit/); await p.to('front-office/cap-plan/trade'); assert.equal(await p.page.locator('#ups-main .fo-chosen').count(), 0);
-  await p.signIn(SIGN_IN, ME); await p.to('front-office/cap-plan/trade'); assert.equal(await p.page.locator('#ups-main .fo-chosen').count(), 1); const back = await p.to('front-office/cap-plan'); assert.match(back, /Secret rebuild/); assert.doesNotMatch(back, /Sign in to see your saved plans/);
+test('One owner: signing out hides the plan at once, on the open page and in Quick look; signing in again brings it back', { skip: !tools }, () => household(async (p) => {
+  await cutOne(p); await p.to('front-office/roster'); await p.page.locator('#ups-main [data-player="502"]').first().click(); const held = p.page.locator('.dc-held').filter({ hasText: /Planned[\s\S]*cut/i }); await held.waitFor();
+  await p.signOut(); await held.waitFor({ state: 'detached' }); assert.doesNotMatch(await p.page.locator('body').textContent(), /Secret rebuild/); assert.equal(await p.page.locator('.fo-mine,.fo-bottom').count(), 0, 'signed out, no plan stands beside a team’s page');
+  assert.match(await p.to('front-office/decisions-and-cap-plan'), /Which team would you like to see\?/); await p.view(ME); const plan = await p.to('front-office/decisions-and-cap-plan'); assert.match(plan, /Sign in to see your saved plans[\s\S]*gone when you close or reload/); assert.match(plan, /won’t keep it after this visit/); assert.doesNotMatch(plan, /Secret rebuild/);
+  await p.signIn(SIGN_IN, ME); const back = await p.to('front-office/decisions-and-cap-plan'); assert.match(back, /Secret rebuild/); assert.doesNotMatch(back, /Sign in to see your saved plans/);
 }));
 test('Two tabs of one browser: a plan made in one shows in the other, and neither writes over the other', { skip: !tools }, () => household(async (p) => {
-  await cutOne(p); const two = await p.page.context().newPage(); two.setDefaultTimeout(8000); await two.clock.install({ time: p.L.now }); await two.goto(p.base + '/#/front-office/cap-plan'); const has = (page, re) => page.waitForFunction((t) => new RegExp(t).test(document.querySelector('#fo-plan-open')?.textContent), re);
+  await cutOne(p); const two = await p.page.context().newPage(); two.setDefaultTimeout(8000); await two.clock.install({ time: p.L.now }); await two.goto(p.base + '/#/front-office/decisions-and-cap-plan'); const has = (page, re) => page.waitForFunction((t) => new RegExp(t).test(document.querySelector('#fo-plan-open')?.textContent), re);
   await has(two, 'Secret rebuild'); await two.locator('#ups-main').getByRole('button', { name: 'Plan options' }).click(); await two.locator('#ups-main').getByRole('button', { name: 'New', exact: true }).click(); await has(p.page, 'Plan 2'); assert.match(await p.page.locator('#fo-plan-open option:checked').textContent(), /Secret rebuild/, 'the plan open here stays open');
-  await p.page.locator('#ups-main').getByRole('button', { name: /^Remove: / }).first().click(); await has(two, 'Secret rebuild \\(0\\)'); await has(two, 'Plan 2');
+  await p.page.locator('#ups-main').getByRole('button', { name: /^Remove from plan: / }).first().click(); await has(two, 'Secret rebuild \\(0\\)'); await has(two, 'Plan 2');
 }));
 test('Two owners: nothing private is left on the screen after a sign-out', { skip: !tools }, () => household(async (p) => {
   await cutOne(p); await stageOne(p); await p.page.evaluate(() => { location.hash = '#/home'; }); await p.signOut();
-  assert.doesNotMatch(await p.to('market/my-bids'), /47,000/); assert.doesNotMatch(await p.to('front-office/cap-plan'), /Secret rebuild/, 'the plan stays'); await p.to('game-day/lineup'); assert.equal(await p.page.locator('.gd-staged').count(), 0, 'the lineup stays');
+  assert.doesNotMatch(await p.to('market/my-bids'), /47,000/); assert.doesNotMatch(await p.to('front-office/decisions-and-cap-plan'), /Secret rebuild/, 'the plan stays'); await p.to('game-day/lineup'); assert.equal(await p.page.locator('.gd-staged').count(), 0, 'the lineup stays');
 }));

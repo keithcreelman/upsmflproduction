@@ -1,5 +1,6 @@
 // League tags: the same tracker for every owner. Candidates and estimates for next season, and finished tags by season. A choice nobody has locked is never here,
 // and neither is a count of them.
+import {lastConfirmed} from '../../data/league_season.js';
 import {h} from '../../lib/dom.js';
 import {SIM_FRANCHISES} from '../../data/sim_franchises.js';
 import {allTeams} from '../../data/cap_team.js';
@@ -27,7 +28,7 @@ function Finished(d,season,f){
  return [H('Tags in '+season,small(plural(rows.length,'tag'))),rows.length?table('Tags in '+season,[['Team','l'],['Player','l'],['Side','l'],'Tag salary'],rows.map(r=>({class:r.franchiseId===d.me?'is-mine':null,cells:[season===d.team.season?d.teamOf(r.franchiseId):teamThen(season,r.franchiseId),[NameLink(d,r.playerId,r.name),' ',small(r.position),' ',ActionTag('tag','done')],SHORT[r.side],usd(r.salary)]})),{stack:true}):h('p',{class:'muted'},'None match.'),h('p',{class:'muted cap'},got.source)];
 }
 export function TagTracker(d,draw){
- const {team,snapshot}=d,cycle=team.season+1,f=d.view.tracker??={season:cycle,team:'',position:'',side:'',state:'',band:'',sort:'price',all:false},set=change=>{Object.assign(f,{all:false},change);draw();};
+ const {team}=d,cycle=d.next,snapshot=d.E.cur?lastConfirmed(d.snapshot)??d.snapshot:d.snapshot,f=d.view.tracker??={season:cycle,team:'',position:'',side:'',state:'',band:'',sort:'price',all:false},set=change=>{Object.assign(f,{all:false},change);draw();};
  const future=f.season===cycle,seasons=[cycle,...TAG_SEASONS.filter(y=>y<cycle)],rows=future?trackerRows(allTeams(snapshot,SIM_FRANCHISES.map(x=>x.id))):[],any=words=>['',words];
  const positions=[...new Set(future?rows.map(r=>r.row.pos):(tagsOf(f.season)?.rows??[]).map(r=>r.position))].filter(Boolean).sort(),band=BANDS[f.band]??null;
  if(f.position&&!positions.includes(f.position))f.position='';
@@ -40,9 +41,9 @@ export function TagTracker(d,draw){
  return [bar,h('div',{class:'fo-split fo-tracker'},h('div',null,H('Contracts that end, and what a '+cycle+' tag would cost',small(plural(list.length,'player')+((n)=>n?', '+n+' awaiting review':'')(list.filter(r=>r.state==='review').length))),
    rows.length?null:h('p',{class:'muted'},'MFL no longer lists the contracts that ended, so nobody can be listed here yet.'),
    shown.length?table('Contracts that end, and what a '+cycle+' tag would cost',head,shown.map(r=>({class:r.franchiseId===d.me?'is-mine':null,cells:[Name(r.row,{pos:true}),d.teamOf(r.franchiseId),r.side?SHORT[r.side]:'Not known',usd(r.salary),r.price===null?'No estimate':[(r.atLeast?'At least ':'')+usd(r.price),r.ranks?small(' '+r.ranks):null],r.change===null?'–':signedWords(r.change),scored(r.row),
-     [r.state==='review'?ActionTag('tag','ask',ELIGIBLE.review):r.state==='yes'?ActionTag('tag','can',ELIGIBLE.yes):ELIGIBLE[r.state],h('small',{class:'gd-block'},[r.why,...tagsOfPlayer(r.row.id).filter(t=>t.season<team.season).slice(0,1).map(t=>'Last tagged in '+t.season+', '+usd(t.salary)+'.')].join(' '))]]})),{stack:true,cls:'fo-top'}):rows.length?h('p',{class:'muted'},'None match.'):null,
+     [r.state==='review'?ActionTag('tag','ask',ELIGIBLE.review):r.state==='yes'?ActionTag('tag','can',ELIGIBLE.yes):ELIGIBLE[r.state],h('small',{class:'gd-block'},[r.why,...tagsOfPlayer(r.row.id).filter(t=>t.season<cycle-1).slice(0,1).map(t=>'Last tagged in '+t.season+', '+usd(t.salary)+'.')].join(' '))]]})),{stack:true,cls:'fo-top'}):rows.length?h('p',{class:'muted'},'None match.'):null,
    list.length>shown.length?h('p',null,h('button',{type:'button',class:'ubtn',on:{click:()=>set({all:true})}},'Show all '+list.length)):null,
-   h('p',{class:'muted'},'No '+cycle+' tag price is official yet. '+tagBasis(board)+' Points, PPG and rank are the '+team.season+' regular season under UPS scoring. A player with no tag may still be extended, so nobody here is certain to reach an auction.'),
-   h('p',{class:'muted'},'Every owner sees this same list. A tag that is chosen and not locked is never shown, and neither is how many there are.')),
+   h('p',{class:'muted'},'No '+cycle+' tag price is official yet. '+tagBasis(board)+' Points, PPG and rank are the '+(cycle-1)+' regular season under UPS scoring. A player with no tag may still be extended, so nobody here is certain to reach an auction.'),
+   h('p',{class:'muted'},'Every owner sees this same list. A tag an owner is planning is never shown, and neither is how many there are.')),
   h('div',null,Finished(d,seasons[1],{team:f.team,side:f.side,position:''}),h('p',{class:'muted'},'Earlier seasons are under Season.')))];
 }

@@ -46,6 +46,27 @@ test('every listed read goes to the one league server, league and season, as a p
     assert.match(r.headers.get('cache-control'), /no-store/); assert.equal(r.headers.get('x-content-type-options'), 'nosniff'); assert.match(r.headers.get('x-robots-tag'), /noindex/); assert.match(r.headers.get('content-type'), /application\/json/);
   }
 });
+test('the season the league has open: only its number comes back, and an answer that can’t be trusted is no answer', async () => {
+  next = () => json({ ok: true, season: '2027', source: 'x', checked: ['y'] }); assert.deepEqual(await (await call('/live/api/active-season?L=74598')).json(), { ok: true, season: 2027 }); assert.equal(asked[0].url.search, '?L=74598');
+  for (const bad of [{ ok: false, season: '2027' }, { ok: true }, { ok: true, season: 'next' }]) { next = () => json(bad); const r = await call('/live/api/active-season'); assert.ok(r.status !== 200 || (await r.json())?.season === undefined, JSON.stringify(bad)); }
+  for (const at of ['/live/api/active-season?L=25625', '/live/api/active-season?YEAR=2027', '/live/api/active-season?force=1']) await refused(at, {}, 403, 'field_not_allowed');
+});
+test('next season’s lists: five of them, with no other field, and only while the league server says that season is open', async () => {
+  let made = 0; const LISTS = ['league', 'rosters', 'players', 'salaryAdjustments', 'transactions'], at = (type, more = '') => `/live/api/mfl-export?TYPE=${type}&L=74598&YEAR=2027&JSON=1${more}`;
+  const relay = async (answer) => { const { default: own } = await import(`../hosted-live/read_relay.js?turn=${++made}`); next = (url) => (new URL(url).pathname === '/api/active-season' ? answer() : json({ ok: true })); return (path) => own.fetch(new Request(`${SITE}${path}`), ENV); };
+  const open = await relay(() => json({ ok: true, season: '2027' })); asked = [];
+  for (const type of LISTS) assert.equal((await open(at(type))).status, 200, type);
+  assert.equal(asked.filter((a) => a.url.pathname === '/api/active-season').length, 1, 'asked once, then remembered'); const lists = asked.filter((a) => a.url.pathname === '/api/mfl-export');
+  assert.deepEqual(lists.map((a) => [a.url.searchParams.get('TYPE'), a.url.searchParams.get('YEAR'), a.init.method]), LISTS.map((t) => [t, '2027', 'GET'])); for (const a of asked) assert.deepEqual(Object.keys(a.init.headers), ['accept']);
+  // open or not: no other list, season or field
+  for (const type of TYPES.filter((t) => !LISTS.includes(t))) await refused(at(type), {}, 403, 'field_not_allowed'); for (const more of ['&W=1', '&FRANCHISE=0001', '&P=100']) await refused(at('rosters', more), {}, 403, 'field_not_allowed');
+  for (const year of ['2028', '2025', '2027 ', '']) await refused(`/live/api/mfl-export?TYPE=rosters&YEAR=${encodeURIComponent(year)}`, {}, 403, 'field_not_allowed');
+  // not open, not proven, or the server can't be reached: refused, and MFL's lists are never asked for
+  for (const answer of [() => json({ ok: true, season: '2026' }), () => json({ ok: false, error: 'season_unresolved' }, { status: 503 }), () => json({ ok: true, season: '2028' }), () => new Response('<html>'), () => { throw new Error('down'); }]) {
+    const shut = await relay(answer); asked = []; for (const type of LISTS) { const r = await shut(at(type)); assert.equal(r.status, 403); assert.equal(r.headers.get('x-relay-refused'), 'season_not_open'); }
+    assert.ok(asked.every((a) => a.url.pathname === '/api/active-season'));
+  }
+});
 test('every send the phone app has is refused, however it is asked, before the league server hears of it', async () => {
   const source = fs.readFileSync(path.join(APP, 'src/live/phone/submit.js'), 'utf8'); const posts = [...source.matchAll(/\bpost\(cfg, "([^"]+)"/g)].map((m) => m[1]); assert.equal(posts.length, 11); for (const p of posts) assert.ok(WRITES.includes(p), `${p} isn’t in this test's list`);
   for (const at of WRITES) for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD']) for (const headers of [{}, HELD]) {

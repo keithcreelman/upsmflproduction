@@ -59,6 +59,12 @@ const EXPORTS = {
   playoffBrackets: {}, playoffBracket: { BRACKET_ID: is(/^\d{1,3}$/) }, transactions: {}, futureDraftPicks: {}, freeAgents: {}, tradeBait: { INCLUDE_DRAFT_PICKS: ONE },
 };
 
+// Once MFL opens the next season its contracts have to be checked against this one's before any page moves on (src/data/league_season.js). Only these lists, with no
+// other field, and only while the league server itself says that season is open: the page can name the year, but it can't make it so.
+const NEXT_SEASON = String(Number(LEAGUE_SEASON) + 1);
+const NEXT_EXPORTS = new Set(['league', 'rosters', 'players', 'salaryAdjustments', 'transactions']);
+const OPEN_KEPT_MS = 10 * 60 * 1000, CLOSED_KEPT_MS = 60 * 1000;
+
 // Contracts from earlier seasons, one row a season. The league server's answer about a player holds far more than the page needs, and names people, so only
 // these fields leave. null, a refusal, when the server couldn't finish it or it is about someone else: an empty list means none on record, nothing less.
 const PAST_CONTRACT = ['season', 'franchise_id', 'salary', 'contract_year', 'contract_length', 'contract_status'];
@@ -76,12 +82,17 @@ function tagLocks(body, asked) {
   return { ok: true, season: body.season, players: Object.fromEntries(Object.entries(all).map(([id, p]) => [id, plainOnly(p, ['state', 'season', 'franchise_id', ...(p.state === 'locked' ? ['reason'] : [])])])) };
 }
 
+// Which season is open, and nothing else about how the server knows.
+const activeSeason = (body) => (body?.ok === true && /^20\d\d$/.test(String(body.season)) ? { ok: true, season: Number(body.season) } : null);
+
 // Each route was read in the league server's code (worker/src/index.js on this branch) and follows no path to a table write, a league write or a post.
 // personal: the answer belongs to the signed-in owner. The sign-in is required there and refused everywhere else.
 // keep: makes the answer that may leave, by name. Without it everything passes but what withoutPeople takes out.
 const ROUTES = {
   '/api/me': { fields: { L: LEAGUE }, personal: true },
   '/api/waivers/pending': { fields: { L: LEAGUE, YEAR: SEASON, _: FRESH }, need: ['YEAR'], personal: true },
+  // The season MFL has open (worker/src/league_year.js), the same answer the phone app goes by. Only reads.
+  '/api/active-season': { fields: { L: LEAGUE }, keep: activeSeason },
   '/api/current-lineup-week': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'] },
   '/api/mfl-export': { fields: { L: LEAGUE, YEAR: SEASON, JSON: ONE }, need: ['TYPE', 'YEAR'], exports: true },
   '/api/lineup-matchups': { fields: { L: LEAGUE, YEAR: SEASON, W: WEEK }, need: ['YEAR', 'W'] },
@@ -189,17 +200,19 @@ function decide(request) {
   const given = [...url.searchParams]; const names = given.map(([k]) => k);
   if (names.some((k) => k.trim().toUpperCase() === 'MFL_USER_ID')) return { status: 400, why: 'sign_in_in_address' };
   if (new Set(names).size !== names.length) return { status: 403, why: 'field_repeated' };
-  let fields = route.fields;
+  let fields = route.fields, nextSeason = false;
   if (route.exports) {
     const type = url.searchParams.get('TYPE');
     if (type === null || !Object.hasOwn(EXPORTS, type)) return { status: 403, why: 'not_offered' };
-    fields = { ...route.fields, TYPE: (v) => v === type, ...EXPORTS[type] };
+    const later = url.searchParams.get('YEAR') === NEXT_SEASON && NEXT_EXPORTS.has(type);
+    fields = later ? { ...route.fields, YEAR: (v) => v === NEXT_SEASON, TYPE: (v) => v === type } : { ...route.fields, TYPE: (v) => v === type, ...EXPORTS[type] };
+    nextSeason = later;
   }
   for (const [k, v] of given) if (!Object.hasOwn(fields, k) || !fields[k](v)) return { status: 403, why: 'field_not_allowed' };
   if ((route.need || []).some((k) => !names.includes(k))) return { status: 403, why: 'field_missing' };
 
   const viewer = request.headers.get(VIEWER_HEADER);
-  if (!route.personal) return viewer === null ? { path, given, keep: route.keep } : { status: 403, why: 'sign_in_not_wanted' };
+  if (!route.personal) return viewer === null ? { path, given, keep: route.keep, ...(nextSeason ? { nextSeason } : {}) } : { status: 403, why: 'sign_in_not_wanted' };
   if (!viewer) return { status: 401, why: 'signed_out' };
   return { path, given, viewer, notes: route.notes === true, takes: route.takes };
 }
@@ -287,6 +300,19 @@ async function center({ center: what, id }) {
   } catch { return refuse(504, 'no_answer'); }
 }
 
+let opened = { at: 0, yes: false };
+/** Does the league server say, now, that the next season is open? Anything but a clear yes is no. */
+async function nextIsOpen() {
+  if (opened.at && Date.now() - opened.at < (opened.yes ? OPEN_KEPT_MS : CLOSED_KEPT_MS)) return opened.yes;
+  let yes = false;
+  try {
+    const to = new URL('/api/active-season', LEAGUE_SERVER); to.searchParams.set('L', LEAGUE_ID);
+    const res = await fetch(to.href, { method: 'GET', headers: { accept: 'application/json' }, redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    yes = res.status === 200 && activeSeason(JSON.parse(await readLimited(res)))?.season === Number(NEXT_SEASON);
+  } catch { yes = false; }
+  opened = { at: Date.now(), yes }; return yes;
+}
+
 async function relay(request, env) {
   try {
     const d = decide(request);
@@ -298,6 +324,7 @@ async function relay(request, env) {
     if (d.names) return owner?.mflId && TEAM(owner.fid) ? (OWNER_NAMES === null ? refuse(404, 'not_in_this_build') : answer(200, OWNER_NAMES)) : refuse(401, 'signed_out');
     if (d.center) return d.center === 'issues' || (owner?.fid && owner.mflId) ? await center(d) : refuse(401, 'signed_out');
     if (d.review) return owner?.fid && owner.mflId ? await review(owner) : refuse(401, 'signed_out');
+    if (d.nextSeason && !(await nextIsOpen())) return refuse(403, 'season_not_open');
     if (owner) d.signIn = owner.mflId;
     const saved = d.takes ? await savedBody(request, d.takes) : null;
     if (saved?.status) return refuse(saved.status, saved.why);

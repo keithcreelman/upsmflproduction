@@ -3,23 +3,23 @@
 import { sectionHref as at } from '../components/kit/kit.js';
 import { ACTIONS } from '../components/front_office/action_tag.js';
 import { searchKey } from './player_index.js';
-const MOVES = at('front-office', 'Contract Actions'), IN_MOVES = 'Front Office › Contract Actions', MARKET = 'Market › ', TRADE = at('market', 'Trade war room');
+const MOVES = at('front-office', 'Decisions & Cap Plan'), IN_MOVES = 'Front Office › Decisions & Cap Plan', MARKET = 'Market › ', TRADE = at('market', 'Trade war room');
 const row = (id, title, where, href, line, words) => Object.freeze({ id, title, where, href, line, words: Object.freeze(words.split(', ')) });
 export const SEARCH_ACTIONS = Object.freeze([
   row('restructure', 'Restructure a player', `${IN_MOVES} › Restructure`, `${MOVES}/restructure`, ACTIONS.restructure[1], 'restructure, restructuring, rework contract, move money'),
-  row('extend', 'Extend a player', `${IN_MOVES} › Extend`, `${MOVES}/extend`, ACTIONS.extend[1], 'extend, extension, extending, extensions, re-sign, resign'),
-  row('tag', 'Tag a player', `${IN_MOVES} › Tags`, `${MOVES}/tags`, ACTIONS.tag[1], 'tag, tags, tagging, franchise tag, transition tag'),
-  row('mym', 'Make a mid-year multi', `${IN_MOVES} › All actions`, `${MOVES}/all-actions`, ACTIONS.mym[1], 'mym, mid-year multi, mid-year, multi-year, midyear'),
-  row('option', 'Use a rookie option', `${IN_MOVES} › Rookie options`, `${MOVES}/rookie-options`, ACTIONS.option[1], 'rookie option, rookie options, option, options, fifth year option'),
+  row('extend', 'Extend a player', `${IN_MOVES} › Extension`, `${MOVES}/extend`, ACTIONS.extend[1], 'extend, extension, extending, extensions, re-sign, resign'),
+  row('tag', 'Tag a player', `${IN_MOVES} › Tag`, `${MOVES}/tags`, ACTIONS.tag[1], 'tag, tags, tagging, franchise tag, transition tag'),
+  row('mym', 'Make a mid-year multi', `${IN_MOVES} › MYM`, `${MOVES}/mym`, ACTIONS.mym[1], 'mym, mid-year multi, mid-year, multi-year, midyear'),
+  row('option', 'Use a rookie option', `${IN_MOVES} › Rookie option`, `${MOVES}/rookie-options`, ACTIONS.option[1], 'rookie option, rookie options, option, options, fifth year option'),
   row('add', 'Add a player', `${MARKET}Free agents`, at('market', 'Free agents'), 'Free agents, with whether each one can be added now', 'add player, add, bid, bids, waiver, waivers, waiver claim, claim, pick up, pickup, free agent, free agents, sign player, fcfs, blind bid, bbid, add drop'),
   row('bids', 'See my bids', `${MARKET}My bids`, at('market', 'My bids'), 'Your own blind bids and what they need', 'my bids, my bid, bid, bids, blind bid, blind bids, bbid, waiver, waivers, waiver claim, claims'),
-  row('cut', 'Cut a player', `${IN_MOVES} › By player`, `${MOVES}/by-player`, 'Choose a player to see what a cut frees and what it costs', 'cut, cuts, drop, drops, release, releases, waive, cut player, add drop'),
-  row('ir', 'Move a player to or from injured reserve', `${IN_MOVES} › By player`, `${MOVES}/by-player`, 'Choose a player to see whether the move is open to him', 'ir, injured reserve, place on ir, activate, activate from ir, reserve'),
-  row('taxi', 'Move a player to or from the taxi squad', `${IN_MOVES} › By player`, `${MOVES}/by-player`, 'Choose a player to see whether the move is open to him', 'taxi, taxi squad, call up, callup, promote, demote, send to taxi'),
+  row('cut', 'Cut a player', `${IN_MOVES} › Cut`, `${MOVES}/cut`, 'Choose a player to see what a cut frees and what it costs', 'cut, cuts, drop, drops, release, releases, waive, cut player, add drop'),
+  row('ir', 'Move a player to or from injured reserve', 'Front Office › Roster', at('front-office', 'Roster'), 'Choose a player to see whether the move is open to him', 'ir, injured reserve, place on ir, activate, activate from ir, reserve'),
+  row('taxi', 'Move a player to or from the taxi squad', 'Front Office › Roster', at('front-office', 'Roster'), 'Choose a player to see whether the move is open to him', 'taxi, taxi squad, call up, callup, promote, demote, send to taxi'),
   row('lineup', 'Set my lineup', 'Game Day › Lineup', at('game-day', 'Lineup'), 'Starters and bench for the week', 'set lineup, set my lineup, lineup, lineups, submit lineup, start sit, starters, bench'),
   row('trade', 'Build a trade', `${MARKET}Trade war room`, TRADE, 'Choose a team, players, picks and salary', 'trade, trades, build trade, propose trade, offer trade, make trade, offer, send offer'),
   row('offers', 'See trade offers', `${MARKET}Trade war room › Offers`, `${TRADE}/offers`, 'Offers you made and offers made to you', 'offer, offers, trade offer, trade offers, pending trades, pending trade, trade, trades, my offers'),
-  row('cap', 'See my cap room', 'Front Office › Cap Plan', at('front-office', 'Cap Plan'), 'This season’s room and the seasons after it', 'cap room, cap, cap space, cap plan, salary cap, room, space, what if, budget'),
+  row('cap', 'See my cap room', 'Front Office › Decisions & Cap Plan', at('front-office', 'Decisions & Cap Plan'), 'This season’s room and the seasons after it', 'cap room, cap, cap space, cap plan, salary cap, room, space, what if, budget'),
 ]);
 const FILLER = new Set(['a', 'an', 'the', 'my', 'to', 'on', 'of', 'for', 'from', 'how', 'do', 'i', 'can', 'player', 'players', 'someone', 'him']);
 /** "how do I restructure a player" -> "restructure"; words that are all filler are kept as they are. */

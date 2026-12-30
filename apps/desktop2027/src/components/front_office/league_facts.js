@@ -4,7 +4,7 @@ import {leagueNow} from '../../live/league_clock.js';
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {dayLabel,easternDay} from '../../data/cap_team.js';
-import {timeLabel,plural} from '../../format/index.js';
+import {timeLabel} from '../../format/index.js';
 import {signed,money,block} from './parts.js';
 import {askLeague} from '../kit/act.js';
 import {leagueAnswer,chargesFor} from '../../data/league_answers.js';
@@ -22,8 +22,8 @@ export function chargeList(mine,next){
   (open&&(names.length||!held.length))||!known?h('p',{class:'muted cap'},names.length?'Not priced yet, so not in this total: '+names.join(', ')+'.':'More may be added: not every charge has been worked out.'):null].filter(Boolean);
 }
 /** Cap Plan: what is already on next season's cap, and the room that leaves. */
-export function ChargesAhead(team){
- const next=team.season+1,box=h('div',{hidden:true}),room=team.plan[1]?.beforePenalties??null;
+export function ChargesAhead(d){
+ const {team}=d,next=d.next,box=h('div',{hidden:true}),room=team.plan[next-team.season]?.beforePenalties??null;
  const draw=()=>{const mine=chargesFor(team.franchiseId,next);
   if(!mine)return;box.hidden=false;
   box.replaceChildren(block('Already charged to '+next,chargeList(mine,next),room!==null&&Number.isFinite(mine.total)?h('p',null,next+' room after these charges: ',h('strong',null,money(room-mine.total)),mine.complete&&!mine.waiting?'.':' so far.'):null));};

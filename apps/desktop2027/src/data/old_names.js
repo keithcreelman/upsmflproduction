@@ -4,14 +4,14 @@ import {sectionHref as at} from '../components/kit/kit.js';
 const FO='front-office',GD='game-day',MK='market',LG='league',RD='rookie-draft',AU='auctions';
 const row=(old,from,where,href,also='')=>Object.freeze({old,from,where,href,also});
 export const OLD_NAMES=Object.freeze([
- row('Roster Workbench','ups','Front Office › Roster & Contracts',at(FO,'Roster & Contracts'),'my team'),
+ row('Roster Workbench','ups','Front Office › Roster',at(FO,'Roster'),'my team'),
  row('Auction Hub','ups','Auctions','#/auctions','auction war room free agent auction hub'),
  row('Rookie Draft Hub','ups','Rookie Draft','#/rookie-draft'),
  row('Trade War Room','ups','Market › Trade war room',at(MK,'Trade war room')),
  row('Player Acquisition','ups','Market › Free agents',at(MK,'Free agents')),
  row('Home Hub','ups','Home','#/home'),
  row('Stats leaderboards','ups','Statistics','#/statistics'),
- row('Contract Command Center','ups','Front Office › Contract Actions',at(FO,'Contract Actions'),'ccc'),
+ row('Contract Command Center','ups','Front Office › Decisions & Cap Plan',at(FO,'Decisions & Cap Plan'),'ccc'),
  row('Lineup Submission','mfl','Game Day › Lineup',at(GD,'Lineup'),'submit lineup set lineup'),
  row('Live Scoring','mfl','Game Day › Scoreboard',at(GD,'Scoreboard')),
  row('Add/Drop Players','mfl','Market › Free agents',at(MK,'Free agents'),'add drop'),
@@ -19,7 +19,7 @@ export const OLD_NAMES=Object.freeze([
  row('Propose Trade','mfl','Market › Trade war room',at(MK,'Trade war room'),'trade proposal'),
  row('Pending Trades','mfl','Market › Trade war room',at(MK,'Trade war room')),
  row('Trade Bait','mfl','Market › Trade war room',at(MK,'Trade war room'),'trade block'),
- row('Injured Reserve and Taxi Squad moves','mfl','Front Office › Contract Actions',at(FO,'Contract Actions'),'ir taxi'),
+ row('Injured Reserve and Taxi Squad moves','mfl','Front Office › Roster',at(FO,'Roster'),'ir taxi'),
  row('Rosters','mfl','League › Franchises',at(LG,'Franchises'),'all rosters'),
  row('Schedule','mfl','League › Scores & Schedule',at(LG,'Scores & Schedule')),
  row('Transactions report','mfl','League › Transactions',at(LG,'Transactions')),

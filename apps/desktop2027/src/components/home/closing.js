@@ -1,4 +1,4 @@
-// The contract decisions that close next, for the owner's own Home and the panel under the header. The dates and the players are Contract Actions' own (desk.js
+// The contract decisions that close next, for the owner's own Home and the panel under the header. The dates and the players are Decisions & Cap Plan's own (desk.js
 // closingNext); nothing is worked out here. A decision is a choice, so it is never counted with what a team has to do and never shares its red box.
 import { h } from '../../lib/dom.js';
 import { icon } from '../icons.js';
@@ -16,7 +16,7 @@ function soonest(snapshot, id) {
   const all = next.reduce((n, g) => n + g.ids.length, 0); return { d, first: next[0], all, more: all - next[0].ids.length };
 }
 const names = (d, g) => g.ids.map((x, i) => [i ? ', ' : '', NameLink(d, x)]);
-const decisions = (n) => plural(n, 'decision'), page = () => sectionHref('front-office', 'Contract Actions');
+const decisions = (n) => plural(n, 'decision'), page = () => sectionHref('front-office', 'Decisions & Cap Plan');
 /** Before the season's own windows open again, the choice that closes first is tags: how many the team may use, who can be tagged and until when. null before the offseason opens. */
 function TagsOnHome(snapshot, id) {
   const team = snapshot.rosters && snapshot.contracts ? officeTeam(snapshot, id) : null; if (!team?.rows?.length || !team.off.ahead || !team.off.open) return null;
@@ -30,7 +30,7 @@ export function ClosingOnHome(snapshot, id) {
   const c = soonest(snapshot, id); if (!c) return TagsOnHome(snapshot, id); const { d, first, all, more } = c;
   return h('section', { class: 'hgroup is-choices h-closing', 'aria-labelledby': 'home-choices-h' }, h('div', { class: 'hgroup-h' }, h('h3', { id: 'home-choices-h' }, 'Contract decisions'), h('span', { class: 'muted cap' }, `Optional · ${all} open`)),
     h('div', { class: 'hgroup-b' }, h('p', null, ActionTag(first.kind), ' ', h('b', null, names(d, first))), h('p', { class: 'muted cap' }, `Closes ${at(first.closes)} · `, h('b', { class: 'h-left' }, leftWords(first.closes, d.now)), more ? ` · ${more} more later` : null)),
-    h('div', { class: 'hgroup-a' }, h('a', { class: 'ulink', href: page() }, 'Contract Actions ', icon('arrow-right'))));
+    h('div', { class: 'hgroup-a' }, h('a', { class: 'ulink', href: page() }, 'Decisions & Cap Plan ', icon('arrow-right'))));
 }
 /** The same facts as rows of the panel. */
 export function ClosingInPanel(snapshot, id) {

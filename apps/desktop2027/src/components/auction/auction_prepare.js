@@ -85,7 +85,7 @@ function Standing({snapshot,season,d,when}){
  const x=d?.x,money=x?spendOf(d):null,moves=x?x.items.filter(i=>i.ok).length:0,lineup=x?openStarts(x):[],today=todayOr(snapshot.snapshotDate),next=when.find(w=>w.day&&w.day>=today)??null,tile=(label,big,...more)=>h('div',null,h('dt',null,label),h('dd',null,big),h('dd',{class:'ar-tn'},...more));
  const left=v=>Array.isArray(v)&&v[1]<0?'Over by '+moneyExact(-v[1]):typeof v==='number'&&v<0?'Over by '+moneyExact(-v):words(v),text=x?left(money.left):'Not available';
  return h('section',{class:'ar-stand','aria-label':'Where you stand for '+season},h('dl',{class:'ar-tiles'},
-  tile('To spend in '+season,text[0].toUpperCase()+text.slice(1),(moves?plural(moves,'planned move')+' and rookies counted':'As signed today, after rookies')+(money?.auction?', less '+moneyExact(money.auction)+' you’ve planned here':'')+'. ',link('Cap Plan →',sectionHref('front-office','Cap Plan'))),
+  tile('To spend in '+season,text[0].toUpperCase()+text.slice(1),(moves?plural(moves,'planned move')+' and rookies counted':'As signed today, after rookies')+(money?.auction?', less '+moneyExact(money.auction)+' you’ve planned here':'')+'. ',link('Decisions & Cap Plan →',sectionHref('front-office','Decisions & Cap Plan'))),
   tile('Players to sign',x?String(x.need):'Not available',x?.need?'to reach '+FAA.rosterLeast+' when the auction closes':x?'You already have '+FAA.rosterLeast+'.':''),
   tile('Starting spots open',x?String(18-x.lineup.filled):'Not available',lineup.length?lineup.join(' · '):x?'Every spot can be filled.':''),
   tile('Next date',next?noYear(next.day).replace(/^\w+, /,''):'Not set',next?next.name+', in '+plural(daysTo(next.day,today),'day')+'.':'The commissioner sets it.')),

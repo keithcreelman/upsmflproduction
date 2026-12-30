@@ -23,7 +23,7 @@ const outbid = { key: 'outbid:player-m', source: 'Auctions', kind: 'outbid', tex
 const lineup = { key: 'lineup:wk13:flex', source: 'Game Day', kind: 'required', text: 'Lineup: a starting slot is empty', link: { label: 'Game Day › Lineup', route: 'game-day' }, dueMs: 90 * MIN, why: 'a rule-defined obligation' };
 const lineupDup = { ...lineup, source: 'Home' };
 const roster = { key: 'roster:active-limit', source: 'Front Office', kind: 'required', text: 'Roster: one player over the active limit after an injured reserve return', link: { label: 'Front Office › Roster', route: 'front-office' }, dueMs: 26 * HOUR, why: 'a rule-defined obligation' };
-const contract = { key: 'contract:deadline', source: 'Front Office', kind: 'required', text: 'Contract deadline: two decisions are due', link: { label: 'Front Office › Contract Actions', route: 'front-office' }, dueMs: 20 * HOUR, why: 'a deadline set in the calendar' };
+const contract = { key: 'contract:deadline', source: 'Front Office', kind: 'required', text: 'Contract deadline: two decisions are due', link: { label: 'Front Office › Decisions & Cap Plan', route: 'front-office' }, dueMs: 20 * HOUR, why: 'a deadline set in the calendar' };
 const otc = { key: 'draft:otc', source: 'Rookie Draft', kind: 'required', text: 'Rookie Draft: you are on the clock', link: { label: 'Rookie Draft › Draft Room', route: 'rookie-draft' }, dueMs: 8 * MIN, why: 'a live event that needs you now' };
 
 const okChecks = [

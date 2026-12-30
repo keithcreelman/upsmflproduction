@@ -141,14 +141,15 @@ test('What each figure covers is said beside it: periods, group totals, a missin
    const said=await quick.innerText();assert.match(said,/Position not listed · No NFL team/);assert.match(said,/MFL’s injury list isn’t available/);assert.match(said,/2026 season\s*Weeks 1–14/);assert.doesNotMatch(said,/\bXX\b|\bFA\b/);await shot('profile');
    await quick.getByRole('tab',{name:'Performance',exact:true}).click();assert.match(await quick.innerText(),/2026 is Weeks 1–14/);assert.match(await quick.locator('table').first().innerText(),/2026\s+13\s+81\.0\s+—\s+6\.2/,'games, points, rank and points a game');await shot('performance');assert.deepEqual(await runAxe(page,tools.axeSource),[]);await page.keyboard.press('Escape');
    await page.goto(base+'/#/market');await page.locator('#market-filters').click();await page.locator('#market-recent').selectOption('1');await page.keyboard.press('Escape');await everyFreeAgent(page);assert.match(await page.locator('.market-ledger th[data-column="recentPPG"]').innerText(),/Recent\s*Wk 11–14 · games · PPG/);assert.match(await page.locator('#market-panel .mk-foot').innerText(),/Recent = NFL weeks 11–14/);await shot('market');
-   await page.evaluate(id=>localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(id)),mine);await page.goto(base+'/#/front-office/roster-and-contracts');await page.reload();await page.waitForFunction(()=>window.__upsReady===true);
+   await page.evaluate(id=>localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(id)),mine);await page.goto(base+'/#/front-office/roster');await page.reload();await page.waitForFunction(()=>window.__upsReady===true);
    const roster=page.locator('.fo-contracts'),group=text=>roster.locator('.dt-group').filter({hasText:text});await group('Position not listed').waitFor();
-   assert.match(await group('Quarterbacks').innerText(),/\$2\.5K[\s\S]*\$7K/);assert.match(await page.locator('main').innerText(),/Totals by position leave out taxi and count injured reserve at half in 2026\./);assert.match(await group('Receivers').innerText(),/\$5K/);
+   // the quarterback is on injured reserve, so he stands in that group, at half his salary this season
+   assert.match(await group('Injured reserve').innerText(),/Half of each salary counts in 2026, all of it in 2027\.[\s\S]*\$2\.5K[\s\S]*\$7K/);assert.match(await group('Taxi squad').innerText(),/Off the cap until called up\.[\s\S]*\$0[\s\S]*\$0/);assert.match(await group('Receivers').innerText(),/\$5K/);
    assert.match(await page.locator('main').innerText(),/Points and ranks: Weeks 1–14\./);assert.doesNotMatch(await page.locator('main').innerText(),/\bXX\b/);await shot('roster');
-   await page.evaluate(id=>localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(id)),loose.franchiseId);await page.goto(base+'/#/front-office/contract-actions/tags');await page.reload();await page.waitForFunction(()=>window.__upsReady===true);
-   const tag=p=>page.locator('main .fo-taglist > li').filter({hasText:p.name});   // the approved Tags page lists its candidates; it was a table
-   await tag(rookie).waitFor();assert.match(await tag(rookie).innerText(),/No estimate[\s\S]*WR 11 in points/,'no estimate, but his rank is his rank');assert.match(await tag(kicker).innerText(),/Points rank isn’t used/);
-   assert.match(await page.locator('main').innerText(),new RegExp('MFL lists no position for '+loose.name+', so no tag price'));await shot('tags');await done();
+   await page.evaluate(id=>localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(id)),loose.franchiseId);await page.goto(base+'/#/front-office/decisions-and-cap-plan/tags');await page.reload();await page.waitForFunction(()=>window.__upsReady===true);
+   const why=async p=>{const row=page.locator('.dc-row').filter({hasText:p.name});await row.locator('[data-fk$="-tag"]').first().click();const text=await row.innerText()+await row.locator('details').first().textContent();await row.getByRole('button',{name:/^Close the choices/}).click();return text;};
+   assert.match(await why(rookie),/no price[\s\S]*Not known[\s\S]*His rookie contract is ending[\s\S]*no tag price is estimated/);assert.match(await why(kicker),/est\. \$1K[\s\S]*The lowest price/);
+   assert.match(await why(loose),/no price[\s\S]*His position isn’t known/);await shot('tags');await done();
   }
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 });

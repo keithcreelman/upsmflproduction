@@ -109,3 +109,6 @@ a.sx-fig:hover b { text-decoration:underline; text-underline-offset:var(--ups-sp
 .act-key dl { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:var(--ups-space-3) var(--ups-space-5); align-items:baseline; margin:var(--ups-space-3) 0 0; } .act-key :is(dt,dd) { margin:0; }
 .act-mk::before { content:''; display:inline-block; inline-size:var(--ups-space-3); block-size:var(--ups-space-3); margin-inline-end:var(--ups-space-3); background:var(--c); }
 @media (width < 820px) { .act-key-b { grid-template-columns:minmax(0,1fr); } }
+
+/* ---- a live transaction says so, in the same words everywhere ---- */
+.kit-live { display:grid; gap:var(--ups-space-1); margin-block:var(--ups-space-5) 0; padding:var(--ups-space-4) var(--ups-space-5); border:var(--ups-border-width-emphasis) solid var(--ups-color-text-primary); border-radius:var(--ups-radius-control); background:var(--ups-color-surface-raised); }

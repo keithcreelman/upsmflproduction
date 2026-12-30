@@ -77,26 +77,26 @@ test('Home and Front Office with league data: facts, filters, the shared profile
       const office=page.locator('.fo-real'),names=office.locator('.fo-contracts tbody .player-name button');
       await office.waitFor();
       assert.match(await page.locator('.fo-head').evaluate(e=>e.textContent),/\$288,000[\s\S]*Active roster\s*1 of 30[\s\S]*Injured reserve\s*1 of 15[\s\S]*Taxi squad\s*1 of 10/);
+      await page.locator('[data-fk="fo-fig-0"]').click();   // a figure opens how it adds up
       assert.match(await page.locator('#fo-reconciliation').innerText(),/Active salaries\s+\$5,000[\s\S]*Injured reserve\s+\$2,500[\s\S]*Taxi squad\s+\$0[\s\S]*Adjustments and penalties\s+\$4,500\s+Not known here[\s\S]*Counted\s+\$12,000\s+At least \$0[\s\S]*Effective cap room\s+\$288,000\s+At most \$300,000[\s\S]*those columns hold only if it stays/);
+      await page.locator('[data-fk="fo-fig-0"]').click();
       assert.equal(await names.count(),3);
       await clean();
       await names.first().click();
       assert.equal(await page.locator('.pp-dock').getByRole('tab',{selected:true}).innerText(),'Contract','Front Office opens the contract first');
       await page.keyboard.press('Escape');
       const section=async name=>{await page.getByRole('navigation',{name:'Front Office sections'}).getByRole('link',{name,exact:true}).click();await page.waitForFunction(n=>document.querySelector('#fo-panel-title')?.textContent===n,name);};
-      await section('Contract Actions');
-      await office.getByRole('radio',{name:'By player',exact:true}).click();
+      await section('Decisions & Cap Plan');
+      const first=office.locator('.dc-row').first();if(await first.isHidden())await office.locator('.dc-group > summary').first().click();await first.locator('.dc-chips button').last().click();await office.locator('.dc-card').first().waitFor();
+      for(const b of await office.getByRole('button',{name:/^Execute/}).all())assert.ok(await b.isDisabled());
       assert.match(await office.innerText(),/isn’t connected to the league/);
-      for(const b of await office.locator('.fo-one .fo-go > button').all())assert.ok(await b.isDisabled());   // a button inside [data-view] only opens another view
-      for(const view of ['Restructure','Tags','Extend']){await office.getByRole('radio',{name:view,exact:true}).click();for(const b of await office.getByRole('button',{name:/^Review/}).all())assert.ok(await b.isDisabled(),view);}
-      await office.getByRole('radio',{name:'By player',exact:true}).click();
+      for(const view of ['MYM','Extension','Tag','Restructure','Rookie option','Cut']){await office.getByRole('group',{name:'Show'}).getByRole('button',{name:view,exact:true}).click();for(const b of await office.getByRole('button',{name:/^Execute/}).all())assert.ok(await b.isDisabled(),view);}
       await clean();
-      await section('Draft Picks');
-      assert.equal(await office.locator('.fo-pick').count(),7); // its own six and the one it received in the sample trade
-      assert.equal(await office.getByRole('region',{name:/^Picks held by each team/}).locator('tbody tr').count(),12);{const all=await office.getByRole('region',{name:/^Picks held by each team/}).innerText();assert.equal(all.match(/\bOwn\b/g).length,59,'60 picks: 59 with their own team');assert.match(all,/L\.A\. Looks[\s\S]*?Own\s+CBP[\s\S]*?CBP[\s\S]*?–/,'and the traded one with its new team, gone from its old one');}
+      await page.evaluate(()=>{location.hash='#/rookie-draft/all-picks';});await page.locator('.dr-board').waitFor();
+      await page.getByText('What each franchise holds',{exact:true}).click();const held=page.getByRole('table',{name:/^What each franchise holds/});assert.equal(await held.locator('tbody tr').count(),12);{const all=await held.innerText();assert.equal(all.match(/Round \d, from /g).length,1,'one pick has a new holder');const rows=await held.locator('tbody tr').allInnerTexts(),of=(n)=>rows.find((t)=>t.includes(n+'\n\t'));assert.match(of('L.A. Looks'),/Round 4, from CBP/,'the traded one is with its new team');assert.doesNotMatch(of('CBP'),/Round 4/,'and gone from its old one');}
       await clean();
       await page.goBack();
-      await page.waitForFunction(()=>document.querySelector('#fo-panel-title')?.textContent==='Contract Actions');
+      await page.waitForFunction(()=>document.querySelector('#fo-panel-title')?.textContent==='Decisions & Cap Plan');
       assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
       await page.close();
     }));

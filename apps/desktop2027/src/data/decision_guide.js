@@ -7,11 +7,11 @@ export const GUIDE_STATES=Object.freeze({done:'Completed',passed:'Passed',next:'
 export const BASIS_WORDS=Object.freeze({set:'Official',rule:'Calculated',unset:'Not set'});
 const list=names=>names.length<2?names.join(''):names.slice(0,-1).join(', ')+' and '+names.at(-1);
 const some=(names,most=4)=>names.length>most?list([...names.slice(0,most),names.length-most+' more']):list(names);
-/** chosen: {offense: row, defense: row} from the owner's own tag choices, or {} . -> [{key, state, title, detail, waits, note, day, time, basis, days, go}] */
+/** chosen: {offense: row, defense: row} the tags in the owner's own plan, or {} . -> [{key, state, title, detail, waits, note, day, time, basis, days, go}] */
 export function decisionGuide(snapshot,team,chosen={}){
  const {season:next,ahead,open}=team.off,dates=Object.fromEntries(offseason(snapshot,team).map(r=>[r.key,r])),has=(key,test=()=>true)=>team.rows.filter(r=>r.actions.some(a=>a.key===key)&&test(r)),names=rows=>rows.map(r=>r.name);
  const rookie=r=>/^Rookie/.test(r.contract.contractStatus),tags=ahead?team.rows.filter(tagConfirmed):[],review=ahead?team.rows.filter(tagInReview).length:0,leaving=ahead?has('extend',r=>r.finalYear&&rookie(r)):[];
- const extend=has(ahead?'extendLater':'extend',r=>!rookie(r)),option=has('option',r=>r.end===next),restructure=has('restructure'),picks=dates.rookieDraft?.detail??'',side=s=>chosen[s]?chosen[s].name+' chosen, not locked':'none chosen';
+ const extend=has(ahead?'extendLater':'extend',r=>!rookie(r)),option=has('option',r=>r.end===next),restructure=has('restructure'),picks=dates.rookieDraft?.detail??'',side=s=>chosen[s]?chosen[s].name+' planned':'none planned';
  const shown=ahead?'MFL shows it after it opens its '+next+' season.':null,turned=(kind,words)=>kindOpen(team.off,kind)===true?null:'The commissioner turning on '+words,rows=[];
  // kind: 'choice' (optional), 'auto' (the league does it), 'must' (something is required by then)
  const add=(key,kind,title,detail,more={})=>{

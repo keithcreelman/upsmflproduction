@@ -106,7 +106,7 @@ export function VerifiedMoves(snapshot,viewingId,{history=null}={}){
    field('verified-move-month','Month',[['all','All months'],...months.map(m=>[m,MONTHS[m-1]])],change(v=>{when=v;}),when)),
   count,result,pager,
   Note('Contract terms are not in this log, and neither is the salary of a free agent added without a bid. Losing blind bids are never shown.'),
-  h('p',{class:'muted reading'},'Nothing is sent from this page. ',go('market','Trade war room','Trade war room'),' · ',go('front-office','Contract Actions','Contract actions'),' · ',go('market','Free agents','Free agents')),
+  h('p',{class:'muted reading'},'Nothing is sent from this page. ',go('market','Trade war room','Trade war room'),' · ',go('front-office','Decisions & Cap Plan','Contract decisions'),' · ',go('market','Free agents','Free agents')),
   h('details',null,h('summary',null,'What’s listed and what isn’t'),
    Note('The moves add up to the '+snapshotDateLabel(t.snapshotDate)+' rosters, the draft results and who holds every future pick.'),
    Note('MFL logs a trade between two franchises at a time, so a three-team trade appears as separate trades, and a side can be empty.'),
