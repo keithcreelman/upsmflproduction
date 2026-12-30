@@ -83,6 +83,10 @@ test('a signed player with no contract on record says so, and nothing is worked 
  const copy=structuredClone(S);copy.contracts.rows=copy.contracts.rows.filter(c=>c.playerId!==id);copy.transactions.rows=[row];
  assert.match(draw(()=>VerifiedMoves(copy,'0008')),/Contract details unavailable/);assert.doesNotMatch(draw(()=>VerifiedMoves({...S,transactions:{...S.transactions,rows:[row]}},'0008')),/Contract details unavailable/);
 });
+test('a player nobody has a name for is said to have none, and a trade with nothing on one side says so',()=>{
+ const T=S.transactions,trade=T.rows.find(r=>r.kind==='trade'),odd={...trade,added:['p9999999'],removed:[]},page=draw(()=>VerifiedMoves({...S,transactions:{...T,rows:[odd]}},'0008'));
+ assert.match(page,/Name not listed/);assert.match(page,/Sent: nothing recorded/);
+});
 test('moves can be filtered by owner: whoever had that franchise in that season, never today’s owner put back in time',()=>{
  const now=ownersIn(PAST_SEASONS,2026);assert.equal(now.length,12);assert.equal(new Set(now.map(o=>o.franchiseId)).size,12);
  for(const o of now){const owner=PAST_SEASONS.owners.find(x=>x.id===o.id);assert.equal(owner.now,o.franchiseId);assert.equal(owner.name,null);assert.match(o.label,/ · owner since 20\d\d$/);}
@@ -93,7 +97,7 @@ test('moves can be filtered by owner: whoever had that franchise in that season,
  // a franchise that changed hands has a different owner before and after, and the earlier one is not said to have it "since"
  const then=ownersIn(PAST_SEASONS,2010),moved=now.filter(o=>then.find(x=>x.franchiseId===o.franchiseId).id!==o.id);assert.ok(moved.length>=5);
  for(const o of moved)assert.doesNotMatch(then.find(x=>x.franchiseId===o.franchiseId).label,/since/);
- const page=draw(()=>VerifiedMoves(S,'0008',{history:PAST_SEASONS}));assert.match(page,/Owner in 2026/);assert.match(page,/earlier owners aren’t listed/);assert.doesNotMatch(draw(()=>VerifiedMoves(S,'0008')),/Owner in 2026/);
+ const page=draw(()=>VerifiedMoves(S,'0008',{history:PAST_SEASONS}));assert.match(page,/ · owner since 20/);assert.match(page,/earlier owners aren’t listed/);assert.doesNotMatch(draw(()=>VerifiedMoves(S,'0008')),/ · owner since 20/);
 });
 test('each franchise says how long today’s owner has had it, and the league only when that differs',()=>{
  // from the ownership register, all twelve; 0002's owner left after 2017 and came back in 2023, and 2018 is credited to nobody

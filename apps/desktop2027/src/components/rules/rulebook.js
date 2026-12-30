@@ -12,11 +12,13 @@ import {snapshotDateLabel,weekdayDateLabel,plural} from '../../format/index.js';
 import {Propose,Guides,Messages,OnMfl} from './help_more.js';
 import {Mark} from '../league/parts.js';
 import {Moved,Glossary} from './moved.js';
+import {RULINGS_TAB,RulingsPage} from '../front_office/rulings.js';
+import {movesContext} from '../moves/move_list.js';
 import {OFFICIAL} from '../../data/official_rules.js';
 import {AllRules,Excerpt,RulePage,TOPIC_USED,PLACES,citedBy,changedLabel,changesHref,ruleAt,ruleHref,rulesHref,searchOfficial} from './official.js';
 export {MOVED} from './moved.js';
 
-export const HELP_TABS=Object.freeze(['Rulebook','Proposals and changes','How-to guides','Where did everything go?','Messages and polls','Classic MFL','Glossary']);
+export const HELP_TABS=Object.freeze(['Rulebook','Proposals and changes',RULINGS_TAB,'How-to guides','Where did everything go?','Messages and polls','Classic MFL','Glossary']);
 const AREA='rules-help';
 export const topicHref=id=>'#/'+AREA+'/'+id;
 /** "Tagging a Player" -> "Tagging a player", as the approved pages write it. */
@@ -131,10 +133,10 @@ export function helpPlace(hash){
  if(slug==='rule-changes')return {topic:RULEBOOK.topics[0],tab:'Proposals and changes'};   // its earlier address
  return {topic:topic??RULEBOOK.topics[0],tab:topic?HELP_TABS[0]:HELP_TABS.find(t=>sectionHref(AREA,t)==='#/'+AREA+'/'+slug)??HELP_TABS[0]};
 }
-export function LeagueHelp({actions}){
+export function LeagueHelp({actions,franchise}){
  const place=helpPlace(location.hash),{tab}=place,tabs=SectionTabs({area:AREA,label:'Rules and help sections',sections:HELP_TABS,active:tab});
  tabs.append(h('a',{class:'ubtn',href:'#/settings-privacy'},'Privacy'));   // its own page, one click away as on the approved row
  return h('div',{class:'pg research-page ut-page ut-help'},PageHead({title:'Rules & Help',stamp:'The UPS rulebook and help',right:h('span',{class:'sub ru-ver'},'Rulebook '+RULEBOOK.version+' · updated '+snapshotDateLabel(RULEBOOK.textDate))}),
   h('div',{class:'ru-tabs'},tabs,h('p',{class:'ru-report'},'Something wrong? ',h('button',{type:'button',class:'linklike',on:{click:e=>actions.reportIssue(e.currentTarget)}},'Report a problem'))),
-  h('section',{class:'fo-panel','aria-labelledby':'help-heading'},tab==='Rulebook'?Rulebook(place):tab==='Proposals and changes'?Changes():tab==='How-to guides'?Guides():tab==='Messages and polls'?Messages():tab==='Classic MFL'?OnMfl():tab==='Glossary'?Glossary():Moved(actions)));
+  h('section',{class:'fo-panel','aria-labelledby':'help-heading'},tab==='Rulebook'?Rulebook(place):tab==='Proposals and changes'?Changes():tab===RULINGS_TAB?RulingsPage(movesContext(LOCAL_STANDINGS,franchise.id)):tab==='How-to guides'?Guides():tab==='Messages and polls'?Messages():tab==='Classic MFL'?OnMfl():tab==='Glossary'?Glossary():Moved(actions)));
 }

@@ -44,11 +44,11 @@ test('Back: Market’s list, positions, search and order come back; the same pag
   await D.back(); await D.back(); assert.equal(await search.inputValue(), 'Agent 2', 'two steps back is the first visit, as it was left'); await D.forward(); await D.forward(); assert.equal(await search.inputValue(), '', 'and Forward is the second');
 }));
 
-test('Back: League › Transactions keeps every filter and its page', { skip: !tools }, () => site(async (D) => {
-  await D.as(MINE); await D.to('league/transactions'); const at = (id) => D.page.locator('#verified-move-' + id); await at('category').waitFor(); const kinds = await at('category').locator('option').evaluateAll((l) => l.map((o) => o.value));
-  await at('category').selectOption(kinds[1]); await at('team').selectOption(ME); await at('search').fill('Sample'); const said = () => D.main.getByRole('status').first().innerText(), was = await said();
-  await away(D); await D.back(); assert.deepEqual([await at('category').inputValue(), await at('team').inputValue(), await at('search').inputValue(), await said()], [kinds[1], ME, 'sample', was]);
-  await D.redraw(); assert.equal(await at('category').inputValue(), kinds[1]); await D.to('home'); await D.to('league/transactions'); assert.deepEqual([await at('category').inputValue(), await at('search').inputValue()], ['all', '']);
+test('Back: League › Transactions keeps every filter', { skip: !tools }, () => site(async (D) => {
+  await D.as(MINE); await D.to('league/transactions'); const at = (id) => D.page.locator('#fo-activity-' + id), first = () => D.page.locator('.mv-types input').first(); await at('type').click(); await first().click(); await at('type').click();
+  await at('team').selectOption(ME); await at('search').fill('Sample'); const said = () => D.main.locator('.mv-shown [role=status]').innerText(), was = await said();
+  const now = async () => [await at('type').innerText(), await at('team').inputValue(), await at('search').inputValue(), await said()], kept = await now(); assert.equal(kept[2], 'Sample'); assert.equal(kept[3], was);
+  await away(D); await D.back(); assert.deepEqual(await now(), kept); await D.redraw(); assert.deepEqual(await now(), kept); await D.to('home'); await D.to('league/transactions'); assert.deepEqual((await now()).slice(0, 3), ['Every type', '', '']);
 }));
 
 test('Back: the page, a table’s own scroller, its order and open explanations are where they were', { skip: !tools }, () => site(async (D) => {

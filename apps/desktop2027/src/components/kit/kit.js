@@ -86,7 +86,7 @@ export function openAction({ title, review, confirm, run, opener }) {
     dlg.setBusy(true); body.replaceChildren(StatePanel({ kind: 'loading', title: 'Sending…', body: 'Keep this open.' }));
     let r; try { r = await run(); } catch { r = { outcome: 'not_confirmed' }; }
     const known = OUTCOMES[r && r.outcome] || OUTCOMES.not_confirmed, o = r && r.title ? { kind: known.kind, title: r.title } : known;   // title: a practice step says so
-    if (!r?.title && OUTCOMES[r?.outcome] !== OUTCOMES.sending_off) tellOutcome({ title, outcome: OUTCOMES[r?.outcome] ? r.outcome : 'not_confirmed', message: r?.message ?? null, lines: r?.lines ?? [], at: Date.now() });   // a practice step and a send that is off sent nothing
+    if (!r?.title && OUTCOMES[r?.outcome] !== OUTCOMES.sending_off) tellOutcome({ title, outcome: OUTCOMES[r?.outcome] ? r.outcome : 'not_confirmed', message: r?.message ?? null, lines: r?.lines ?? [], sendId: r?.sendId ?? null, at: Date.now() });   // a practice step and a send that is off sent nothing
     dlg.setBusy(false);
     body.replaceChildren(StatePanel({ kind: o.kind, title: o.title, body: (r && r.message) || null }), ...((r && r.lines) || []).map((t) => h('p', null, t)), ...(r?.more ? [r.more] : []));
     buttons.forEach((b, i) => { if (i === 0) { b.disabled = false; b.textContent = 'Close'; b.focus(); } else b.remove(); });

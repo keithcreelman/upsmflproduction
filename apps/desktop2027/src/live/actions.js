@@ -483,7 +483,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
   Object.assign(build, forMarket.builders);
 
   const PLAYER_ACTIONS = ['extension', 'mym', 'restructure', 'tag', 'rookie_option', 'auction_contract', 'roster_move'];
-  const heldUp = (r) => (r.state === 'sending' ? 'This is already being sent. Wait for its answer.' : `Pending: “${r.title}” was sent and MFL hasn’t confirmed it, so it may have gone through. ${waitWords(r)} It’s listed beside your plan, in Cap Plan, where MFL can be checked again.`);
+  const heldUp = (r) => (r.state === 'sending' ? 'This is already being sent. Wait for its answer.' : `Pending: “${r.title}” was sent and MFL hasn’t confirmed it, so it may have gone through. ${waitWords(r)} It’s with your plan’s moves in Cap Plan, where MFL can be checked again.`);
   const soft = (r) => `Still pending: “${r.title}”. MFL hasn’t confirmed it, so it could still change this.`;
   /** A pending send is settled as soon as any read of MFL shows how it ended, not only when the next action is started. */
   const settleNow = (fid) => { const { model, readAt } = reads.forActions(); if (fid && model) pending.settle(fid, model, readAt ?? null); };
@@ -531,7 +531,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
       if (!again.ok) return again.ask ? Object.freeze({ ...say('refused', `${again.why} Nothing was sent.`), ask: again.ask }) : say('refused', `${again.why} Nothing was sent.`);
       if (terms(again) !== terms(plan)) return say('refused', 'This changed after you reviewed it. Review the new terms; nothing was sent.');
       sent = pending.begin(fid, { key, action: id, playerId: playerId ?? (id === 'add_player' && args?.add != null ? String(args.add) : null), title: plan.title, lines: plan.lines, was, same: sameAs(id, args), move: id === 'roster_move' ? args.move : null, ...(about.touch ? {} : { touch: [playerId] }), ...about });
-      try { answer = await run(); return answer; } finally { reads.invalidate(); }
+      try { answer = await run(); return { ...answer, sendId: sent }; } finally { reads.invalidate(); }
     } catch (e) {
       return answer = e && (e.local || e instanceof Stop) ? say('refused', `${e instanceof Stop ? e.message : 'It couldn’t be sent.'} Nothing was sent.`) : say('not_confirmed', 'Something went wrong while sending. Check MFL before trying again.');
     } finally { busy.delete(key); if (sent) pending.end(fid, sent, answer?.outcome); }

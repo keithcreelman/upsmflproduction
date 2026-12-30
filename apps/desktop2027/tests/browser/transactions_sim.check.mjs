@@ -77,7 +77,7 @@ const flows = {
     assert.match(r, /Completed/); assert.match(r, /Cap room: \$[\d,]+ before, \$[\d,]+ now/); assert.match(r, /Active roster: \d+ before, \d+ now/); assert.equal(a.L.count(ACTION), before + 1, 'a double click sends once'); assert.equal(a.mine('502'), undefined);
     await a.close(); await a.to('front-office/roster'); await a.page.waitForFunction(() => !/Sample Extra 502/.test(document.querySelector('.fo-page').innerText));
     // Activity & History lists the three as they ended, newest first, and says what isn't known about held moves
-    await a.to('front-office/activity-and-history'); const list = a.page.locator('#fo-outcomes'), rows = (await list.locator('li').first().waitFor(), await list.locator('li').allInnerTexts()).slice(0, 3).map((t) => t.split('\n')[0]); assert.deepEqual(rows, ['Completed', 'Pending', 'Failed']); assert.ok(await list.evaluate((n) => n.open)); assert.match(await list.innerText(), /Look on MFL before you do it again/); assert.match(await list.innerText(), /It doesn’t mean nothing is held/);
+    await a.to('front-office/activity-and-history'); const list = a.page.locator('#fo-outcomes'), rows = (await list.locator('li').first().waitFor(), await list.locator('li > :first-child').allInnerTexts()).slice(0, 3); assert.deepEqual(rows, ['Completed', 'Didn’t happen', 'Failed']); assert.ok(await list.evaluate((n) => n.open)); assert.match(await list.innerText(), /MFL still showed it as it was at two later checks, so it can be sent again/); assert.match(await list.innerText(), /It doesn’t mean nothing is held/);
     await list.getByText('Receipt', { exact: true }).click(); assert.match(await list.innerText(), /Cap room: \$[\d,]+ before, \$[\d,]+ now/);
   },
   'cut: done by the league but the answer is lost': async (a) => {
@@ -258,7 +258,7 @@ const flows = {
     const p = a.page, words = (l) => l.innerText().then((t) => t.replace(/\s+/g, ' ')), cut = await a.choice('502', 'cut'); await cut.card.getByText('$1,500', { exact: true }).waitFor(); assert.match(await words((await a.choice('502', 'mym2')).card), /MYMs, 2026 1 → to 2 of 4/);
     await (await a.choice('502', 'cut')).go.click(); await a.says('Cap charge: $1,500, 2027 season.'); await a.says('This site had worked out $2,083. The league’s price is the one used.'); await a.box.getByRole('button', { name: 'Cancel' }).click();
     await (await a.choice('500', 'ext1')).card.getByText('$15,000').first().waitFor();
-    await a.to('front-office/adjustments-and-penalties'); for (const x of [/P201 · cut Sun Sep 20, 2026/, /First missed nomination/, 'Not priced yet, so not in this total: P204.']) await p.locator('#ups-main').getByText(x).first().waitFor();
+    await a.to('front-office/adjustments-and-penalties'); await p.locator('#fo-adj-season').selectOption('2027'); for (const x of [/^P201$/, /First missed nomination/, 'Not priced yet, so not in this total: P204.']) await p.locator('#ups-main').getByText(x).first().waitFor();
     await a.to('league/calendar/my-calendar'); for (const x of ['2026 contract deadlines', 'First used in 2027, by the 2025 class.']) await p.locator('#ups-main').getByText(x, typeof x === 'string' ? { exact: true } : {}).first().waitFor();
     await a.to('market/trade-war-room/offers'); await p.locator('.market-offer-note').waitFor(); assert.equal(await p.locator('.market-offer-note').innerText(), 'Note: Deal? <b>now</b>'); assert.equal(await p.locator('.market-offer-note b').count(), 0);
     assert.equal(a.L.posts.length, 0);
@@ -266,8 +266,8 @@ const flows = {
   'charges on record but not counted: named with their amount and reason, and the total is only so far': async (a) => {
     const p = a.page, main = p.locator('#ups-main');
     {
-      await a.to('front-office/adjustments-and-penalties'); const row = main.getByRole('row').filter({ hasText: 'P205' }); await row.waitFor(); assert.match(await row.innerText(), /Waiting for a decision[\s\S]*2,000/);
-      await main.getByText('Not priced yet, so not in this total: P204.').first().waitFor(); assert.match(await main.getByRole('row').filter({ hasText: 'Total so far' }).innerText(), /7,000/);
+      await a.to('front-office/adjustments-and-penalties'); await p.locator('#fo-adj-season').selectOption('2027'); const row = main.getByRole('row').filter({ hasText: 'P205' }); await row.waitFor(); assert.match(await row.innerText(), /Waiting for a decision[\s\S]*2,000/);
+      await main.getByText('Not priced yet, so not in this total: P204.').first().waitFor(); assert.match(await main.getByRole('row').filter({ hasText: 'Total on the 2027 cap' }).innerText(), /7,000 so far/);
     }
     await a.to('league/calendar/my-calendar'); await main.getByRole('row').filter({ hasText: 'Extending a rookie in his last year' }).getByText('Thu May 27, 2027').waitFor(); assert.equal(a.L.posts.length, 0);
   },
@@ -276,7 +276,7 @@ const flows = {
     for (let i = 0; i < 2; i++) {
       const mym = await a.choice('502', 'mym2'); assert.match((await mym.card.innerText()).replace(/\s+/g, ' '), /MYMs, 2026 not known → to at least 1 of 4/); await sameRoom(p);
       await (await a.choice('502', 'cut')).go.click(); await a.says(/can’t be done here yet: the cut price can’t be read safely|This site’s own|Worked out here/); await a.box.getByRole('button').last().click(); await a.box.waitFor({ state: 'detached' });
-      await a.to('league/calendar/my-calendar'); await p.locator('#ups-main table').first().waitFor(); assert.doesNotMatch(await read(), /Already charged|2026 contract deadlines/); await a.to('front-office/adjustments-and-penalties'); await main.getByText(/Traded salary and fines for 2027 aren’t available here yet/).waitFor();
+      await a.to('league/calendar/my-calendar'); await p.locator('#ups-main table').first().waitFor(); assert.doesNotMatch(await read(), /Already charged|2026 contract deadlines/); await a.to('front-office/adjustments-and-penalties'); await p.locator('#fo-adj-season').selectOption('2027'); await main.getByText(/Traded salary and fines for 2027 aren’t available here yet/).waitFor();
       await a.to('market/free-agents'); await main.getByText('Whether first-come adds are open can’t be checked here yet. If they are, add the player on MFL.').waitFor(); await everyFreeAgent(p); await p.getByRole('button', { name: 'Bid on Sample Free Agent 1' }).waitFor();
       await a.to('market/trade-war-room/offers'); await main.getByText('Your offers can’t be listed here yet').waitFor(); await a.choice('500', 'ext1'); assert.doesNotMatch(await read(), /league’s price\./);
     }

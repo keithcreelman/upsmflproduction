@@ -13,6 +13,8 @@ import { plural } from '../../format/index.js';
 import { LADDER, LADDER_FROM, LEVEL_WORDS, NOT_READ, EXAMPLE, standing, consequences, openPicks, rulingHistory, leagueStandings } from '../../data/penalty_ladder.js';
 import { H, Go, Tag, button, table, small } from './desk.js';
 import { openReviewRequest } from './review_request.js';
+import { store } from '../../core/store.js';
+import { placeFor } from '../../core/whose.js';
 
 const ROUNDS = [1, 2, 3, 4, 5];
 /** Where a team's own picks are: {kept, away: [{round, holder}], missing: [round]} or null when the picks aren't loaded. A missing one isn't in MFL's list at all. */
@@ -44,7 +46,7 @@ function Standing(d, data) {
   const s = standing(data, d.me, d.team.season), box = (...x) => h('div', { class: 'fo-standing' }, x);
   if (!s) return box(h('p', null, h('b', null, 'Confirmed lineup violations this season: '), Tag(NOT_READ, 'is-off')), h('p', { class: 'muted' }, 'The standing and the next consequence show once the posted rulings can be read. A zero appears only then.'));
   if (s.count === null) return box(h('p', null, h('b', null, 'Confirmed lineup violations this season: '), Tag(NOT_READ, 'is-off')), h('p', { class: 'muted' }, 'The posted rulings don’t agree with their own numbering, so no count is shown.'));
-  return box(h('p', null, h('b', null, `Confirmed lineup violations this season: ${s.count}`)), h('p', null, h('b', null, 'If there is another: '), s.next.words), h('p', { class: 'muted' }, 'That is only what would come next. What is already owed is under Outstanding obligations.'));
+  return box(h('p', null, h('b', null, `Confirmed lineup violations this season: ${s.count}`)), h('p', null, h('b', null, 'If there is another: '), s.next.words), h('p', { class: 'muted' }, 'That is only what would come next. What is already owed is on Adjustments & Penalties.'));
 }
 const Ladder = (count) => table('What each confirmed violation leads to', [['Confirmed violation', 'l'], ['Consequence', 'l wrap']], LADDER.map((l) => ({ class: count !== null && l.level === count ? 'is-on' : null, cells: [[LEVEL_WORDS[l.level], count !== null && l.level === count ? small(' the standing now') : null], l.words] })));
 const History = (r) => { const l = rulingHistory(r); return l === null ? ['History', 'Later corrections can’t be read here yet'] : ['History', h('ol', { class: 'fo-steps' }, l.map((x) => h('li', null, x.day && Date.parse(x.day) ? [small(dayLabel(easternDay(Date.parse(x.day) / 1000))), ' '] : null, x.words)))]; };
@@ -60,32 +62,35 @@ const Sample = (season) => h('details', { class: 'fo-how', open: true }, h('summ
   ...consequences({ upheld: true, offense: 2, week: 9, applied: false }, [{ week: 9, year: null, round: 4, state: 'obligation' }], season).map((c) => [c.what, c.value, c.stage]), ['Review request', 'None open. If one is sent, only you and the commissioner see it, its status and the decision.']]),
   card('Week 6: excused', 'An example, not yours', [History({ offense: 1, day: null, changes: [{ kind: 'excused', day: null }] }), ['Penalty', 'None'], ['Later rulings', 'Week 9 was posted as the second. It now counts as the first, so its charge and pick are released.', 'Released']]));
 /** Every team's posted rulings: official results only. A request for a review is never in it, not even as a count. */
-export function EveryTeam(d) {
+function EveryTeam(d) {
   const { season } = d.team, box = h('div'), ids = SIM_FRANCHISES.map((f) => f.id), list = (l) => (l.length ? l.map((t) => h('span', { class: 'gd-block' }, t)) : 'None');
   const fill = () => { const own = answer(d), rows = leagueStandings(heldRead('leagueRulings')?.data ?? null, own, ids, season), unread = rows.filter((r) => r.count === null).length;
     box.replaceChildren(table(`Lineup rulings for every team, ${season}`, [['Team', 'l'], ['Confirmed violations', 'l'], ['Cap charges', 'l'], ['Picks owed', 'l'], ['Excused', 'l']], rows.map((r) => ({ class: r.id === d.me ? 'is-mine' : null, cells: [d.teamOf(r.id), ...(r.count === null ? [Tag(NOT_READ, 'is-closed'), small('Not known'), small('Not known'), small('Not known')] : [String(r.count), list(r.charges), list(r.picks), String(r.excused)])] })), { stack: true }),
       h('p', { class: 'muted' }, `${unread ? `Posted rulings can’t be read here yet for ${unread === ids.length ? 'any team' : plural(unread, 'team')}. That doesn’t mean there are none. ` : ''}Only posted rulings are listed. A request for a review is private to its team and the commissioner.`)); };
   fill(); askLeague(d.me, 'lineupRulings', {}, fill); return [H(`Lineup rulings, every team, ${season}`), box];
 }
-/** League rulings: the standing, the five levels, what has been posted, and a private way to ask for another look. */
-export function LeagueRulings(d) {
+/** The page in Rules & Help: the ladder and where this owner's team stands on it, what has been posted, a private way to ask for another look, and every team. */
+export const RULINGS_TAB = 'Lineup rulings', RULINGS_HREF = () => sectionHref('rules-help', RULINGS_TAB);
+export function RulingsPage(d) {
   const decided = RULEBOOK.changes.filter((c) => c.result === 'Commissioner ruling'), { season } = d.team;
-  const ask = button('Ask for a review', (e) => { const data = answer(d), w = data && rulingWords(data, d.me, d.teamOf); openReviewRequest({ opener: e.currentTarget, blocked: d.kept.away ? 'You can ask only about your own team.' : null, rulings: data ? data.rulings.flatMap((r, i) => (r.upheld ? [{ value: String(r.week), words: w.rulings[i].text.split('. ')[0] }] : [])) : null }); }, { fk: 'ask-review' });
   const [top, posted] = filled(d, [[null, (data) => { const s = standing(data, d.me, season); return [Standing(d, data), Ladder(s ? s.count : null)]; }], ['fo-lineup-rulings', (data) => [Posted(d, data), data?.rulings.length ? null : Sample(season)]]]);
-  return [H(`League rulings, ${season} standing`), top, h('p', { class: 'muted cap' }, `${LADDER_FROM}. The count starts again each season; charges, owed picks and the record don’t. If a team owns more than one pick in the round, its own goes first.`), posted,
-    h('p', null, ask), h('p', { class: 'muted' }, 'Each consequence has its own stage, and “Applied” shows only after MFL does. Asking for a review never pauses or changes a penalty by itself. Cases that aren’t posted are never shown.'),
-    decided.length ? [h('p', null, h('b', null, 'League-wide rulings on record')), h('ul', { class: 'fo-rulings' }, decided.map((c) => h('li', null, small(dayLabel(c.date)), ' ', c.title)))] : null,
-    h('p', null, Go('Every decision, with its vote', sectionHref('rules-help', 'Proposals and changes')))];
+  return h('div', { class: 'ut-changes lr-page' }, h('h2', { id: 'help-heading', tabindex: '-1' }, 'Lineup rulings'), h('p', { class: 'ut-summary' }, `What an illegal lineup leads to, and where ${d.teamOf(d.me)} stands in ${season}. What is still owed is on `, Go('Adjustments & Penalties', sectionHref('front-office', 'Adjustments & Penalties')), '.'),
+    top, h('p', { class: 'muted cap' }, `${LADDER_FROM}. The count starts again each season; charges, owed picks and the record don’t. If a team owns more than one pick in the round, its own goes first.`), posted, h('p', null, AskReview(d)),
+    h('p', { class: 'muted' }, 'Each consequence has its own stage, and “Applied” shows only after MFL does. Asking for a review never pauses or changes a penalty by itself. Cases that aren’t posted are never shown.'), EveryTeam(d),
+    decided.length ? [h('h3', null, 'League-wide rulings on record'), h('ul', { class: 'fo-rulings' }, decided.map((c) => h('li', null, small(dayLabel(c.date)), ' ', c.title)))] : null, h('p', null, Go('Every decision, with its vote', sectionHref('rules-help', 'Proposals and changes'))));
 }
-/** What is owed now. Kept apart from what another violation would bring. */
-export function Obligations(d) {
-  const { next, me } = d, picks = ownPicks(d.snapshot.draft?.inventory, me, next);
-  const [held] = filled(d, [[null, (data) => { const open = data ? openPicks(data.picks) : [], owed = data ? data.rulings.filter((r) => r.upheld && !r.applied && consequences(r, [], data.season).some((c) => c.what === 'Cap charge')) : [];
-    if (!data) return h('div', { class: 'fo-standing' }, h('p', null, Tag(NOT_READ, 'is-off'), ' The posted rulings and the picks held for them can’t be read here yet, so nothing can be listed. That doesn’t mean there is nothing.'));
-    return open.length || owed.length ? [h('p', null, h('b', null, 'Still open from this season’s rulings')), h('ul', { class: 'fo-rulings' }, [...owed.map((r) => `${consequences(r, [], data.season)[0].value}, for Week ${r.week}. Not on MFL yet.`), ...rulingWords({ rulings: [], picks: open }, me, d.teamOf).picks].map((x) => h('li', null, x)))] : h('p', null, 'Nothing is open from this season’s posted rulings. Earlier seasons’ rulings aren’t in this answer.'); }]]);
-  return [H('Outstanding obligations'), held,
-    picks ? h('p', null, picks.missing.length ? `MFL doesn’t list ${ownOr(d.me, 'your', 'this team’s')} own ${next} pick in ${rounds(picks.missing)}. This page can’t say why.` : `MFL lists all ${plural(ROUNDS.length, 'pick')} ${ownOr(d.me, 'you', 'this team')} started with for ${next}. ${picks.away.length ? `${ownOr(d.me, 'You', 'This team')} traded ${plural(picks.away.length, 'pick')}: ${picks.away.map((p) => `Round ${p.round} to ${d.teamOf(p.holder)}`).join(', ')}.` : ownOr(d.me, 'You still have all of them.', 'It still has all of them.')}`) : h('p', { class: 'muted' }, 'Draft picks aren’t available right now.'),
-    h('p', { class: 'muted' }, `Charges already on the ${next} cap are listed under Already charged to ${next}. `, Go(ownOr(d.me, 'My picks', 'Picks held'), '#/rookie-draft/my-picks'))];
+/** A private request to have one posted ruling looked at again. */
+const AskReview = (d) => button('Ask for a review', (e) => { const data = answer(d), w = data && rulingWords(data, d.me, d.teamOf); openReviewRequest({ opener: e.currentTarget, blocked: placeFor(store, d.me).away ? 'You can ask only about your own team.' : null, rulings: data ? data.rulings.flatMap((r, i) => (r.upheld ? [{ value: String(r.week), words: w.rulings[i].text.split('. ')[0] }] : [])) : null }); }, { variant: 'sm', fk: 'ask-review' });
+/** What this season's posted rulings still leave open, for the page of what is owed: the rulings with any charge MFL doesn't have yet, and the picks held or owed. Never "none" until it has been read. */
+export function LineupStanding(d) {
+  const [rulings, picks] = filled(d, [[null, (data) => { if (!data) return [Tag(NOT_READ, 'is-off'), ' ', LIMIT]; const w = rulingWords(data, d.me, d.teamOf); return [w.none ? `None has been posted in ${data.season}.` : h('ul', { class: 'fo-rulings' }, data.rulings.map((r, i) => { const charge = r.upheld && !r.applied ? consequences(r, [], data.season).find((c) => c.what === 'Cap charge') : null; return h('li', null, w.rulings[i].text, charge ? ` Owed: ${charge.value}. Not on MFL yet.` : ''); })), ' ', AskReview(d)]; }],
+    [null, (data) => { if (!data) return [Tag(NOT_READ, 'is-off'), ' Picks held for a ruling can’t be read here yet. That doesn’t mean there are none.']; const open = openPicks(data.picks); return open.length ? h('ul', { class: 'fo-rulings' }, rulingWords({ rulings: [], picks: open }, d.me, d.teamOf).picks.map((x) => h('li', null, x))) : 'None from this season’s posted rulings. Earlier seasons’ rulings aren’t in this answer.'; }]]);
+  return { rulings, picks };
+}
+/** Whether MFL still lists every pick this team started with for next season, and where the traded ones went. */
+export function OwnPicks(d) {
+  const { next, me } = d, picks = ownPicks(d.snapshot.draft?.inventory, me, next); if (!picks) return 'Draft picks aren’t available right now.';
+  return [picks.missing.length ? `MFL doesn’t list ${ownOr(me, 'your', 'this team’s')} own ${next} pick in ${rounds(picks.missing)}. This page can’t say why.` : `MFL lists all ${plural(ROUNDS.length, 'pick')} ${ownOr(me, 'you', 'this team')} started with for ${next}. ${picks.away.length ? `${ownOr(me, 'You', 'This team')} traded ${plural(picks.away.length, 'pick')}: ${picks.away.map((p) => `Round ${p.round} to ${d.teamOf(p.holder)}`).join(', ')}.` : ownOr(me, 'You still have all of them.', 'It still has all of them.')}`, ' ', Go(ownOr(me, 'My picks', 'Picks held'), '#/rookie-draft/my-picks')];
 }
 /** Your picks in a list of plan pick keys (year-round-original team) that are held for a penalty or still owed, in words. [] also when the league's answer isn't here: the page says separately that it can't be read. */
 export function owedAmong(d, keys, data = answer(d)) {

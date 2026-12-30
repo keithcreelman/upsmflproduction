@@ -145,11 +145,11 @@ test('What each figure covers is said beside it: periods, group totals, a missin
    const roster=page.locator('.fo-contracts'),group=text=>roster.locator('.dt-group').filter({hasText:text});await group('Position not listed').waitFor();
    // the quarterback is on injured reserve, so he stands in that group, at half his salary this season
    assert.match(await group('Injured reserve').innerText(),/Half of each salary counts in 2026, all of it in 2027\.[\s\S]*\$2\.5K[\s\S]*\$7K/);assert.match(await group('Taxi squad').innerText(),/Off the cap until called up\.[\s\S]*\$0[\s\S]*\$0/);assert.match(await group('Receivers').innerText(),/\$5K/);
-   assert.match(await page.locator('main').innerText(),/Points and ranks: Weeks 1–14\./);assert.doesNotMatch(await page.locator('main').innerText(),/\bXX\b/);await shot('roster');
+   assert.match(await page.locator('main').innerText(),width<600?/Points and ranks: Weeks 1–14\./:/Wk 1–14/,'the weeks the points are from');assert.doesNotMatch(await page.locator('main').innerText(),/\bXX\b/);await shot('roster');
    await page.evaluate(id=>localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(id)),loose.franchiseId);await page.goto(base+'/#/front-office/decisions-and-cap-plan/tags');await page.reload();await page.waitForFunction(()=>window.__upsReady===true);
    const why=async p=>{const row=page.locator('.pb-p').filter({hasText:p.name});const said=await row.innerText();await row.locator('[data-fk$="-tag"]').first().click();const card=page.locator('.dc-window');await card.waitFor();const text=said+await card.innerText()+(await card.locator('details').allTextContents()).join(' ');await page.keyboard.press('Escape');await card.waitFor({state:'detached'});return text;};
-   assert.match(await why(rookie),/no price[\s\S]*Not known[\s\S]*His rookie contract is ending[\s\S]*no tag price is estimated/);assert.match(await why(kicker),/est\. \$1K[\s\S]*The lowest price/);
-   assert.match(await why(loose),/no price[\s\S]*His position isn’t known/);await shot('tags');await done();
+   assert.match(await why(rookie),/Not known[\s\S]*His rookie contract is ending[\s\S]*no tag price is estimated/);assert.match(await why(kicker),/\$1,000 est\.[\s\S]*The lowest price/);
+   assert.match(await why(loose),/Not known[\s\S]*His position isn’t known/);await shot('tags');await done();
   }
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 });

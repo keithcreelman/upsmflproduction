@@ -7,7 +7,9 @@ import { loadTools, runAxe, THEMES } from './harness.mjs';
 import { createLocalPreview } from '../../scripts/preview_standings.mjs';
 import { season } from './sample_league.mjs';
 const tools = loadTools();
-const PAGES = ['home', ...['roster', 'decisions-and-cap-plan', 'adjustments-and-penalties', 'activity-and-history', ...['restructure', 'tags', 'extend', 'rookie-options', 'mym', 'cut', 'signed', 'my-plan', 'saved', 'compare', 'trade', 'roster', 'moves', 'auction-contracts'].map((x) => 'decisions-and-cap-plan/' + x)].map((x) => 'front-office/' + x), 'rookie-draft', 'auctions', 'statistics', 'rules-help', 'ups-center', 'settings', 'about', 'calendar', 'league/calendar/my-calendar', 'players', ...['', '/tags', '/deadlines', '/teams', '/limits'].map((x) => 'players/contracts' + x), 'market', 'game-day', 'league'];
+const PAGES = ['home', ...['roster', 'decisions-and-cap-plan', 'adjustments-and-penalties', 'activity-and-history', ...['restructure', 'tags', 'extend', 'rookie-options', 'mym', 'cut', 'saved', 'compare', 'trade', 'moves', 'auction-contracts'].map((x) => 'decisions-and-cap-plan/' + x)].map((x) => 'front-office/' + x), 'rookie-draft', 'auctions', 'statistics', 'rules-help', 'ups-center', 'settings', 'about', 'calendar', 'league/calendar/my-calendar', 'players', ...['', '/tags', '/deadlines', '/teams', '/limits'].map((x) => 'players/contracts' + x), 'market', 'game-day', 'league'];
+/** Old addresses of the one Cap Plan board: each opens it, and the address becomes the board's own. */
+const BOARD = ['signed', 'my-plan', 'roster'];
 const BUILD_WORDS = /\b(?:issue #?\d|PR \d|Gate \d|snapshot|verified read-only|simulated|sample scenario|illustrative|TODO|undefined|NaN|\[object)\b/i;
 test('Every page with league data: opens, stays inside the site, accessible in every theme, nothing left from the samples', { skip: !tools, timeout: 110000 }, async () => {
   const { s } = season(), server = createLocalPreview(s, { reviewZip: null }); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + server.address().port, found = []; let browser;
@@ -30,6 +32,7 @@ test('Every page with league data: opens, stays inside the site, accessible in e
         const word = BUILD_WORDS.exec(seen.text.replace(/My snapshot/g, '')); if (word) say(`says "${seen.text.slice(Math.max(0, word.index - 40), word.index + 40).replace(/\n/g, ' ')}"`);
         for (const v of await runAxe(page, tools.axeSource)) say(`${v.id} ${v.nodes[0]}`);
       }
+      for (const old of BOARD) { at = old; await page.evaluate((r) => { location.hash = `#/front-office/decisions-and-cap-plan/${r}`; }, old); await page.waitForFunction(() => location.hash === '#/front-office/decisions-and-cap-plan' && document.querySelector('.pb-top'), null, { timeout: 8000 }); }
       if (done.size < PAGES.length + 20) found.push(`only ${done.size} pages reached`); await page.close();
     }));
   } finally { await browser?.close(); await new Promise((r) => server.close(r)); }

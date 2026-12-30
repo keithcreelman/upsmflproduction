@@ -49,9 +49,12 @@ export function pendingSends({ store = browser, now = Date.now } = {}) {
   const write = (fid, list) => { const p = at(fid), open = list.filter(waiting); p.store.set(p.key, list.filter((r) => waiting(r) || list.indexOf(r) < MOST - open.length)); tell(); };   // what isn't settled is never pushed out by what is
   /** A page that closed while it was sending never said how it ended. That is pending, never nothing. */
   const settled = (r) => (r.state === 'sending' && now() - r.at > SEND_MS ? { ...r, state: 'pending' } : r);
+  const fates = new Map();   // how a send ended while this page was open, for a list that keeps what was sent on this visit
   const list = (fid) => read(fid).map(settled).filter((r) => r.state !== 'pending' || !REPEATS.includes(r.action));
   return Object.freeze({
     list,
+    /** How an unclear send ended: 'completed', 'not_made', 'let_go' (he is on another team, so nothing says it happened), or null while it hasn't. */
+    fate(fid, id) { const now = list(fid).find((r) => r.id === id)?.state; return fates.get(id) ?? (now === 'completed' || now === 'not_made' ? now : null); },
     /** What stands in the way of this move, or null. touch: every player and pick it is about. */
     inTheWay(fid, { key = null, action, move = null, answer = null, playerId = null, touch = [playerId], same = null, group = null, offerId = null }) {
       const rows = list(fid).filter(waiting), on = things(touch), next = sortOf({ action, move, answer });
@@ -112,7 +115,7 @@ export function pendingSends({ store = browser, now = Date.now } = {}) {
         gone: () => (readAt === null || g === readAt ? r : g !== undefined ? end('completed') : { ...plain, gone: readAt }),
         // MFL still shows it as it was: twice, both well after the send and well apart
         not: () => (readAt === null || readAt - r.at < LATE_MS ? (g !== undefined ? plain : r) : k === undefined ? { ...plain, kept: readAt } : readAt - k >= APART_MS ? end('not_made') : r) });
-      if (to !== r) changed = true; return to ? [to] : [];
+      if (to !== r) { changed = true; if (!to || !waiting(to)) fates.set(r.id, to ? to.state : 'let_go'); } return to ? [to] : [];
     });
     if (changed) write(fid, next); return changed;
   }

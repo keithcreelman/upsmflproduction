@@ -19,11 +19,15 @@ export function contractLog(d, season = d.team.season) {
   return log && log.rows.some((r) => d.player(r.player)) ? log : null;   // a league none of these players is in has no record here
 }
 const years = (list, season) => list.map((v, i) => `${usd(v)} in ${season + i}`).join(', ');
-const terms = (c, season) => (c ? `${c.type ? `${typeWords(c.type)}. ` : ''}${years(c.years, season)}` : 'Not recorded');
+const terms = (c, season) => (c ? `${c.type ? `${c.type === 'WW' ? 'Waiver pickup' : typeWords(c.type)}. ` : ''}${years(c.years, season)}` : 'Not recorded');
 /** The entries, in the shape the list of moves uses. */
 export const contractMoves = (log) => log.rows.map((r) => ({ at: r.at, kind: r.kind, franchiseId: r.team, added: [`p${r.player}`], removed: [], contract: r, log }));
+/** His contract as MFL shows it now, for an entry of the season contracts are in: an entry is read in the season it was made in. */
+const mflNow = (d, r, log) => (log.season === d.team.season ? d.snapshot.contracts?.rows?.find((c) => c.playerId === r.player) ?? null : null);
+/** One entry in one line: who, and what the contract pays after it. */
+export const contractLine = (d, r, log, name) => [h('span', null, name, ': ', years(r.now.years, log.season)), nowDiffers(r, log.rows, mflNow(d, r, log)) ? small('MFL shows other terms now') : null];
 export function contractWords(d, r, log, name) {
-  const { season } = log, now = season === d.team.season ? d.snapshot.contracts?.rows?.find((c) => c.playerId === r.player) ?? null : null;   // an entry is read in the season it was made in
+  const { season } = log, now = mflNow(d, r, log);
   return [h('div', null, name), h('dl', { class: 'fo-was' }, h('div', null, h('dt', null, 'Before'), h('dd', null, terms(r.was, season))), h('div', null, h('dt', null, 'After'), h('dd', null, terms(r.now, season)))),
     r.more?.first ? small(`Corrected afterward. First sent in as ${years(r.more.first, season)}.`) : null, r.more?.added ? small('From the league’s records. It was made before the contract log began.') : null,
     r.void ? h('div', null, h('b', null, 'Taken back.'), ' This never took effect.') : null,

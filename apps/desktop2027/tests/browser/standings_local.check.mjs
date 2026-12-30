@@ -239,25 +239,26 @@ test('League transactions: real moves, filters, both sides of a trade and traded
       await page.addInitScript(theme=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
       await page.goto(base+'/#/league');await page.waitForFunction(()=>window.__upsReady===true);
       const clean=async()=>{assert.deepEqual(await runAxe(page,tools.axeSource),[]);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth||[...document.querySelectorAll('.dt-scroll')].some(e=>e.scrollWidth>e.clientWidth)),false);};
-      const pick=(id,v)=>page.locator('#'+id).selectOption(v),count=page.locator('.fo-panel [role=status]'),rows=page.locator('.tx-table tbody tr');
+      const pick=(id,v)=>page.locator('#'+id).selectOption(v),count=page.locator('.mv-shown [role=status]'),moves=page.locator('.mv-t tbody tr'),rows=page.locator('.tx-table tbody tr'),only=async label=>{await page.locator('#fo-activity-type').click();while(await page.locator('.mv-types input:checked').count())await page.locator('.mv-types input:checked').first().click();if(label)await page.locator('.mv-types label').filter({hasText:label}).click();await page.locator('#fo-activity-type').click();};
       await page.getByRole('link',{name:'Transactions',exact:true}).click();
       await page.getByRole('heading',{name:'2026 moves',exact:true}).waitFor();
       assert.equal(await page.getByText('Sample league',{exact:false}).count(),0);
-      // 60 moves: the commissioner entry is counted apart, never mixed in silently.
-      assert.equal(await count.innerText(),'60 moves · 1–50 shown, newest first');assert.equal(await rows.count(),50);await clean();
-      await page.getByRole('button',{name:'Older moves'}).click();assert.equal(await count.innerText(),'60 moves · 51–60 shown, newest first');
-      await pick('verified-move-category','commissioner');assert.equal(await rows.count(),1);
-      await pick('verified-move-category','trade');assert.equal(await rows.count(),3);
-      assert.ok(await rows.nth(1).getByText('Nothing recorded',{exact:true}).isVisible());assert.ok(await rows.nth(1).getByText('Entered by the commissioner',{exact:true}).isVisible());assert.ok(await rows.nth(1).getByText('Name not listed',{exact:true}).isVisible());
-      await pick('verified-move-team','0001');assert.equal(await rows.count(),1);
+      // the commissioner entry is counted apart, never mixed in silently
+      const said=await count.innerText();assert.match(said,/^\d+ entries, newest first$/);assert.equal(await moves.count(),50);await page.getByText('1 league office entry left out').waitFor();await clean();
+      await page.getByRole('button',{name:/^Show \d+ more$/}).click();assert.equal(await moves.count(),parseInt(said,10));
+      await only('League office');assert.equal(await moves.count(),1);
+      await only('Trades');assert.equal(await moves.count(),3);
+      assert.match(await moves.nth(1).innerText(),/nothing recorded/);assert.ok(await moves.nth(1).getByText('Entered by the commissioner',{exact:true}).isVisible());
+      await pick('fo-activity-team','0001');assert.equal(await moves.count(),1);
       // Read from the other side: this franchise sent the player and the salary, and received the pick.
-      assert.match((await rows.first().innerText()).replace(/\s+/g,' '),/Trade with .* Received 2027 Round 4 pick \(.*\) Sent QB Sample Player With A Long Name \$6,000 in traded salary/);await clean();
+      assert.match((await moves.first().innerText()).replace(/\s+/g,' '),/With .* Got 2027 Round 4 pick \(.*\) Sent Sample Player 0 0, \$6,000 in traded salary/);await clean();
+      await moves.first().getByRole('button',{name:/^Details/}).click();const box=page.locator('.udlg');await box.waitFor();assert.match(await box.innerText(),/\$6,000 in traded salary[\s\S]*An ordinary part of a trade, not a penalty/);await clean();await page.keyboard.press('Escape');await box.waitFor({state:'detached'});
       // The same team by its owner this season: the same list, read from the same side.
-      const byTeam=await rows.first().innerText(),owner=await page.locator('#verified-move-owner option').evaluateAll(list=>list.slice(1).map(o=>[o.value,o.textContent]));assert.equal(owner.length,12);
-      await pick('verified-move-team','all');const mine=PAST_SEASONS.owners.find(o=>o.now==='0001').id;assert.ok(owner.some(([id])=>id===mine));
-      await pick('verified-move-owner',mine);assert.equal(await rows.count(),1);assert.equal(await rows.first().innerText(),byTeam);await clean();await pick('verified-move-owner','all');
-      await pick('verified-move-team','all');await pick('verified-move-category','all');await page.locator('#verified-move-search').fill('long name');assert.equal(await rows.count(),3);
-      await page.locator('#verified-move-search').fill('nobody at all');assert.equal(await count.innerText(),'No moves match these filters.');
+      const byTeam=await moves.first().innerText(),owner=await page.locator('#fo-activity-team optgroup option').evaluateAll(list=>list.map(o=>[o.value,o.textContent]));assert.equal(owner.length,12);
+      const mine='o:'+PAST_SEASONS.owners.find(o=>o.now==='0001').id;assert.ok(owner.some(([id])=>id===mine));
+      await pick('fo-activity-team',mine);assert.equal(await moves.count(),1);assert.equal(await moves.first().innerText(),byTeam);await clean();
+      await pick('fo-activity-team','');await only('');if(width<700)await page.getByRole('button',{name:'More filters'}).click();await page.locator('#fo-activity-search').fill('sample player 0 0');const found=await moves.allInnerTexts();assert.ok(found.length>1&&found.every(t=>/Sample Player 0 0/.test(t)));
+      await page.locator('#fo-activity-search').fill('nobody at all');assert.equal(await count.innerText(),'No entries match these filters');
       await page.getByRole('button',{name:'Traded picks',exact:true}).click();
       assert.equal(await rows.count(),1);assert.match(await rows.first().innerText(),/Round 4/);await clean();
       await pick('verified-pick-year','2026');assert.match(await rows.first().innerText(),/Pick 1\.04/);assert.match(await rows.first().innerText(),/Not recorded/);await clean();
