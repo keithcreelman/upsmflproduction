@@ -17,7 +17,7 @@ export function situation(i){
 const WHY={review:'Changed on review',after:'Changed after the game',updated:'Play updated'};
 /** What the big spot and the feed call it. League news first: that is what an owner is here for. */
 export function heading(i){
- const lead=i.impact.pairs.find(p=>p.taken&&p.progress>.4);if(i.kind==='correction')return WHY[i.why];if(lead)return 'Lead change';if(i.impact.high&&i.impact.high.progress>.4)return 'New weekly high score';
+ const lead=i.impact.pairs.find(p=>p.taken&&p.progress>.4);if(i.kind==='correction')return WHY[i.why];if(lead)return 'Lead change';if(i.impact.high&&i.impact.high.progress>.4)return i.impact.high.level?'Level for the weekly high':'New weekly high score';
  if(i.kind==='change')return 'MFL score change';return {touchdown:'Touchdown',turnover:'Turnover',safety:'Safety',sack:'Sack','field goal':i.play.made?'Field goal':'Missed field goal',punt:'Punt',none:'Scoring play'}[kindOf(i.play)];
 }
 /** What it did, a sentence for each matchup it touched, the weekly high and All-Play. mine: my team, which comes first. */
@@ -25,24 +25,24 @@ export function effects(i,mine=null){
  const out=[],first=x=>(x===mine?0:1);
  for(const p of [...i.impact.pairs].sort((a,b)=>Math.min(first(a.a),first(a.b))-Math.min(first(b.a),first(b.b)))){const up=p.now>=0?p.a:p.b,down=p.now>=0?p.b:p.a,by=one(Math.abs(p.now)),label=p.label?p.label+': ':'';
   out.push({big:Boolean(p.taken||p.tied),text:label+(p.tied?fname(p.a)+' and '+fname(p.b)+' are level':p.taken?fname(up)+' takes the lead from '+fname(down)+', by '+by:p.now===p.was?fname(up)+' still leads '+fname(down)+' by '+by:fname(up)+' leads '+fname(down)+' by '+by+(Math.sign(p.was)===Math.sign(p.now)?', '+(Math.abs(p.now)>Math.abs(p.was)?'up':'down')+' from '+one(Math.abs(p.was)):''))});}
- if(i.impact.high)out.push({big:true,text:fname(i.impact.high.id)+' has the weekly high score, '+one(i.impact.high.points)+', passing '+fname(i.impact.high.over)});
+ if(i.impact.high){const x=i.impact.high;out.push({big:true,text:fname(x.id)+(x.level?' is level with '+fname(x.over)+' for the weekly high score, '+one(x.points):' has the weekly high score, '+one(x.points)+', passing '+fname(x.over))});}
  for(const t of [...i.impact.teams].sort((a,b)=>first(a.id)-first(b.id)))if(t.allPlay[0].w!==t.allPlay[1].w||t.allPlay[0].l!==t.allPlay[1].l)out.push({big:false,text:fname(t.id)+' All-Play '+wl(t.allPlay[1])+', was '+wl(t.allPlay[0])});
  return out;
 }
 const said=(world,c)=>[world.people[c.id].pos,world.people[c.id].team].join(' ');
 export const NameButton=(world,id,cls='pt-name')=>h('button',{type:'button',class:'ubtn fo-player '+cls,'data-player':id,on:{click:e=>openPlayerProfile(id,e.currentTarget)}},world.people[id].name);
-/** Three numbers for a correction: what was first scored, what it is now, and the difference. */
-export const Change=x=>h('span',{class:'pt-change'},h('span',null,h('small',null,'First scored'),' ',h('b',null,pts(x.was))),h('span',null,h('small',null,'Now'),' ',h('b',null,pts(x.now))),h('span',null,h('small',null,'Change'),' ',h('b',{class:tone(x.change)},signed(x.change))));
+/** A correction in numbers: what was first scored, what it was just before when it has changed twice, what it is now, and the difference. A bonus it moved on a later play is said beside it. */
+export const Change=x=>h('span',{class:'pt-change'},h('span',null,h('small',null,'First scored'),' ',h('b',null,pts(x.first??x.was))),x.first===undefined?null:h('span',null,h('small',null,'Then'),' ',h('b',null,pts(x.was))),h('span',null,h('small',null,'Now'),' ',h('b',null,pts(x.now))),h('span',null,h('small',null,'Change'),' ',h('b',{class:tone(x.change)},signed(x.change))),x.total===x.change?null:h('span',null,h('small',null,'Yardage bonus on another play'),' ',h('b',{class:tone(x.total-x.change)},signed(Math.round((x.total-x.change)*10)/10))));
 /** The big spot. bio: jersey numbers and photos once they are read. */
 export function Stage({world,item,mine,bio,onDetails,quiet}){
  if(!item)return h('div',{class:'pt-stage ondark is-waiting'},h('p',{class:'pt-kick'},'Prime Time'),h('p',{class:'pt-wait'},quiet));
- const on=item.kind==='correction'?item.what.filter(x=>x.starter):item.credits.filter(c=>c.starter),lead=on[0],field=item.play?Field(item.play):null,news=effects(item,mine),p=world.people[lead.id],g=gameName(world,item.game);
+ const on=item.kind==='correction'?item.what.filter(x=>x.starter):item.credits.filter(c=>c.starter),lead=on[0]??(item.what??item.credits)[0],field=item.play?Field(item.play):null,news=effects(item,mine),p=world.people[lead.id],g=gameName(world,item.game);
  return h('div',{class:'pt-stage ondark is-'+(item.play?kindOf(item.play).replaceAll(' ','-'):'change'),'data-key':item.key},h('p',{class:'pt-kick'},h('b',null,heading(item)),h('span',null,[g,situation(item)].filter(Boolean).join(' · '))),
   h('div',{class:'pt-body'},h('div',{class:'pt-who','data-nfl':p.team},Shot({...p,id:lead.id},bio(lead.id)),h('div',null,NameButton(world,lead.id,'pt-name pt-hero'),h('p',{class:'pt-of'},NflLogo(p.team),said(world,lead),' · ',Mark(lead.franchise,'matchupBand'),' ',fname(lead.franchise)),
     item.kind==='correction'?Change(lead):h('p',{class:'pt-big'},h('b',{class:lead.points<0?'gd-down':null},pts(lead.points)),h('span',null,lead.say)))),
-   on.length>1?h('ul',{class:'pt-also'},on.slice(1,4).map(c=>h('li',null,h('span',null,NameButton(world,c.id),h('small',null,c.say+' · '+fname(c.franchise))),h('b',{class:(c.change??c.points)<0?'gd-down':null},item.kind==='correction'?signed(c.change):pts(c.points))))):null,
+   on.length>1?h('ul',{class:'pt-also'},on.slice(1,4).map(c=>h('li',null,h('span',null,NameButton(world,c.id),h('small',null,c.say+' · '+fname(c.franchise))),h('b',{class:(c.change===undefined?c.points:c.total)<0?'gd-down':null},item.kind==='correction'?signed(c.total):pts(c.points))))):null,
    field?h('figure',{class:'pt-figure'},field.node,h('figcaption',null,field.words)):null),
-  news.length?h('ul',{class:'pt-news'},news.slice(0,3).map(n=>h('li',{class:n.big?'is-big':null},n.text))):null,h('button',{type:'button',class:'ubtn sm','data-fk':'pt-open',on:{click:()=>onDetails(item)}},'Scoring details'));
+  item.changed?h('p',{class:'pt-wait'},'Scored differently later: see the correction in the list.'):null,news.length?h('ul',{class:'pt-news'},news.slice(0,3).map(n=>h('li',{class:n.big?'is-big':null},n.text))):null,h('button',{type:'button',class:'ubtn sm','data-fk':'pt-open',on:{click:()=>onDetails(item)}},'Scoring details'));
 }
 /** Every line behind a moment's points, the drawing, and what it did. bench: show players who don't count too. */
 export function Details({world,item,mine,bench,onPoints,delay=null}){

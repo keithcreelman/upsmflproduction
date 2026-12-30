@@ -15,6 +15,7 @@
 .gd-state::before { content:""; width:var(--ups-space-4); height:var(--ups-space-4); border-radius:var(--ups-radius-dot); background:var(--ups-color-text-tertiary); }
 .gd-state.is-confirmed::before { background:var(--ups-color-status-success); }
 .gd-state.is-draft::before { background:var(--ups-color-accent-interactive); }
+.gd-state.is-old::before { background:var(--ups-color-status-warning); }
 .gd-state.is-waiting::before,.gd-state.is-none::before { background:var(--ups-color-status-danger); }
 .gd-slots .mx-chip { white-space:nowrap; }
 

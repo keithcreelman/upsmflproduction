@@ -518,6 +518,7 @@ table.gd-compare:not(.dt) tbody th[scope="row"] { font-size:var(--ups-size-body)
  .gd-page .gd-head h1 { white-space:nowrap; }
  .gd-head-week { grid-area:1 / 2; justify-self:end; min-width:0; max-width:100%; }
  .gd-head-week:empty { display:none; }
+ .gd-head:has(> .gd-head-week:not(:empty)) > .pg-aux { grid-column:1 / -1; margin-inline-start:0; }
  .gd-head .gd-as { grid-area:2 / 1 / auto / -1; padding-inline-end:calc(var(--ups-space-11) + var(--ups-space-6)); margin:0; font-size:var(--ups-size-small); text-align:left; align-self:center; }
  .gd-head:not(:has(.ubtn:not([hidden]))) .gd-as { padding-inline-end:0; }
  .gd-head .ubtn { grid-area:2 / 2; justify-self:end; padding:0; border:0; background:transparent; color:var(--ups-color-accent-interactive); }

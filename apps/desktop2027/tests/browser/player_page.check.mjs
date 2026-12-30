@@ -82,7 +82,7 @@ test('Player page: one missing answer never takes the rest with it, and no pictu
   try {
     const { L, page, full, to, clean, done } = await site(browser, { theme: 'dark', pictures: false, down: ['/api/player-seasons', '/api/position-season-stats'] }), star = L.snapshot.rosters.rows.find((p) => p.franchiseId === ME && p.position === 'RB');
     await to(`player/${star.playerId}/performance`); await full.getByText('Couldn’t load earlier seasons.').waitFor(); await full.getByText('Couldn’t load season statistics.').waitFor(); assert.equal(await full.getByRole('button', { name: 'Try again' }).count(), 2);
-    await full.getByRole('tab', { name: 'Overview' }).click(); await full.locator('.pp-shot .pp-num:not([hidden])').waitFor(); assert.equal(await full.locator('.pp-shot .pp-num').innerText(), '7'); assert.equal(await full.locator('.pp-shot img').count(), 0); await clean(); await done();
+    await full.getByRole('tab', { name: 'Overview' }).click(); await full.locator('.pp-shot .pp-num:not([hidden])').waitFor(); assert.equal(await full.locator('.pp-shot .pp-num').innerText(), '7'); await full.locator('.pp-shot img').waitFor({ state: 'detached' }); await clean(); await done();
   } finally { await browser.close(); }
 });
 /** The private build's own names for past seasons, made up here. 2023's is one it holds back, and 2022 has none. */

@@ -21,9 +21,10 @@ let kept=null;
 /** The world for the week on screen, brought up to date; null for a finished week or one that hasn't come. */
 export function liveWorld(model,board){
  if(model.final||model.state==='later'||!model.teams.some(t=>t.known))return null;const people={},points={},scores={};
- for(const t of model.teams){if(t.points!==null)scores[t.id]=t.points;for(const p of t.lines.values()){people[p.id]={name:p.name,pos:p.pos,team:p.team,franchise:t.id,starter:(t.starterIds??[]).includes(p.id)};if(p.points!==null)points[p.id]=p.points;}}
+ for(const t of model.teams){scores[t.id]=t.points!==null?t.points:t.asked&&!t.started||model.scores.state==='before'?0:null;   // no answer from MFL is not a score of 0
+  for(const p of t.lines.values()){people[p.id]={name:p.name,pos:p.pos,team:p.team,franchise:t.id,starter:(t.starterIds??[]).includes(p.id)};if(p.points!==null)points[p.id]=p.points;}}
  const games=gamesNow(model,board),line=Object.entries(people).map(([id,p])=>id+p.franchise+p.starter).join();
- if(kept?.week!==model.week)kept={week:model.week,line,read:null,world:createWorld({week:model.week,teams:model.teams.map(t=>t.id),pairs:pairsOf(model.snapshot,model.week),people,games})};
+ if(kept?.week!==model.week)kept={week:model.week,line,read:null,world:createWorld({week:model.week,teams:model.teams.map(t=>t.id),pairs:pairsOf(model.snapshot,model.week),people,games,base:scores})};
  else if(kept.line!==line){kept.world.lineup(people);kept.line=line;}
  for(const g of games)kept.world.game(g.id,g);
  const at=model.scores.readAt;if(at&&at!==kept.read&&model.scores.state==='fresh'){kept.world.scores(points,Math.round(at/1000),scores);kept.read=at;}

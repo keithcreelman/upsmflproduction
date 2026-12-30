@@ -38,9 +38,9 @@ export const PIN=Object.freeze({
 });
 /** Approved builds that may still be uploaded besides PIN, so a newer build never breaks the command already given for an earlier one. A folder is matched by its manifest alone. */
 export const EARLIER=Object.freeze([]);
-export function pinFor(dir){
+export function pinFor(dir,earlier=EARLIER){
  const f=path.join(dir,'MANIFEST.sha256'),m=fs.existsSync(f)&&fs.lstatSync(f).isFile()?sha256(fs.readFileSync(f)):null;
- return EARLIER.find(p=>p.manifest===m)??PIN;
+ return earlier.find(p=>p.manifest===m)??PIN;
 }
 const MAIN='https://ups-desktop2-test.pages.dev';
 const PREVIOUS='https://eeba6a80.ups-desktop2-test.pages.dev';

@@ -315,10 +315,10 @@ function bracketsPart(s, table, pairs) {
  *  nfl: this week's NFL games, when they were read. injured: true when the injury list came from the league this visit; a dated list says nothing about today. */
 function weekPart(s, read, nfl, injured) {
   const week = openWeek(s); need(week && read.data.week === week, 'week');
-  const known = new Set(s.rows.map((r) => r.franchiseId)), set = scheduledGames(s, week), own = new Map();
-  need(read.data.games.every((g) => g.length === 2 && g.every((f) => known.has(f.id))), 'games');
+  const known = new Set(s.rows.map((r) => r.franchiseId)), set = scheduledGames(s, week), own = new Map(), alone = read.data.withoutOpponent ?? [];   // a team with no opponent still plays its week
+  need(read.data.games.every((g) => g.length === 2 && g.every((f) => known.has(f.id))) && alone.every((f) => known.has(f.id)), 'games');
   if (!s.postseason && set.length) { const pairs = new Set(set.map((g) => pairKey(g.franchiseA, g.franchiseB))); need(read.data.games.every((g) => pairs.has(pairKey(g[0].id, g[1].id))), 'games'); }
-  for (const f of read.data.games.flat()) { if (own.has(f.id)) need(JSON.stringify(own.get(f.id)) === JSON.stringify(f), 'games'); else own.set(f.id, f); }
+  for (const f of [...read.data.games.flat(), ...alone]) { if (own.has(f.id)) need(JSON.stringify(own.get(f.id)) === JSON.stringify(f), 'games'); else own.set(f.id, f); }
   if (!s.postseason && set.length) need(own.size === known.size, 'games');
   const games = nfl?.state === 'ready' && nfl.data?.week === week ? nfl.data.teams : null, about = { games, week, at: read.readAt };
   const people = new Map(s.rosters?.rows.map((r) => [r.playerId, r])), hurt = injured ? new Map(s.injuries.rows.map((r) => [r.playerId, r.status])) : null;

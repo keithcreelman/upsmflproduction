@@ -11,7 +11,7 @@ import {gameName,heading} from './moment.js';
 const kept={ui:freshUi(),replay:null,at:null,on:false,speed:30},SPEEDS=[[1,'Real time'],[10,'10× speed'],[30,'30× speed'],[120,'120× speed']],asked=new Set();
 /** The places worth jumping to: each kickoff window, then the biggest moments of the week. */
 function jumps(r,world){
- const windows=[...new Set(r.games.map(g=>Math.round(g.kickoff/1800)*1800))].sort((a,b)=>a-b),big=world.items().filter(i=>i.weight>=8.5||i.kind==='correction').sort((a,b)=>a.at-b.at),who=i=>world.people[(i.what??i.credits).find(c=>c.starter).id].name;
+ const windows=[...new Set(r.games.map(g=>Math.round(g.kickoff/1800)*1800))].sort((a,b)=>a-b),big=world.items().filter(i=>i.weight>=8.5||i.kind==='correction'&&i.weight).sort((a,b)=>a.at-b.at),who=i=>world.people[(i.what??i.credits).find(c=>c.starter).id].name;
  return {windows:windows.map(t=>({t:t-30,label:dateTimeLabel(t*1000).replace(/ ET$/,'')+' kickoff'})),big:big.map(i=>({t:i.at,key:i.key,weight:i.weight,label:heading(i)+': '+who(i)+', '+gameName(world,i.game)}))};
 }
 /** Where the demonstration opens: the biggest moment while the most games were on. */

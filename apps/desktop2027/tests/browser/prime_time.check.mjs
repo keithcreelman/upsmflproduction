@@ -64,3 +64,32 @@ test('this week: MFL’s score changes become moments with no play named, and My
   await page.getByRole('radio',{name:'My matchup',exact:true}).first().click();await page.locator('.gd-prime-view').waitFor();await clean('my matchup');
  },{week:gameDayWeek({stage:'live',opponents:1})});}finally{await browser.close();}
 });
+
+// ---------- found by the independent review of December 30, 2026 ----------
+const bump=(w,n,skip=0)=>{const list=w.liveRead.data.games.flat().flatMap(t=>t.players.filter(p=>p.starter&&p.points!==null).map(p=>[t,p])).slice(skip,skip+n);for(const [t,p] of list){p.points=Math.round((p.points+3.1)*10)/10;t.score=Math.round((t.score+3.1)*10)/10;}w.liveRead.readAt+=10000;};
+test('this week: a new score never moves the reader or rebuilds a menu, and a player who leaves every roster keeps his moments',{skip,timeout:90000},async()=>{
+ const browser=await launch();try{for(const size of [DESK,PHONE])await on(browser,size,'light','#/game-day/prime-time',async({page,w,clean})=>{
+  for(let i=0;i<4;i++){bump(w,40,i*3);await update(page,w);}await page.locator('.pt-entry').nth(12).evaluate(e=>window.scrollTo(0,e.getBoundingClientRect().top+scrollY-150));
+  const at=()=>page.evaluate(()=>{const e=window.on??=[...document.querySelectorAll('.pt-entry')].find(e=>e.getBoundingClientRect().top>=0).dataset.key;return Math.round(document.querySelector('.pt-entry[data-key="'+e+'"]').getBoundingClientRect().top);}),was=await at();await page.evaluate(()=>{window.menu=document.getElementById('pt-game');});
+  bump(w,40,5);await update(page,w);await page.locator('.pt-catch').waitFor();assert.ok(Math.abs(await at()-was)<=1,'the entry being read stayed where it was');assert.equal(await page.evaluate(()=>window.menu===document.getElementById('pt-game')&&window.menu.isConnected),true);
+  // a button that floats over a list always covers part of whatever is under it, until the next scroll; nothing else may be wrong, and it is itself full size
+  await page.waitForTimeout(950);const under=(await runAxe(page,tools.axeSource)).flatMap(x=>x.nodes.map(n=>x.id+' '+n));assert.ok(under.every(n=>/^target-size .*\.pt-name/.test(n)&&/partially obscured/.test(n)),under.join('\n'));assert.ok(await page.locator('.pt-catch').evaluate(e=>e.getBoundingClientRect().height)>=(size===PHONE?43.5:24));
+  await page.locator('.pt-catch-row').evaluate(e=>{e.style.visibility='hidden';});await clean('reading');
+  await page.evaluate(()=>window.scrollTo(0,0));bump(w,5);await update(page,w);assert.equal(await page.locator('.pt-catch').count(),0,'at the top the newest shows by itself');
+  const gone=w.liveRead.data.games.flat()[0].players.find(p=>p.starter&&p.points!==null).id;for(const t of w.reads.rosters.teams){t.players=t.players.filter(p=>p.id!==gone);t.starters=t.starters.filter(x=>x!==gone);}for(const t of w.liveRead.data.games.flat())t.players=t.players.filter(p=>p.id!==gone);w.liveRead.readAt+=10000;await update(page,w);assert.ok(await page.locator('.pt-entry').count()>0);await clean('after he left');
+ },{week:gameDayWeek({stage:'live',opponents:1})});}finally{await browser.close();}
+});
+test('this week: scores that can’t be read are not shown as 0, and a team with no opponent has its own',{skip,timeout:90000},async()=>{
+ const browser=await launch();try{
+  await on(browser,DESK,'light','#/game-day/prime-time',async({page})=>{await page.getByRole('radio',{name:'The league',exact:true}).click().catch(()=>{});assert.match(await page.locator('.pt-stage').innerText(),/can’t be read right now/);const race=await page.locator('.pt-p-race tbody').innerText();assert.doesNotMatch(race,/\d+\.\d|High/);assert.match(race,/not known/);assert.doesNotMatch(await page.locator('.pt-p-strip').innerText(),/0\.0|Level/);},{week:gameDayWeek({feed:'down'})});
+  const w=gameDayWeek({stage:'live',opponents:1}),d=w.liveRead.data,g=d.games.find(g=>g.some(t=>t.id===w.me)),score=g.find(t=>t.id===w.me).score;d.games=d.games.filter(x=>x!==g);d.withoutOpponent=[...g];w.s.postseason.upcoming=w.s.postseason.upcoming.filter(x=>![x.franchiseA,x.franchiseB].includes(w.me));
+  await on(browser,PHONE,'light','#/game-day/prime-time',async({page,clean})=>{assert.ok((await page.locator('.pt-p-mine').innerText()).includes(score.toFixed(1)));await clean('no opponent');await page.evaluate(()=>{location.hash='#/game-day/my-matchup';});await page.locator('.gd-phone').waitFor();assert.ok((await page.locator('#gd-band').innerText()).includes(score.toFixed(1)));assert.doesNotMatch(await page.locator('#gd-body').innerText(),/have no live score/);},{week:w});
+ }finally{await browser.close();}
+});
+test('a correction to a play that changes only the bench opens like any other',{skip,timeout:60000},async()=>{
+ const browser=await launch();try{await on(browser,DESK,'light',REPLAY,async({page})=>{const said=await page.evaluate(async()=>{
+  const {createWorld}=await import('/js/plays/world.js'),{PrimePage,freshUi}=await import('/js/components/game_day/prime/page.js'),now=await import('/js/data/league_now.js');
+  const w=createWorld({week:16,teams:['0001','0003'],pairs:[],people:{2:{name:'Runner',pos:'RB',team:'SF',franchise:'0003',starter:true},5:{name:'Bench',pos:'LB',team:'KC',franchise:'0001',starter:false}},games:[{id:'SF-KC',away:'SF',home:'KC',kickoff:0}],rules:[{pos:['LB'],ev:'TK',lo:0,hi:99,pts:'*1.3',th:0},{pos:['LB'],ev:'AS',lo:0,hi:99,pts:'*0.8',th:0},{pos:['RB'],ev:'RS',lo:0,hi:99,pts:'6',th:0}]});
+  const ui={...freshUi(),bench:true},page=PrimePage({ui,id:'0001',snapshot:now.LEAGUE,onPoints(){},quiet:()=>'',empty:()=>''}),at=x=>({id:'td',game:'SF-KC',seq:1,at:10,q:2,clock:'2:00',kind:'run',off:'SF',away:'SF',home:'KC',td:true,...x});document.body.append(page.node);
+  w.play(at({credits:[['2','RS',5],['5','AS',1]]}),50);page.show(w);w.play(at({review:true,credits:[['2','RS',5],['5','TK',1]]}),700);ui.stage={key:w.items().at(-1).key,since:performance.now(),asked:true};page.show(w);const t=page.node.querySelector('.pt-stage').innerText;page.node.remove();return t;});assert.match(said,/Bench/);});}finally{await browser.close();}
+});

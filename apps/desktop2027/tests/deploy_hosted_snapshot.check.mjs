@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import {SNAPSHOT_PATHS} from '../scripts/verify_private_deploy.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
+import {sha256} from '../scripts/lib/dist_manifest.mjs';
 import path from 'node:path';
-import {inspect,parseArgs,command,PIN,anonymous,tokenWorks} from '../scripts/deploy_hosted_snapshot.mjs';
+import {inspect,parseArgs,command,PIN,EARLIER,pinFor,anonymous,tokenWorks} from '../scripts/deploy_hosted_snapshot.mjs';
 test('one-time snapshot command targets only the private project and pinned commit',()=>{
  assert.throws(()=>parseArgs(['/tmp/candidate','--execute']),/attest/);
  assert.throws(()=>parseArgs(['/tmp/candidate','--project-name','other']),/unexpected/);
@@ -34,4 +35,16 @@ test('preflight fails if any direct path is exposed',async()=>{
  assert.equal(await anonymous(['first','second'],async(a,p)=>{seen.push([a,p]);return {ok:p!=='/js/data/standings_local.js',detail:p};}),false);
  assert.deepEqual(seen.map(([,p])=>p),[...SNAPSHOT_PATHS,...SNAPSHOT_PATHS]);
  assert.ok(SNAPSHOT_PATHS.includes('/live/api/me'),'the live door is checked signed out too');
+});
+test('an earlier approved build keeps its own name, and any other folder is held to the newest one',()=>{
+ const d=fs.mkdtempSync(path.join(os.tmpdir(),'t1-release-test-'));
+ try{
+  assert.equal(pinFor(d),PIN,'no manifest');
+  fs.writeFileSync(path.join(d,'MANIFEST.sha256'),'an earlier build',{mode:0o600});
+  const own={...PIN,buildId:'t1c-earlier',commit:'e'.repeat(40),manifest:sha256(Buffer.from('an earlier build'))};
+  assert.equal(pinFor(d,[own]),own);assert.equal(pinFor(d),PIN);
+  assert.equal(command(d,pinFor(d,[own])).at(-2),'t1c-earlier');assert.ok(command(d,own).includes(own.commit));
+  assert.throws(()=>inspect(d),/exact approved manifest/);
+ }finally{fs.rmSync(d,{recursive:true,force:true});}
+ const all=[PIN,...EARLIER];assert.equal(new Set(all.map(p=>p.manifest)).size,all.length);assert.equal(new Set(all.map(p=>p.buildId)).size,all.length);
 });

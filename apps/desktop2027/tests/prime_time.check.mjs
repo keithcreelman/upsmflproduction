@@ -95,3 +95,61 @@ test('live with no play feed: a change in MFL’s score is shown as exactly that
  const [item]=world.items();assert.equal(world.items().length,1);assert.equal(item.kind,'change');assert.equal(item.play,undefined);assert.equal(item.credits[0].id,who);assert.ok(close(item.credits[0].points,3.1));assert.match(item.credits[0].say,/^Up to /);assert.ok(close(item.impact.teams[0].now-item.impact.teams[0].was,3.1));
  liveWorld(two.model,null);assert.equal(world.items().length,1,'the same read twice is one change');assert.deepEqual(world.exceptions(),[]);
 });
+
+// ---------- found by the independent review of December 30, 2026 ----------
+const BONUS=[...RULES,{pos:['RB'],ev:'RY',lo:100,hi:999,pts:'3',th:0}],FOUR={1:{name:'Tackler',pos:'LB',team:'KC',franchise:'0001',starter:true},2:{name:'Runner',pos:'RB',team:'SF',franchise:'0003',starter:true},3:{name:'Late',pos:'RB',team:'KC',franchise:'0002',starter:true},4:{name:'Far',pos:'RB',team:'SF',franchise:'0004',starter:true},5:{name:'Bench',pos:'LB',team:'KC',franchise:'0001',starter:false}};
+const four=(base={},rules=BONUS)=>createWorld({week:16,teams:['0001','0002','0003','0004'],pairs:[{a:'0001',b:'0002',label:null,playoff:false},{a:'0003',b:'0004',label:null,playoff:false}],people:FOUR,games:[{id:'SF-KC',away:'SF',home:'KC',kickoff:0}],rules,base});
+const made=(id,seq,credits,extra={})=>({id,game:'SF-KC',seq,at:10,q:4,clock:'2:00',kind:'run',off:'SF',away:'SF',home:'KC',credits,...extra}),teamOf=(w,id)=>w.table().find(t=>t.id===id);
+test('MFL ahead of the plays: the score never drops and never counts a play twice, however long the plays take',()=>{
+ for(const wait of [10,HOLD+80]){const L=ledger();L.official('1',0,0);L.official('1',3.9,50);L.tick(50+wait);const seen=[L.points('1')];for(const i of [1,2,3]){L.play('1','p'+i,i,[['TK',1]],50+wait+i,10*i);seen.push(L.points('1'));}assert.deepEqual(seen,[3.9,3.9,3.9,3.9]);assert.deepEqual(L.exceptions(),[]);}
+ const M=ledger();M.official('1',0,0);M.official('1',3.9,50);M.tick(300);M.play('1','p1',1,[['TK',1]],310,20);M.tick(5000);assert.equal(M.points('1'),3.9,'the rest never came');assert.equal(M.exceptions()[0].kind,'different');
+ M.play('1','p9',9,[['AS',1]],5100,5090);assert.equal(M.points('1'),4.7,'a play from after MFL’s number is new');M.official('1',4.7,5200);assert.equal(M.points('1'),4.7);
+});
+test('an interruption with MFL moving on: the plays that come back are already in its number',()=>{
+ const L=ledger();L.official('1',0,0);L.official('1',1.3,50);L.tick(200);L.official('1',2.6,300);L.tick(301);const seen=[L.points('1')];L.play('1','a',1,[['TK',1]],400,20);seen.push(L.points('1'));L.play('1','b',2,[['TK',1]],401,250);seen.push(L.points('1'));assert.deepEqual(seen,[2.6,2.6,2.6]);L.play('1','c',3,[['AS',1]],500,480);assert.equal(L.points('1'),3.4);
+});
+test('a correction counts at once even when MFL still has the first version, and is late only after ten minutes',()=>{
+ const L=ledger();L.official('1',0,0);L.play('1','a',1,[['TK',1]],100);L.official('1',1.3,200);L.play('1','a',1,[['AS',1]],300,100);assert.equal(L.points('1'),.8);L.play('1','b',2,[['TK',1]],330,320);assert.equal(L.points('1'),2.1);L.tick(300+CONFIRM_BY-1);assert.deepEqual(L.exceptions(),[]);L.tick(300+CONFIRM_BY);assert.equal(L.exceptions()[0].kind,'late');L.official('1',2.1,1000);L.tick(1001);assert.deepEqual(L.exceptions(),[]);
+});
+test('the commissioner’s list: no number from MFL at the final is listed, and a difference MFL has since fixed is not',()=>{
+ const w=four();w.play(made('a',1,[['1','TK',1]]),50);w.finish('SF-KC',{},900);assert.deepEqual(w.exceptions().map(e=>[e.id,e.kind,e.official,e.ours]),[['1','review',null,1.3]]);assert.equal(w.points('1'),1.3);
+ const L=ledger();L.play('1','a',1,[['TK',1]],10);L.official('1',.8,50);L.finish('1',60);assert.equal(L.exceptions().length,1);L.official('1',1.3,900);assert.deepEqual(L.exceptions(),[]);assert.equal(L.points('1'),1.3);
+});
+test('with a play feed, MFL being behind never takes a play back from a team',()=>{const w=four();w.play(made('a',1,[['1','TK',1]]),50);w.scores({1:0},60,{'0001':0,'0002':0,'0003':0,'0004':0});assert.equal(w.points('1'),1.3);assert.equal(teamOf(w,'0001').points,1.3);});
+test('the weekly high: drawing level is said as level, and the pass after it is still news',()=>{
+ const w=four({'0001':98.7,'0002':100,'0003':50,'0004':40}),level=w.play(made('a',1,[['1','TK',1]]),50),past=w.play(made('b',2,[['1','AS',1]]),60);assert.deepEqual([level.impact.high.id,level.impact.high.over,level.impact.high.level],['0001','0002',true]);assert.deepEqual([past.impact.high.id,past.impact.high.over,past.impact.high.level,past.impact.high.points],['0001','0002',false,100.8]);
+});
+test('a team caught level that scores again has not taken the lead from anybody; the other team would have',()=>{
+ const start=()=>{const w=four({'0001':101.3,'0002':100,'0003':150,'0004':40});assert.equal(w.play(made('a',1,[['3','RY',13]]),50).impact.pairs[0].tied,true);return w;};
+ assert.equal(start().play(made('b',2,[['1','AS',1]]),60).impact.pairs[0].taken,null);assert.equal(start().play(made('b',2,[['3','RY',1]]),60).impact.pairs[0].taken,'0002');
+});
+test('a correction says every number: first, then, now, and a yardage bonus it moved on a later play',()=>{
+ const w=four();w.play(made('a',1,[['2','RY',7]]),50);w.play(made('a',1,[['2','RY',7],['2','FL',1]],{review:true}),60);w.play(made('a',1,[['2','RY',7]],{review:true}),70);const [x]=w.items().at(-1).what;assert.deepEqual([x.first,x.was,x.now,x.change,x.total],[.7,-1.3,.7,2,2]);
+ const b=four();b.play(made('a',1,[['2','RY',98]]),50);b.play(made('b',2,[['2','RY',4]]),60);const before=teamOf(b,'0003').points;b.play(made('a',1,[['2','RY',95]],{review:true}),70);const fix=b.items().at(-1);assert.deepEqual([fix.what[0].change,fix.what[0].total],[-.3,-3.3]);assert.ok(close(teamOf(b,'0003').points-before,fix.what[0].total));assert.equal(b.item('b').changed,70,'the later play is marked too');
+});
+test('an overturned touchdown leaves the big spot to its correction, and a change to the bench alone never takes it',()=>{
+ const w=four({'0001':50,'0002':60,'0003':70,'0004':40});w.play(made('td',1,[['2','RS',5],['2','RY',5]],{td:true}),50);w.play(made('td',1,[],{wiped:true,review:true}),95);assert.equal(featured(w.items(),100).kind,'correction');
+ const b=four();b.play(made('td',1,[['2','RS',5],['5','AS',1]],{td:true}),50);b.play(made('td',1,[['2','RS',5],['5','TK',1]],{td:true,review:true}),70);const fix=b.items().at(-1);assert.equal(fix.kind,'correction');assert.equal(fix.significant,false);
+});
+test('an older play that arrives late never turns the NFL game back, and one after the final adds no time',()=>{
+ const w=four();w.play(made('n',5,[['1','TK',1]],{awayScore:20,homeScore:17}),50);w.play(made('o',2,[['1','TK',1]],{q:2,clock:'9:00',awayScore:7,homeScore:0}),60);const g=w.games()[0];assert.deepEqual([g.q,g.clock,g.awayScore,g.homeScore],[4,'2:00',20,17]);assert.equal(w.points('1'),2.6);w.finish('SF-KC',{1:2.6},70);w.play(made('z',6,[['1','TK',1]]),80);assert.equal(w.games()[0].left,0);
+});
+test('a score nobody has read is unknown, never 0, and nobody beats it; a player who leaves keeps his name',()=>{
+ const w=four({'0001':null,'0002':10,'0003':20,'0004':5},null),t=teamOf(w,'0001');assert.deepEqual([t.points,t.rank,t.allPlay],[null,null,null]);assert.deepEqual(teamOf(w,'0003').allPlay,{w:2,l:0,t:0});assert.equal(w.table().at(-1).id,'0001');
+ const gone={...FOUR};delete gone[1];w.lineup(gone);assert.equal(w.people[1].name,'Tackler');assert.deepEqual(w.startersOf('0001'),[]);
+});
+test('punts: into the end zone and run out is no great punt, and what happened on the return is said',()=>{
+ const p={kind:'punt',away:'LAC',home:'MIA',off:'LAC',yl:52,kick:55,ret:20},d=drawingOf(p);assert.deepEqual([d.land,d.within],['End zone',null]);assert.equal(drawingWords(d,p),'Punt from the LAC 48 to the MIA end zone. Returned to the MIA 17.');
+ const say=x=>{const q={...p,kick:40,...x};return drawingWords(drawingOf(q),q);};assert.match(say({lost:true}),/lost on the return\.$/);assert.match(say({td:true,ret:88}),/Touchdown\.$/);assert.match(say({lost:true,td:true}),/lost on the return, and the play ended in a touchdown/);
+});
+test('a team with no opponent has its live score like everyone else',()=>{
+ forgetLive();const w=gameDayWeek({stage:'live',opponents:1}),d=w.liveRead.data,g=d.games.find(g=>g.some(t=>t.id===w.me)),mine=g.find(t=>t.id===w.me);d.games=d.games.filter(x=>x!==g);d.withoutOpponent=[...g];w.s.postseason.upcoming=w.s.postseason.upcoming.filter(x=>![x.franchiseA,x.franchiseB].includes(w.me));
+ const ready=data=>({state:'ready',data,readAt:w.now}),snapshot=overlay(w.s,{liveScores:w.liveRead,games:ready(w.reads.games)}),model=weekModel({snapshot,week:w.week,rosters:w.reads.rosters,games:w.reads.games,now:w.now});assert.equal(snapshot.liveWeek.teams.length,12);assert.equal(model.team(w.me).points,mine.score);assert.equal(liveWorld(model,null).table().find(t=>t.id===w.me).points,mine.score);
+});
+test('a score that moves because of MFL and not a play is listed as only that, once, and the list always adds up to the score',()=>{
+ const sum=(w,id)=>Math.round(w.items().reduce((n,i)=>n+(i.kind==='change'?i.credits:i.kind==='correction'?i.what.map(x=>({...x,points:x.total})):i.credits).filter(c=>c.id===id).reduce((m,c)=>m+c.points,0),0)*10)/10;
+ const w=four();w.play(made('a',1,[['1','TK',1]]),50);w.play(made('b',2,[['1','TK',1]]),60);w.scores({1:2.1},100);w.tick(150);assert.equal(w.items().length,2,'it may still catch up');w.tick(100+HOLD);assert.equal(w.points('1'),2.1);let i=w.items().at(-1);assert.deepEqual([i.kind,i.credits[0].points,i.play],['change',-.5,undefined]);w.tick(400);assert.equal(w.items().length,3);
+ w.scores({1:2.6},500);i=w.items().at(-1);assert.deepEqual([i.kind,i.credits[0].points,w.points('1')],['change',.5,2.6]);assert.equal(sum(w,'1'),2.6);
+ const v=four();v.scores({1:1.3},50);v.play(made('a',1,[['1','TK',1]]),70);v.tick(900);assert.deepEqual(v.items().map(i=>i.kind),['play'],'the play explained it');assert.equal(sum(v,'1'),1.3);
+ const f=four();f.play(made('a',1,[['1','TK',1]]),50);f.finish('SF-KC',{1:.8},90);assert.deepEqual([f.items().at(-1).kind,f.items().at(-1).credits[0].points,f.points('1')],['change',-.5,.8]);assert.equal(teamOf(f,'0001').points,.8);
+});

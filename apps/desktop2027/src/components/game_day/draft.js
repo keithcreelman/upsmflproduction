@@ -27,6 +27,8 @@ export const sendingLineup=(id,week,starters)=>{trying={id,week,title:'Week '+we
 onOutcome(({title,outcome,at})=>{if(trying&&title===trying.title&&['confirmed','not_confirmed'].includes(outcome))sends.set(trying.id+':'+trying.week,{outcome,at,mark:trying.mark});});
 /** confirmed: MFL showed exactly these starters. not_confirmed: they were sent and MFL hasn't shown them. null: nothing sent, or the lineup has changed since. */
 const sentFor=(id,week,ids)=>{const s=sends.get(id+':'+week);return s&&s.mark===[...ids].sort().join()?s:null;};
+/** A send for this week that MFL hasn't confirmed, whatever the owner has changed since. It ends when MFL shows that lineup or a later send takes its place. */
+const waitingFor=(id,week,submitted)=>{const key=id+':'+week,s=sends.get(key);if(s?.outcome!=='not_confirmed')return null;if(s.mark===[...submitted].sort().join()){sends.delete(key);return null;}return s;};
 const idsOf=slots=>Object.values(slots).filter(Boolean);
 /**
  * The lineup being worked on for one team and week, with everything a view shows about it; null when it can't be edited here (why says so).
@@ -51,7 +53,7 @@ export function editing(model,id,{canSetLater=false}={}){
   stage:put,clear:()=>put(R.clearUnlocked(slots,ctx),'Clear Unlocked'),undo:()=>{if(draft.history.at(-1)?.label.startsWith(COPY))copies.delete(key);drafts.set(R.undo(draft));},discard:()=>drafts.drop(id,week),canUndo:Boolean(draft)&&R.canUndo(draft),
   choices:key=>R.choicesForSlot(slots,key,ctx),swaps:key=>R.swapsForSlot(slots,key,ctx),held:key=>R.heldFromSlot(slots,key,ctx),differs:next=>R.slotChanges(slots,next),
   /** The changes one at a time, and one of them taken back with the others kept. */
-  pairs:n?R.changePairs(draft,ctx):[],undoOne:pair=>R.undoChange(slots,pair,ctx),sent:sentFor(id,week,ids),
+  pairs:n?R.changePairs(draft,ctx):[],undoOne:pair=>R.undoChange(slots,pair,ctx),waiting:waitingFor(id,week,ctx.submitted),sent:sentFor(id,week,ids),asOf:null,
   put:(key,playerId)=>R.putPlayer(slots,key,playerId,ctx),
   /** Puts another week's starters in this week's draft, only when the owner asks. Whoever can't start this week is left out and named. */
   copy(from,starters){const r=R.copyLineup(starters,ctx),n=idsOf(r.slots).length;if(n){put(r.slots,COPY+from);copies.set(key,{from,left:r.left});}return {...r,n};},

@@ -411,3 +411,29 @@ test('the picker: who fits a spot, trades of place, what the pick does to both s
  });
  }finally{await browser.close();}
 });
+
+// ---------- found by the independent review of December 30, 2026 ----------
+test('a lineup sent and not confirmed stays in view after Undo and after more changes, until MFL shows it',{skip},async()=>{
+ const browser=await launch();try{for(const size of [DESK,PHONE])await withPage(browser,{stage:'before',opponents:1},{size,hash:'#/game-day/my-matchup'},async({page,main,w,clean})=>{
+  await page.locator('#gd-h-lineup').waitFor();await optimal(page);
+  const ids=await page.evaluate(async([me,week])=>{const d=await import('/js/components/game_day/draft.js'),n=await import('/js/components/kit/outcome_news.js'),ids=Object.values(d.unsavedDrafts()[0].slots).filter(Boolean);d.sendingLineup(me,week,ids);n.tellOutcome({title:'Week '+week+' lineup',outcome:'not_confirmed',at:Date.now()});return ids;},[w.me,w.week]);await update(page,w);
+  assert.match(await text(page.locator('.gd-state')),/^Sent at .*, not confirmed by MFL$/);await page.click('#gd-undo');assert.match(await text(main),/sent at .* isn’t confirmed by MFL/i,'after Undo');await clean('undone after a send');
+  w.reads.rosters.teams.find(t=>t.id===w.me).starters=ids;await update(page,w);assert.doesNotMatch(await text(main),/isn’t confirmed|not confirmed/,'MFL shows it');
+ });}finally{await browser.close();}
+});
+test('an earlier copy of MFL’s lineup says when it was read, and never that MFL has it now',{skip},async()=>{
+ const browser=await launch();try{for(const size of [DESK,PHONE])await withPage(browser,{stage:'before',opponents:1},{size,hash:'#/game-day/my-matchup'},async({page,w,clean})=>{
+  await page.locator('#gd-h-lineup').waitFor();assert.equal(await text(page.locator('.gd-state')),'This is the lineup MFL has');await page.evaluate(()=>{window.old=['rosters'];});await update(page,w);assert.match(await text(page.locator('.gd-state')),/^The lineup MFL had at \d+:\d\d [AP]M ET\. MFL couldn’t be read again$/);await clean('an earlier copy');
+ });}finally{await browser.close();}
+});
+test('emptying a spot after his game starts changes nothing and says why, like any other pick',{skip},async()=>{
+ const browser=await launch();try{await withPage(browser,{stage:'before'},{hash:'#/game-day/my-matchup'},async({page})=>{
+  await page.locator('#gd-h-lineup').waitFor();await page.locator('.gd-spot-btn.gd-pick:not(.is-open)').first().click();const d=page.getByRole('dialog');await page.evaluate(()=>{const was=Date.now;Date.now=()=>was()+9*86400000;});await d.getByRole('button',{name:'Leave this spot empty'}).click();
+  assert.match(await text(d),/Nothing was changed\. A game has started since you opened this/);assert.equal(await page.locator('.gd-unsaved').count(),0);
+ });}finally{await browser.close();}
+});
+test('on a phone during games, a projection beside real points is labeled',{skip},async()=>{
+ const browser=await launch();try{await withPage(browser,{stage:'live'},{size:PHONE,hash:'#/game-day/my-matchup'},async({page})=>{
+  await page.locator('.gd-phone').waitFor();const said=await page.locator('.gd-phone .gd-foe').evaluateAll(l=>l.filter(e=>e.querySelector('.gd-proj')).map(e=>e.innerText));assert.ok(said.length>0);assert.ok(said.every(t=>/Proj/.test(t)),said.join('|'));
+ });}finally{await browser.close();}
+});

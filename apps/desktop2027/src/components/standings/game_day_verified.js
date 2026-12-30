@@ -46,6 +46,7 @@ export {currentWeek};
 export const GAME_DAY_SECTIONS=Object.freeze(['My Matchup','Prime Time','Scoreboard','Playoffs']);
 const said=text=>h('p',{class:'gd-soft'},text);
 const primeUi=freshUi();   // what is picked on Prime Time; kept for the visit
+let primePage=null;        // the page itself, for one owner's week, so a new score never rebuilds the list he is reading
 const folds={},folded=new Set();                      // which blocks are folded; kept for the visit
 const kept=new Map(),keyOf=(name,args)=>[name,args.playerId??args.ids,args.week].join(':');   // the newest answer to each read, for a page that is drawn again before it asks
 /** What each defense has given up allowing for who it has faced, from the box scores saved with the app; worked out once a week. */
@@ -64,7 +65,9 @@ export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
  const loaded=()=>needs.map(([n,a])=>read(n,a)?.data??null);
  function draw(focus=null){
   if(alarm)clearTimeout(alarm);
-  const fill=()=>{host.replaceChildren(...[view()].flat(Infinity).filter(Boolean));host.dataset.size=size;host.dataset.split=String(split);};
+  const fill=()=>{const next=[view()].flat(Infinity).filter(Boolean),stay=next.find(n=>n.parentNode===host&&n===primePage?.page.node);
+   // Prime Time's own page stays where it is while the rest is drawn around it: taking it out would close an open menu
+   if(stay){for(const n of [...host.childNodes])if(n!==stay)n.remove();const k=next.indexOf(stay);stay.before(...next.slice(0,k));stay.after(...next.slice(k+1));}else host.replaceChildren(...next);host.dataset.size=size;host.dataset.split=String(split);};
   if(focus===null){keepPlace(host,null,fill,()=>document.getElementById('gd-week'));return toProblem();}   // whatever had focus has it again, a player's name too, and open notes stay open
   fill();const on=find(focus)??document.getElementById('gd-week');on?.focus();clearOfBar(on);
  }
@@ -116,7 +119,7 @@ export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
     :data.week<week?[said('Week '+week+' hasn’t come yet.'),toWeek(week,your(id,'Set your Week')+' '+week+' lineup')]:data.week!==week?[said('MFL is on Week '+data.week+' now.'),go]:[said('The Week '+week+' lineup for '+fname(id)+' isn’t available right now.'),again()]});
   };
   if(area==='Scoreboard')return [Scoreboard({notice:ScoresNotice(model),model,id,ui:state,set,size,league:read('league')?.data??null}),About(model)];
-  const edit=me.known&&!final?editing(model,id):null;onScreen=edit&&!edit.stuck?edit:null;const finish=edit?.finish??me.finish,ahead=area==='My Matchup'&&state.tab==='ahead',prime=area==='Prime Time';
+  const edit=me.known&&!final?editing(model,id):null;if(edit&&!edit.stuck&&['stale','failed'].includes(rosters?.state))edit.asOf=rosters.readAt;onScreen=edit&&!edit.stuck?edit:null;const finish=edit?.finish??me.finish,ahead=area==='My Matchup'&&state.tab==='ahead',prime=area==='Prime Time';
   const pick=edit&&!edit.stuck?(s,line,opener)=>PickDialog({model,edit,slot:s,line,opener,...facts,redraw}):null;
   const seg=(name,label,list,value,change)=>Segmented({name,label,options:list.map(([v,t])=>({id:v,label:t})),value,onChange:v=>{if(v!==value)change(v);}});
   // three small choices the design doesn't draw, kept quiet at the end of the filter row: photos, projected remaining and the order
@@ -125,10 +128,10 @@ export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
   if(model.state!=='later')liveWorld(model,board);   // every Game Day page keeps this week's moments, so Prime Time has them when it is opened
   if(prime){const world=liveWorld(model,board),choice=state.prime??(model.state==='live'&&world?'league':'duel'),tops=h('div',{class:'gd-top pt-top'},world?seg('gd-prime','Prime Time view',[['league','The league'],['duel','My matchup']],choice,v=>set({prime:v},'gd-prime:'+v)):null,h('a',{class:'gd-link',id:'gd-replay',href:sectionHref('game-day','Prime Time')+'/replay'},'Watch the Week 16 demonstration'));
    if(world&&choice==='league'){
-    const boardGame=g=>world.games().find(x=>x.id===g.id)?.board??null,page=PrimePage({ui:primeUi,id,snapshot,bios,onBox:board?.data?(g,opener)=>boardGame(g)&&openBox({model,ids:[id,opponent].filter(Boolean),game:boardGame(g),opener}):null,
-     onPoints:(x,opener)=>{const p=model.teams.map(t=>t.lines.get(x)).find(Boolean);openPointsEarned({playerId:x,name:p.name,week,official:p.points,live:['playing','over'].includes(p.state),pos:p.pos,opener});},
-     quiet:()=>model.state==='live'?'Watching MFL’s scores. The next change shows here.':kicks.length?'The first kickoff is '+kickoffText(Math.min(...kicks))+'.':'The games haven’t started.',empty:(w,u)=>u.game||u.pair||u.filter!=='all'||u.big?'Nothing yet for this choice.':model.state==='live'?'Score changes show here from now on, as MFL reports them.':'Score changes show here once games begin.'});
-    page.show(world);return [ScoresNotice(model),tops,page.node,About(model),edit&&!edit.stuck?UnsavedBar({model,id,edit,redraw}):null];
+    const boardGame=g=>world.games().find(x=>x.id===g.id)?.board??null,facts={snapshot,bios,onBox:board?.data?(g,opener)=>boardGame(g)&&openBox({model,ids:[id,opponent].filter(Boolean),game:boardGame(g),opener}):null,
+     onPoints:(x,opener)=>{const p=model.teams.map(t=>t.lines.get(x)).find(Boolean)??{...world.people[x],points:world.points(x),state:null};openPointsEarned({playerId:x,name:p.name,week,official:p.points,live:['playing','over'].includes(p.state),pos:p.pos,opener});},
+     quiet:()=>model.scores.state==='none'?'MFL’s live scores can’t be read right now.':model.state==='live'?'Watching MFL’s scores. The next change shows here.':kicks.length?'The first kickoff is '+kickoffText(Math.min(...kicks))+'.':'The games haven’t started.',empty:(w,u)=>u.game||u.pair||u.filter!=='all'||u.big?'Nothing yet for this choice.':model.state==='live'?'Score changes show here from now on, as MFL reports them.':'Score changes show here once games begin.'};
+    if(primePage?.id!==id||primePage.week!==week)primePage={id,week,page:PrimePage({ui:primeUi,id,...facts})};const page=primePage.page;page.show(world,facts);return [ScoresNotice(model),tops,page.node,About(model),edit&&!edit.stuck?UnsavedBar({model,id,edit,redraw}):null];
    }
    primeTop=tops;}
   const band=ahead?null:prime?PrimeTime({model,id,opponent,onOpponent:(o,f)=>set({opponent:o},f),bios}):ScoreBand({model,id,mine,opponent,finish,onOpponent:(o,f)=>set({opponent:o},f)});

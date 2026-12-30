@@ -18,10 +18,13 @@ import {Who,noFinish,weekPlace,GameLine,Points,Section,Fold,one,signed,tone,plur
 import {unlikelyToPlay,listedOut,outViolation,listingText,listingRule,noticeOf} from './rules.js';
 export {nextLock};
 
-/** Where this lineup stands with MFL: a draft nobody has sent, one that was sent and MFL hasn't shown, or the one MFL has. */
+/** Where this lineup stands with MFL: a draft nobody has sent, one that was sent and MFL hasn't shown, or the one MFL has. A send MFL hasn't confirmed stays in view whatever is changed or
+ *  taken back after it: MFL may still use it. asOf: when the lineup was read, when only an earlier copy could be read. */
 export function standing(edit){
- const at=edit.sent?.at?etClock(edit.sent.at):null;
- if(edit.changes)return edit.sent?.outcome==='not_confirmed'?{key:'waiting',words:'Sent at '+at+', not confirmed by MFL'}:{key:'draft',words:'Draft, not sent'};
+ const at=edit.sent?.at?etClock(edit.sent.at):null,held=edit.waiting&&!edit.sent?'a lineup sent at '+etClock(edit.waiting.at)+' isn’t confirmed by MFL':null;
+ if(edit.changes)return edit.sent?.outcome==='not_confirmed'?{key:'waiting',words:'Sent at '+at+', not confirmed by MFL'}:held?{key:'waiting',words:'Draft, not sent. Also, '+held}:{key:'draft',words:'Draft, not sent'};
+ if(held)return {key:'waiting',words:held[0].toUpperCase()+held.slice(1)+'. This is the one MFL last showed'};
+ if(edit.asOf)return {key:'old',words:(edit.ctx.submitted.length?'The lineup MFL had':'No lineup at MFL')+' at '+etClock(edit.asOf)+'. MFL couldn’t be read again'};
  return edit.ctx.submitted.length?{key:'confirmed',words:edit.sent?.outcome==='confirmed'?'Confirmed by MFL at '+at:'This is the lineup MFL has'}:{key:'none',words:'No lineup at MFL yet'};
 }
 /** The line above the lineup: how many spots are set, what it adds up to, the next lock, and the two whole-lineup tools. */
@@ -111,7 +114,7 @@ function DiscardDialog({edit,opener,redraw}){
 export function UnsavedBar({model,id,edit,redraw}){
  if(!edit?.changes)return null;const d=edit.finish.total!==null&&edit.before.total!==null&&!edit.news?.submittedChanged&&!vague(edit)?round(edit.finish.total-edit.before.total):null,by=lockAt(edit,[...edit.change.start,...edit.change.sit]);
  return h('div',{class:'gd-unsaved ondark',role:'region','aria-label':'Changes not saved'},h('div',{class:'gd-staged',role:'status'},h('b',null,(edit.later?'Week '+model.week+': ':'')+plural(edit.changes,'change')+' not saved'),' ',h('span',{class:'sr-only'},[edit.change.start.length?'In: '+few(edit,edit.change.start)+'.':null,edit.change.sit.length?'Out: '+few(edit,edit.change.sit)+'.':null].filter(Boolean).join(' ')),' ',
-   h('span',null,[edit.sent?.outcome==='not_confirmed'?'Sent at '+etClock(edit.sent.at)+', but MFL hasn’t shown it. Check MFL before you send it again.':'Nothing is sent.',d===null?null:'If saved '+one(edit.finish.total)+' ('+signed(d)+').',by?'Save before '+kickText(edit,by)+'.':null].filter(Boolean).join(' '))),
+   h('span',null,[edit.sent?.outcome==='not_confirmed'?'Sent at '+etClock(edit.sent.at)+', but MFL hasn’t shown it. Check MFL before you send it again.':edit.waiting?'These changes aren’t sent. A lineup sent at '+etClock(edit.waiting.at)+' isn’t confirmed: check MFL before you send another.':'Nothing is sent.',d===null?null:'If saved '+one(edit.finish.total)+' ('+signed(d)+').',by?'Save before '+kickText(edit,by)+'.':null].filter(Boolean).join(' '))),
   h('div',{class:'gd-actions'},Button({id:'gd-undo',label:'Undo last',disabled:!edit.canUndo,onClick:()=>{edit.undo();say('Undone.');redraw('gd-undo');}}),Button({id:'gd-discard',label:'Undo all',onClick:e=>DiscardDialog({edit,opener:e.currentTarget,redraw})}),Button({id:'gd-review',label:'Review lineup',variant:'pri',onClick:e=>ReviewDialog({model,id,edit,opener:e.currentTarget,redraw})})));
 }
 const same=(a,b)=>a.length===b.length&&a.every(x=>b.includes(x)),posOf=(edit,x)=>{const p=edit.line(x)?.pos;return p?' ('+p+')':'';};

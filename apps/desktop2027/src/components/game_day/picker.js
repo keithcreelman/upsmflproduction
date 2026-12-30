@@ -16,6 +16,7 @@ import {say,spotName,nameOf,names,nextLock,kickText,unsureOf} from './edit_words
 
 let sortBy='proj';   // kept for the visit
 const order=(x,y)=>x<y?-1:x>y?1:0,down=(get)=>(a,b)=>order(get(b)??-Infinity,get(a)??-Infinity),up=(get)=>(a,b)=>order(get(a)??Infinity,get(b)??Infinity),byName=(a,b)=>a.name<b.name?-1:a.name>b.name?1:0;
+const lateIn=(edit,slots)=>[...new Set(edit.differs(slots).flatMap(d=>[d.from,d.to]).filter(id=>id&&edit.lock(id).state==='open'&&edit.lockNow(id).state!=='open'))],lateWords=(edit,late)=>[h('b',null,'Nothing was changed. '),'A game has started since you opened this: '+names(edit,late)+'.'];   // a game may start while a window is open
 export const byProjection=(a,b)=>(b.proj??-1)-(a.proj??-1)||a.name.localeCompare(b.name);
 const sorter=allowed=>({proj:down(p=>p.proj),ppg:down(p=>p.who?.ppg),matchup:up(p=>allowsOf(p,allowed)?.rank),kickoff:up(p=>p.kickoff)});
 /** The orders of a list of players. The matchup order puts the defense that has given up the most to his position first. */
@@ -44,11 +45,9 @@ function chooser({model,edit,title,lead,groups,opener,allowed,adjusted,notes,red
    rows().length?lists:h('p',{class:'gd-soft'},nobody),after),
   actions:[...actions(()=>dlg),...(rows().length?[{label:'Apply to my draft',variant:'pri',keepOpen:true,onClick:()=>{
    const x=rows().find(x=>x.p.id===on);if(!x)return;
-   // a game may have started while this was open: then nothing is changed, and it says so here
-   const late=edit.differs(x.r.slots).flatMap(d=>[d.from,d.to]).filter(id=>id&&edit.lock(id).state==='open'&&edit.lockNow(id).state!=='open');
-   if(late.length){problem.hidden=false;problem.replaceChildren(h('b',null,'Nothing was changed. '),'A game has started since you opened this: '+names(edit,[...new Set(late)])+'.');return;}
+   const late=lateIn(edit,x.r.slots);if(late.length)return dlg.late(late);
    dlg.close('pick');x.done(x);}}]:[])]});
- dlg.dialog.classList.add('is-wide');dlg.dialog.querySelector('.udlg-b').after(h('div',{class:'gd-effect-box'},effect,problem));draw();show();
+ dlg.late=late=>{problem.hidden=false;problem.replaceChildren(...lateWords(edit,late));};dlg.dialog.classList.add('is-wide');dlg.dialog.querySelector('.udlg-b').after(h('div',{class:'gd-effect-box'},effect,problem));draw();show();
  return dlg;
 }
 /** What a pick does to every spot it touches, before it is applied, and to the projected finish. */
@@ -74,7 +73,7 @@ export function PickDialog({model,edit,slot,line,opener,allowed,adjusted=null,no
  return chooser({model,edit,title:line?slot.slot+': '+line.name:'Fill '+slot.slot,opener,allowed,adjusted,notes,redraw,groups:[{title:swaps.length?'From your bench':null,rows:bench},{title:'Swap with another starter',rows:swaps}],
   lead:line?[line.proj===null?'No projection':'Projected '+one(line.proj),line.state==='noGame'?'On his bye':gameText(line)].join(' · ')+'. This spot takes '+slot.allowed.join(', ')+'.':'This spot takes '+slot.allowed.join(', ')+'.',
   none:'Nobody fits here and can still be moved.',after:Held(edit,slot.key,!bench.length&&!swaps.length),
-  actions:dlg=>line?[{label:'Leave this spot empty',keepOpen:true,onClick:()=>{const r=edit.put(slot.key,null);if(!r.ok)return;dlg().close('empty');edit.stage(r.slots,'Bench '+line.name);say(slot.slot+' is empty. Nothing is sent.');redraw('gd-slot-'+slot.key);}}]:[]});
+  actions:dlg=>line?[{label:'Leave this spot empty',keepOpen:true,onClick:()=>{const r=edit.put(slot.key,null);if(!r.ok)return;const late=lateIn(edit,r.slots);if(late.length)return dlg().late(late);dlg().close('empty');edit.stage(r.slots,'Bench '+line.name);say(slot.slot+' is empty. Nothing is sent.');redraw('gd-slot-'+slot.key);}}]:[]});
 }
 /** Start on a bench row: straight into an empty spot that takes him, otherwise "who comes out?" */
 export function StartDialog({model,edit,line,opener,allowed,adjusted=null,notes,redraw}){
