@@ -6,10 +6,13 @@ import {unpackRow} from './contract_log.js';
 
 const add=list=>list.reduce((a,b)=>a+b,0);
 let kept=null;const log=()=>kept??=CONTRACT_LOG.rows.map(unpackRow);
-/** What the log says was changed about his contract this season, newest first. Entries that were undone are left out. */
 /** Everyone the log has as tagged this season: his id, once. */
 export const taggedThisSeason=()=>[...new Set(log().filter(r=>r.kind==='tag'&&!r.void).map(r=>r.player))];
+/** What the log kept with this build says was changed about his contract, newest first. Entries that were undone are left out. */
 export const changesThisSeason=(playerId,rows=log())=>rows.filter(r=>r.player===String(playerId)&&!r.void);
+/** The season that log is for, and the same for one season: nothing when it is another one, so last season's changes are never called this season's. */
+export const LOG_SEASON=CONTRACT_LOG.season;
+export const changesIn=(season,playerId)=>season===LOG_SEASON?changesThisSeason(playerId):[];
 /**
  * {years: [{season, salary, paid}], paidTogether}. The whole contract, paid years first. MFL keeps the total and the years left, so one paid year is the
  * total less what is left; two or more are known only together (paidTogether), and their own salaries are null.

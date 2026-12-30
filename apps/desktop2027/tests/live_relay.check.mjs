@@ -107,10 +107,16 @@ test('the owner answers: exactly thirteen addresses, and only the fields each on
     const has = /cut-prices|extension|mid-year|past-contracts/.test(at), bare = at.replace('&player_id=15000', ''); asked = [];
     if (has) { assert.equal((await call(`/live${bare}&player_id=15000`, held)).status, 200); assert.equal(asked[0].url.searchParams.get('player_id'), '15000'); for (const bad of ['x', '1,2', '12345678', '']) await refused(`/live${bare}&player_id=${bad}`, held, 403); } else await refused(`/live${bare}&player_id=15000`, held, 403, 'field_not_allowed');
     for (const extra of ['franchise_id=0001', 'fid=0001', 'F=0001', '_=1790000000000', 'W=3', 'JSON=1', 'comment=1']) await refused(`/live${at}&${extra}`, held, 403, 'field_not_allowed');
-    for (const other of [at.replace('2026', '2025'), at.replace('2026', '2027'), at.replace('74598', '25625'), at.replace('&YEAR=2026', ''), at.replace('?', '/?'), at.replace('?', '/x?'), at.replace('/api/read/', '/api/Read/')]) await refused(`/live${other}`, held, 403);
+    for (const other of [at.replace('2026', '2025'), ...(/contract-log/.test(at) ? [] : [at.replace('2026', '2027')]), at.replace('74598', '25625'), at.replace('&YEAR=2026', ''), at.replace('?', '/?'), at.replace('?', '/x?'), at.replace('/api/read/', '/api/Read/')]) await refused(`/live${other}`, held, 403);
   }
   for (const p of ONE_PLAYER) await refused(`/live${p}?L=74598&YEAR=2026`, held, 403, 'field_missing'); for (const at of ['/api/read', '/api/read/', '/api/read/other', '/api/read/usage']) await refused(`/live${at}?L=74598&YEAR=2026`, held, 403, 'not_offered');
   next = () => json({ ok: false, error: 'not_found' }, { status: 404 }); const gone = await call(`/live${OWN[0]}`, held); assert.equal(gone.status, 404); assert.equal(gone.headers.get('x-relay-refused'), null, 'the league server’s own "not here" is not the relay’s refusal');
+});
+test('the contract record of the next season leaves only while the league server says that season is open', async () => {
+  const at = '/live/api/read/contract-log?L=74598&YEAR=2027', held = { headers: HELD }; for (const other of ['2028', '2025']) await refused(at.replace('2027', other), held, 403, 'field_not_allowed'); assert.equal((await call(at)).status, 401);
+  const relay = async (open) => { const { default: own } = await import(`../hosted-live/read_relay.js?log=${open}`); next = (url) => (new URL(url).pathname === '/api/active-season' ? json({ ok: true, season: open }) : json({ ok: true, season: '2027' })); asked = []; return own.fetch(new Request(`${SITE}${at}`, held), ENV); };
+  const shut = await relay('2026'); assert.equal(shut.status, 403); assert.equal(shut.headers.get('x-relay-refused'), 'season_not_open'); assert.ok(asked.every((a) => a.url.pathname === '/api/active-season'));
+  const open = await relay('2027'); assert.equal(open.status, 200); const last = asked.at(-1).url; assert.equal(last.pathname, '/api/read/contract-log'); assert.equal(last.searchParams.get('YEAR'), '2027'); assert.equal(last.searchParams.get('MFL_USER_ID'), SECRET);
 });
 test('a note written with a trade offer gets through on that one address, and nothing else about a person does', async () => {
   const held = { headers: HELD }, one = { trade_id: '1', comment: 'Deal?', comments: 'x', email: 'p@example.com', owner_name: 'Private Person', phone: '555' };

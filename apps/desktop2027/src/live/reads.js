@@ -33,7 +33,7 @@ const PERSONAL = ['myBids', ...OWN];   // the signed-in owner's own: dropped the
 const CORE = ['league', 'rosters', 'contracts', 'adjustments'];
 const WEEKLY = ['scores', 'laterLineups', 'liveScores', 'games', 'gameNotes', 'projections', 'allScores', 'nflBoard'];
 // what else a read is about, when one name covers many answers
-const ABOUT = { positionPool: ['group', 'through'], playerBios: ['ids'], nflDepth: ['team'], nflNews: ['team'], nflGame: ['event'], pointsEarned: ['playerId', 'week'] };
+const ABOUT = { positionPool: ['group', 'through'], playerBios: ['ids'], nflDepth: ['team'], nflNews: ['team'], nflGame: ['event'], pointsEarned: ['playerId', 'week'], contractLog: ['season'] };
 /** MFL's lineups in the one shape the phone app's code reads: every team in a matchup, its starters a list of players.
  *  When MFL lists no players for a team it can still name its starters in one string. And a team without a game that week is listed apart, under franchise, where that code
  *  doesn't look: it is put in a row of its own, with nobody across, because a lineup is due every week, game or not. Only lineups are read from this, never who plays whom. */
@@ -195,7 +195,7 @@ export function createReads({ phone, now = Date.now }) {
   const noWeek = { state: 'error', error: 'Lineup week unknown' }; const noPlayer = { state: 'error', error: 'No player' };
   // One plain read by the phone loader's own address and its own checks, for answers the loader itself would cut down. 404 is "not available", not an error.
   const plainRead = (address, arg, label) => { const u = loader.urls[address]; return loader.get(typeof u === 'function' ? u(arg) : u, label).then((data) => ({ state: 'ok', data, at: now() }), (e) => ({ state: /^HTTP 404$/.test(e?.message) ? 'absent' : 'error', error: e?.message })); };
-  const own = (name, { playerId } = {}, asked = false) => phone.answers.ask(name, { playerId }, { force: asked });
+  const own = (name, { playerId, season } = {}, asked = false) => phone.answers.ask(name, { playerId, season }, { force: asked });
   const RUN = {
     // the signed-in owner's own team only: what is already charged to next season's cap, by name
     nextSeason: async (args, force, asked) => shaped(await own('nextSeason', {}, asked), (d) => ({ franchiseId: d.franchiseId, season: d.next, teams: [{ id: d.franchiseId, total: d.total, complete: d.complete, waiting: d.waiting.length, unpriced: d.waiting.filter((r) => r.amount === null).map((r) => r.label).filter(Boolean), held: d.waiting.filter((r) => r.amount !== null),
@@ -213,7 +213,7 @@ export function createReads({ phone, now = Date.now }) {
     lineupRulings: (args, force, asked) => own('lineupRulings', {}, asked),
     taxiCallups: (args, force, asked) => own('taxiCallups', {}, asked),
     // the league's record of contract moves this season, every team's
-    contractLog: async (args, force, asked) => shaped(await own('contractLog', {}, asked), (d) => ({ ...d, readAt: now() })),
+    contractLog: async (args, force, asked) => shaped(await own('contractLog', { season: args?.season ?? null }, asked), (d) => ({ ...d, readAt: now() })),
     schedule: async (args, force) => shaped(await loader.loadFantasySchedule(force), (d) => ({ weeks: Object.keys(d.byWeek).map(Number).sort((a, b) => a - b).map((w) => ({ week: w, games: d.byWeek[w].map((g) => g.map(pad4)) })) })),
     scores: async (args, force) => { const w = await wk(args); return w ? shaped(await loader.loadWeekly(w, force), (d) => scoresOf(d, w)) : noWeek; },
     laterLineups: async (args, force) => { const w = await wk(args); return w ? shaped(await loader.loadWeekly(w, force), (d) => laterOf(d, w)) : noWeek; },

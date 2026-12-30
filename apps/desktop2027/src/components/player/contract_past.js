@@ -40,7 +40,7 @@ const worst = (all) => ['unknown', 'disputed', 'reconstructed', 'ruled'].find((k
 
 /** The section. kit: the page's own Section, table and cells, so it looks like every other one. */
 export function ContractHistory(x, { Section, table, cells, teamName, playerName, level, upsPick }) {
-  const { p, index } = x, c = p.contract, season = index.season; let info = null; try { info = historyInfo(); } catch { /* careerFrom says so below */ }
+  const { p, index } = x, c = p.contract, season = index.contractSeason; let info = null; try { info = historyInfo(); } catch { /* careerFrom says so below */ }
   /** This season's changes, from the live log. An older year's entries aren't today's. */
   const changed = changesThisSeason(p.id).filter((r) => seasonOf(moveDay(r.at)) === season);
   const read = info && season - 1 > info.last ? x.facts.contracts() : null, career = careerFrom({ playerId: p.id, now: c, season, moves: p.moves, extended: changed.some((r) => r.kind === 'extension'), league: dataOf(read)?.seasons ?? null });

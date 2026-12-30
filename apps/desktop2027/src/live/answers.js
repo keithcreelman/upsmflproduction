@@ -123,20 +123,21 @@ const READ = {
 export function createAnswers({ gate, cfg, token, notOffered, now = Date.now }) {
   const missing = new Map();   // path → when this league server last said it doesn't have it
   const failed = (error) => ({ state: 'error', error });
-  async function ask(name, { playerId } = {}, { force = false } = {}) {
+  // season: another one than the site's own, for the contract record once the league year has turned
+  async function ask(name, { playerId, season = null } = {}, { force = false } = {}) {
     const path = ANSWERS[name]; const signIn = cfg ? token() : '';
     if (!signIn) return failed('signed out');
     if (!force && missing.has(path) && now() - missing.get(path) < AGAIN_MS) return { state: 'absent' };
-    const fields = playerId == null ? {} : { player_id: String(playerId) }; const u = new URL(path, cfg.workerBase);
-    for (const [k, v] of Object.entries({ L: cfg.leagueId, YEAR: cfg.season, ...fields, MFL_USER_ID: signIn })) u.searchParams.set(k, v);
+    const year = season == null ? cfg.season : String(season), fields = playerId == null ? {} : { player_id: String(playerId) }; const u = new URL(path, cfg.workerBase);
+    for (const [k, v] of Object.entries({ L: cfg.leagueId, YEAR: year, ...fields, MFL_USER_ID: signIn })) u.searchParams.set(k, v);
     let r, said; try { r = await gate(u.href); said = await r.text(); } catch { return failed('No answer'); }
     try {
       if (r.status === 404 || notOffered(path)) { missing.set(path, now()); return { state: 'absent' }; }
       missing.delete(path);
       if (!r.ok) return failed(`HTTP ${r.status}`);
       const b = JSON.parse(said); const fid = team(b?.franchise_id);
-      must(b.ok === true && b.status === 'ok' && text(b.season) === cfg.season && text(b.league_id) === cfg.leagueId && fid);
-      return { state: 'ok', at: now(), data: { franchiseId: fid, season: Number(cfg.season), ...READ[name](b, fields, fid) } };
+      must(b.ok === true && b.status === 'ok' && text(b.season) === year && text(b.league_id) === cfg.leagueId && fid);
+      return { state: 'ok', at: now(), data: { franchiseId: fid, season: Number(year), ...READ[name](b, fields, fid) } };
     } catch { return failed('Unexpected answer'); }
   }
   return Object.freeze({ ask });

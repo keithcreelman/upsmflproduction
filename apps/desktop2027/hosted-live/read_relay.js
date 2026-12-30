@@ -135,7 +135,7 @@ const ROUTES = {
   '/api/read/next-season-adjustments': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },
   '/api/read/windows': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },
   // The next five (worker/src/desktop_reads_more.js) wait for a league server release; until then it answers 404 and the page says so.
-  '/api/read/contract-log': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },
+  '/api/read/contract-log': { fields: { L: LEAGUE, YEAR: SEASON_OR_NEXT }, need: ['YEAR'], personal: true, turns: true },   // turns: the next season's too, only once the league server says it is open
   '/api/read/three-team': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },   // "notes": what the three teams wrote to each other
   '/api/read/lineup-rulings': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },
   '/api/read/taxi-callups': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], personal: true },
@@ -200,7 +200,7 @@ function decide(request) {
   const given = [...url.searchParams]; const names = given.map(([k]) => k);
   if (names.some((k) => k.trim().toUpperCase() === 'MFL_USER_ID')) return { status: 400, why: 'sign_in_in_address' };
   if (new Set(names).size !== names.length) return { status: 403, why: 'field_repeated' };
-  let fields = route.fields, nextSeason = false;
+  let fields = route.fields, nextSeason = route.turns === true && url.searchParams.get('YEAR') === NEXT_SEASON;
   if (route.exports) {
     const type = url.searchParams.get('TYPE');
     const later = url.searchParams.get('YEAR') === NEXT_SEASON && NEXT_EXPORTS.has(type);
@@ -214,7 +214,7 @@ function decide(request) {
   const viewer = request.headers.get(VIEWER_HEADER);
   if (!route.personal) return viewer === null ? { path, given, keep: route.keep, ...(nextSeason ? { nextSeason } : {}) } : { status: 403, why: 'sign_in_not_wanted' };
   if (!viewer) return { status: 401, why: 'signed_out' };
-  return { path, given, viewer, notes: route.notes === true, takes: route.takes };
+  return { path, given, viewer, notes: route.notes === true, takes: route.takes, ...(nextSeason ? { nextSeason } : {}) };
 }
 
 async function readLimited(res, most = MAX_BYTES) {

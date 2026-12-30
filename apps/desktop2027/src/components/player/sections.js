@@ -14,7 +14,7 @@ import { dateLabel, timeLabel, snapshotDateLabel, moneyExact, contractType } fro
 import { POSITION_WORDS, LOG_COLUMNS, viewColumns, LAST_WEEK, logRows, sumWeeks, sumBoxes, inPool, statRows, signature, nextGames, opponentText, recentForm, payFacts, beside } from '../../data/player_stats.js';
 import { ask, dataOf } from './facts.js';
 import { careerOf, playoffsNow, seasonLine, pointsByTeam } from '../../data/profile_saved.js';
-import { wholeContract, guaranteeYears, changesThisSeason } from '../../data/contract_facts.js';
+import { wholeContract, guaranteeYears, changesIn, LOG_SEASON } from '../../data/contract_facts.js';
 import { wholeTrade } from '../../data/whole_trade.js';
 import { askStatistics } from '../../data/statistics_ask.js';
 import { scoringYears, scoringText, SCORING_CHANGES } from '../../data/scoring_seasons.js';
@@ -138,7 +138,7 @@ function takes(x) {
   if (pay.pay && pay.scoring) out.push([`Paid ${rank(p.pos, pay.pay)}, scoring ${rank(p.pos, pay.scoring)}`, `Of ${pay.pay.of} rostered ${words(p)}.${pay.like ? ` ${pay.like.players} who score like him are paid about ${exact(pay.like.salary)}. He is paid ${exact(c.currentSalary)}.` : ''}`]);
   const allowed = dataOf(x.facts.allowed), next = nextGames(p, dataOf(x.facts.games), allowed, index.through, leagueNow())[0];
   if (next?.allows) out.push([`Next: ${opponentText(next.game)}`, `${next.game.opponent} allows ${one(next.allows.perGame)} per game to ${words(p)}, ${mostWords(next.allows.rank)} of ${next.allows.of} teams${allowed.prior ? ` in ${allowed.season}` : ''}.`]);
-  if (c) out.push(c.endSeason === index.season ? ['Contract ends this season', cutSentence(row, x.me)] : [`Signed through ${c.endSeason}`, `${c.salarySchedule[1] === null || c.salarySchedule[1] === undefined ? '' : `${exact(c.salarySchedule[1])} next season. `}${cutSentence(row, x.me)}`]);
+  if (c) out.push(c.endSeason === index.contractSeason ? ['Contract ends this season', cutSentence(row, x.me)] : [`Signed through ${c.endSeason}`, `${c.salarySchedule[1] === null || c.salarySchedule[1] === undefined ? '' : `${exact(c.salarySchedule[1])} next season. `}${cutSentence(row, x.me)}`]);
   if (!out.length) return null;
   return Section('Scouting report', null, [h('ul', { class: 'pp-takes' }, out.slice(0, 4).map(([a, b]) => h('li', null, h('b', null, a), b))), how('How this is worked out', [
     'Lately means the last four games with a score. These are plain averages of what happened, not a forecast. Four games is a small sample.',
@@ -297,35 +297,35 @@ const Flag = (c) => { const why = reviewReason(c); return why ? h('p', { class: 
 function contract(x, title = 'Contract') {
   const { p, index } = x, c = p.contract; if (!c) return Section('Contract', null, Text(p.franchiseId ? x.snapshot.leagueYear?.disputed?.includes(p.id) ? 'MFL’s contract for him differs from the last one confirmed. It isn’t shown until the commissioner has settled it.' : 'No contract is recorded for him.' : 'Free agent. No UPS contract.'));
   const years = c.salarySchedule.slice(0, c.remainingYears), most = Math.max(1, ...years.filter((v) => v !== null)), row = officeRow(x), cut = row?.cut;
-  const bars = years.length === 1 ? h('p', { class: 'pp-one' }, h('b', null, money(years[0])), ` in ${index.season}, his last season`) : h('div', { class: 'pp-years' }, years.map((v, i) => h('div', null, v === null ? 'Not recorded' : money(v), UprightBar(v === null ? 0 : Math.max(3, (v / most) * 100)), h('small', null, String(index.season + i)))));
-  const old = cut && p.franchiseId === x.me ? oldPrices(x.me) : null, charge = !cut ? null : [h('b', null, cutWords(row, x.me)), effectLines(row, index.season),
+  const bars = years.length === 1 ? h('p', { class: 'pp-one' }, h('b', null, money(years[0])), ` in ${index.contractSeason}, his last season`) : h('div', { class: 'pp-years' }, years.map((v, i) => h('div', null, v === null ? 'Not recorded' : money(v), UprightBar(v === null ? 0 : Math.max(3, (v / most) * 100)), h('small', null, String(index.contractSeason + i)))));
+  const old = cut && p.franchiseId === x.me ? oldPrices(x.me) : null, charge = !cut ? null : [h('b', null, cutWords(row, x.me)), effectLines(row, index.contractSeason),
     cut.guaranteed && cut.earned != null && cut.cost != null ? [StackBar([['good', Math.min(100, (cut.earned / cut.guaranteed) * 100)], ['bad', (cut.cost / cut.guaranteed) * 100]]), h('small', null, `${exact(cut.earned)} earned of ${exact(cut.guaranteed)} guaranteed`)] : cut.why ? [h('br'), h('small', null, cut.why)] : null, old ? h('p', { class: 'pp-mu' }, old) : null];
   return Section(title, contractText(c), [Flag(c), bars, charge]);
 }
 /** The whole contract with the years already paid, apart from what is still to come. */
 function original(x) {
-  const { p, index } = x, c = p.contract; if (!c) return null; const whole = wholeContract(c, index.season), changes = changesThisSeason(p.id).filter((r) => r.team === p.franchiseId), last = changes[0];
-  const years = whole ? [table(`${playerName(p)}, the whole contract`, [['Season', 1], ['Salary'], ['Status', 1]], whole.years.map((y) => cells([[String(y.season)], y.salary === null ? h('span', { class: 'pp-mu' }, 'Not recorded') : money(y.salary), [y.paid ? 'Paid' : y.season === index.season ? 'This season' : 'To come']], { class: y.paid ? 'is-paid' : null }))),
+  const { p, index } = x, c = p.contract; if (!c) return null; const whole = wholeContract(c, index.contractSeason), changes = changesIn(index.contractSeason, p.id).filter((r) => r.team === p.franchiseId), last = changes[0];
+  const years = whole ? [table(`${playerName(p)}, the whole contract`, [['Season', 1], ['Salary'], ['Status', 1]], whole.years.map((y) => cells([[String(y.season)], y.salary === null ? h('span', { class: 'pp-mu' }, 'Not recorded') : money(y.salary), [y.paid ? 'Paid' : y.season === index.contractSeason ? 'This season' : 'To come']], { class: y.paid ? 'is-paid' : null }))),
     whole.paidTogether !== null ? h('p', { class: 'pp-mu' }, `The paid years come to ${exact(whole.paidTogether)} together. MFL keeps the total, not each paid year.`) : null] : Text('The years of this contract aren’t all recorded.');
   return Section('Contract structure', `${c.term} ${c.term === 1 ? 'year' : 'years'}, ${exact(c.tcv)} total value, after every change on record`, [years,
     changes.map((r) => h('p', { class: 'pp-p' }, `${KINDS[r.kind] ?? 'Change'}, ${day(r.at)}: `, r.was?.years?.length ? `${r.was.years.map(exact).join(', ')} became ` : '', h('b', null, r.now.years.map(exact).join(', ')))),
-    h('p', { class: 'pp-mu' }, `${last ? `Changes made in ${index.season}.` : `No change to this contract is on record in ${index.season}.`} Earlier ones are in Contract history.`)]);
+    h('p', { class: 'pp-mu' }, `${last ? `Changes made in ${index.contractSeason}.` : index.contractSeason === LOG_SEASON ? `No change to this contract is on record in ${index.contractSeason}.` : `Changes made in ${index.contractSeason} aren’t available here yet.`} Earlier ones are in Contract history.`)]);
 }
 /** What is guaranteed, year by year, and when the last of it is earned. Only for a contract whose cut cost comes from the guarantee. */
 function guarantee(x) {
-  const { p, index, snapshot } = x, row = officeRow(x), g = p.contract && row?.cut ? guaranteeYears(p.contract, row.cut, index.season, snapshot.transactions?.rows) : null; if (!g) return null;
+  const { p, index, snapshot } = x, row = officeRow(x), g = p.contract && row?.cut ? guaranteeYears(p.contract, row.cut, index.contractSeason, snapshot.transactions?.rows) : null; if (!g) return null;
   const when = g.done ? 'All of the guarantee is already earned.' : g.earnedBy ? `The guarantee is fully earned after Week ${g.earnedBy.week}, ${g.earnedBy.season}, if he stays on the contract.` : 'The guarantee isn’t earned before the contract ends.';
-  return Section('Guarantee by year', `${exact(row.cut.guaranteed)} guaranteed. He earns ${exact(g.weekly)} a week this season.`, [table(`${playerName(p)}, guarantee by year`, [['Through', 1], ['Salary'], ['Earned by then'], ['Still guaranteed']], g.rows.map((r) => cells([[r.season === null ? `Before ${index.season}` : String(r.season)], money(r.salary), money(r.earned), r.left ? money(r.left) : 'None']))), h('p', { class: 'pp-p' }, when)]);
+  return Section('Guarantee by year', `${exact(row.cut.guaranteed)} guaranteed. He earns ${exact(g.weekly)} a week this season.`, [table(`${playerName(p)}, guarantee by year`, [['Through', 1], ['Salary'], ['Earned by then'], ['Still guaranteed']], g.rows.map((r) => cells([[r.season === null ? `Before ${index.contractSeason}` : String(r.season)], money(r.salary), money(r.earned), r.left ? money(r.left) : 'None']))), h('p', { class: 'pp-p' }, when)]);
 }
 function terms(x) {
   const { p, index } = x, c = p.contract; if (!c) return null;
-  const pay = payFacts(index, p).pay, type = contractType(c.contractStatus), aav = recordedAav(c, index.season), row = officeRow(x), left = c.salarySchedule.slice(0, c.remainingYears), sum = left.every((v) => typeof v === 'number') ? left.reduce((a, b) => a + b, 0) : null;
+  const pay = payFacts(index, p).pay, type = contractType(c.contractStatus), aav = recordedAav(c, index.contractSeason), row = officeRow(x), left = c.salarySchedule.slice(0, c.remainingYears), sum = left.every((v) => typeof v === 'number') ? left.reduce((a, b) => a + b, 0) : null;
   // The price is the one every other page uses, and only where he can be extended now or next season.
-  const priced = row?.actions?.some((a) => (a.key === 'extend' || a.key === 'extendLater') && a.state !== 'closed') ? { 1: extensionPrice(row, 1, index.season), 2: extensionPrice(row, 2, index.season) } : {};
+  const priced = row?.actions?.some((a) => (a.key === 'extend' || a.key === 'extendLater') && a.state !== 'closed') ? { 1: extensionPrice(row, 1, index.contractSeason), 2: extensionPrice(row, 2, index.contractSeason) } : {};
   for (const n of [1, 2]) if (!priced[n]?.ok) delete priced[n];
   const price = priced[1] ?? priced[2] ?? null;
   return Section('Terms', null, [h('dl', { class: 'pp-terms' }, [['Type', [type.label, ...type.modifiers.map((m) => m.toLowerCase())].join(' · ')], ['Years left', String(c.remainingYears)], ['Final season', String(c.endSeason)], ['Total contract value (TCV)', [money(c.tcv), c.remainingYears < c.term ? h('small', { class: 'pp-mu' }, ' every year, including those already paid') : null]],
-    c.remainingYears > 1 ? ['Salary left on the contract', sum === null ? 'Not recorded' : [money(sum), h('small', { class: 'pp-mu' }, ` ${index.season} through ${c.endSeason}`)]] : null, typeof row?.counts === 'number' ? [`Counts on the ${index.season} cap`, [money(row.counts), row.status === 'ir' ? h('small', { class: 'pp-mu' }, ' half, on injured reserve') : row.status === 'taxi' ? h('small', { class: 'pp-mu' }, ' taxi squad') : null]] : null,
+    c.remainingYears > 1 ? ['Salary left on the contract', sum === null ? 'Not recorded' : [money(sum), h('small', { class: 'pp-mu' }, ` ${index.contractSeason} through ${c.endSeason}`)]] : null, typeof row?.counts === 'number' ? [`Counts on the ${index.contractSeason} cap`, [money(row.counts), row.status === 'ir' ? h('small', { class: 'pp-mu' }, ' half, on injured reserve') : row.status === 'taxi' ? h('small', { class: 'pp-mu' }, ' taxi squad') : null]] : null,
     ['Average annual value (AAV)', !aav ? 'Not recorded' : aav.length === 1 ? money(aav[0].amount) : aav.map((a) => h('span', { class: 'pp-tier' }, `${exact(a.amount)} ${a.when}`))], price ? ['An extension is priced from', [`${exact(price.average)} AAV`, h('small', { class: 'pp-mu' }, ` plus ${[1, 2].filter((n) => priced[n]).map((n) => `${exact(priced[n].raise)} ${n === 1 ? 'for one year' : 'a year for two'}`).join(', or ')}`)]] : null, ['Guarantee when signed', c.guaranteeAmbiguous ? 'More than one amount is recorded' : c.recordedGuarantee === null ? 'Not recorded' : money(c.recordedGuarantee)], pay ? ['Salary rank', `${rank(p.pos, pay)} of ${pay.of}`] : null].filter(Boolean).map(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
   h('p', { class: 'pp-mu' }, `From MFL, ${snapshotDateLabel(index.contractsDate)}.`)]);
 }
