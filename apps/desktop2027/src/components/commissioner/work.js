@@ -15,6 +15,7 @@ import {REQUEST_TYPES,EXCEPTIONS} from './request_types.js';
 import {createLog,STEPS,STEP_WORDS,HOW} from './request_log.js';
 import {NominationDays} from './nominations.js';
 import {Unconfirmed,TradeExceptions,Rulings,Reviews} from './more.js';
+import {SeasonChecks} from '../front_office/season_note.js';
 import {Form,From,H,mark,nothing,teamOptions,lastStep,typedIn} from './parts.js';
 const button=(label,name,fn,fk)=>h('button',{type:'button',class:'ubtn','aria-label':name,'data-fk':fk,on:{click:fn}},label);
 const MOVES={extension:'Extension',restructure:'Restructure',tag:'Franchise tag',mym:'MYM',myac:'Multi-year deal'};
@@ -31,7 +32,7 @@ const nameIn=(s,id)=>s.rosters?.rows.find(r=>r.playerId===id)?.name??'Player not
 export function Transactions(s,items,redraw){
  const dates=leagueDates(s.season+1===Number(SAVED_DATES.season)?SAVED_DATES:null,s.calendar?.rows??[],s.season+1),index=playerIndex(s),bad=contractFindings(s),totals=chargeTotals(s),posted=postedCharges(s);
  const deal=id=>s.contracts?.rows.find(r=>r.playerId===id)??null,person=(id,name)=>playerName(id,name,s,index);
- return [H('Off-season requests','cm-requests'),h('p',null,'No kind of request is open here. You open each kind yourself, one at a time, after its rules and its test are done.'),
+ return [H('New league year','cm-season'),...SeasonChecks(s),H('Off-season requests','cm-requests'),h('p',null,'No kind of request is open here. You open each kind yourself, one at a time, after its rules and its test are done.'),
   StackTable({caption:'Kinds of request',tableClass:'ut-table',rows:REQUEST_TYPES,columns:[{key:'name',label:'Kind',id0:true},{key:'on',label:'Here',render:()=>mark('off','Off')},{key:'opening',label:'Opens'},{key:'closes',label:'Closes',render:r=>{const d=dates.find(x=>x.id===r.closes);return d?.day?snapshotDateLabel(d.day)+(d.time?', '+d.time:', hour not set'):'Not set';}}]}),
   h('p',{class:'muted cap'},'Owners’ ordinary moves never wait for you. The one exception: '+EXCEPTIONS[0].name.toLowerCase()+'.'),
   H('Requests held for you'),From('submissions',d=>d.held===null?h('p',{class:'muted'},'Held requests couldn’t be read.'):d.held.length?StackTable({caption:'Requests held for you',tableClass:'ut-table',rows:d.held,columns:[{key:'name',label:'Player',id0:true},{key:'team',label:'Team',render:r=>team(r.team)},{key:'kind',label:'Request',render:r=>MOVES[r.kind]??r.kind},{key:'at',label:'Received',render:r=>r.at===null?'Not available':etClock(r.at)}]}):h('p',{class:'muted'},'None.'),'held requests'),

@@ -38,7 +38,7 @@ export const warningOf = (d, limits = limitsToday(d)) => { const told = d.status
 const share = (v) => (typeof v === 'number' ? Math.max(0, Math.min(100, (v / CAP) * 100)) : 0);
 const key = (cls, ...text) => h('span', { class: 'fo-key' }, h('i', { class: cls, 'aria-hidden': 'true' }), ...text);
 /** Whether a season's room is what the league counts today or a projection from what is already signed and charged. The word is always beside the figure. */
-export const roomKind = (d, k) => (k > d.E.cur ? roomBasis(k, d.none.caps[k]) : 'confirmed');
+export const roomKind = (d, k) => roomBasis(k > d.E.cur ? k : 0, d.none.caps[k], !!d.team.cap.atMost);
 /** Today's standing against the limits, in one quiet line. A limit that is full or broken says so. */
 function Standing(d, limits) {
   const of = (name) => limits.find((l) => l[0] === name), ending = d.team.rows.filter((r) => r.finalYear).length, tone = { bad: 'is-bad', full: 'is-soon' };

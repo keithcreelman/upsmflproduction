@@ -235,9 +235,10 @@ export function createReads({ phone, now = Date.now }) {
       if (active === own) return { state: 'ok', data: { active, books: null, moves: null }, at: now() };
       if (active !== own + 1) return { state: 'error', error: 'Unexpected answer' };
       const ask = (type) => phone.read('/api/mfl-export', { TYPE: type, YEAR: String(active), JSON: 1 }).then((r) => (r.status === 200 && r.body && !r.body.error ? r.body : null), () => null);
-      const [league, rosters, players, adjustments, moves] = await Promise.all(['league', 'rosters', 'players', 'salaryAdjustments', 'transactions'].map(ask));
+      const [league, rosters, players, adjustments, moves, draft] = await Promise.all(['league', 'rosters', 'players', 'salaryAdjustments', 'transactions', 'draftResults'].map(ask));
       const built = buildRoster({ league, rosters, players, adjustments, byes: null, season: active, at: new Date(now()).toISOString() });
-      return { state: 'ok', data: { active, books: built && newBooks(built), moves: moves && Object.hasOwn(moves, 'transactions') ? arr(moves.transactions?.transaction).map(plain) : null }, at: now() };
+      return { state: 'ok', data: { active, books: built && newBooks(built), moves: moves && Object.hasOwn(moves, 'transactions') ? arr(moves.transactions?.transaction).map(plain) : null,
+        draft: draft && Object.hasOwn(draft, 'draftResults') ? arr(draft.draftResults?.draftUnit).flatMap((u) => arr(u?.draftPick)).map((p) => ({ round: text(p.round), pick: text(p.pick), franchise: pad4(p.franchise), player: text(p.player), timestamp: text(p.timestamp) })) : null }, at: now() };
     },
     transactions: async (args, force) => shaped(await loader.loadTransactions(force), (d) => ({ rows: arr(d.transactions.transaction).map(plain) })),
     // the owner's own waiver bids, as MFL holds them; null is "couldn't be read", an empty list is "none"

@@ -19,7 +19,7 @@ const dateOf=(snapshot,season,key)=>snapshot?.calendar?.rows?.find(r=>r.season==
 /** The season the contracts in this data are for. */
 export const contractSeason=snapshot=>snapshot?.contracts?.season??snapshot?.season??null;
 /**
- * today: Eastern date. -> {confirmed, planning, stage, notice, exceptions}
+ * today: Eastern date. -> {confirmed, planning, stage, notice, exceptions, review}
  * snapshot.leagueYear is what the live update found out (src/live/overlay.js): {active, exceptions, before?, transactions?}. Without it the contracts' own season is all there is.
  */
 export function seasonState(league,today){
@@ -29,7 +29,7 @@ export function seasonState(league,today){
  const planning=passed?confirmed+1:confirmed,opened=passed&&found?.active>confirmed,exceptions=found?.exceptions??[];
  const stage=!passed?'rolled':opened?'opened':confirmed>results?'next':'playing';
  const notice=opened?'MFL has opened its '+found.active+' season. Contracts here stay on '+confirmed+' until every team’s '+found.active+' contracts are checked.':null;
- return Object.freeze({confirmed,planning,stage,notice,exceptions:Object.freeze([...exceptions])});
+ return Object.freeze({confirmed,planning,stage,notice,exceptions:Object.freeze([...exceptions]),review:Object.freeze([...found?.review??[]])});
 }
 const views=new WeakMap();
 /**
@@ -61,6 +61,21 @@ function lineOf(p,season){
  try{return {kind:'signed',c:parseContract({salary:p.salary,contractYear:p.years,contractStatus:p.type,contractInfo:p.terms??''},season)};}catch{return {kind:'unread'};}
 }
 const shown=(line,season)=>line.kind==='signed'?yearsOf(left(line.c),season):line.kind==='ended'?'No years left':line.kind==='blank'?'A blank contract':'A contract that can’t be read';
+/**
+ * Whether MFL's line is a new contract made after the roll rather than last season's one rolled wrongly. was: last season's contract. rest: its years still to come.
+ * Its own numbers have to say so; MFL's word for the kind of contract is never enough by itself. A line that didn't move at all is never one.
+ */
+function newDeal(was,line,rest){
+ if(line.kind!=='signed')return false;const c=line.c,now=left(c),total=l=>l.reduce((a,b)=>a+b,0);
+ const tagged=!rest.length&&c.contractStatus==='Tag'&&was.contractStatus!=='Tag';   // a tag can cost exactly what the ended contract did, so only its kind tells them apart
+ if(!tagged&&sameYears(now,left(was))&&c.tcv===was.tcv)return false;
+ const least=was.aavSegments?.at(-1);   // a tag never costs less than the last average and 10% more (league_context_v1.md §C8), except for someone picked up after the contract deadline
+ if(!rest.length)return tagged&&c.term===1&&(least===undefined||/-WW$/.test(was.contractStatus)||now[0]>=Math.round(least*1.1))||/-Ext[12]/.test(c.contractStatus)&&c.contractStatus!==was.contractStatus&&now.length===Number(/-Ext([12])/.exec(c.contractStatus)[1]);
+ const longer=now.length>rest.length&&sameYears(now.slice(0,rest.length),rest)&&/-Ext[12]/.test(c.contractStatus)&&now.length-rest.length===Number(/-Ext([12])/.exec(c.contractStatus)[1]);
+ // a restructure moves salary between the years left, keeps their total and starts the contract's total again from there (league_context_v1.md C5.1)
+ const moved=now.length===rest.length&&now.length>1&&!sameYears(now,rest)&&total(now)===total(rest)&&c.term===now.length&&c.tcv===total(now);
+ return longer||moved;
+}
 /** Where the logged moves leave everyone, starting from last season's final rosters: id -> {f: team, s: status or null, fresh: signed anew}. Traded picks are left alone. */
 function follow(rows,moves){
  const at=new Map(rows.map(r=>[r.playerId,{f:r.franchiseId,s:r.rosterStatus,fresh:false}])),ids=refs=>refs.filter(x=>x[0]==='p').map(x=>x.slice(1));
@@ -81,29 +96,37 @@ function follow(rows,moves){
  *   before   last season's whole copy (rosters, contracts)          books  the new season as MFL shows it: {season, salaryCap, teams:[{id, adjustments:{total, items}|null,
  *            players:[{id, name, status, salary, years, type, terms}]}]}
  *   moves    MFL's own list of the new season's moves, or null       log    the league's contract record (contract_log.js rows), or null when it can't be read here
- *   uncharged  how many players teams cut after last season's auction began, whose charges fall on the new season; with some of those and no charge in MFL at all, the
- *            league hasn't carried its penalties over yet
+ *   uncharged  {franchiseId: {cut, sure: [player ids]}} (chargesDue in cap_season.js): how many players each team cut after last season's auction began, whose charges fall on
+ *            the new season, and which of those surely cost something. Only a cut penalty answers for them; a fine or a traded salary doesn't. With cuts and no cut penalty in
+ *            MFL for anyone, or none for a team that surely owes one, the league hasn't carried its penalties over yet. A team without one whose cuts may all have been free,
+ *            or missing one for a player who surely cost something, is in `unsure`: its room is the most it can be, never a settled number
  *   charges  {franchiseId: [{amount, playerId, label}]}: what the league had already charged to the new season, for the teams it told us about
- * -> {ok, exceptions:[{franchiseId, playerId, player, expected, shows}], ended:[player ids]}
+ * -> {ok, exceptions:[{franchiseId, playerId, player, expected, shows}], review:[the same], ended:[player ids], unsure:[franchise ids]}
+ * review: a new contract, not a roll that went wrong: a tag, an extension or a restructure whose own numbers fit last season's contract, made since and not on a record this
+ * page can read. MFL's contract is used, nobody waits for it, and the commissioner still sees it listed.
  * Moved by a logged move, or changed by a contract on the league's record: explained. Anything else is an exception, and with one exception nobody moves on. Nothing
  * is corrected here, and nothing missing is counted as zero.
  */
-export function checkRollover({before,books,moves,log=null,charges={},uncharged=0}){
- const last=before.season,season=books?.season??last+1,out=[],ended=[],named=new Map(before.rosters.rows.map(r=>[r.playerId,r.name]));
- const put=(franchiseId,p,expected,shows)=>out.push(Object.freeze({franchiseId,playerId:p?.id??null,player:named.get(p?.id)??p?.name??null,expected,shows}));
+export function checkRollover({before,books,moves,log=null,charges={},uncharged={}}){
+ const last=before.season,season=books?.season??last+1,out=[],review=[],unsure=[],ended=[],named=new Map(before.rosters.rows.map(r=>[r.playerId,r.name]));
+ const item=(franchiseId,p,expected,shows)=>Object.freeze({franchiseId,playerId:p?.id??null,player:named.get(p?.id)??p?.name??null,expected,shows}),put=(...a)=>out.push(item(...a)),note=(...a)=>review.push(item(...a));
  const ids=[...new Set(before.rosters.rows.map(r=>r.franchiseId))].sort(),cap=before.contracts.summaries?.[0]?.capSetting??null;
  if(season!==last+1)put(null,null,'The '+(last+1)+' season','The '+season+' season');
  if(!Number.isFinite(books?.salaryCap))put(null,null,'A '+season+' cap limit','No cap limit that can be read');
  else if(cap!==null&&books.salaryCap!==cap)put(null,null,'A cap limit of '+moneyExact(cap),'A cap limit of '+moneyExact(books.salaryCap));
  if(!Array.isArray(moves))put(null,null,'MFL’s list of '+season+' moves','A list that can’t be read');
- if(uncharged>0&&Array.isArray(books?.teams)&&books.teams.every(t=>t.adjustments&&!t.adjustments.items?.length))put(null,null,season+' charges for the '+uncharged+' player'+(uncharged===1?'':'s')+' cut since last season’s auction began','No '+season+' charge for any team');
+ const cuts=Object.values(uncharged).reduce((n,u)=>n+u.cut,0),nobody=cuts>0&&Array.isArray(books?.teams)&&books.teams.every(t=>t.adjustments&&!t.adjustments.items?.some(i=>i.cut));
+ if(nobody)put(null,null,season+' cut penalties for the '+cuts+' player'+(cuts===1?'':'s')+' cut since last season’s auction began','No '+season+' cut penalty for any team');
  const where=follow(before.rosters.rows,moves??[]),was=new Map(before.contracts.rows.map(c=>[c.playerId,c])),person=new Map(before.rosters.rows.map(r=>[r.playerId,r])),seen=new Map(),missing=new Set();
  for(const id of ids){
   const t=books?.teams?.find(x=>x.id===id);
   if(!Array.isArray(t?.players)||!t.players.length){missing.add(id);put(id,null,'A '+season+' roster','A roster that can’t be read');continue;}
   const a=t.adjustments;
   if(!Number.isFinite(a?.total))put(id,null,season+' cap penalties and credits','Penalties and credits that can’t be read');
-  else{const had=(a.items??[]).map(i=>({...i}));for(const c of charges[id]??[]){const k=had.findIndex(i=>i.amount===c.amount&&(!c.playerId||!i.playerId||i.playerId===c.playerId));if(k<0)put(id,c.playerId?{id:c.playerId,name:person.get(c.playerId)?.name??c.label??null}:null,moneyExact(c.amount)+' charged to '+season+(c.label?' for '+c.label:''),'No charge for that amount');else had.splice(k,1);}}
+  else{const had=(a.items??[]).map(i=>({...i}));for(const c of charges[id]??[]){const k=had.findIndex(i=>i.amount===c.amount&&(!c.playerId||!i.playerId||i.playerId===c.playerId));if(k<0)put(id,c.playerId?{id:c.playerId,name:person.get(c.playerId)?.name??c.label??null}:null,moneyExact(c.amount)+' charged to '+season+(c.label?' for '+c.label:''),'No charge for that amount');else had.splice(k,1);}
+   const u=uncharged[id];const paid=(a.items??[]).filter(i=>i.cut);
+   if(!nobody&&u?.cut&&!paid.length){if(u.sure.length)put(id,null,season+' cut penalties for the players cut since last season’s auction began','No '+season+' cut penalty');else unsure.push(id);}
+   else if(!nobody&&u){const owed=paid.some(i=>!i.playerId)?[]:u.sure.filter(p=>!paid.some(i=>i.playerId===p));for(const p of owed)note(id,{id:p},'A '+season+' cut penalty','No cut penalty for this player');if(owed.length)unsure.push(id);}}
   for(const p of t.players){
    if(seen.has(p.id)){put(id,p,'On one team','Also on '+team(seen.get(p.id)));continue;}
    seen.set(p.id,id);
@@ -114,8 +137,9 @@ export function checkRollover({before,books,moves,log=null,charges={},uncharged=
    if(spot.s!==null&&spot.s!==p.status)put(id,p,'On '+(PLACE[spot.s]??spot.s),'On '+(PLACE[p.status]??p.status));
    if(!c){put(id,p,'A '+last+' contract to compare with','None that could be read. MFL shows: '+now);continue;}
    const rest=left(c).slice(1),logged=(log??[]).filter(r=>r.player===p.id&&!r.void).some(r=>line.kind==='signed'&&[r.now.years,r.now.years.slice(1)].some(y=>sameYears(y,left(line.c))));
-   if(!rest.length){if(line.kind==='ended'||line.kind==='blank')ended.push(p.id);else if(!logged)put(id,p,'No contract: it ended with '+last,now);continue;}
+   if(!rest.length){if(line.kind==='ended'||line.kind==='blank')ended.push(p.id);else if(!logged){if(newDeal(c,line,rest))note(id,p,'No contract: it ended with '+last,line.c.contractStatus+', '+now);else put(id,p,'No contract: it ended with '+last,now);}continue;}
    if(logged)continue;
+   if(newDeal(c,line,rest)){note(id,p,yearsOf(rest,season),line.c.contractStatus+', '+now);continue;}
    if(line.kind!=='signed'||!sameYears(rest,left(line.c)))put(id,p,yearsOf(rest,season),now);
    else if(line.c.tcv!==c.tcv||line.c.term!==c.term)put(id,p,'A contract worth '+moneyExact(c.tcv)+' over '+c.term+' years','One worth '+moneyExact(line.c.tcv)+' over '+line.c.term);
   }
@@ -126,5 +150,5 @@ export function checkRollover({before,books,moves,log=null,charges={},uncharged=
   if(!spot.fresh&&c&&c.remainingYears===1)continue;   // ended, and no longer listed
   put(spot.f,p,spot.fresh?'On '+team(spot.f)+', by MFL’s list of moves':c?yearsOf(left(c).slice(1),season):'A '+last+' contract to compare with','Not on any team');
  }
- return Object.freeze({ok:!out.length,exceptions:Object.freeze(out),ended:Object.freeze(ended)});
+ return Object.freeze({ok:!out.length,exceptions:Object.freeze(out),review:Object.freeze(review),ended:Object.freeze(ended),unsure:Object.freeze(unsure)});
 }

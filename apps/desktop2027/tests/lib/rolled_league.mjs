@@ -7,6 +7,8 @@ import {readPinnedProjection} from '../../scripts/lib/hosted_snapshot.mjs';
 import {createReads} from '../../src/live/reads.js';
 import {overlay} from '../../src/live/overlay.js';
 import {parseContract} from '../../src/data/contract_text.js';
+import {chargesDue} from '../../src/data/cap_season.js';
+import {easternDay} from '../../src/data/cap_team.js';
 const raw=name=>JSON.parse(execFileSync('git',['show',PINS.commit+':'+PINS.folder+'/'+name+'.json'],{cwd:APP,encoding:'utf8',maxBuffer:1<<28}));
 export const S=readPinnedProjection(APP),IDS=[...new Set(S.rosters.rows.map(r=>r.franchiseId))].sort(),SEASON=S.season,NEXT=SEASON+1;
 const ROSTERS=raw('rosters').rosters.franchise,arr=x=>x==null?[]:Array.isArray(x)?x:[x];
@@ -22,6 +24,8 @@ export function nowReads(readAt=MARCH){
 }
 /** Each team's charges for the new season: made up, a different amount for each, and one team with a credit. */
 export const CHARGES=Object.fromEntries(IDS.map((id,i)=>[id,i===3?-2000:1500*(i+1)]));
+/** Someone each team cut whose penalty is certain, if there is one: its charge is for him. */
+const OWED=Object.fromEntries(IDS.map(id=>[id,chargesDue(S,id,easternDay).sure[0]]));
 /** MFL's four lists for the new season. ended: how it shows a contract that is over: 'gone', 'zero' (no years left) or 'blank'. */
 export function rolled({ended='gone'}={}){
  const over=p=>ended==='zero'?{...p,contractYear:'0'}:{id:p.id,status:p.status,salary:'',contractYear:'',contractStatus:'',contractInfo:''};
@@ -32,7 +36,7 @@ export function rolled({ended='gone'}={}){
  })}));
  return structuredClone({league:{league:{salaryCapAmount:'300000',franchises:{franchise:IDS.map(id=>({id}))}}},rosters:{rosters:{franchise:teams}},
   players:{players:{player:S.rosters.rows.map(r=>({id:r.playerId,name:r.name,position:r.position,team:r.nflTeam??'FA'}))}},
-  salaryAdjustments:{salaryAdjustments:{salaryAdjustment:IDS.map((id,i)=>({franchise_id:id,amount:String(CHARGES[id]),description:'Commissioner entry '+i,timestamp:String(MARCH/1000-86400)}))}},transactions:{transactions:{}}});
+  salaryAdjustments:{salaryAdjustments:{salaryAdjustment:IDS.map((id,i)=>({franchise_id:id,amount:String(CHARGES[id]),description:`UPS drop penalty Player ${i} ${CHARGES[id]} id:${OWED[id]??900000+i}_1790000000`,timestamp:String(MARCH/1000-86400)}))}},transactions:{transactions:{}}});
 }
 export const teamIn=(m,id)=>m.rosters.rosters.franchise.find(t=>t.id===id);
 export const playerIn=(m,id)=>m.rosters.rosters.franchise.flatMap(t=>t.player).find(p=>p.id===id);

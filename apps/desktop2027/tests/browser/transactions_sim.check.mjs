@@ -69,7 +69,11 @@ const flows = {
     await a.pick('502', 'cut'); await a.says('Cap charge: $1,500, 2027 season.'); await a.says('Can’t be undone.'); a.L.mode[ACTION] = 'refuse';
     assert.match(await a.send('Drop'), /Made-up league says no|Nothing changed|refused/i); assert.ok(a.mine('502')); await a.close();
     a.L.mode[ACTION] = 'lost'; await a.pick('502', 'cut'); assert.match(await a.send('Drop'), /Not confirmed|Check MFL/i); assert.ok(a.mine('502')); await a.close();
-    delete a.L.mode[ACTION]; const before = a.L.count(ACTION); await a.pick('502', 'cut'); const r = await a.send('Drop');
+    delete a.L.mode[ACTION]; const before = a.L.count(ACTION);
+    // nobody knows whether it went through, so the same cut isn't sent again until its owner has looked and says it isn't there
+    await a.pick('502', 'cut'); await a.says(/hasn’t confirmed it\. It can’t be sent a second time until it is settled/); assert.equal(await a.page.locator('.udlg').getByRole('button', { name: 'Drop', exact: true }).count(), 0); assert.equal(a.L.count(ACTION), before); await a.page.keyboard.press('Escape');
+    await a.to('front-office/decisions-and-cap-plan'); await a.page.getByRole('button', { name: /^Settle: / }).click(); await a.says(/Look on MFL first/); await a.page.getByRole('button', { name: 'Clear it', exact: true }).click(); await a.page.locator('.udlg').waitFor({ state: 'detached' }); await a.page.waitForFunction(() => !document.querySelector('.pl-state.is-pending')); assert.equal(a.L.count(ACTION), before, 'clearing sends nothing');
+    await a.pick('502', 'cut'); const r = await a.send('Drop');
     assert.match(r, /Completed/); assert.match(r, /Cap room: \$[\d,]+ before, \$[\d,]+ now/); assert.match(r, /Active roster: \d+ before, \d+ now/); assert.equal(a.L.count(ACTION), before + 1, 'a double click sends once'); assert.equal(a.mine('502'), undefined);
     await a.close(); await a.to('front-office/roster'); await a.page.waitForFunction(() => !/Sample Extra 502/.test(document.querySelector('.fo-page').innerText));
     // Activity & History lists the three as they ended, newest first, and says what isn't known about held moves
@@ -224,7 +228,7 @@ const flows = {
     await main.locator('.fo-mine').getByRole('button', { name: /^Remove from plan: .*(Extend|extension).*502|^Remove from plan: Sample Extra 502.*Extend/i }).first().click(); await said.getByText(/no longer counts/).waitFor(); assert.match(await text(said), /^Taken out\. .*Restructure.* no longer counts\. /); assert.equal((await off()).length, 1); await seen('2_no_longer_counts', '.fo-say');
     await main.getByRole('button', { name: 'Undo', exact: true }).first().click(); await p.waitForFunction(() => !document.querySelector('.pl-state.is-out')); assert.equal((await off()).join(), '');
     // a trade kept from before plans left trades out: it isn't counted, and the page says so
-    const before = await text(main.locator('.pl-top')); await stored((b, other) => { b.list[0].moves.push({ k: 'trade', tid: 't', fid: other, out: ['505'], in: [], po: [], pi: [`2027-2-${other}`], cs: 0, cg: 0 }); }, OTHER); await again('front-office/decisions-and-cap-plan'); await main.getByText(/^1 trade saved here before isn’t counted/).waitFor(); assert.equal(await text(main.locator('.pl-top')), before);
+    const before = await text(main.locator('.pl-top')); await stored((b, other) => { b.list[0].moves.push({ k: 'trade', tid: 't', fid: other, out: ['505'], in: [], po: [], pi: [`2027-2-${other}`], cs: 0, cg: 0 }); }, OTHER); await again('front-office/decisions-and-cap-plan'); await main.getByText('Trades you put together here').waitFor(); assert.match(await text(main.locator('.fo-oldtrades')), /Not counted: nobody has accepted them\. .* You send Sample Extra 505\. You get /); assert.equal(await text(main.locator('.pl-top')), before);
     // a scenario saved, checked, then damaged in the browser
     await options(p); await main.getByRole('button', { name: 'Save as a scenario' }).click(); await main.getByRole('button', { name: 'Save it' }).click(); await stored((b) => { delete b.saved[0].snap.lim.loaded; b.saved[0].snap.room = 1000; }); await again('front-office/decisions-and-cap-plan/saved');
     // on the list and when open it says its date and that it isn't a current plan; its moves go back only from the comparison with today

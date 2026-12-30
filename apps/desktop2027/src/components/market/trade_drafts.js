@@ -7,7 +7,8 @@ import { newDraft, isEmpty } from '../../data/trade_core.js';
 import { factsOf, changedSince } from '../../data/trade_views.js';
 import { session } from '../kit/act.js';
 
-const key = (franchiseId) => `market.trades.${franchiseId}`, MOST = 12, current = new Map(), own = ownThings(store);
+export const MOST_SAVED = 12;
+const key = (franchiseId) => `market.trades.${franchiseId}`, current = new Map(), own = ownThings(store);
 onWhose(() => { kept.clear(); for (const [id, d] of current) if (!d.who) current.delete(id); });   // one begun with nobody signed in is nobody's to take over
 const sound = (x) => x && typeof x.id === 'string' && Array.isArray(x.draft?.teams) && [2, 3].includes(x.draft.teams.length) && x.draft.teams.every((t) => ['players', 'picks', 'salary'].every((k) => x.draft.gives?.[t]?.[k] && typeof x.draft.gives[t][k] === 'object')) && typeof x.draft.ext === 'object' && typeof x.draft.note === 'string';
 /** A draft and its note belong to the owner who wrote them. */
@@ -35,7 +36,7 @@ export const savedDrafts = (franchiseId) => all(franchiseId).filter((x) => mine(
 /** Saves a draft, or saves over the one it came from. -> { item, kept }: kept is false when this browser wouldn't store it. */
 export function saveDraft(franchiseId, snapshot, draft, at = Date.now()) {
   const id = draft.saved ?? newId(), item = { id, at, draft: { ...draft, saved: id }, was: factsOf(snapshot, draft) };
-  const kept = own.set(key(franchiseId), [item, ...all(franchiseId).filter((x) => x.id !== id)].slice(0, MOST)); if (kept) dropOld(franchiseId, id); return { item, kept };
+  const kept = own.set(key(franchiseId), [item, ...all(franchiseId).filter((x) => x.id !== id)].slice(0, MOST_SAVED)); if (kept) dropOld(franchiseId, id); return { item, kept };
 }
 /** Before another trade takes the builder's place: a draft with something in it is saved, never dropped. A counter stays with its offer. */
 export const park = (franchiseId, snapshot, draft) => (isEmpty(draft) || draft.counterOf ? null : saveDraft(franchiseId, snapshot, draft));

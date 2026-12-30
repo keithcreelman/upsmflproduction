@@ -42,7 +42,7 @@ test('review: two trades with the same team are counted together for it, and so 
  desk([vet('3',[10,8,12],LOADED),vet('20',[5,5],{fid:OTHER}),...FIVE],[{k:'rs',id:'3',to:[K(10),K(10)]}],d=>assert.match(theirs(d,trade(OTHER,['3'],['20'])),/1 contract can’t be read as loaded or not, so the limit of 5 may be passed/));
 });
 test('a trade kept in a plan from before is never counted: not in the room, the limits, the list of moves or a saved copy',()=>{
- desk(CHAIN,[trade(OTHER,['1'],['20'])],d=>{assert.deepEqual(d.x.room,d.none.room);assert.deepEqual(d.x.lim,d.none.lim);assert.equal(d.x.items.length,0);assert.equal(d.book.plan.moves.length,1,'it stays saved');assert.match(read(PlanSide(d)),/1 trade saved here before isn’t counted/);});
+ desk(CHAIN,[trade(OTHER,['1'],['20'])],d=>{assert.deepEqual(d.x.room,d.none.room);assert.deepEqual(d.x.lim,d.none.lim);assert.equal(d.x.items.length,0);assert.equal(d.book.plan.moves.length,1,'it stays saved');assert.match(read(PlanSide(d)),/Trades you put together here.*Not counted: nobody has accepted them/);});
 });
 
 // ---- the taxi squad needs a defender ----

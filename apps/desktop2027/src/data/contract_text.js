@@ -2,7 +2,7 @@
 const fail=why=>{throw Error('Contract refused: '+why);};
 export const wholeDollars=v=>{if(!/^\d+$/.test(String(v))||!Number.isSafeInteger(Number(v)))fail('invalid amount');return Number(v);};
 const k=v=>{if(!/^\d+(?:\.\d{1,3})?$/.test(v))fail('invalid contract money');return Math.round(Number(v)*1000);};
-const codes=new Set('Rookie-Draft Vet-Ext2-FL Vet-WW-BL Vet-Ext1-FL Vet-Ext1 Vet-FAA-FL Vet-FAA Vet-WW Vet-ERA Rookie-WW Vet-MYM Vet-Ext1-BL Vet-Ext2-BL Vet-Ext2 Vet-FAA-BL Tag Rookie-FAA Rookie-MYM Vet-ERA-BL'.split(' '));
+const codes=new Set('Rookie-Draft Vet-Ext2-FL Vet-WW-BL Vet-Ext1-FL Vet-Ext1 Vet-FAA-FL Vet-FAA Vet-WW Vet-ERA Rookie-WW Vet-MYM Vet-Ext1-BL Vet-Ext2-BL Vet-Ext2 Vet-FAA-BL Vet-MYM-FL Vet-MYM-BL Vet-ERA-FL Vet-WW-FL Tag Rookie-FAA Rookie-MYM Vet-ERA-BL'.split(' '));
 /** The average annual value (AAV) on record: [{amount, when}], or null. It is set when a contract is signed or extended, prices the next extension, and is never worked
  *  out from the salaries: a restructure moves salary and leaves it alone (league_context_v1.md C5.1). A contract extended early has two, this season's and the
  *  extension's (C4); the second is what the next extension starts from. */

@@ -67,7 +67,24 @@ test('anything that can’t be read keeps the season where it is, and none of it
  const t=books();t.teams[1].adjustments=null;assert.match(one(check(t)).shows,/can’t be read/);
  assert.match(one(check(books(),{moves:null})).shows,/can’t be read/);assert.match(one(check(books(undefined,undefined,{salaryCap:null}))).shows,/No cap limit/);assert.match(one(check(books(undefined,undefined,{salaryCap:310000}))).shows,/310,000/);
  assert.match(one(check(books(undefined,undefined,{season:N}))).shows,/2030/);assert.equal(check(null).ok,false);assert.equal(check({season:N+1,salaryCap:300000,teams:[]}).ok,false);
- assert.match(one(check(books(),{uncharged:3})).shows,/No 2031 charge for any team/);
+ assert.match(one(check(books(),{uncharged:{'0001':{cut:3,sure:[]}}})).shows,/No 2031 cut penalty for any team/);
+ const some=books();some.teams[0].adjustments={total:2000,items:[{amount:2000,playerId:'7',cut:true}]};const due=u=>check(some,{uncharged:{'0001':{cut:1,sure:['7']},'0002':u}});
+ assert.equal(one(due({cut:2,sure:['8']})).franchiseId,'0002');const maybe=due({cut:2,sure:[]});assert.equal(maybe.ok,true);assert.deepEqual([...maybe.unsure],['0002']);assert.deepEqual([...due({cut:0,sure:[]}).unsure],[]);
+ const fined=books();for(const t of fined.teams)t.adjustments={total:1000,items:[{amount:1000,playerId:null,cut:false}]};assert.match(one(check(fined,{uncharged:{'0001':{cut:3,sure:[]}}})).shows,/No 2031 cut penalty/,'a fine isn’t a cut penalty');
+ const short=check(some,{uncharged:{'0001':{cut:2,sure:['7','8']}}});assert.equal(short.ok,true);assert.deepEqual([short.review.map(r=>r.playerId),[...short.unsure]],[['8'],['0001']]);
+});
+test('a new contract that fits last season’s is listed, not blocked; its own numbers have to say so',()=>{
+ const seen=b=>{const r=check(b);assert.equal(r.ok,true,JSON.stringify(r.exceptions));assert.equal(r.review.length,1);return r.review[0].playerId;};
+ assert.equal(seen(books([MFL('1',[10,12,14],2),MFL('2',[40],1,{type:'Tag'})])),'2');assert.equal(seen(books([MFL('1',[10,12,14],2),MFL('2',[5,5,15],1,{type:'Vet-Ext1'})])),'2');
+ assert.equal(seen(books(undefined,[MFL('3',[20,25,35],2,{type:'Vet-Ext1'})])),'3');assert.equal(seen(books([MFL('1',[16,10],2,{type:'Vet-FAA'})])),'1','the same money over the same years, moved');
+ // MFL's word for it is never enough: the wrong length, another year's pay changed, more money, or a line that never moved
+ for(const p of [MFL('1',[10,12,14,20],2,{type:'Vet-Ext2'}),MFL('1',[10,13,14,20],3,{type:'Vet-Ext1'}),MFL('1',[17,10],2),MFL('1',[10,12,14],3,{type:'Vet-Ext1'})])assert.equal(check(books([p])).ok,false,p.terms);
+ assert.equal(check(books([MFL('1',[10,12,14],2),MFL('2',[5,5],1,{type:'Vet-Ext1'})])).ok,false);
+});
+test('a tag at a price no tag can have, and a restructure of any veteran contract',()=>{
+ const b={...before,contracts:{...before.contracts,rows:before.contracts.rows.map(c=>c.playerId==='2'?{...c,aavSegments:[20000]}:c)}},tag=p=>checkRollover({before:b,books:books([MFL('1',[10,12,14],2),MFL('2',[p],1,{type:'Tag'})]),moves:[]}).ok;assert.equal(tag(22),true);assert.equal(tag(1),false);
+ b.contracts.rows=b.contracts.rows.map(c=>c.playerId==='2'?{...c,contractStatus:'Vet-WW'}:c);assert.equal(tag(11),true,'no such floor for a pickup made after the deadline');
+ for(const type of ['Vet-MYM-FL','Vet-MYM-BL','Vet-ERA-FL','Vet-WW-FL'])assert.equal(check(books([MFL('1',[16,10],2,{type})])).ok,true,type);
 });
 test('a charge the league had already put on the new season has to be there',()=>{
  const charges={'0002':[{amount:4000,playerId:'7',label:'Player 7'}]};assert.deepEqual(one(check(books(),{charges})),{franchiseId:'0002',playerId:'7',player:'Player 7',expected:'$4,000 charged to 2031 for Player 7',shows:'No charge for that amount'});

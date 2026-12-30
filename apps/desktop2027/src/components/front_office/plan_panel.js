@@ -34,7 +34,7 @@ const Lost = (d) => (d.book.lost.length ? h('div', { class: 'fo-check fo-lost' }
 /** Every plan by name, with its number of moves and what is wrong with it, so one that breaks a rule can't be picked unawares. */
 /** A plan's name. The one every plan starts with says "My", which nobody can say of another owner's team, or when nobody is signed in. */
 export const planName = (d, p) => (p.n === 'My plan' && notMine(d) ? 'What-if' : p.n);
-export const PlanSelect = (d, id) => select(id, 'Plan', d.book.plans.map((p) => { const all = d.statusOf(p), s = p.moves.length || all?.key !== 'unknown' ? all : null; return [p.id, `${planName(d, p)} (${p.moves.length})${s ? `, ${midway(s.text)}` : ''}`]; }), d.book.plan.id, (v) => d.change(() => d.book.open(v), () => `“${d.book.plan.n}” is open.`));
+export const PlanSelect = (d, id) => select(id, 'Plan', d.book.plans.map((p) => { const all = d.statusOf(p), s = p.moves.length || all?.key !== 'unknown' ? all : null; return [p.id, `${planName(d, p)} (${d.counted(p).moves.length})${s ? `, ${midway(s.text)}` : ''}`]; }), d.book.plan.id, (v) => d.change(() => d.book.open(v), () => `“${d.book.plan.n}” is open.`));
 export const UndoRedo = (d) => [button('Undo', d.undo, { disabled: !d.book.canUndo, fk: 'fo-undo' }), button('Redo', d.redo, { disabled: !d.book.canRedo, fk: 'fo-redo' })];
 export const keptWords = (d) => [SavedLine(d.book.kept ? 'Saved in this browser.' : 'This browser won’t keep it after this visit.', inBook(d)), savedAccount() ? ' None of these moves is sent to MFL.' : ' Nothing here is sent.'];
 

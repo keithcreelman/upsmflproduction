@@ -10,7 +10,8 @@
 //   This season is MFL's cap room: the full answer. Next season is the effective cap room, marked projected: this season's limit less signed salaries (injured
 //   reserve in full) less the penalties the league already has on record for that season. It also gives the parts:
 //     beforePenalties  the limit less signed salaries        penalties  what is already charged to that season, or null when nobody here can know
-//     atMost           true while a penalty may still be missing, so the room can only be lower        New rookies and new contracts are never in it.
+//     atMost           true while a penalty may still be missing, so the room can only be lower. Also on this season's, when MFL shows no charge yet for cuts that may have
+//                      cost something.        New rookies and new contracts are never in it.
 //   "This season" is the one the contracts are for (league_season.js): from the day the league's contracts are proven rolled over, that is the new season.
 //   Later seasons: commitments only, so room is null. `assumed` {limit, room} is the same sum if the league's limit stays what it is, less signed salaries. The
 //   $300,000 limit stands until it is changed (league_context_v1.md A.1) and nothing has been announced for a later season, so a page always says it is an if.
@@ -31,8 +32,10 @@ export function nextRoomNote(cap){
  const {penalties:p,season,atMost}=cap,known=p===null?'':p<0?'Includes '+moneyExact(-p)+' in known '+season+' credits. ':p?'After '+moneyExact(p)+' in known '+season+' penalties. ':atMost?'':'No '+season+' penalties so far. ';
  return known+(p===null?season+' penalties aren’t known here, so '+(cap.room<0?'it could be further over':'this is the most it can be')+'. ':atMost?'Some penalties aren’t priced yet, so '+(cap.room<0?'it could be further over':'this is the most it can be')+'. ':'')+NEXT_SEASON_LEAVES_OUT;
 }
-/** How firm a season's room is, in the same words on every page. ahead: seasons after this one. limit: the cap limit counted for it. */
-export const roomBasis=(ahead,limit)=>ahead<=0?'confirmed':ahead===1?'projected, before rookies':'only if the limit stays '+moneyExact(limit);
+/** How firm a season's room is, in the same words on every page. ahead: seasons after this one. limit: the cap limit counted for it. atMost: a charge may still be missing. */
+export const roomBasis=(ahead,limit,atMost=false)=>ahead<=0?atMost?'some charges may be missing':'confirmed':ahead===1?'projected, before rookies':'only if the limit stays '+moneyExact(limit);
+/** The same for the coming season once contracts have rolled over to it. */
+export const rolledBasis=atMost=>roomBasis(0,null,atMost)+', before rookies';
 const num=v=>Number.isFinite(v)?v:null;
 const STATUS={ROSTER:'active',INJURED_RESERVE:'ir',TAXI_SQUAD:'taxi'};
 // Whether a limit binds on a day is answered in one place, trade_season.js. Here only the day is known, so it is judged as the day ends. While the Free Agent
@@ -61,7 +64,7 @@ export function capRoom({snapshot:league,franchiseId,season=contractSeason(leagu
  };
  const limit=num(sum?.capSetting),active=part('active'),ir=part('ir'),missing=[],projected=ahead>0;
  const charges=projected&&ahead===1?chargesFor(franchiseId,season):null,penalties=num(charges?.total);
- const out=(adjustments,used)=>({season,limit,active,ir,adjustments,used,...(projected?{penalties,atMost:!chargesSettled(charges),beforePenalties:missing.length||limit===null||used===null?null:limit-used}:{}),room:missing.length||limit===null||used===null?null:penalties===null?limit-used:limit-used-penalties,ceilingApplies:snapshot?ceilingApplies(snapshot,season,day):null,projected,missing});
+ const out=(adjustments,used)=>({season,limit,active,ir,adjustments,used,...(!projected&&league?.leagueYear?.unsure?.includes(franchiseId)?{atMost:true}:{}),...(projected?{penalties,atMost:!chargesSettled(charges),beforePenalties:missing.length||limit===null||used===null?null:limit-used}:{}),room:missing.length||limit===null||used===null?null:penalties===null?limit-used:limit-used-penalties,ceilingApplies:snapshot?ceilingApplies(snapshot,season,day):null,projected,missing});
  if(limit===null)missing.push('the cap limit');
  if(blank&&ahead)missing.push('a contract MFL hasn’t filled in');
  else if(!blank&&(active===null||ir===null))missing.push('salaries');

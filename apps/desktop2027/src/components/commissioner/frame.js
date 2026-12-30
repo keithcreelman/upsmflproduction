@@ -9,7 +9,7 @@ const AREA='commissioner';
 /** What the open section holds, in its own order: [words, the heading's id]. */
 export const PARTS=Object.freeze({
  'League administration':[['League dates','cm-dates'],['A team’s own view','cm-open'],['Exceptional access','cm-exception'],['MFL settings and season limits','cm-limits']],
- 'Transactions and repairs':[['Off-season requests','cm-requests'],['Unconfirmed transactions','cm-unconfirmed'],['Contract corrections','cm-fix'],['Trade exceptions','cm-trades']],
+ 'Transactions and repairs':[['New league year','cm-season'],['Off-season requests','cm-requests'],['Unconfirmed transactions','cm-unconfirmed'],['Contract corrections','cm-fix'],['Trade exceptions','cm-trades']],
  'Seasonal events':[['Event calendar','cm-events'],['Rookie Draft console','cm-draft'],['Auctions workspace','cm-auctions']],
  'Rules and compliance':[['Limits','cm-checks'],['Nomination days','cm-nominations'],['Rulings and penalties','cm-rulings'],['Lineup cases','cm-lineups'],['Rule proposals','cm-votes'],['Review requests','cm-reviews']],
  Communications:[['Announcements','cm-announce'],['Weekly UPS Center announcement','cm-weekly'],['Discord routing','cm-discord']],

@@ -62,7 +62,7 @@ const EXPORTS = {
 // Once MFL opens the next season its contracts have to be checked against this one's before any page moves on (src/data/league_season.js). Only these lists, with no
 // other field, and only while the league server itself says that season is open: the page can name the year, but it can't make it so.
 const NEXT_SEASON = String(Number(LEAGUE_SEASON) + 1);
-const NEXT_EXPORTS = new Set(['league', 'rosters', 'players', 'salaryAdjustments', 'transactions']);
+const NEXT_EXPORTS = new Set(['league', 'rosters', 'players', 'salaryAdjustments', 'transactions', 'draftResults']);
 const OPEN_KEPT_MS = 10 * 60 * 1000, CLOSED_KEPT_MS = 60 * 1000;
 
 // Contracts from earlier seasons, one row a season. The league server's answer about a player holds far more than the page needs, and names people, so only
@@ -203,8 +203,8 @@ function decide(request) {
   let fields = route.fields, nextSeason = false;
   if (route.exports) {
     const type = url.searchParams.get('TYPE');
-    if (type === null || !Object.hasOwn(EXPORTS, type)) return { status: 403, why: 'not_offered' };
     const later = url.searchParams.get('YEAR') === NEXT_SEASON && NEXT_EXPORTS.has(type);
+    if (type === null || (!later && !Object.hasOwn(EXPORTS, type))) return { status: 403, why: 'not_offered' };
     fields = later ? { ...route.fields, YEAR: (v) => v === NEXT_SEASON, TYPE: (v) => v === type } : { ...route.fields, TYPE: (v) => v === type, ...EXPORTS[type] };
     nextSeason = later;
   }

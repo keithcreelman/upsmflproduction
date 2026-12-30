@@ -1,10 +1,10 @@
 // Puts the league's current answers into the data the pages read. Each part is all or nothing: when an answer is missing, incomplete or doesn't add up,
 // the earlier copy stays, with its own date: `live` holds the time each part was read and `notUpdated` names the parts this update couldn't use. Nothing is ever guessed or filled with zero.
-import { parseTeamRows } from '../data/cap_adjustments.js';
+import { parseTeamRows, classify } from '../data/cap_adjustments.js';
 import { parseContract } from '../data/contract_text.js';
-import { moveOf } from '../data/transaction_rows.js';
+import { moveOf, REF } from '../data/transaction_rows.js';
 import { checkRollover } from '../data/league_season.js';
-import { cutsAhead } from '../data/cap_season.js';
+import { chargesDue } from '../data/cap_season.js';
 import { etDay } from './when.js';
 import { nflTeam } from '../format/index.js';
 import { liveLine } from './live_points.js';
@@ -139,25 +139,27 @@ function movesPart(saved, now, read) {
   return { transactions: { ...s, snapshotDate: day, bidsNotListed: bids, players: [...s.players, ...more], rows: [...order, ...s.rows] },
     draft: { ...saved.draft, snapshotDate: day, inventory: saved.draft.inventory.map((p) => ({ ...p, holderFranchiseId: held.get(`f${p.year}-${p.round}-${p.originalFranchiseId}`) })) } };
 }
-/** MFL's moves of the new season, in the one shape every page reads, or null when any of them can't be read. An auction that hasn't ended yet still has its first day. */
-function newMoves(s, season, list) {
+/** MFL's moves of the new season, in the one shape every page reads, or null when any of them can't be read. An auction that hasn't ended yet still has its first day.
+ *  MFL keeps the Rookie Draft's selections in a list of their own (draft); when that can't be read the players on the rosters explain themselves no other way, and are listed. */
+function newMoves(s, season, list, draft) {
   if (!Array.isArray(list)) return null;
   const ids = new Set(s.rows.map((r) => r.franchiseId)), first = (k) => s.calendar?.rows.find((r) => r.season === season && r.key === k && r.start)?.start ?? null;
   const winKind = (at) => ['freeAgentAuction', 'expiredRookieAuction'].find((k) => first(k) && etDay(at * 1000) >= first(k)) ?? 'unlisted';
-  try { return list.map((t) => moveOf(t, { ids, season, winKind })).filter((r) => r && r !== 'bid').map((r, i) => [r, i]).sort((a, b) => b[0].at - a[0].at || a[1] - b[1]).map(([r]) => r); } catch { return null; }
+  const picks = (draft ?? []).filter((p) => ids.has(p.franchise) && /^\d{1,10}$/.test(p.player) && /^\d{10}$/.test(p.timestamp) && REF.test(`d${season}-${Number(p.round)}-${p.pick}`)).map((p) => ({ at: Number(p.timestamp), kind: 'draft', franchiseId: p.franchise, partnerId: null, added: [`p${p.player}`], removed: [`d${season}-${Number(p.round)}-${p.pick}`], amount: null, byCommissioner: false }));
+  try { return [...picks, ...list.map((t) => moveOf(t, { ids, season, winKind }))].filter((r) => r && r !== 'bid').map((r, i) => [r, i]).sort((a, b) => b[0].at - a[0].at || a[1] - b[1]).map(([r]) => r); } catch { return null; }
 }
 /**
  * The league year. MFL opening the next season changes nothing by itself: the new season's contracts are taken only when league_season.js finds every team's rolled
  * forward from the ones last confirmed here. Until then every figure stays as it is and the differences are listed. All twelve teams or none.
- *   now: this update as it stands, on the season last confirmed. read: the `newSeason` snapshot {active, books, moves}. log, charges: see checkRollover().
+ *   now: this update as it stands, on the season last confirmed. read: the `newSeason` snapshot {active, books, moves, draft}. log, charges: see checkRollover().
  */
 function leagueYearPart(now, read, { log, charges, injuries }) {
-  const { active, books, moves } = read.data, last = now.contracts.season ?? now.season; need(Number.isInteger(active) && active >= last, 'the active season');
+  const { active, books, moves, draft = null } = read.data, last = now.contracts.season ?? now.season; need(Number.isInteger(active) && active >= last, 'the active season');
   if (active === last) return {};
   need(active === last + 1, 'the active season');
   if (!books) return { leagueYear: { active, exceptions: [{ franchiseId: null, playerId: null, player: null, expected: `The ${active} rosters and contracts`, shows: 'No answer that can be read' }] } };
-  const rows = newMoves(now, active, moves), ids = now.rows.map((r) => r.franchiseId), cuts = ids.flatMap((id) => cutsAhead(now, id, (at) => etDay(at * 1000)) ?? []).length;
-  const found = checkRollover({ before: now, log, charges, moves: rows, uncharged: cuts, books: { season: books.season, salaryCap: books.salaryCap, teams: books.teams.map((t) => ({ id: t.id, players: t.players, adjustments: t.adjustmentTotal === null ? null : { total: t.adjustmentTotal, items: adjustmentItems(t) } })) } });
+  const rows = newMoves(now, active, moves, draft), ids = now.rows.map((r) => r.franchiseId), due = Object.fromEntries(ids.map((id) => [id, chargesDue(now, id, (at) => etDay(at * 1000))]));
+  const found = checkRollover({ before: now, log, charges, moves: rows, uncharged: due, books: { season: books.season, salaryCap: books.salaryCap, teams: books.teams.map((t) => ({ id: t.id, players: t.players, adjustments: t.adjustmentTotal === null ? null : { total: t.adjustmentTotal, items: adjustmentItems(t) } })) } });
   if (!found.ok) return { leagueYear: { active, exceptions: found.exceptions } };
   const at = { state: 'ready', readAt: read.readAt }, status = { ROSTER: 'active', INJURED_RESERVE: 'ir', TAXI_SQUAD: 'taxi' }, ended = new Set(found.ended), fresh = { ...now, season: active };
   const part = teamsPart(fresh, { ...at, data: { week: null, teams: books.teams.map((t) => ({ id: t.id, players: t.players.map((p) => ({ ...p, status: status[p.status] })) })) } },
@@ -166,11 +168,11 @@ function leagueYearPart(now, read, { log, charges, injuries }) {
   const names = new Map([...now.rosters.rows, ...part.rosters.rows].map((p) => [p.playerId, p])), people = [...new Set(rows.flatMap((r) => [...r.added, ...r.removed]).filter((x) => x[0] === 'p').map((x) => x.slice(1)))].map((id) => ({ playerId: id, name: names.get(id)?.name ?? null, position: names.get(id)?.position ?? null }));
   // the results keep their own week; the new season has none yet (contractView in league_season.js)
   return { rosters: { ...part.rosters, week: now.rosters.week }, contracts, market: part.market, adjustments: listed ?? undefined, ...(injuries?.state === 'ready' && now.injuries ? { injuries: attemptList(() => injuriesPart(now, injuries, [...part.rosters.rows, ...(part.market?.rows ?? [])])) ?? now.injuries } : {}),
-    leagueYear: { active, exceptions: [], before: now, transactions: { season: active, snapshotDate: etDay(read.readAt), players: people, rows: rows.filter((r) => r.kind !== 'unlisted') } } };
+    leagueYear: { active, exceptions: [], review: found.review, unsure: found.unsure, before: now, transactions: { season: active, snapshotDate: etDay(read.readAt), players: people, rows: rows.filter((r) => r.kind !== 'unlisted') } } };
 }
 const attemptList = (make) => { try { return make(); } catch (e) { if (e instanceof Refused) return null; throw e; } };
 /** One team's charges and credits as the check needs them. */
-const adjustmentItems = (t) => (t.adjustmentRows ?? []).map((r) => ({ amount: Number(r.amount), playerId: / id:(\d{1,9})_\d{10}$/.exec(r.explanation)?.[1] ?? null, label: null }));
+const adjustmentItems = (t) => (t.adjustmentRows ?? []).map((r) => ({ amount: Number(r.amount), cut: classify(r.explanation)?.category === 'Cut Penalty', playerId: / id:(\d{1,9})_\d{10}$/.exec(r.explanation)?.[1] ?? null, label: null }));
 const tenth = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v * 10 - Math.round(v * 10)) < 1e-6;
 const pairKey = (a, b) => [a, b].sort().join('|');
 /** Every pairing must be one the brackets call for, and none may be missing. */

@@ -115,7 +115,29 @@ test('(f) nothing that isn’t known is shown as zero',()=>{
 test('(g) no date turns anything by itself, and nor does a server that can’t say',async()=>{
  for(const today of [NEXT+'-02-15',spring,NEXT+'-08-01',NEXT+'-09-30',(NEXT+2)+'-01-01'])assert.deepEqual(stage(before,today),[SEASON,NEXT,'playing'],today);
  for(const active of [null,SEASON,NEXT+1,SEASON-1]){const asked=[],s=await turned(rolled(),{active,asked});assert.equal(contractSeason(s),SEASON,String(active));assert.deepEqual(asked.map(a=>a[0]),['/api/active-season'],'and MFL isn’t asked for a season nobody has opened');}
- const asked=[];await newSeason(rolled(),{asked});assert.deepEqual([...new Set(asked.slice(1).map(a=>a[2]))],[String(NEXT)]);assert.deepEqual(asked.slice(1).map(a=>a[1]).sort(),['league','players','rosters','salaryAdjustments','transactions']);
+ const asked=[];await newSeason(rolled(),{asked});assert.deepEqual([...new Set(asked.slice(1).map(a=>a[2]))],[String(NEXT)]);assert.deepEqual(asked.slice(1).map(a=>a[1]).sort(),['draftResults','league','players','rosters','salaryAdjustments','transactions']);
+});
+
+/** Anyone whose contract ended, put back on his team's roster with the line MFL would show. */
+const signed=(m,p,line)=>teamIn(m,p.franchiseId).player.push({id:p.playerId,status:'ROSTER',...line}),over=S.contracts.rows.filter(c=>c.remainingYears===1&&c.rosterStatus==='ROSTER'&&/^Vet/.test(c.contractStatus));
+test('(d) after the roll, a tag, an extension or a drafted rookie doesn’t send a new visit back to last season, and what isn’t on a record is listed',async()=>{
+ const tag=over[0],m=rolled();signed(m,tag,{salary:'40000',contractYear:'1',contractStatus:'Tag',contractInfo:'CL 1| TCV 40K| AAV 40K| Y1-40K'});
+ let s=await turned(m);assert.equal(contractSeason(s),NEXT);assert.deepEqual(seasonState(s,spring).review.map(e=>e.playerId),[tag.playerId]);assert.equal(seasonState(s,spring).exceptions.length,0);
+ const bad=rolled();signed(bad,tag,{salary:String(tag.currentSalary),contractYear:'1',contractStatus:tag.contractStatus,contractInfo:`CL 1| TCV ${tag.currentSalary/1000}K| AAV ${tag.currentSalary/1000}K| Y1-${tag.currentSalary/1000}K`});assert.equal(contractSeason(await turned(bad)),SEASON,'a contract that didn’t end still holds everyone');
+ const pick=rolled();pick.players.players.player.push({id:'99901',name:'Rookie, New',position:'WR',team:'FA'});teamIn(pick,'0003').player.push({id:'99901',status:'ROSTER',salary:'5000',contractYear:'3',contractStatus:'Rookie-Draft',contractInfo:'CL 3| TCV 15K| AAV 5K| Y1-5K, Y2-5K, Y3-5K'});
+ assert.equal(contractSeason(await turned(pick)),SEASON,'nothing says where he came from');
+ pick.draftResults={draftResults:{draftUnit:{draftPick:[{round:'01',pick:'03',franchise:'0003',player:'99901',timestamp:String(at(NEXT+'-05-23T20:00:00Z')/1000)},{round:'01',pick:'04',franchise:'0004',player:'',timestamp:''}]}}};
+ s=await turned(pick);assert.equal(contractSeason(s),NEXT);assert.equal(seasonState(s,spring).review.length,0);
+});
+test('(d) every tag this site would price, on all 12 teams at once, passes the check and is listed',async()=>{
+ const m=rolled(),want=[];for(const id of IDS){const d=D(before,id);for(const p of onRoster(d,id)){const k=d.x[p.id]?.tg?.p;if(typeof k!=='number'||d.x[p.id].y.length>1)continue;want.push(p.id);teamIn(m,id).player.push({id:p.id,status:p.st,salary:String(k),contractYear:'1',contractStatus:'Tag',contractInfo:`CL 1| TCV ${k/1000}K| AAV ${k/1000}K| Y1-${k/1000}K`});}}
+ const s=await turned(m);assert.ok(want.length>150,want.length+' tags');assert.deepEqual(s.leagueYear.exceptions.map(e=>[e.player,e.shows]),[]);assert.equal(contractSeason(s),NEXT);assert.deepEqual(s.leagueYear.review.map(e=>e.playerId).sort(),want.sort());
+});
+test('(f) a team that owes a charge and has none in MFL keeps everyone on this season; one whose cuts may have been free turns, and its room is at most',async()=>{
+ const bare=id=>{const m=rolled();m.salaryAdjustments.salaryAdjustments.salaryAdjustment=m.salaryAdjustments.salaryAdjustments.salaryAdjustment.filter(a=>a.franchise_id!==id);return m;};let held_=0,most=0;
+ for(const id of IDS){const s=await turned(bare(id));if(contractSeason(s)===SEASON){held_++;assert.deepEqual(s.leagueYear.exceptions.map(e=>e.franchiseId),[id]);}
+  else{most++;assert.deepEqual([...s.leagueYear.unsure],[id]);assert.equal(capRoom({snapshot:s,franchiseId:id}).atMost,true);assert.ok(D(s,id).missing.some(t=>/shows no .* charge/.test(t)),id);assert.ok(Array.isArray(none(D(s,id)).room[1]),'a range, never one settled figure');}}
+ assert.ok(held_>=1&&most>=1,held_+' held, '+most+' at most');
 });
 
 test('a turn proven once in a visit isn’t taken back by a later read, and the difference is still listed',async()=>{

@@ -9,7 +9,10 @@ import { DataTable } from '../table/table.js';
 import { tagBoard, tagPriceList, tagBasis } from '../../data/tag_plan.js';
 import { reviewWords } from '../../data/tag_status.js';
 import { tagChoices } from '../../data/tag_choice.js';
-import { pending } from '../../live/pending.js';
+import { pending, CONTRACT_SENDS } from '../../live/pending.js';
+import { SettleButton } from './settle.js';
+import { OldTrades, NoTrades } from './trade_plan.js';
+import { SeasonNote } from './season_note.js';
 import { openStarts, Seasons } from './plan_board.js';
 import { PlanBar, PickRows, Outlook, Limits, Roster, outlookRows } from './plan_page.js';
 import { MoneyLine, whyAtMost } from './plan_money.js';
@@ -52,7 +55,7 @@ export function byDeadline(d) {
   const pay = (z) => lo(d.none.state.get(z.r.id)?.y?.[1]) ?? -1; out.signed.sort((a, b) => pay(b) - pay(a)); out.tags.sort(best); out.none.sort(best);
   return { ...out, due: [...out.due.values()].sort((a, b) => b.open - a.open || a.at - b.at).map((g) => ({ ...g, list: g.list.sort(best) })) };
 }
-const factsOf = (d, r) => { const x = d.terms(r.id); return [r.pos, r.status === 'taxi' ? 'taxi squad' : r.status === 'ir' ? 'injured reserve' : null, r.ppg == null ? null : `${r.ppg.toFixed(1)} PPG`, x.y.length > 1 ? `${words(x.y[1])} in ${d.next}, through ${d.Y[0] + x.y.length - 1}` : `${usd(x.y[0])} now`].filter(Boolean).join(' · '); };
+const factsOf = (d, r) => { const x = d.terms(r.id); return [r.pos, r.status === 'taxi' ? 'taxi squad' : r.status === 'ir' ? 'injured reserve' : null, r.ppg == null ? null : `${r.ppg.toFixed(1)} PPG`, x.y.length > 1 ? `${words(x.y[1])} in ${d.next}, through ${d.Y[0] + x.y.length - 1}` : `${usd(x.y[0])} ${d.E.cur ? `in ${d.Y[0]}` : 'now'}`].filter(Boolean).join(' · '); };
 /** Keeps the opened player in view: the league's own answer can move a contract to another group. */
 const reveal = (id) => setTimeout(() => $(`#dc-${id}`)?.closest('.dc-row')?.scrollIntoView?.({ block: 'nearest' }), 0);
 function Row(d, { r, options }, { kinds, refresh }) {
@@ -88,16 +91,16 @@ function DecisionList(d, refresh) {
 }
 
 // ---------- the plan beside it ----------
-const FAILED = { refused: 1, held: 1 };
+const FAILED = { refused: 1, held: 1 }, MOVED = { cut: 'drop', up: 'from_taxi' }, ON_ROSTER = [...CONTRACT_SENDS, 'roster_move', 'add_player'];
 /** The plan's moves and this owner's sends, each in one state: planned, waiting, pending, completed, failed, left out. A send and the move it came from are one line, not two. */
 export function statesOf(d) {
-  const sends = pending.list(d.me), out = { planned: [], waiting: [], out: [], pending: [], completed: [], failed: notMine(d) ? [] : sentHere().filter((s) => FAILED[s.outcome]) }, action = { ext: 'extension', mym: 'mym', tag: 'tag', rs: 'restructure', opt: 'rookie_option' }, used = new Set();
+  const sends = pending.list(d.me), out = { planned: [], waiting: [], out: [], pending: [], completed: [], failed: notMine(d) ? [] : sentHere().filter((s) => FAILED[s.outcome]) }, action = { ext: 'extension', mym: 'mym', tag: 'tag', rs: 'restructure', opt: 'rookie_option', cut: 'roster_move', up: 'roster_move' }, used = new Set();
   for (const z of d.x.items) {
-    const r = d.team.rows.find((q) => q.id === z.m.id) ?? null, s = sends.find((q) => q.playerId === z.m.id && q.action === action[z.m.k] && (q.state === 'completed') === !!z.done); if (s) used.add(s.id);
+    const r = d.team.rows.find((q) => q.id === z.m.id) ?? null, s = sends.find((q) => q.playerId === z.m.id && q.action === action[z.m.k] && (!MOVED[z.m.k] || (q.move === MOVED[z.m.k] && z.m.at !== 'end')) && (q.state === 'completed') === !!z.done); if (s) used.add(s.id);
     const o = r && z.ok && !z.done ? optionsOf(d, r).find((q) => q.k === z.m.k && (z.m.years ?? null) === (q.move.years ?? null) && (z.m.at ?? null) === (q.move.at ?? null)) : null, run = o ? executeOf(d, r, o, z.m) : null, row = { z, r, o, run, send: s ?? null };
     (z.done ? out.completed : s ? out.pending : !z.ok ? out.out : run?.id ? out.planned : out.waiting).push(row);
   }
-  for (const s of sends) if (!used.has(s.id)) (s.state === 'completed' ? out.completed : out.pending).push({ z: null, send: s });
+  for (const s of sends) if (!used.has(s.id) && (s.state !== 'completed' || ON_ROSTER.includes(s.action))) (s.state === 'completed' ? out.completed : out.pending).push({ z: null, send: s });
   return out;
 }
 function PlanLine(d, row, state) {
@@ -105,13 +108,9 @@ function PlanLine(d, row, state) {
   const note = state === 'completed' ? `${send ? `Completed ${at(send.doneAt)}. ` : z?.done && !z.guess ? `Completed ${at(z.done * 1000)}. ` : ''}Your roster and cap already show it.` : state === 'pending' ? `Sent ${at(send.at)}. MFL hasn’t confirmed it.${m ? '' : ' Not in the figures until it does.'}` : state === 'out' ? `Not counted. ${z.why}` : state === 'waiting' ? run?.why ?? '' : o?.act?.to ? `Closes ${brief(o.act.to, d.now)}` : '';
   return h('li', null, h('div', null, h('b', null, m ? NameLink(d, m.id, m.n) : send.title), m ? h('span', null, moveWords(d, m)) : null, note ? h('small', { class: state === 'out' ? 'fo-warn' : null }, note) : null, was ? h('small', { class: 'fo-warn' }, `Was ${changeWords(m.was[1])} when you added it.`) : null, z?.ok && z.ask?.length ? h('small', { class: 'fo-ask' }, z.ask.join(' ')) : null),
     z?.ok && !z.done ? h('div', { class: 'pl-does' }, h('b', null, changeWords(z.d[1])), small(String(d.next))) : null,
-    h('div', { class: 'pl-go' }, state === 'planned' ? button('Execute', (e) => startAction({ id: run.id, args: run.args, estimate: run.estimate, opener: e.currentTarget }), { variant: 'sm', disabled: !canStart(d.me), fk: `pl-go-${moveKey(m)}`, name: `Execute: ${moveWords(d, m)}, ${name}` }) : null, off));
+    h('div', { class: 'pl-go' }, state === 'planned' ? button('Execute', (e) => startAction({ id: run.id, args: run.args, estimate: run.estimate, opener: e.currentTarget }), { variant: 'sm', disabled: !canStart(d.me), fk: `pl-go-${moveKey(m)}`, name: `Execute: ${moveWords(d, m)}, ${name}` }) : null, state === 'pending' && send.state === 'pending' && !notMine(d) ? SettleButton(d, send) : null, off));
 }
 const STATES = [['planned', 'Planned, open now'], ['waiting', 'Planned, waiting for its window'], ['pending', 'Pending'], ['completed', 'Completed'], ['out', 'Left out of the figures']];
-/** Trades kept from before trades left the plan: they stay saved, and nothing counts them. */
-const OldTrades = (d) => { const n = d.book.plan.moves.filter((m) => m.k === 'trade'); return n.length ? h('p', { class: 'fo-check' }, `${plural(n.length, 'trade')} saved here before isn’t counted: a trade nobody has accepted isn’t part of your cap or roster. `, button('Remove', () => d.change(() => d.book.setMoves(d.book.plan.moves.filter((m) => m.k !== 'trade')), 'Removed from this plan. Undo brings it back.'), { variant: 'sm', fk: 'pl-trades' })) : null; };
-/** Where the War Room's "Add to my plan" and the old Plan a trade address lead. */
-const NoTrades = () => (viewParts()[0] === 'trade' ? h('div', { class: 'fo-check is-info' }, h('b', null, 'Trades aren’t part of a plan'), h('p', null, 'Your cap and roster count a trade once it is accepted. A trade you were putting together is still in the ', Go('Trade War Room', '#/market/trade-war-room'), '.')) : null);
 export function PlanSide(d) {
   const { x, none, next } = d, s = statesOf(d), starts = openStarts(x), why = whyAtMost(d), any = STATES.some(([k]) => s[k].length), changed = words(x.room[1]) !== words(none.room[1]);
   return [h('dl', { class: 'pl-top' }, h('div', null, h('dt', null, `${next} room now`), h('dd', null, words(none.room[1]))), h('div', { class: 'is-plan' }, h('dt', null, 'With this plan'), h('dd', null, changed ? words(x.room[1]) : 'No change'))), tagTotals(x, next),
@@ -122,15 +121,18 @@ export function PlanSide(d) {
     x.picks.length ? h('details', { class: 'fo-how fo-picks', 'data-more': 'dc-picks' }, h('summary', { 'data-fk': 'dc-picks' }, `${plural(x.picks.length, 'rookie pick')}, and where each could land`), x.unplaced ? small(`${plural(x.unplaced, 'pick')} not placed, so not in the roster or taxi count.`) : null, PickRows(d), h('p', null, Go('My picks', '#/rookie-draft/my-picks'))) : null];
 }
 const More = (title, note, body, key) => h('details', { class: 'fo-how fo-part', 'data-more': key }, h('summary', { 'data-fk': key }, title, note ? small(` ${note}`) : null), body);
-/** Tags marked "chosen, not locked" on the old Tags page become ordinary planned tags, once. */
-function bringTags(d) {
-  if (notMine(d)) return; const old = tagChoices(store, d.me, d.next), ids = Object.values(old.get()).map((v) => v.id); if (!ids.length) return;
-  for (const side of ['offense', 'defense']) old.clear(side);
-  for (const id of ids) { const m = { k: 'tag', id }; if (!d.holds(m) && d.place(m).r.ok) d.toggle(m); }
+/** Tags marked "chosen, not locked" on the old Tags page become ordinary planned tags, once. One that doesn't go with the plan stays where it was, and the page asks. */
+const oldTags = (d) => (notMine(d) ? [] : Object.entries(tagChoices(store, d.me, d.next).get()).map(([side, v]) => ({ side, m: { k: 'tag', id: v.id } })));
+const forget = (d, side) => tagChoices(store, d.me, d.next).clear(side);
+const sideTaken = (d, side, id) => d.book.plan.moves.find((z) => z.k === 'tag' && z.id !== id && d.team.rows.find((r) => r.id === z.id)?.tag?.side === side) ?? null;
+function bringTags(d) { for (const { side, m } of oldTags(d)) if (d.holds(m)) forget(d, side); else if (!d.movesOf(m.id).length && !sideTaken(d, side, m.id) && d.place(m).r.ok) { d.toggle(m); if (d.holds(m)) forget(d, side); } }
+function OldTags(d) {
+  const left = oldTags(d); return left.length ? h('div', { class: 'fo-check' }, h('b', null, 'An earlier tag choice isn’t in this plan'), left.map(({ side, m }) => { const { r } = d.place(m), held = d.movesOf(m.id), other = sideTaken(d, side, m.id), who = d.nameOf(m.id);
+    return h('p', null, `${who}: ${held.length ? `this plan has ${held.map((z) => moveWords(d, z)).join(' and ')} for this player.` : other ? `this plan tags ${d.nameOf(other.id)} on ${side}.` : r.ok ? 'can go in now.' : r.why} `, r.ok ? button('Plan the tag instead', () => { d.toggle(m); if (d.holds(m)) forget(d, side); d.draw(); }, { variant: 'sm', fk: `dc-oldtag-${side}` }) : null, ' ', button('Forget it', () => { forget(d, side); d.draw(); }, { variant: 'sm', fk: `dc-oldtag-x-${side}`, name: `Forget the tag choice: ${who}` })); })) : null;
 }
 function Board(d, refresh) {
   bringTags(d); const rows = outlookRows(d), { x, next } = d;
-  return [WhosePlan(d), Notices(d), NoTrades(), Seasons(d, rows), h('div', { class: 'fo-split fo-plan dc-split' }, DecisionList(d, refresh),
+  return [SeasonNote(d.snapshot), WhosePlan(d), Notices(d), viewParts()[0] === 'trade' ? NoTrades(d) : null, OldTags(d), Seasons(d, rows), h('div', { class: 'fo-split fo-plan dc-split' }, DecisionList(d, refresh),
     h('section', { class: 'fo-mine', id: 'fo-mine', tabindex: '-1', 'aria-label': 'My plan' }, H(planName(d, d.book.plan)), PlanBar(d), SaveAs(d), PlanSide(d), h('p', { class: 'muted' }, keptWords(d)), Privacy(d))),
   More('Every season, line by line', null, Outlook(d), 'dc-lines'), More('Every limit', 'now and with this plan', Limits(d), 'dc-limits'), More(`Roster for ${next}, by position`, `${x.lineup.filled} of 18 starting spots filled`, Roster(d), 'dc-roster')];
 }

@@ -332,11 +332,18 @@ test('enabled copy: a contract move MFL hasn’t confirmed holds back other cont
   assert.equal((await o.actions.prepare('roster_move', { playerId: '100', move: 'drop' })).pending, undefined, 'a cut is not held back'); assert.equal(L.sent(post).length, 1);
   // a page opened again, or a second tab, finds it; once MFL shows another contract it is completed and nothing is held back
   const second = await open(L, { parts, pending: pendingSends({ store }) }); assert.equal((await second.actions.prepare('mym', { playerId: '100', years: 2 })).pending, true);
-  L.rosters['0001'][0].contractInfo = 'CL 2| TCV 10K| AAV 5K| Y1-5K, Y2-5K'; second.reads.invalidate(); await second.actions.prepare('mym', { playerId: '100', years: 3 }); assert.deepEqual(list.list('0001').map((x) => x.state), ['completed']);
+  Object.assign(L.rosters['0001'][0], { contractYear: '2', contractInfo: 'CL 2| TCV 10K| AAV 5K| Y1-5K, Y2-5K' }); second.reads.invalidate(); await second.actions.prepare('mym', { playerId: '100', years: 3 }); assert.deepEqual(list.list('0001').map((x) => x.state), ['completed']);
+});
+test('enabled copy: a cut MFL never answered stays on the list, can’t be sent twice, and holds back nothing else', async () => {
+  const path = '/roster-workbench/action', L = league({ posts: { [path]: () => [502, null] } }), store = createStore(), list = pendingSends({ store }), o = await open(L, { parts, pending: list }), args = { playerId: '100', move: 'drop' };
+  const plan = await o.actions.prepare('roster_move', args); assert.equal(plan.ok, true, plan.why); assert.equal((await o.actions.send(plan)).outcome, 'not_confirmed'); assert.deepEqual(list.list('0001').map((x) => [x.action, x.move, x.state]), [['roster_move', 'drop', 'pending']]);
+  const again = await o.actions.prepare('roster_move', args); assert.equal(again.pending, true); assert.match(again.why, /can’t be sent a second time/); assert.equal(L.sent(path).length, 1);
+  assert.notEqual((await o.actions.prepare('mym', { playerId: '100', years: 2 })).pending, true, 'an MYM isn’t held back by it');
+  list.settleByHand('0001', list.list('0001')[0].id); assert.equal((await o.actions.prepare('roster_move', args)).ok, true);
 });
 test('a send that never said how it ended is pending, and one under way holds back the same thing in another tab', () => {
   let t = 1000; const store = createStore(), one = pendingSends({ store, now: () => t }), two = pendingSends({ store, now: () => t }), id = one.begin('0001', { key: '0001:lineup', action: 'lineup', title: 'Week 5 lineup' });
-  assert.ok(two.inTheWay('0001', { key: '0001:lineup', action: 'lineup' })); assert.equal(two.inTheWay('0002', { key: '0001:lineup', action: 'lineup' }), null); one.end('0001', id, 'not_confirmed'); assert.deepEqual(two.list('0001'), [], 'only a contract move stays pending');
+  assert.ok(two.inTheWay('0001', { key: '0001:lineup', action: 'lineup' })); assert.equal(two.inTheWay('0002', { key: '0001:lineup', action: 'lineup' }), null); one.end('0001', id, 'not_confirmed'); assert.deepEqual(two.list('0001'), [], 'a lineup is never held back or listed');
   one.begin('0001', { key: '0001:player:9', action: 'tag', playerId: '9', title: 'Tag him' }); t += 4 * 60 * 1000; assert.equal(two.list('0001')[0].state, 'pending'); assert.ok(two.inTheWay('0001', { key: '0001:player:9', action: 'extension', playerId: '9' })); assert.equal(two.inTheWay('0001', { key: '0001:player:9', action: 'roster_move', playerId: '9' }), null);
 });
 test('enabled copy: waiver bids and a first-come add', async () => {

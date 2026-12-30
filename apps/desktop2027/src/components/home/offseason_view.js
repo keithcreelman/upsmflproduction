@@ -10,7 +10,7 @@ import {officeTeam,cutEffect} from '../../data/cap_team.js';
 import {reviewWords} from '../../data/tag_status.js';
 import {LIM,hi,lo,neg} from '../../data/planner.js';
 import {seasonState,contractSeason} from '../../data/league_season.js';
-import {roomBasis} from '../../data/cap_room.js';
+import {roomBasis,rolledBasis} from '../../data/cap_room.js';
 import {startersAWeek,startableWeeks} from '../../data/starter_level.js';
 import {draftPlan} from '../draft/order_model.js';
 import {placesText} from '../game_day/playoffs/words.js';
@@ -56,7 +56,7 @@ export function EarlyOffseason(snapshot,f,id,phase){
  const row=(r,b,bNote,e,eNote,to)=>h('li',null,h('span',null,h('b',null,NameLink(d,r.id)),small(play(r))),h('span',null,b,small(bNote)),h('span',null,e,small(eNote)),h('a',{class:'ulink','aria-label':'Review '+r.name,href:'#/'+to},'Review ',icon('arrow-right')));
  const cutRow=r=>{const cut=cutEffect(r,d.team.season),y=cut?.years.find(v=>v.season===next);return row(r,Amount(pay(d,r)),next+' salary',cut?.penalty==null?'Cut penalty not known':cut.penalty===0?'No penalty to cut today':plain(cut.penalty)+' penalty to cut today',!y||y.net===null||cut.penalty==null?'priced in Decisions & Cap Plan':(cut.penalty&&cut.chargedTo?'charged to '+cut.chargedTo+' · ':'')+(y.net>=0?'adds '+plain(y.net)+' of '+next+' room':'takes '+plain(-y.net)+' of '+next+' room'),fo);};
  return Spot((mine?'My offseason':'Offseason')+' · '+next,link('Decisions & Cap Plan',fo),facts([
-   fact('Cap room '+next,Amount(x.room[1]),d.E.cur?'confirmed, before rookies':roomBasis(1,x.caps[1])),
+   fact('Cap room '+next,Amount(x.room[1]),d.E.cur?rolledBasis(d.team.cap.atMost):roomBasis(1,x.caps[1])),
    fact('Signed for '+next,String(c.active+c.ir+c.taxi),c.active+' active · '+c.ir+' on IR · '+c.taxi+' taxi'),
    fact('Contracts ending',String(ending),'after '+was.season),
    fact('Tags allowed','2','1 offense · 1 defense, K or P')]),

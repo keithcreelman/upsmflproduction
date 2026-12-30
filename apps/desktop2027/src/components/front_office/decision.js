@@ -8,7 +8,7 @@ import { officeTeam, openingNote } from '../../data/cap_team.js';
 import { firstLeast, day } from '../../data/planner.js';
 import { tagHold } from '../../data/tag_holds.js';
 import { priceReasons } from '../../data/tag_plan.js';
-import { pending, onPending } from '../../live/pending.js';
+import { pending, onPending, CONTRACT_SENDS } from '../../live/pending.js';
 import { keepPlace } from '../../lib/keep_place.js';
 import { canStart, startAction, actionNote, askLeague, liveRead, TagNote } from '../kit/act.js';
 import { openDialog } from '../dialog/dialog.js';
@@ -36,8 +36,8 @@ export function optionsOf(d, r) {
     return { key: `${k}${w.move?.years ?? ''}${w.move?.at ?? ''}`, k, kind: actionKey(k), name: NAMES[k](move), note: w.edit === 'rs' ? '' : w.note, move, ok: w.ok && !(k === 'rs' && move.to.length < 2), why: w.r?.why ?? (k === 'rs' ? `It takes at least two years left in ${d.next}.` : ''), on: !!w.on, cut: !!w.out, split: !!w.split, before, act, rule, stage: act ? stageOf(act) ?? 'open' : rule?.state === 'later' ? 'can' : 'open', when: w.r ? whenOf(d, w) : '' };
   });
 }
-/** A send of this player's contract that isn't settled, or null. */
-export const pendingFor = (d, id) => pending.list(d.me).find((s) => s.state !== 'completed' && s.playerId === String(id)) ?? null;
+/** What holds back a contract move for this player: a contract send that isn't settled. The same rule as the send itself (live/pending.js). */
+export const pendingFor = (d, id) => pending.list(d.me).find((s) => s.playerId === String(id) && s.state !== 'completed' && CONTRACT_SENDS.includes(s.action)) ?? null;
 /** What Execute would start for a choice as it stands: { id, args, estimate }, or { why } it can't be done today. */
 export function executeOf(d, r, o, move = o.move) {
   const { team } = d, a = o.rule, wait = pendingFor(d, r.id);

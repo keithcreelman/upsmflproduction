@@ -4,7 +4,7 @@ import {h} from '../../lib/dom.js';
 import {icon} from '../icons.js';
 import {isAmount,moneyExact,moneyAbout,moneyCompact,record,plural,snapshotDateLabel,dateLabel,dateTimeLabel,position} from '../../format/index.js';
 import {session,liveRead,connected} from '../kit/act.js';
-import {nextRoomText,nextRoomAbout} from '../../data/cap_room.js';
+import {nextRoomText,nextRoomAbout,roomBasis} from '../../data/cap_room.js';
 import {rosterLimit,ofLimit,needsDrop} from '../../data/roster_limit.js';
 import {officeTeam} from '../../data/cap_team.js';
 import {bidGroups,bidCount} from '../market/bids.js';
@@ -32,7 +32,7 @@ export function capText(c){
 export function bandFigures(snapshot,facts){
  const r=facts.row,c=facts.cap,n=facts.capNext,known=x=>x&&isAmount(x.room)&&!x.missing.length;
  return [r?['Record',record(r.wins,r.losses,r.ties),facts.path?'seed '+facts.path.seed:null]:null,
-  known(c)?['Cap room '+c.season,moneyAbout(Math.abs(c.room))+(c.room<0?' over':''),'confirmed']:null,known(n)?['Cap room '+n.season,nextRoomAbout(n),'projected, before rookies']:null].filter(Boolean);
+  known(c)?['Cap room '+c.season,c.atMost?nextRoomAbout(c):moneyAbout(Math.abs(c.room))+(c.room<0?' over':''),roomBasis(0,null,c.atMost)]:null,known(n)?['Cap room '+n.season,nextRoomAbout(n),'projected, before rookies']:null].filter(Boolean);
 }
 /** Next season's tags for this team, from the one place that counts them; null when it can't say. */
 export function tagsAhead(snapshot,id){try{const t=officeTeam(snapshot,id);return t?.rows?.length&&t.off.ahead?tagStatus(t):null;}catch{return null;}}

@@ -10,7 +10,7 @@ import { dateLabel, timeLabel, isAmount, moneyExact, plural } from '../../format
 import { session, liveRead } from '../kit/act.js';
 import { bidGroups, bidCount, bidRooms } from './bids.js';
 import { watchAdds } from './add.js';
-import { Chip, usd, roomText } from './bits.js';
+import { Chip, usd, roomText, roomMost } from './bits.js';
 import { Band } from '../kit/kit.js';
 import { store } from '../../core/store.js';
 import { personal } from '../../core/whose.js';
@@ -39,7 +39,7 @@ export function MarketSummary(snapshot, franchiseId, cap = null, tell = {}) {
   const later = capRoom({ snapshot, franchiseId, season: next }), row = (label, ...rest) => h('div', null, h('dt', null, label), h('dd', null, ...rest));
   return h('div', { class: 'market-summary is-slide', id: 'market-detail', role: 'group', 'aria-label': your(franchiseId, 'Your cap room, roster and bids') },
     h('div', null, h('p', { class: 'market-summary-label' }, 'Cap room'), h('dl', { class: 'mk-cap' },
-      row(`MFL cap room ${index.season}`, known ? [h('b', null, roomText(cap.room)), Chip('actual'), h('span', { class: 'mk-dim' }, `MFL · ${moneyExact(cap.used)} of ${moneyExact(cap.limit)} counted`)] : [h('b', null, 'Not available'), h('span', { class: 'mk-dim' }, 'Cap figures aren’t complete')]),
+      row(`MFL cap room ${index.season}`, known ? [h('b', null, roomMost(cap.room, cap.atMost)), cap.atMost ? null : Chip('actual'), h('span', { class: 'mk-dim' }, `MFL · ${moneyExact(cap.used)} of ${moneyExact(cap.limit)} counted`)] : [h('b', null, 'Not available'), h('span', { class: 'mk-dim' }, 'Cap figures aren’t complete')]),
       row(`${index.season} if bids win`, projected), row(`Cap room ${next}, before rookies`, h('b', null, nextRoomText(later) ?? 'Not available'), Chip('provisional'), h('span', { class: 'mk-dim' }, nextRoomNote(later))))),
     box('Active roster', ofLimit(active, most), `${open === null ? most.why : open > 0 ? plural(open, 'open spot') : 'Full: an add needs a drop'} · IR ${count('INJURED_RESERVE')} and taxi ${count('TAXI_SQUAD')} don’t count`),
     over ? box('Window', 'No run ahead', why) : box('Window', windowNow, windowNote),
@@ -57,7 +57,7 @@ export function MarketBand(snapshot, franchiseId, { sub }) {
   const open = personal(store).get('market.detail', false) === true, button = h('button', { type: 'button', class: 'ubtn', 'aria-expanded': String(open), 'aria-controls': 'market-detail', on: { click: () => { const on = detail.hidden; detail.hidden = !on; personal(store).set('market.detail', on); button.setAttribute('aria-expanded', String(on)); button.textContent = words(on); } } }), words = (on) => (on ? 'Close details' : 'Cap and bid details');
   detail.hidden = !open; button.textContent = words(open);
   const [band] = Band({ cls: 'mk-band', title: 'Market', sub, right: button, figures: [
-    { label: `Cap room ${index.season}`, value: known ? `${moneyExact(Math.abs(cap.room))}${cap.room < 0 ? ' over' : ''}` : 'Not available', note: 'confirmed' }, { label: `Cap room ${index.season + 1}`, value: nextRoomText(later) ?? 'Not available', note: roomBasis(1), more: true },
+    { label: `Cap room ${index.season}`, value: known ? nextRoomText(cap) : 'Not available', note: roomBasis(0, null, cap.atMost) }, { label: `Cap room ${index.season + 1}`, value: nextRoomText(later) ?? 'Not available', note: roomBasis(1), more: true },
     { label: 'Active roster', value: ofLimit(active, most), note: full ? 'an add needs a drop' : 'counts today' },
     over ? { label: 'Next blind-bid run', value: 'None', note: 'after the auction' } : { label, value: now, note: nowNote }, { label: own ? 'Your bid groups' : 'Bids', value: bids, note: own ? 'only you see them' : 'private to each team', href: '#/market/my-bids', more: true }] });
   band.dataset.aux = '1'; return [band, detail];

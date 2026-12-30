@@ -103,6 +103,7 @@ function missingFor(D,team,snapshot){
  if(rolled&&!lastConfirmed(snapshot))out.push('What each contract paid in '+(SEASON-1)+' isn’t known here.');
  if(D.most===null)out.push('Today’s active roster limit, 35 before the contract deadline and 30 after it, can’t be confirmed, so this season is held to 30.');
  if(booked===null)out.push('Penalties already charged to '+NEXT+' aren’t known, so '+NEXT+' room is the most it could be.');
+ else if(rolled&&Array.isArray(booked))out.push('MFL shows no '+NEXT+' charge for the players cut since last season’s auction began. Some of those cuts may have cost something, so '+NEXT+' room is the most it could be.');
  else if(Array.isArray(booked))out.push('Not every penalty headed to '+NEXT+' has been priced, so '+NEXT+' room could be lower.');
  if(D.used.mym[D.fid]===undefined)out.push('How many MYMs this team has used this season isn’t known.');
  if(D.used.rsNext[D.fid]===undefined)out.push('How many '+NEXT+' restructures this team has used isn’t known.');
@@ -147,7 +148,8 @@ export function plannerInputs(snapshot,{franchiseId,now,charges,answers}={}){
   D.room[id]=orNull(team.plan[0]?.room);
   for(const row of team.rows){rows.set(row.id,row);if(row.contract)D.x[row.id]=contractRecord(row,startWeeks,at,paid.get(row.id));}
   // MFL's own charges for the season being planned, now that it is the confirmed one: the same amount its cap room is worked out with
-  if(rolled)D.booked[id]=orNull(team.plan[0]?.adjustments);
+  // A team that cut players and has no charge in MFL yet: its room is the most it can be (checkRollover in league_season.js).
+  if(rolled){const v=orNull(team.plan[0]?.adjustments);D.booked[id]=v!==null&&snapshot.leagueYear?.unsure?.includes(id)?[v,null]:v;}
  }
  // A contract that ended with last season can still be tagged, or extended for a rookie, until the tag deadline. What that costs comes from the last confirmed copy.
  if(ended.size&&last){

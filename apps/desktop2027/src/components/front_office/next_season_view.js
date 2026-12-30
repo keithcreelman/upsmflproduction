@@ -4,7 +4,7 @@ import { h } from '../../lib/dom.js';
 import { plural } from '../../format/index.js';
 import { reviewWords } from '../../data/tag_status.js';
 import { add } from '../../data/planner.js';
-import { roomBasis } from '../../data/cap_room.js';
+import { roomBasis, rolledBasis } from '../../data/cap_room.js';
 import { startableWeeks, usualSplit, STARTABLE_LEAST } from '../../data/starter_level.js';
 import { weeksText } from '../standings/as_of.js';
 import { TagNote } from '../kit/act.js';
@@ -38,7 +38,7 @@ export function NextSeasonSummary(d, { open: opened = false, onOpen = () => {} }
   const also = (r) => [r.signed.some((q) => q.status === 'ir') ? `${r.signed.filter((q) => q.status === 'ir').length} on IR` : null, r.taxi.length ? `+${r.taxi.length} taxi` : null].filter(Boolean).join(', ');
   const strength = (r) => { const g = strengthOf(r, d.index); return g ? [h('b', null, `${g.share}%`), small(` startable${g.few ? `, ${plural(g.games, 'game')}` : ''}`), g.usual === null ? null : h('small', { class: 'nx-usual' }, `UPS starters ${g.usual}%`)] : small(r.signed.length ? 'No games' : '–'); };
   return h('section', { class: 'nx-sum', 'aria-label': `The team in ${next}` },
-    h('p', { class: 'nx-line' }, h('b', null, `${lim.players} of ${LIM.min} players ${drafted > 0 ? '' : 'signed '}for ${next}. `), drafted > 0 ? small(`${signed} signed and ${plural(drafted, 'first-round pick')}. `) : null, small('Room '), Amount(x.room[1]), small(`, ${d.E.cur ? 'confirmed, before rookies' : roomBasis(1, x.caps[1])}. `), Go('Decisions & Cap Plan', planHref('plan'))),
+    h('p', { class: 'nx-line' }, h('b', null, `${lim.players} of ${LIM.min} players ${drafted > 0 ? '' : 'signed '}for ${next}. `), drafted > 0 ? small(`${signed} signed and ${plural(drafted, 'first-round pick')}. `) : null, small('Room '), Amount(x.room[1]), small(`, ${d.E.cur ? rolledBasis(d.team.cap.atMost) : roomBasis(1, x.caps[1])}. `), Go('Decisions & Cap Plan', planHref('plan'))),
     h('h4', null, 'Roster coverage and strength ', small(`${x.lineup.filled} of 18 starting spots can be filled by signed players.${open.length ? ` Still to find: ${open.join(', ')}.` : ''}`)),
     h('ul', { class: 'nx-strip' }, rows.map((r) => h('li', { class: r.short ? 'is-short' : null }, h('b', null, r.pos), h('span', null, `${r.signed.length} signed`, also(r) ? small(`, ${also(r)}`) : null), shorts(r), h('span', { class: 'nx-strong' }, strength(r))))),
     h('p', { class: 'nx-key' }, h('b', null, 'Coverage'), ' is how many are signed. ', h('b', null, 'Strength'), ` is how often the best of them were startable in ${d.index.season}, ${weeksText(1, team.regularThrough)}, beside every UPS starter. It isn’t a forecast, and it doesn’t assume an injured player returns healthy.`),

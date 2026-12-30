@@ -15,7 +15,7 @@ export function Seasons(d, rows) {
   const tile = (year, i) => {
     const room = i === c && unread ? [null, null] : x.room[i], was = i === c && unread ? room : none.room[i], changed = !same(room, was);
     return h('button', { type: 'button', class: `fo-yr${changed ? ' is-plan' : ''}`, 'aria-expanded': String(k === i), 'data-fk': `fo-yr-${i}`, on: { click: () => d.show({ season: k === i ? null : i }) } },
-      h('span', { class: 'fo-yr-y' }, String(year), small(changed ? 'with your plan' : i === c ? 'confirmed' : roomBasis(i, x.caps[i]))), h('span', { class: 'fo-yr-v' }, h('b', null, Amount(room)), small(changed ? `committed: ${shortWords(was)}` : / over$/.test(words(room)) ? 'the limit' : 'room')), h('span', { class: 'sr-only' }, '. How it adds up'));
+      h('span', { class: 'fo-yr-y' }, String(year), small(changed ? 'with your plan' : i === c ? roomBasis(0, null, !!team.cap.atMost) : roomBasis(i, x.caps[i]))), h('span', { class: 'fo-yr-v' }, h('b', null, Amount(room)), small(changed ? `committed: ${shortWords(was)}` : / over$/.test(words(room)) ? 'the limit' : 'room')), h('span', { class: 'sr-only' }, '. How it adds up'));
   };
   const signed = (i) => (i === c ? (team.cap.active === null || team.cap.ir === null ? null : add(team.cap.active, team.cap.ir)) : sub(x.base[i], x.off[i])), owed = (i) => (i === c ? team.cap.adjustments : i === 1 ? (x.booked[1] == null ? x.pen[1] : add(x.booked[1], x.pen[1])) : 0);
   const line = (r) => (r.group || r[2] === 'fo-as' ? null : r[1][k] === null || r[1][k] === undefined ? null : h('div', { class: r[2] ?? null }, h('dt', null, r[0]), h('dd', null, typeof r[1][k] === 'string' ? small(r[1][k]) : Amount(r[1][k]))));

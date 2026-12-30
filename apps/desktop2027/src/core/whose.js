@@ -58,7 +58,7 @@ export function placeFor(store, team) {
 const OLD = /^(?:watchlist|statsViews|draftlist|market\.trades|office\.sets?)\.|^(?:reports|reportDraft|alertChoices|ruleProposal)$/;   // kept once for the whole browser, before
 const TEAM = /(?:^|\.)(\d{4})(?=\.|$)/;
 /** '' : nobody's, a choice of this browser. null: can't be known. Otherwise the team of the owner who made it. */
-function makerOf(key) { const by = /\.by\.(\d{4})$/.exec(key); if (by) return by[1]; if (OLD.test(key)) return null; const own = /^(?:account|plans?|plans\.trade|draftboard|mocks|draftpick|auctionplan)\.(\d{4})(?=\.|$)/.exec(key); return own ? own[1] : TEAM.test(key) ? null : ''; }
+function makerOf(key) { const by = /\.by\.(\d{4})$/.exec(key); if (by) return by[1]; if (OLD.test(key)) return null; const own = /^(?:account|plans?|plans\.trade|sends|draftboard|mocks|draftpick|auctionplan)\.(\d{4})(?=\.|$)/.exec(key); return own ? own[1] : TEAM.test(key) ? null : ''; }
 /** What may be shown to, counted for and cleared by the person here now: their own, and what is nobody's. Anything whose maker isn't known is left out. */
 export const keysHere = (store) => { const who = whose(); return who === null ? store.keys() : store.keys().filter((k) => { const m = makerOf(k); return m === '' || (m !== null && m === who); }); };
 /** Whether the browser still holds something from before owners were kept apart. Only yes or no. */

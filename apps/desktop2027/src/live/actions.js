@@ -25,7 +25,7 @@ import { listStarters } from './reads.js';
 import { marketActions } from './market_actions.js';
 import { APART_CUT } from '../data/taxi_rule.js';
 import { capNow, capYear, tradeWindow } from '../data/trade_season.js';
-import { pending as allPending, contractMark, CONTRACT_SENDS } from './pending.js';
+import { pending as allPending, contractMark, sameAs, CONTRACT_SENDS } from './pending.js';
 
 const OFF = 'Sending is turned off in this version. Nothing was sent.';
 const PLAN_KEPT_MS = 5 * 60 * 1000;
@@ -478,9 +478,9 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
   Object.assign(build, forMarket.builders);
 
   const PLAYER_ACTIONS = ['extension', 'mym', 'restructure', 'tag', 'rookie_option', 'auction_contract', 'roster_move'];
-  const heldUp = (r) => (r.state === 'sending' ? 'This is already being sent. Wait for its answer.' : `Pending: “${r.title}” was sent and MFL hasn’t confirmed it. No other contract move can be sent for this player until it is settled. Check MFL, or ask the commissioner.`);
-  /** A pending contract is completed as soon as any read of MFL's rosters shows it, not only when the next action is started. */
-  const settleNow = (fid) => { const { model } = reads.forActions(); if (fid && model) pending.settle(fid, (p) => contractMark(model.byId?.[p])); };
+  const heldUp = (r) => (r.state === 'sending' ? 'This is already being sent. Wait for its answer.' : `Pending: “${r.title}” was sent and MFL hasn’t confirmed it. ${CONTRACT_SENDS.includes(r.action) ? 'No other contract move can be sent for this player until it is settled' : 'It can’t be sent a second time until it is settled'}. It’s listed in your plan, under Decisions & Cap Plan.`);
+  /** A pending send is completed as soon as any read of MFL's rosters shows it, not only when the next action is started. */
+  const settleNow = (fid) => { const { model } = reads.forActions(); if (fid && model) pending.settle(fid, model); };
   reads.subscribe?.((name, r) => { if (name === 'rosters' && r?.state === 'ready') settleNow(session.current?.().fid); });
   async function prepare(id, args = {}) {
     const missing = NOT_AVAILABLE.find((a) => a.id === id); if (missing) return no(missing.why, { notAvailable: true });
@@ -488,7 +488,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
     const playerId = PLAYER_ACTIONS.includes(id) && args?.playerId != null ? String(args.playerId) : null;
     try {
       // a pending contract is said first: the reason a new one can't go is that the last one isn't settled, whatever else is true of it
-      const check = (fid, key) => { settleNow(fid); return pending.inTheWay(fid, { key, action: id, playerId }); };
+      const check = (fid, key) => { settleNow(fid); return pending.inTheWay(fid, { key, action: id, playerId, same: sameAs(id, args) }); };
       if (playerId && CONTRACT_SENDS.includes(id)) { const { fid } = await ready(), wait = check(fid, `${fid}:player:${playerId}`); if (wait) return no(heldUp(wait), { pending: true }); }
       const { key, fid, run, lines, ...shown } = await build[id](args || {});
       const wait = check(fid, key); if (wait) return no(heldUp(wait), { pending: true });
@@ -522,7 +522,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
       reads.invalidate(); const again = await prepare(id, args);
       if (!again.ok) return again.ask ? Object.freeze({ ...say('refused', `${again.why} Nothing was sent.`), ask: again.ask }) : say('refused', `${again.why} Nothing was sent.`);
       if (terms(again) !== terms(plan)) return say('refused', 'This changed after you reviewed it. Review the new terms; nothing was sent.');
-      sent = pending.begin(fid, { key, action: id, playerId, title: plan.title, lines: plan.lines, was });
+      sent = pending.begin(fid, { key, action: id, playerId: playerId ?? (id === 'add_player' && args?.add != null ? String(args.add) : null), title: plan.title, lines: plan.lines, was, same: sameAs(id, args), move: id === 'roster_move' ? args.move : null });
       try { answer = await run(); return answer; } finally { reads.invalidate(); }
     } catch (e) {
       return answer = e && (e.local || e instanceof Stop) ? say('refused', `${e instanceof Stop ? e.message : 'It couldn’t be sent.'} Nothing was sent.`) : say('not_confirmed', 'Something went wrong while sending. Check MFL before trying again.');

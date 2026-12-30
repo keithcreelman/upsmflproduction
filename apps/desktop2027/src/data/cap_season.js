@@ -2,7 +2,7 @@
 //
 // UPS opens its off-season before MFL opens its next season. Until MFL does, its contracts still show the season just played, so the next season's
 // salaries are each contract's later years. `ahead` is 1 then and 0 once MFL's own season is the one being planned (league_season.js says which that is).
-import {weekOneDay,SEASON_WEEKS} from './cap_cut.js';
+import {weekOneDay,weekOf,cutCost,SEASON_WEEKS} from './cap_cut.js';
 import {seasonState,contractSeason} from './league_season.js';
 /** The moment the league set for each off-season to open. A season that isn't here hasn't been set. 2027: Friday, January 8, 8:00 PM Eastern. */
 export const OPENINGS=Object.freeze({2027:Object.freeze({at:Date.UTC(2027,0,9,1),day:'2027-01-08',time:'20:00'})});
@@ -29,4 +29,19 @@ export function cutsAhead(snapshot,franchiseId,dayOf){
  const names=new Map([...(snapshot.market?.rows??[]),...(snapshot.transactions.players??[]),...(snapshot.rosters?.rows??[])].map(p=>[p.playerId,p.name]));
  return snapshot.transactions.rows.filter(m=>m.franchiseId===franchiseId&&['freeAgent','blindBid','commissioner'].includes(m.kind)&&dayOf(m.at)>=auction)
   .flatMap(m=>m.removed.filter(x=>x[0]==='p').map(x=>({id:x.slice(1),name:names.get(x.slice(1))??null,day:dayOf(m.at)})));
+}
+
+/**
+ * For the check when the league year turns: how many of a team's cuts since the auction began must have left a charge. {cut, sure: [player ids]}. Sure only when the price he was signed
+ * at this season is on record and even a one-year contract at that price still costs something on the day he was cut. Every other cut may have been free.
+ */
+export function chargesDue(snapshot,franchiseId,dayOf){
+ const cut=cutsAhead(snapshot,franchiseId,dayOf);if(!cut)return {cut:0,sure:[]};
+ const rows=snapshot.transactions.rows,season=snapshot.season;
+ const sure=rows.filter(m=>m.franchiseId===franchiseId&&['freeAgent','blindBid'].includes(m.kind)&&dayOf(m.at)>=start(snapshot,season,'freeAgentAuction')).flatMap(m=>m.removed.filter(x=>x[0]==='p').map(x=>[x,m.at])).filter(([ref,at])=>{
+  const got=rows.filter(m=>m.added.includes(ref)&&m.at<at).sort((a,b)=>b.at-a.at)[0];if(!got||!Number.isFinite(got.amount)||!['blindBid','freeAgentAuction'].includes(got.kind))return false;
+  const p=got.amount,price=cutCost({contractStatus:'Vet-WW',currentSalary:p,tcv:p,term:1,remainingYears:1,salarySchedule:[p]},{completedWeeks:dayOf(at)<weekOneDay(season)?0:(weekOf(at,season)||SEASON_WEEKS),startWeek:weekOf(got.at,season)||1});
+  return price.cost>0;
+ });
+ return {cut:cut.length,sure:[...new Set(sure.map(([ref])=>ref.slice(1)))]};
 }

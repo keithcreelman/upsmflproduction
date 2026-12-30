@@ -7,21 +7,28 @@ import { readPinnedProjection } from '../scripts/lib/hosted_snapshot.mjs';
 import { onPage, drawn, read } from './lib/planner_page.mjs';
 import { league, MINE, OTHER } from './lib/planner_world.mjs';
 import { officeTeam } from '../src/data/cap_team.js';
-import { sub, known } from '../src/data/planner.js';
+import { add, sub, known } from '../src/data/planner.js';
 import { SIM_FRANCHISES } from '../src/data/sim_franchises.js';
 import { shownFinder } from '../src/data/plan_done.js';
 import { movedPage } from '../src/data/moved_pages.js';
 import { sitePages } from '../src/data/site_pages.js';
 import { pendingSends, pending, contractMark } from '../src/live/pending.js';
-import { createStore } from '../src/core/store.js';
+import { createStore, store as browserStore } from '../src/core/store.js';
+import { tagChoices } from '../src/data/tag_choice.js';
 import { openDesk } from '../src/components/front_office/desk.js';
-import { effectOf, moveOf, EffectTable } from '../src/components/front_office/effect.js';
+import { effectOf, moveOf, EffectTable, atReview } from '../src/components/front_office/effect.js';
 import { optionsOf, executeOf, openDecision, KINDS } from '../src/components/front_office/decision.js';
-import { byDeadline, statesOf, PlanSide } from '../src/components/front_office/decisions_page.js';
+import { byDeadline, statesOf, PlanSide, DecisionsTab } from '../src/components/front_office/decisions_page.js';
 import { strengthOf, depthOf } from '../src/components/front_office/next_season_view.js';
-import { bringTrade } from '../src/components/front_office/trade_plan.js';
+import { currentDraft, keepDraft, savedDrafts, removeSaved, blank } from '../src/components/market/trade_drafts.js';
+import { fromPlan } from '../src/data/trade_core.js';
+import { rolled, turned } from './lib/rolled_league.mjs';
+import { bringTrade, openIt } from '../src/components/front_office/trade_plan.js';
 
-const S = readPinnedProjection(APP), TEAMS = SIM_FRANCHISES.map((f) => f.id), same = (a, b, why) => assert.deepEqual(a, b, why);
+import { SeasonNote, SeasonChecks } from '../src/components/front_office/season_note.js';
+import { h } from '../src/lib/dom.js';
+
+const ROLLED = await turned(rolled()), S = readPinnedProjection(APP), TEAMS = SIM_FRANCHISES.map((f) => f.id), same = (a, b, why) => assert.deepEqual(a, b, why);
 const each = (fn) => onPage((said) => { for (const id of TEAMS) { const d = openDesk(S, officeTeam(S, id)); d.change(() => d.book.setMoves([])); fn(d, id, said); d.change(() => d.book.setMoves([])); } });
 
 test('all 12 teams: what a decision says it does to the room is what the plan does with it, season by season', () => {
@@ -49,14 +56,45 @@ test('Execute says why when a move can’t be sent, and never needs the move to 
     try { assert.match(executeOf(d, r('2'), of('2', 'mym')).why, /is pending\. It has to be settled first/); assert.equal(executeOf(d, r('2'), of('2', 'cut')).id, 'roster_move'); assert.equal(executeOf(d, r('1'), of('1', 'cut', 'now')).id, 'roster_move'); } finally { pending.end(MINE, sent, 'refused'); }
     assert.match(executeOf(d, { ...r('1'), franchiseId: OTHER }, of('1', 'cut', 'now')).why, /Only this team’s owner/); });
 });
-test('one send, one state: pending holds until MFL shows a different contract, then it is completed; a refusal leaves nothing behind', () => {
+test('one send, one state: pending holds back contract moves for that player; a refusal leaves nothing behind', () => {
   let t = 1e12; const kept = new Map(), p = pendingSends({ store: createStore({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) }), now: () => t }), was = contractMark({ salary: 5000, years: 1, type: 'Vet-WW', special: '' }), send = (action, playerId = '2') => p.begin(MINE, { key: `${action}:${playerId}`, action, playerId, was });
   const a = send('mym'); assert.equal(p.inTheWay(MINE, { key: 'mym:2', action: 'mym', playerId: '2' }).id, a, 'pressed twice'); assert.equal(p.inTheWay(MINE, { key: 'extension:2', action: 'extension', playerId: '2' }), null, 'only the same thing while it is being sent');
   p.end(MINE, a, 'no_answer'); assert.equal(p.list(MINE)[0].state, 'pending'); for (const action of ['mym', 'extension', 'restructure', 'tag']) assert.equal(p.inTheWay(MINE, { key: `${action}:2`, action, playerId: '2' })?.id, a, action);
   assert.equal(p.inTheWay(MINE, { key: 'roster_move:2', action: 'roster_move', playerId: '2' }), null, 'he can still be cut or traded'); assert.equal(p.inTheWay(MINE, { key: 'mym:3', action: 'mym', playerId: '3' }), null); assert.equal(p.list(OTHER).length, 0, 'nobody else’s');
-  assert.equal(p.settle(MINE, () => was), false); assert.equal(p.settle(MINE, () => null), false, 'not known is not a change'); assert.equal(p.settle(MINE, () => contractMark({ salary: 5000, years: 3, type: 'Vet-MYM', special: '' })), true); assert.equal(p.list(MINE)[0].state, 'completed');
+  p.settleByHand(MINE, a); assert.equal(p.list(MINE).length, 0);
   const b = send('extension', '5'); p.end(MINE, b, 'refused'); assert.equal(p.list(MINE).some((r) => r.id === b), false);
   const c = send('tag', '6'); assert.equal(p.list(MINE).find((r) => r.id === c).state, 'sending'); t += 4 * 60 * 1000; assert.equal(p.list(MINE).find((r) => r.id === c).state, 'pending', 'the page closed while it was sending');
+});
+test('Completed means MFL shows the terms that were sent, on this team; anything else is never called completed', () => {
+  const kept = new Map(), p = pendingSends({ store: createStore({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) }) }), CON = (years, k) => ({ salary: k[k.length - years] * 1000, years, type: 'Vet-MYM', special: `CL ${k.length}| TCV ${k.reduce((a, b) => a + b, 0)}K| AAV ${k[0]}K| ${k.map((v, i) => `Y${i + 1}-${v}K`).join(', ')}` });
+  const model = (c, franchiseId = MINE, status = 'active') => ({ season: '2026', teams: [{ id: MINE, players: [{}] }], byId: c ? { 2: { ...c, franchiseId, status } } : {} }), was = CON(1, [5]), lines = ['2026: $5,000', '2027: $5,000', '2028: $5,000', 'Total $15,000, guaranteed $11,250'];
+  const mym = () => { for (const r of p.list(MINE)) p.settleByHand(MINE, r.id); const id = p.begin(MINE, { key: 'k', action: 'mym', playerId: '2', title: 'MYM', lines, was: contractMark(was) }); p.end(MINE, id, 'not_confirmed'); }, now = (m) => { p.settle(MINE, m); return p.list(MINE).map((r) => r.state); };
+  mym(); same(now(null), ['pending']); same(now({ ...model(null), teams: [] }), ['pending'], 'not read is not a change'); same(now(model(was)), ['pending']); same(now(model(CON(2, [5, 5]))), ['pending'], 'another contract than the one sent'); same(now(model(CON(3, [5, 5, 5]))), ['completed']);
+  mym(); same(now(model(null)), ['pending'], 'missing from one read'); same(now(model(CON(3, [5, 5, 5]), OTHER)), [], 'on another team: let go, and never called completed');
+  const move = (to) => { for (const r of p.list(MINE)) p.settleByHand(MINE, r.id); p.end(MINE, p.begin(MINE, { key: 'k', action: 'roster_move', playerId: '2', title: 'Move', move: to }), 'not_confirmed'); };
+  move('drop'); same(now(model(was)), ['pending']); same(now(model(was, OTHER)), ['pending'], 'a trade does that too'); same(now(model(null)), ['completed']); move('to_ir'); same(now(model(was)), ['pending']); same(now(model(was, MINE, 'ir')), ['completed']); move('to_ir'); same(now(model(null)), ['pending']);
+});
+test('the last step has one cut penalty: the league’s, in the line and in the room', () => {
+  onPage(() => { const s = league([{ id: '1', pos: 'WR', type: 'Vet-FAA', left: [20000, 20000] }]), d = openDesk(s, officeTeam(s, MINE)); d.change(() => d.book.setMoves([])); const e = effectOf(d, { k: 'cut', id: '1' }); assert.ok(known(e.penalty) && e.penalty > 0);
+    const at = (lines) => atReview(d, e, lines), more = at([`Cap charge: $${(e.penalty + 1000).toLocaleString('en-US')}, 2027 season.`]); same(more.penalty, e.penalty + 1000); same(more.room[1][1], sub(e.room[1][1], 1000)); same(more.room[0], e.room[0]);
+    const none = at(['No cap charge.']); assert.equal(none.penalty, 0); same(none.room[1][1], sub(e.room[1][1], -e.penalty)); same(at([]).penalty, e.penalty); });
+  // a penalty not known here: the room is what it would be at no penalty, less the league's charge. Before and after the roll, on all 12 teams and wherever he is
+  let n = 0; for (const T of [S, ROLLED]) onPage(() => { for (const id of TEAMS) { const d = openDesk(T, officeTeam(T, id)); d.change(() => d.book.setMoves([])); for (const r of d.team.rows) { if (!d.terms(r.id)) continue; const e = effectOf(d, { k: 'cut', id: r.id }); if (!e?.ok || known(e.penalty) || !known(e.room[1][0])) continue; n++;
+    const counts = r.status === 'taxi' && d.E.cur ? 0 : r.status === 'ir' && d.E.cur ? e.now[1] / 2 : r.status === 'taxi' ? 0 : e.now[1] ?? 0; same(atReview(d, e, ['No cap charge.']).room[1][1], add(e.room[1][0], counts), `${id} ${r.name} ${r.status}`); } } }); assert.ok(n > 40, `${n} unknown penalties`);
+});
+test('an old tag choice never replaces a planned move, and one that doesn’t fit is kept and said', () => {
+  onPage(() => { const s = league([{ id: '1', pos: 'WR', type: 'Vet-FAA', left: [20000] }]), d = openDesk(s, officeTeam(s, MINE)); d.change(() => d.book.setMoves([{ k: 'cut', id: '1' }])); const old = tagChoices(browserStore, MINE, d.next); old.choose('offense', '1');
+    const box = drawn(DecisionsTab(d, 'plan', { refresh() {} })); same(d.book.plan.moves.map((m) => m.k), ['cut']); assert.match(box.textContent, /An earlier tag choice isn’t in this plan/); assert.equal(old.get().offense?.id, '1'); old.clear('offense'); d.change(() => d.book.setMoves([])); });
+});
+test('a trade saved in an old plan is listed with its teams and players, opens in the War Room, and counts for nothing', () => {
+  onPage(() => { const s = league([{ id: '1', pos: 'WR', type: 'Vet-FAA', left: [20000, 20000] }, { id: '7', pos: 'RB', type: 'Vet-FAA', left: [9000], fid: OTHER }]), d = openDesk(s, officeTeam(s, MINE)), t = { k: 'trade', tid: 'x', fid: OTHER, out: ['1'], in: ['7'], po: [], pi: [], cs: 0, cg: 0 };
+    d.change(() => d.book.setMoves([t])); same(d.x.room, d.none.room); const text = read(PlanSide(d)); assert.match(text, /You send Player 1\. You get Player 7\./); assert.match(text, /Open in Trade War Room/); d.change(() => d.book.setMoves([])); });
+});
+test('opening an old trade never loses a draft that is already there', () => {
+  onPage(() => { const s = league([{ id: '1', pos: 'WR', type: 'Vet-FAA', left: [20000, 20000] }, { id: '2', pos: 'WR', type: 'Vet-FAA', left: [9000, 9000] }]), d = openDesk(s, officeTeam(s, MINE)), t = (id) => ({ k: 'trade', fid: OTHER, out: [id], in: [], po: [], pi: [], cs: 0, cg: 0 }), sends = (x) => Object.keys(x.gives[MINE].players)[0];
+    keepDraft(MINE, fromPlan(MINE, t('1'))); for (let i = 0; i < 15; i++) openIt(d, t('2')); same(sends(currentDraft(MINE)), '2'); same(savedDrafts(MINE).map((x) => sends(x.draft)), ['1'], 'saved once, and never pushed out');
+    const [first] = savedDrafts(MINE); keepDraft(MINE, { ...structuredClone(first.draft), note: 'Added later' }); openIt(d, t('2')); same(savedDrafts(MINE).map((x) => x.draft.note), ['Added later'], 'what was added to a saved one is kept too');
+    keepDraft(MINE, { ...fromPlan(MINE, t('1')), counterOf: 'x' }); openIt(d, t('2')); assert.equal(currentDraft(MINE).counterOf, 'x', 'a counteroffer stays open'); for (const x of savedDrafts(MINE)) removeSaved(MINE, x.id); keepDraft(MINE, blank(MINE, OTHER)); });
 });
 test('a completed move is not added on top of the contract the league now shows', () => {
   const ext = { k: 'ext', id: '1', years: 2, was: [0, -30000, -30000, 0], since: 1000 }, find = (years, sends = []) => shownFinder({ yearsOf: () => years, sends, now: 5000 });
@@ -83,4 +121,10 @@ test('every old address opens the same thing in its new place, and none leads to
 });
 test('coverage and strength are different figures: one counts contracts, the other counts startable games', () => {
   each((d, id) => { for (const row of depthOf(d)) { const g = strengthOf(row, d.index); if (!row.signed.length) assert.equal(g, null, `${id} ${row.pos}: nobody signed has no strength, never 0%`); else if (g) assert.ok(g.share >= 0 && g.share <= 100 && g.games > 0); } });
+});
+test('MFL’s new season, opened and not proven: owners get one sentence, the commissioner every line, and nothing offers to correct a record', () => {
+  onPage(() => { const line = (player, expected, shows) => ({ franchiseId: MINE, playerId: '1', player, expected, shows }), base = { ...S, leagueYear: { active: S.season + 1, exceptions: [line('Player A', '$20,000 in 2027', '$22,000 in 2027')], review: [line('Player B', 'No contract: it ended with 2026', 'Tag, $40,000 in 2027')] } };
+    assert.equal(SeasonNote(S), null, 'nothing is said until MFL opens it'); assert.match(drawn(SeasonNote(base)).textContent, /MFL has opened its 2027 season.*1 difference is listed for the commissioner/);
+    const box = drawn(h('div', null, SeasonChecks(base))), text = box.textContent; for (const word of ['Player A', '$22,000 in 2027', 'Player B', 'Tag, $40,000 in 2027', 'Nothing is corrected from here']) assert.ok(text.includes(word), word); assert.equal(box.querySelectorAll('button').length, 0);
+    assert.match(drawn(h('div', null, SeasonChecks(S))).textContent, /Contracts here are for 2026.*Nothing to look at/); });
 });
