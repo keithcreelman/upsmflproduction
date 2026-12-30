@@ -1259,9 +1259,16 @@ async function notifyCommish(env, content) {
 // -> PAIRWISE, one MFL trade per team-pair. Ordered, verified between legs, and
 // all-or-nothing with a CRITICAL commish alert on partial failure. DRY-RUN
 // unless TRADE_3WAY_EXECUTE=1.
+// Has this trade already been sent (or may it have been)? Asked before any gate runs, because a gate's block tells the owners "nothing has moved"
+// and puts the trade back to collecting. An unreadable ledger answers null here; `acquire` is still the lock, and it refuses when it can't be written.
+async function alreadySentState(env, row) {
+  try { const l = await ledgerFor(env).read(lkey(row)); return l && l.state && l.state !== EXEC.NOT_EXECUTED && l.state !== EXEC.BLOCKED_CAP ? l.state : null; } catch (_) { return null; }
+}
 export async function execute3Way(env, id) {
   const row = await getRow(env, id);
   if (!row || safeStr(row.status) !== "executing") return { skipped: "not_executing" };
+  const sentState = await alreadySentState(env, row);
+  if (sentState) return { skipped: "execution_not_acquirable", state: sentState };
   const leagueId = safeStr(row.league_id), year = safeStr(row.season);
   const A = padFid(row.initiator_fid), B = padFid(row.team_b_fid), C = padFid(row.team_c_fid);
   // Cap money rides as a BlindBid$ (BB_) token on each movement's giving side.

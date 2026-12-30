@@ -786,9 +786,16 @@ async function previewExecute2Way(env, row) {
 // that state on a two-team row means "a drop-first sequence is half done"
 // (franchiseHasUnresolvedDropSequence, resumeDropSequence) and would hold both teams' other deals.
 const TRADE_UNCONFIRMED = "We can't tell yet whether this trade went through: MFL never gave a clear answer. It has NOT been sent again. Please don't redo it; the commissioner needs to check both teams in MFL.";
+// Has this trade already been sent (or may it have been)? Asked before any gate runs, because a gate's block tells the owners "nothing has moved"
+// and puts the trade back to collecting. An unreadable ledger answers null here; `acquire` is still the lock, and it refuses when it can't be written.
+async function alreadySentState(env, row) {
+  try { const l = await makeLedger(ledgerDbFor(env)).read(lkey(row)); return l && l.state && l.state !== EXEC.NOT_EXECUTED && l.state !== EXEC.BLOCKED_CAP ? l.state : null; } catch (_) { return null; }
+}
 export async function execute2Way(env, id) {
   const row = await getRow(env, id);
   if (!row || safeStr(row.status) !== "executing") return { skipped: "not_executing" };
+  const sentState = await alreadySentState(env, row);
+  if (sentState) return { skipped: "execution_not_acquirable", state: sentState };
   const leagueId = safeStr(row.league_id), year = safeStr(row.season);
   const { fromFid, toFid, give, receive } = deriveExecute2WayPlan(row);
 

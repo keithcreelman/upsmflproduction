@@ -145,7 +145,8 @@ export function makeMfl(opts) {
         if (type === "salaries") return json({ salaries: { leagueUnit: { player: st.salaries || [] } } });
         if (type === "pendingTrades") {
           // the league API key reads as the franchise it names, exactly like the bot's own imports below
-          const who = params.get("APIKEY") ? { fid: params.get("FRANCHISE_ID") || "0000" } : franchiseOf(cookie, params);
+          const keyFid = params.get("APIKEY") ? params.get("FRANCHISE_ID") || "0000" : "";
+          const who = !keyFid ? franchiseOf(cookie, params) : st.lockout && keyFid !== "0000" ? { error: "Commissioner can not impersonate another franchise with lockout on." } : { fid: keyFid };
           if (who.error) return json({ error: who.error }, 401);
           const rows = st.pending.filter((t) => t.offeringteam === who.fid || t.offeredto === who.fid);
           return json({ pendingTrades: { pendingTrade: rows } });
