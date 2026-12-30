@@ -34,7 +34,8 @@ export function PrimePage({ui,id,...first}){
   if(focus)node.querySelector('[data-fk="'+CSS.escape(focus)+'"]')?.focus({preventScroll:true});if(top&&!f.contains(document.activeElement))f.querySelector('button')?.focus({preventScroll:true});};
  const details=item=>openWindow({title:heading(item),returnFocus:document.activeElement,body:h('div',{class:'gd-dialog pt-window'},h('p',{class:'gd-soft'},[gameName(world,item.game),situation(item)].filter(Boolean).join(' · ')),Details({world,item,mine:id,bench:true,onPoints}))});
  /** The big spot keeps a moment long enough to read, unless one that matters far more comes along. */
- const bigs=()=>world.items().filter(i=>i.significant&&!i.changed&&i.at<=world.at());
+ /** The big moments, and the one on screen whatever it is: an alert or an entry can be opened without being one. */
+ const bigs=(on=ui.stage?.key)=>world.items().filter(i=>(i.key===on||i.significant&&!i.changed)&&i.at<=world.at());
  const step=way=>{const list=bigs(),k=list.findIndex(i=>i.key===ui.stage?.key),next=list[k<0?list.length-1:k+way];if(!next)return;Object.assign(ui,{hold:next.key,stage:{key:next.key,since:performance.now()}});};
  function pick(){
   const held=ui.hold&&world.item(ui.hold);if(held&&held.at<=world.at()){ui.stage={key:held.key,since:performance.now()};return held;}ui.hold=null;const best=featured(world.items(),world.at(),[id]),now=ui.stage?world.item(ui.stage.key):null;if(!best||best===now)return now??best;
@@ -47,7 +48,7 @@ export function PrimePage({ui,id,...first}){
  function draw(){
   noteVisit();seatPair();const table=world.table(),line=JSON.stringify(table),games=world.games().map(g=>[g.state,g.q,g.clock,g.words,g.awayScore,g.homeScore]).join('|'),mine={world,ui,id,set,onPoints},item=pick(),bio=o.bios(item?[...(item.what??item.credits)].filter(c=>c.starter).slice(0,1).map(c=>c.id):[]),pic=item?bio((item.what??item.credits).find(c=>c.starter)?.id):null;
   paint('stage',item?item.key+'|'+item.credits.length+'|'+(item.changed??'')+'|'+JSON.stringify(pic):'-'+o.quiet(world),()=>Stage({world,item,mine:id,bio,quiet:o.quiet(world)}));
-  const list0=item?bigs():[],at0=item?list0.findIndex(i=>i.key===item.key):-1,held=Boolean(ui.hold),newer=at0<0?0:list0.length-1-at0;
+  const list0=item?bigs(item.key):[],at0=item?list0.findIndex(i=>i.key===item.key):-1,held=Boolean(ui.hold),newer=at0<0?0:list0.length-1-at0;
   paint('steps',item?[item.key,held,at0>0,newer].join():'',()=>item?StageTools({item,held,older:at0>0,newer,onDetails:details,onHold:()=>set({hold:held?null:item.key,...(held?{stage:null}:{})},'pt-hold'),onStep:way=>{step(way);set({},way>0?'pt-step-on':'pt-step-back');}}):null);
   paint('away',ui.away?[ui.away.at,world.items().length].join():'',()=>ui.away?Away({world,id,from:ui.away,gap:o.visit?.live&&world.began()>ui.away.at?world.began():null,onDetails:details,onClose:()=>set({away:null},'pt-open')}):null);
   paint('mine',line,()=>Matchups({...mine,only:true}));

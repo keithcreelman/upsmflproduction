@@ -12,21 +12,25 @@ function finished(snapshot,before){
  }
  return out;
 }
-/** {through, teams: Map id → {done, now}}   done: Weeks 1 to `through`, finished   now: the same with this week as it stands, null when this week adds nothing yet */
+/**
+ * {through, teams: Map id → {done, now}}   done: Weeks 1 to `through`, finished   now: the same with this week as it stands. Null before anyone has played; from then on a team that hasn't
+ * started keeps the record it had, so every team is ranked against the same twelve.
+ */
 export function seasonAllPlay(model,key='points'){
- const weeks=finished(model.snapshot,model.week),total=new Map(model.teams.map(t=>[t.id,ZERO])),this_=allPlay(model.teams,key),whole=weeks.length===model.week-1;
+ const weeks=finished(model.snapshot,model.week),total=new Map(model.teams.map(t=>[t.id,ZERO])),this_=allPlay(model.teams,key),whole=weeks.length===model.week-1,begun=[...this_.values()].some(Boolean),now=id=>!whole||!begun?null:this_.get(id)?add(total.get(id),this_.get(id)):weeks.length?total.get(id):null;
  for(const week of weeks)for(const [id,r] of allPlay(week))total.set(id,add(total.get(id)??ZERO,r));
- return {through:weeks.length,teams:new Map(model.teams.map(t=>[t.id,{done:weeks.length?total.get(t.id):null,now:whole&&this_.get(t.id)?add(total.get(t.id),this_.get(t.id)):null}]))};
+ return {through:weeks.length,teams:new Map(model.teams.map(t=>[t.id,{done:weeks.length?total.get(t.id):null,now:now(t.id)}]))};
 }
 export const share=r=>r&&r.w+r.l+r.t?(r.w+r.t/2)/(r.w+r.l+r.t):null;
 /** Places by All-Play share, best first; teams level on it share a place. Null for a team without a record. */
 export const placesOf=of=>{const v=new Map([...of].map(([id,r])=>[id,share(r)]));return new Map([...v].map(([id,x])=>[id,x===null?null:1+[...v.values()].filter(y=>y!==null&&y>x+1e-9).length]));};
 /**
  * Season All-Play as it stands: Map id → {done, now, ahead, was, place, moved, next}
+ *   ahead and next are null for everyone when a team has no projected finish: eleven teams can't be ranked as twelve
  *   done: finished weeks    now: with this week as it stands    ahead: with this week as projected    was, place, next: the place each of them gives    moved: places gained since the last finished week
  */
 export function seasonPlaces(model){
- const live=seasonAllPlay(model),then=model.final?null:seasonAllPlay(model,'finish'),pick=(s,k)=>new Map([...(s?.teams??[])].map(([id,r])=>[id,r[k]])),was=placesOf(pick(live,'done')),now=placesOf(pick(live,'now')),next=placesOf(pick(then,'now'));
+ const live=seasonAllPlay(model),then=model.final||model.teams.some(t=>valueOf(t,'finish')===null)?null:seasonAllPlay(model,'finish'),pick=(s,k)=>new Map([...(s?.teams??[])].map(([id,r])=>[id,r[k]])),was=placesOf(pick(live,'done')),now=placesOf(pick(live,'now')),next=placesOf(pick(then,'now'));
  return new Map([...live.teams].map(([id,r])=>[id,{...r,ahead:then?.teams.get(id)?.now??null,was:was.get(id)??null,place:now.get(id)??null,next:next.get(id)??null,moved:was.get(id)!=null&&now.get(id)!=null?was.get(id)-now.get(id):0}]));
 }
 /** ▲2: places gained since the last finished week. Nothing when it hasn't moved. */

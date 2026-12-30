@@ -104,3 +104,13 @@ test('All-Play for the season: finished weeks apart from the same with this week
  assert.equal(movement(model),null);const m=movement(other.model),id=other.w.liveRead.data.games[0][0].id;assert.equal(m.teams.get(id).points,300);assert.equal(m.teams.get(id).places,race.find(r=>r.id===id).rank-1);assert.equal([...m.teams.values()].filter(x=>x.points).length,1);
  assert.equal(movement(weekModel({snapshot,week:model.week-1,now:other.w.now})),null,'a finished week doesn’t move');
 });
+
+test('on a Thursday every team keeps a place in season All-Play: one that hasn’t started stands on the record it has',async()=>{
+ const {seasonPlaces,placesOf}=await import('../src/components/game_day/season_all_play.js'),keep=new Set();
+ const {model}=played({stage:'live',opponents:1},w=>{const all=w.liveRead.data.games.flat();for(const t of all.slice(0,4))keep.add(t.id);for(const t of all)if(!keep.has(t.id)){for(const p of t.players)Object.assign(p,{points:null,secondsLeft:3600});Object.assign(t,{started:false,score:null});}});
+ const year=seasonPlaces(model),began=model.teams.filter(t=>t.points!==null).map(t=>t.id);assert.ok(began.length&&began.length<12);
+ for(const t of model.teams){const y=year.get(t.id);assert.ok(y.place>=1&&y.place<=12);if(!began.includes(t.id))assert.deepEqual(y.now,y.done);else assert.equal(y.now.w+y.now.l+y.now.t,y.done.w+y.done.l+y.done.t+began.length-1);assert.equal(y.moved,y.was-y.place);}
+ const want=placesOf(new Map([...year].map(([id,y])=>[id,y.now])));for(const [id,y] of year)assert.equal(y.place,want.get(id));
+ // a few games among a season of them can't move a team half the table
+ assert.ok(Math.max(...[...year.values()].map(y=>Math.abs(y.moved)))<=3);
+});

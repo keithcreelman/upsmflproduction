@@ -124,3 +124,18 @@ test('an alert on My Matchup opens Prime Time at that moment, an ordinary score 
   await page.locator('.pt-pair').getByRole('link',{name:'Scoreboard'}).click();await page.waitForFunction(k=>location.hash.startsWith('#/game-day/scoreboard/week-'+k),w.week);
  },{week:gameDayWeek({stage:'live',opponents:1})});}finally{await browser.close();}
 });
+
+test('any alert can be opened and stepped from, a milestone names the player who reached it, and the summary counts what the list shows',{skip,timeout:90000},async()=>{
+ const browser=await launch();try{await on(browser,DESK,'light',REPLAY,async({page})=>{
+  const got=await page.evaluate(async()=>{
+   const [{replayBook,createReplay},{PrimePage,freshUi},{alertOf,milestones},{LEAGUE},{summary,look},{shown},{AlertLine}]=await Promise.all(['plays/replay','components/game_day/prime/page','plays/moments','data/league_now','components/game_day/prime/away','components/game_day/prime/feed','components/game_day/prime/alert_line'].map(f=>import('/js/'+f+'.js')));
+   const book=await replayBook(),r=createReplay(book),items=[...r.go(r.to).items()],id='0008',nth=x=>items.findIndex(i=>i.key===x.key),out={steps:[],names:[],counts:[]};
+   for(const i of items.filter(i=>alertOf(i,id)&&!i.significant).slice(0,4)){const w=r.go(i.at+3600),bigs=w.items().filter(x=>x.significant&&!x.changed),p=PrimePage({ui:{...freshUi(),hold:i.key},id,snapshot:LEAGUE,onPoints(){},quiet:()=>'',empty:()=>''});document.body.append(p.node);p.show(w);
+    out.steps.push([p.node.querySelector('[data-fk="pt-step-on"]').disabled,!bigs.some(x=>nth(x)>nth(i)),p.node.querySelector('[data-fk="pt-step-back"]').disabled,!bigs.some(x=>nth(x)<nth(i))]);p.node.remove();}
+   for(const i of items.filter(i=>alertOf(i,id)==='milestone')){const w=r.go(i.at),line=AlertLine({world:w,id,href:'#',onOpen(){}}),m=milestones(i)[0];if(m.player)out.names.push([line.textContent,w.people[m.player].name]);}
+   for(const k of [200,600,1100]){const at=items[k].at,from=look(r.go(at)),w=r.go(at+3600);out.counts.push([summary(w,id,from)?.count,shown(w,freshUi(),id).filter(i=>i.at>at).length]);}
+   const w=r.go(items[600].at),same=look(w);out.quiet=summary(w,id,same);return out;});
+  assert.ok(got.steps.length>1);for(const [on,noNewer,back,noOlder] of got.steps){assert.equal(on,noNewer);assert.equal(back,noOlder);}
+  assert.ok(got.names.length>3);for(const [text,name] of got.names)assert.ok(text.includes(name),text+' should name '+name);for(const [said,listed] of got.counts)assert.equal(said,listed);assert.equal(got.quiet,null,'only “Still ahead” is no summary');
+ });}finally{await browser.close();}
+});

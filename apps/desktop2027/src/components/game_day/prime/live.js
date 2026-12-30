@@ -27,7 +27,7 @@ export function liveWorld(model,board){
  if(kept?.week!==model.week)kept={week:model.week,line,read:null,world:createWorld({week:model.week,teams:model.teams.map(t=>t.id),pairs:pairsOf(model.snapshot,model.week),people,games,base:scores})};
  else if(kept.line!==line){kept.world.lineup(people);kept.line=line;}
  for(const g of games)kept.world.game(g.id,g);
- const at=model.scores.readAt;if(at&&at!==kept.read&&model.scores.state==='fresh'){kept.world.scores(points,Math.round(at/1000),scores);kept.read=at;}
+ const at=model.scores.readAt;if(at&&at!==kept.read&&model.scores.state==='fresh'){kept.world.scores(points,Math.round(at/1000),scores,model.teams.filter(t=>t.points!==null).map(t=>t.id));kept.read=at;}
  return kept.world;
 }
 /** For tests, and when somebody else signs in. */

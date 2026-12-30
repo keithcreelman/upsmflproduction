@@ -9,7 +9,7 @@ import {createReplay,arrivals,savedPlays,setReplayBook} from '../src/plays/repla
 import {createLedger,CONFIRM_BY,HOLD} from '../src/plays/ledger.js';
 import {createWorld} from '../src/plays/world.js';
 import {drawingOf,drawingWords} from '../src/plays/drawing.js';
-import {featured,weigh,SIGNIFICANT} from '../src/plays/moments.js';
+import {featured,weigh,SIGNIFICANT,milestones,alertOf,ALL_PLAY_FROM} from '../src/plays/moments.js';
 import {playProblem,provider} from '../src/plays/provider.js';
 import {byKind} from '../src/plays/words.js';
 import {card} from '../src/plays/accuracy.js';
@@ -193,4 +193,29 @@ test('when a game ends our own count is put away before MFL’s last number is u
  const w=end(),rows=w.record.rows('live'),c=card(rows);assert.ok(rows.length>300);assert.deepEqual([c.all.n,c.all.exact,c.noCount],[rows.length,rows.length,0]);
  const people={2:{name:'Runner',pos:'RB',team:'SF',franchise:'0003',starter:true}},x=createWorld({week:16,teams:['0003'],people,games:[{id:'SF-KC',away:'SF',home:'KC',kickoff:0}],rules:RULES});
  x.play({id:'a',game:'SF-KC',seq:1,at:10,kind:'run',off:'SF',away:'SF',home:'KC',credits:[['2','RY',40]]},50);x.finish('SF-KC',{2:9.4},9000);assert.equal(x.points('2'),9.4,'MFL’s is shown');assert.deepEqual(x.record.rows('live').map(r=>[r.ours,r.official]),[[4,9.4]],'and ours is still 4.0');
+});
+
+// one game, four starters on four teams, for the cases below
+const small=(base={},people={1:{name:'Tackler',pos:'LB',team:'KC',franchise:'0001',starter:true},2:{name:'Runner',pos:'RB',team:'SF',franchise:'0003',starter:true}})=>createWorld({week:16,teams:['0001','0002','0003','0004'],people,games:[{id:'SF-KC',away:'SF',home:'KC',kickoff:0}],rules:RULES,base}),
+ one=(id,seq,at,credits,x={})=>({id,game:'SF-KC',seq,at,q:2,clock:'2:00',kind:'run',off:'SF',away:'SF',home:'KC',credits,...x});
+test('a corrected play that is delivered again stays as it was first listed, and the correction isn’t listed twice',()=>{
+ for(const [after,change] of [[[['1','AS',1]],-.5],[[],-1.3]]){const w=small(),fixed=one('a',1,80,after,{review:true});w.play(one('a',1,80,[['1','TK',1]]),90);w.play(fixed,200);w.play({...fixed},230);w.play({...fixed},260);
+  const [first,fix,...more]=w.items();assert.equal(more.length,0);assert.deepEqual(first.credits.map(c=>[c.id,c.points]),[['1',1.3]]);assert.deepEqual([fix.what[0].was,fix.what[0].change],[1.3,change]);assert.ok(close(first.credits[0].points+fix.what[0].change,w.points('1')));}
+});
+test('a milestone is said once, for the player who reached it, whoever gets him there: MFL, the play or an older play that came late',()=>{
+ const run=n=>[['2','RY',n]],said=w=>w.items().flatMap(i=>milestones(i));
+ const ahead=small();ahead.scores({2:0},0);ahead.play(one('a',1,50,run(280)),60);ahead.scores({2:32},200);ahead.tick(330);ahead.play(one('b',2,195,run(40)),400);assert.deepEqual(said(ahead),[{player:'2',points:30}]);
+ const late=small();late.play(one('b',2,80,run(260)),60);late.play(one('a',1,50,run(50)),90);assert.deepEqual(said(late),[{player:'2',points:30}]);
+ const back=small();back.play(one('a',1,50,run(310)),60);back.play(one('a',1,50,run(290),{review:true}),90);back.play(one('b',2,95,run(20)),100);assert.deepEqual(said(back),[{player:'2',points:30}]);
+ const there=small();there.scores({2:35},0);there.play(one('b',2,95,run(10)),100);assert.deepEqual(said(there),[],'he was already past 30 when the page opened');
+ const w=end(),all=said(w).map(m=>(m.player??m.team)+':'+m.points);assert.ok(all.length>5);assert.equal(new Set(all).size,all.length);
+});
+test('All-Play interrupts nobody while the week has hardly begun',()=>{const w=end();for(const id of [null,...w.teams])for(const i of w.items())if(alertOf(i,id)==='all-play')assert.ok(i.impact.progress>=ALL_PLAY_FROM);});
+test('a game no play came from has no count of ours, never 0, and a correction MFL makes after the game is recorded',()=>{
+ const w=small();w.scores({1:0,2:12.5},0);w.finish('SF-KC',{1:0,2:12.5},900);assert.deepEqual(w.record.rows('live').map(r=>r.ours),[null,null]);const c=card(w.record.rows('live'));assert.deepEqual([c.all.exact,c.noCount],[0,2]);
+ w.scores({2:14.5},5000);assert.equal(w.record.rows('live').find(r=>r.id==='2').official,14.5);
+ const fed=small();fed.play(one('a',1,50,[['2','RY',40]]),60);fed.finish('SF-KC',{1:0,2:4},900);assert.deepEqual(fed.record.rows('live').map(r=>[r.id,r.ours]).sort(),[['1',0],['2',4]],'his game was read, and he did nothing in it');
+});
+test('a team counts as started when MFL has started it, whatever the NFL clock says',()=>{
+ const w=small();w.game('SF-KC',{away:'SF',home:'KC',state:'on'});w.scores({},10,{'0001':0,'0002':0,'0003':0,'0004':0},['0003']);assert.deepEqual(w.table().filter(r=>r.begun).map(r=>r.id),['0003']);
 });

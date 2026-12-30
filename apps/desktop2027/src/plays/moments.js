@@ -8,9 +8,12 @@ export function kindOf(play) { if (!play || play.wiped) return 'none'; const ev 
 export const MILESTONES = [30, 40, 50];
 /** A team's week worth saying. Eight teams reached 200 in Week 16, 150 and 175 were passed by eleven of the twelve. */
 export const TEAM_MILESTONES = [200, 250];
-const passed = (marks, was, now) => marks.findLast((m) => was < m && now >= m) ?? null;
-/** The milestones a moment reached: [{player | team, points}]. */
-export const milestones = (item) => (item.kind === 'correction' ? [] : [...item.credits.filter((c) => c.starter && c.total != null).map((c) => ({ player: c.id, points: passed(MILESTONES, c.total - c.points, c.total) })), ...item.impact.teams.map((t) => ({ team: t.id, points: passed(TEAM_MILESTONES, t.was, t.now) }))].filter((m) => m.points !== null));
+/** All-Play swings on every play while scores are small, so it interrupts nobody until this much of the league's week is played. */
+export const ALL_PLAY_FROM = 0.3;
+/** The highest of marks a score has reached, or null. */
+export const markOf = (marks, v) => (v === null ? null : marks.findLast((m) => v >= m) ?? null);
+/** The milestones a moment reached: [{player | team, points}]. world.js notes them, each once, from the score on the page: MFL and the play can both take a player past 30, and he gets there one time. */
+export const milestones = (item) => item.marks ?? [];
 /**
  * Whether a moment is worth interrupting an owner for, by what it did to UPS and never by what kind of NFL play it was: 'lead', 'high', 'all-play', 'correction', 'milestone' or null.
  * mine: the owner's team, whose own matchup and All-Play count sooner. Over all of Week 16 this is about 35 of 1,742 moments; the rest are in the list and interrupt nobody.
@@ -18,7 +21,7 @@ export const milestones = (item) => (item.kind === 'correction' ? [] : [...item.
 export function alertOf(item, mine = null) {
   const my = (p) => p.a === mine || p.b === mine, swing = (t) => (t.allPlay[0] && t.allPlay[1] ? Math.abs(t.allPlay[1].w - t.allPlay[0].w) : 0);
   if (item.impact.pairs.some((p) => p.taken && p.progress > (my(p) ? 0.4 : p.playoff ? 0.5 : 0.6))) return 'lead'; if (item.impact.high && !item.impact.high.level && item.impact.high.progress > 0.4) return 'high';
-  if (item.kind === 'correction' && item.what.some((x) => x.starter && Math.abs(x.total) >= 2)) return 'correction'; if (item.impact.teams.some((t) => swing(t) >= (t.id === mine ? 3 : 4))) return 'all-play'; return milestones(item).length ? 'milestone' : null;
+  if (item.kind === 'correction' && item.what.some((x) => x.starter && Math.abs(x.total) >= 2)) return 'correction'; if (item.impact.progress >= ALL_PLAY_FROM && item.impact.teams.some((t) => swing(t) >= (t.id === mine ? 3 : 4))) return 'all-play'; return milestones(item).length ? 'milestone' : null;
 }
 export function weigh(item) {
   const on = item.credits.filter((c) => c.starter), moved = item.kind === 'correction' ? item.what.filter((x) => x.starter).map((x) => x.total) : on.map((c) => c.points), points = moved.reduce((n, p) => n + Math.abs(p), 0); if (!moved.length) return 0;
