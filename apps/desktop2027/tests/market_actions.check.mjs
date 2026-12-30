@@ -89,6 +89,8 @@ test('an extension in a trade asks the league the same question as one made alon
   L.down.delete('/api/read/extension'); assert.match((await actions.prepare('trade_offer', offer(mine('503', 3)))).why, /one or two more years/);
   // another team's player: this site's own rule for that team decides, by the same function its Front Office uses
   const his = one(L, OTHER), row = officeTeam(L.snapshot, OTHER).rows.find((r) => r.id === his), can = row.actions.some((a) => a.key === 'extend' && a.state === 'now'), q = await actions.prepare('trade_offer', offer([{ playerId: his, from: OTHER, to: ME, years: 1 }])); assert.equal(q.ok, can, q.why); if (!can) assert.match(q.why, /can’t be extended/);
+  // when nobody could check who is under a tag's limits, another team's extension waits, whatever this site's own rule says
+  L.down.add('/api/tag-locks'); const blind = await open((X) => { X.down.add('/api/tag-locks'); }), z = await blind.actions.prepare('trade_offer', offer([{ playerId: his, from: OTHER, to: ME, years: 1 }])); assert.equal(z.ok, false); assert.match(z.why, /tag limits couldn’t be checked/);
 });
 test('trade block: a player’s note saved into MFL’s one text is shown once, as the note, and never as what the team is looking for', () => {
   const row = (willGiveUp, inExchangeFor) => ({ tradeBaits: { tradeBait: { franchise_id: '0001', willGiveUp, inExchangeFor, timestamp: '1795641724' } } }), notes = { ok: true, notes: [{ franchise_id: '0001', player_id: '5', note: 'hot now' }, { franchise_id: '0001', player_id: '6', note: 'old one' }, { franchise_id: '0002', player_id: '7', note: 'other team' }] };

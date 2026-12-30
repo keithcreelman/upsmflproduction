@@ -59,6 +59,7 @@ test('two scenarios never have the same name, however they were made', () => wor
 }));
 test('a scenario’s name is its own whatever its capitals, and never longer than 40 letters', () => {
   const plans = [{ id: 'a', n: 'My plan' }, { id: 'b', n: 'My plan, another way' }]; assert.equal(unusedName(plans, 'MY PLAN'), 'MY PLAN 2'); assert.equal(unusedName(plans, 'my plan', 'a'), 'my plan'); assert.equal(unusedName(plans, 'My plan, another way'), 'My plan, another way 2');
+  const emoji = 'x'.repeat(39) + '🏈'; assert.equal(unusedName([], emoji), 'x'.repeat(39), 'a name never ends inside an emoji'); assert.ok(unusedName([{ id: 'c', n: 'x'.repeat(37) }], `${'x'.repeat(37)}🏈🏈`).isWellFormed());
   const long = 'x'.repeat(50); assert.equal(unusedName([{ id: 'c', n: 'x'.repeat(40) }], long).length, 40);
 });
 test('undoing a step made in another scenario opens that one, and says which', () => world((open, said) => {

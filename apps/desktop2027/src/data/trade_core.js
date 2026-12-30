@@ -202,7 +202,7 @@ export function checks(snapshot, draft, { me, name = (f) => f, player = (id) => 
     else if (window.ahead && c.remainingYears <= 1 && !draft.ext[id]) {
       if (rookie(c.contractStatus)) add('contract', 'ok', `${who}’s rookie contract is up. The player can be traded ${cutoff ? `through ${words(cutoff)}` : 'until the rookie extension deadline'}.`, League);
       // §A6: "Other expired contracts cannot be traded." Whether one that ends this season counts as expired before contracts roll over isn't settled, and the league's server lets it through
-      else add('contract', 'warn', `${who}’s contract ends this season. The league hasn’t confirmed whether the player can be traded after it.`, App, { side: l.from, field: 'player', playerId: id });
+      else add('contract', 'warn', `${who}’s contract is expiring. The league hasn’t confirmed whether the player can be traded after it.`, App, { side: l.from, field: 'player', playerId: id });
     }
   }
   const picks = list.flatMap((l) => l.picks.map((ref) => ({ ref, from: l.from })));

@@ -147,5 +147,5 @@ test('no answer: the ten real 2026 tags against the pinned league copy',()=>{
 });
 test('past contracts never decide a limit, and nobody else decides one by the word on a contract',()=>{
  assert.doesNotMatch(fs.readFileSync(path.join(APP,'src/data/tag_limits.js'),'utf8'),/import[^;]*contract_history|tag_past/);
- const files=['data/plan.js','data/trade_core.js','data/cap_team.js','data/browse_model.js','data/tag_tracker.js','components/player/watchlist_page.js','components/market/finds.js'];for(const f of files)assert.match(fs.readFileSync(path.join(APP,'src',f),'utf8'),/tag_limits\.js|tagLimit|s\.limit/,f);
+ const files=['data/plan.js','data/trade_core.js','data/cap_team.js','data/browse_model.js','data/tag_tracker.js','data/expiring.js','components/market/finds.js'];for(const f of files)assert.match(fs.readFileSync(path.join(APP,'src',f),'utf8'),/tag_limits\.js|tagLimit|s\.limit/,f);
 });

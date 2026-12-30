@@ -8,6 +8,7 @@ import { THEMES, POS_STYLES, DENSITIES, DEFAULT_PREFS, effectiveTheme } from '..
 import { SIM_FRANCHISES, franchiseById } from '../../data/sim_franchises.js';
 import { LEAGUE_LINKS } from '../../data/league_links.js';
 import { alertChoices } from '../../data/alert_choices.js';
+import { UPS_NAMES } from '../front_office/roster_presets.js';
 import { savedViewList, nameTrouble, changeView, NAME_MOST } from '../../data/saved_views.js';
 import { plural } from '../../format/index.js';
 import { icon } from '../icons.js';
@@ -92,7 +93,7 @@ const aboutAppearance = () => aside(['Remembered', (savedAccount() ? 'Kept in th
   ['Also in the account menu', 'The theme switch is one click from any page.'], ['Franchise colors', 'Your franchise colors and artwork appear inside each theme. They never add a theme.']);
 
 // ---------- Saved views (board 7) ----------
-const TAKEN = Object.freeze({ statistics: [], roster: ['Overview', 'Roster Overview', 'Matchups & Projections', 'Upcoming Schedule', 'Contracts & Cuts', 'Performance', 'Next Season', 'Usual', 'Contracts', 'Off-season'], league: ['Usual', 'Contracts', 'Performance', 'Efficiency', 'Off-season'] });
+const TAKEN = Object.freeze({ statistics: [], ...UPS_NAMES });
 function rename(id, view, opener, again) {
   const field = h('input', { id: 'set-view-name', class: 'field', type: 'text', maxlength: String(NAME_MOST[view.from]), autocomplete: 'off', value: view.name }), said = h('p', { role: 'status', class: 'muted cap' });
   openDialog({ title: 'Rename this view', returnFocus: opener, initial: '#set-view-name', body: [h('label', { class: 'fo-field', for: 'set-view-name' }, 'Name', field), said],

@@ -23,21 +23,34 @@ export function updateOwn(kind, name, view) { if (!Object.hasOwn(ownViews(kind),
 export function removeOwn(kind, name) { const v = mine.get(at(kind), {}), { [name]: gone, ...rest } = isObject(v) ? v : {}; mine.set(at(kind), rest); return gone !== undefined; }
 export const currentView = (kind) => mine.get(`office.set.${kind}`, ''), useView = (kind, name) => mine.set(`office.set.${kind}`, name);
 
-const SHORT = { 'Contracts & Cuts': 'Contracts (mine)', 'Matchups & Projections': 'Matchups (mine)', 'Upcoming Schedule': 'Schedule (mine)', 'Roster Overview': 'Overview (mine)' };
+const SHORT = { 'Contracts & Cuts': 'contracts', 'Matchups & Projections': 'matchups', 'Upcoming Schedule': 'schedule', 'Roster Overview': 'overview', Usual: 'columns' };
+/** What a view made from an owner's changed columns is called: "My performance". */
+const myName = (view) => `My ${SHORT[view] ?? view.toLowerCase()}`.slice(0, NAME_MOST - 3).trim();
+const unused = (all, name, but = () => false) => { let to = name; for (let n = 2; Object.hasOwn(all, to) && !but(all[to]); n += 1) to = `${name} ${n}`; return to; };
+/** For a day such views were called "Performance (mine)". They get the plainer name, keep their place in the list, and stay on if they were. */
+function plainNames(kind) {
+  const v = mine.get(at(kind), {}); if (!isObject(v)) return; const old = Object.keys(v).filter((n) => / \(mine(?: \d+)?\)$/.test(n)); if (!old.length) return;
+  const to = {}; for (const n of old) { const base = n.replace(/ \(mine(?: \d+)?\)$/, ''); to[n] = unused({ ...v, ...Object.fromEntries(Object.values(to).map((x) => [x, 1])) }, myName(base)); }
+  const on = currentView(kind); mine.set(at(kind), Object.fromEntries(Object.entries(v).map(([n, x]) => [to[n] ?? n, x]))); if (Object.hasOwn(to, on)) useView(kind, to[on]);
+}
 /**
  * Until December 30, 2026 a changed column was kept without asking, on top of the UPS view. Each of those is saved once as a view of the owner's own, so nobody's work is lost and the UPS view
  * goes back to being the UPS view. It waits for a sign-in to be known, because a named view belongs to a person. Returns the names it made.
  */
 export function carryOver(kind, first) {
-  if (whose() === '' || mine.get(`office.sets.${kind}.moved`, false)) return [];
+  if (whose() === '') return []; plainNames(kind); if (mine.get(`office.sets.${kind}.moved`, false)) return [];
   const kept = mine.chosen(`office.layout.${kind}`), old = mine.chosen(`office.columns.${kind}`), on = currentView(kind) || first, list = { ...(isObject(kept) ? kept : {}), ...(Array.isArray(old) ? { [on]: old } : {}) }, made = [];
   if (!Object.keys(list).length) return made;
   for (const [view, cols] of Object.entries(list)) {
     const columns = columnsNow(cols); if (!columns.length) continue; const all = ownViews(kind), same = (x) => JSON.stringify(x?.columns) === JSON.stringify(columns);
-    let name = Object.hasOwn(all, view) ? view : SHORT[view] ?? `${view.slice(0, NAME_MOST - 7)} (mine)`, n = 2; if (Object.hasOwn(all, view)) continue;   // a view the owner saved stays the way it was saved
-    while (Object.hasOwn(all, name) && !same(all[name])) name = `${name.replace(/ \(mine.*$/, '')} (mine ${n++})`;
+    if (Object.hasOwn(all, view)) continue;   // a view the owner saved stays the way it was saved
+    const name = unused(all, myName(view), same);
     if (!Object.hasOwn(all, name)) { put(kind, name, { columns }); made.push(name); }
     if (on === view) useView(kind, name);
   }
+  if (made.length) mine.set(`office.sets.${kind}.told`, made);   // kept until the owner has read it, a reload included
   mine.set(`office.sets.${kind}.moved`, true); return made;   // once for each owner. What the browser kept stays as it was, so the next owner to sign in here isn't left without theirs
 }
+/** The views carryOver() made that their owner hasn't been told about yet, and marking them read. */
+export const carriedNames = (kind) => { const v = mine.get(`office.sets.${kind}.told`, []); return Array.isArray(v) ? v.filter((n) => typeof n === 'string') : []; };
+export const seenCarried = (kind) => mine.remove(`office.sets.${kind}.told`);

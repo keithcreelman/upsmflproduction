@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { APP } from './lib/files.mjs';
 import { readStatistics } from '../scripts/lib/statistics_snapshot.mjs';
-import { RED_ZONE_NOTE, TEAM_LEAST, redZoneSums } from '../src/data/red_zone.js';
+import { RED_ZONE_NOTE, TEAM_LEAST, redZoneSums, zoneTo } from '../src/data/red_zone.js';
 
 const book = readStatistics(APP), zone = book.red_zone, FIRST = 2011, GROUPS = book.groups;
 const made = (more = {}) => ({ seasons: { 2026: { regular: 14, through: 3, players: [[1, [[1, 'DET'], [2, 'DET'], [3, 'DET']]], [2, [[1, 'BUF'], [2, 'BUF']]], [3, [[2, 'NO']]]] }, 2025: { regular: 14 } },
@@ -114,4 +114,7 @@ test('Statistics: red-zone rushing is for quarterbacks and running backs, and no
   assert.deepEqual(['all', ...Object.keys(USE)].filter(hasZone), ['QB', 'RB']); assert.deepEqual(ZONE_COLUMNS.map((c) => c.label), ['Rush in 20', 'Rush in 10', 'Rush in 5', 'Rush TD in 20', 'Share in 20']);
   for (const pos of ['all', ...Object.keys(USE)]) assert.ok(!standardGroups(pos).includes('redzone'), pos);
   const rb = statColumns('RB').filter((c) => ZONE_COLUMNS.some((z) => z.label === columnName(c.group, c.label))).map((c) => c.key); assert.deepEqual(rb, [...SAME_AS_ZONE], 'the box-score columns that repeat one of these are the ones left out beside it');
+});
+test('when the plays stop sooner than the scores the figures say through which week, and never vanish', () => {
+  const b = made(); assert.deepEqual([zoneTo(b, 2026, 2), zoneTo(b, 2026, 9), zoneTo(b, 2025, 14), zoneTo({}, 2026, 9), zoneTo(null, 2026, 9)], [2, 3, 14, null, null]); assert.ok(redZoneSums(b, 2026, 1, zoneTo(b, 2026, 9)).size);
 });

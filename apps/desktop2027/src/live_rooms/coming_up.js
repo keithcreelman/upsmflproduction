@@ -1,5 +1,5 @@
 // Who may be in the next auctions: every contract that ends with this season, and which auction the rules send him to if nothing changes. No price is guessed.
-// It is a list of what may happen: a player can still be extended, tagged or cut first.
+// It is a list of what may happen: some can still be extended, tagged or cut first.
 import {halfUpText} from '../data/half_up.js';
 import {viewState} from '../core/view_state.js';
 import {h} from '../lib/dom.js';

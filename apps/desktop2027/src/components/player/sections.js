@@ -1,5 +1,6 @@
 // The player page's sections, drawn once for Quick look and for the full page. Every number comes from src/data (player_index, player_stats, cap_team).
 //   x: { p, index, snapshot, me, view, facts, full, redraw(), open(id), start(action, opener) }     body(x, tab) -> Node[]
+import { expiring } from '../../data/expiring.js';
 import { h, uid } from '../../lib/dom.js';
 import { s, Meter, StackBar, UprightBar } from '../../lib/svg.js';
 import { Segmented } from '../controls/controls.js';
@@ -138,7 +139,7 @@ function takes(x) {
   if (pay.pay && pay.scoring) out.push([`Paid ${rank(p.pos, pay.pay)}, scoring ${rank(p.pos, pay.scoring)}`, `Of ${pay.pay.of} rostered ${words(p)}.${pay.like ? ` ${pay.like.players} who score like him are paid about ${exact(pay.like.salary)}. He is paid ${exact(c.currentSalary)}.` : ''}`]);
   const allowed = dataOf(x.facts.allowed), next = nextGames(p, dataOf(x.facts.games), allowed, index.through, leagueNow())[0];
   if (next?.allows) out.push([`Next: ${opponentText(next.game)}`, `${next.game.opponent} allows ${one(next.allows.perGame)} per game to ${words(p)}, ${mostWords(next.allows.rank)} of ${next.allows.of} teams${allowed.prior ? ` in ${allowed.season}` : ''}.`]);
-  if (c) out.push(c.endSeason === index.contractSeason ? ['Contract ends this season', cutSentence(row, x.me)] : [`Signed through ${c.endSeason}`, `${c.salarySchedule[1] === null || c.salarySchedule[1] === undefined ? '' : `${exact(c.salarySchedule[1])} next season. `}${cutSentence(row, x.me)}`]);
+  if (c) out.push(c.endSeason === index.contractSeason ? [expiring(row)?.why ?? 'Expiring this season', cutSentence(row, x.me)] : [`Signed through ${c.endSeason}`, `${c.salarySchedule[1] === null || c.salarySchedule[1] === undefined ? '' : `${exact(c.salarySchedule[1])} next season. `}${cutSentence(row, x.me)}`]);
   if (!out.length) return null;
   return Section('Scouting report', null, [h('ul', { class: 'pp-takes' }, out.slice(0, 4).map(([a, b]) => h('li', null, h('b', null, a), b))), how('How this is worked out', [
     'Lately means the last four games with a score. These are plain averages of what happened, not a forecast. Four games is a small sample.',
@@ -297,7 +298,7 @@ const Flag = (c) => { const why = reviewReason(c); return why ? h('p', { class: 
 function contract(x, title = 'Contract') {
   const { p, index } = x, c = p.contract; if (!c) return Section('Contract', null, Text(p.franchiseId ? x.snapshot.leagueYear?.disputed?.includes(p.id) ? 'MFL’s contract for him differs from the last one confirmed. It isn’t shown until the commissioner has settled it.' : 'No contract is recorded for him.' : 'Free agent. No UPS contract.'));
   const years = c.salarySchedule.slice(0, c.remainingYears), most = Math.max(1, ...years.filter((v) => v !== null)), row = officeRow(x), cut = row?.cut;
-  const bars = years.length === 1 ? h('p', { class: 'pp-one' }, h('b', null, money(years[0])), ` in ${index.contractSeason}, his last season`) : h('div', { class: 'pp-years' }, years.map((v, i) => h('div', null, v === null ? 'Not recorded' : money(v), UprightBar(v === null ? 0 : Math.max(3, (v / most) * 100)), h('small', null, String(index.contractSeason + i)))));
+  const bars = years.length === 1 ? h('p', { class: 'pp-one' }, h('b', null, money(years[0])), ` in ${index.contractSeason}, the last year of the contract. ${expiring(row)?.why.replace(/^Expiring after \d+\. /, '') ?? ''}`.trim()) : h('div', { class: 'pp-years' }, years.map((v, i) => h('div', null, v === null ? 'Not recorded' : money(v), UprightBar(v === null ? 0 : Math.max(3, (v / most) * 100)), h('small', null, String(index.contractSeason + i)))));
   const old = cut && p.franchiseId === x.me ? oldPrices(x.me) : null, charge = !cut ? null : [h('b', null, cutWords(row, x.me)), effectLines(row, index.contractSeason),
     cut.guaranteed && cut.earned != null && cut.cost != null ? [StackBar([['good', Math.min(100, (cut.earned / cut.guaranteed) * 100)], ['bad', (cut.cost / cut.guaranteed) * 100]]), h('small', null, `${exact(cut.earned)} earned of ${exact(cut.guaranteed)} guaranteed`)] : cut.why ? [h('br'), h('small', null, cut.why)] : null, old ? h('p', { class: 'pp-mu' }, old) : null];
   return Section(title, contractText(c), [Flag(c), bars, charge]);

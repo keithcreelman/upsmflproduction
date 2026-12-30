@@ -21,7 +21,7 @@ export function marketActions(kit) {
       let terms;
       if (from === fid) { const plan = await contract({ playerId: id, kind: 'extension', option }, (c) => { terms = { info: c.expected, status: c.status, total: c.tcv, pay: c.years, guaranteed: c.gtd }; }); if (!plan || !terms) stop(`${name} can’t be extended now.`); }
       else {
-        if (!extensionOf) stop('Only your own player’s extension can go with a trade here.'); const e = extensionOf(league(), from, id), o = e.options.find((x) => x.years === years); if (!o) stop(`${name} can’t be extended. ${e.why ?? ''}`.trim());
+        if (!extensionOf) stop('Only your own player’s extension can go with a trade here.'); if ((await reads.load('tagLocks').catch(() => null))?.state !== 'ready') stop(`${name}’s extension can’t go with this trade now: his tag limits couldn’t be checked. Try again.`); const e = extensionOf(league(), from, id), o = e.options.find((x) => x.years === years); if (!o) stop(`${name} can’t be extended. ${e.why ?? ''}`.trim());
         terms = { total: o.total, pay: o.schedule, guaranteed: o.guaranteed, status: `EXT${years}`, average: o.average, info: [`CL ${1 + years}`, `TCV ${K(o.total)}`, `AAV ${K(o.average)}, ${K(o.next)}`, o.schedule.map((v, i) => `Y${i + 1}-${K(v)}`).join(', ')].join('| ') };
       }
       const season = Number(S.model.season), next = terms.pay[1];

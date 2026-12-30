@@ -87,7 +87,7 @@ test('a tag at a price no tag can have, and a restructure of any veteran contrac
  for(const type of ['Vet-MYM-FL','Vet-MYM-BL','Vet-ERA-FL','Vet-WW-FL'])assert.equal(check(books([MFL('1',[16,10],2,{type})])).ok,true,type);
 });
 test('a charge the league had already put on the new season has to be there',()=>{
- const charges={'0002':[{amount:4000,playerId:'7',label:'Player 7'}]};assert.deepEqual(one(check(books(),{charges})),{franchiseId:'0002',playerId:'7',player:'Player 7',expected:'$4,000 charged to 2031 for Player 7',shows:'No charge for that amount'});
+ const charges={'0002':[{amount:4000,playerId:'7',label:'Player 7'}]};assert.deepEqual(one(check(books(),{charges})),{charge:true,franchiseId:'0002',playerId:'7',player:'Player 7',expected:'$4,000 charged to 2031 for Player 7',shows:'No charge for that amount'});
  const t=books();t.teams[1].adjustments={total:4000,items:[{amount:4000,playerId:null}]};assert.equal(check(t,{charges}).ok,true);
 });
 test('a logged move, or a contract on the league’s record, explains its own difference and nobody else’s',()=>{

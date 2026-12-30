@@ -3,7 +3,7 @@
 import { h } from '../../lib/dom.js';
 import { plural } from '../../format/index.js';
 import { weeksText } from '../standings/as_of.js';
-import { depthOf, Strength, Superflex } from './next_season_view.js';
+import { depthOf, CoverCell, Strength, Superflex } from './next_season_view.js';
 import { openStarts } from './plan_board.js';
 import { openDecision } from './decision.js';
 import { planName } from './plan_panel.js';
@@ -18,10 +18,10 @@ export function NextRoster(d) {
   const line = (r, cls, note) => h('span', { class: `nr-p${cls ? ` ${cls}` : ''}` }, who(r), small(` ${note}`)), changed = (r) => d.movesOf(r.id).length > 0;
   const some = (list, of) => (list.length > MOST ? [list.slice(0, MOST).map(of), h('details', { class: 'fo-how' }, h('summary', null, `${list.length - MOST} more`), list.slice(MOST).map(of))] : list.map(of));
   const signed = (r) => [some(r.signed, (q) => line(q, r.added.includes(q) ? 'is-in' : null, [words(pay(q)), r.added.includes(q) ? ', added' : changed(q) ? ', changed' : '', q.status === 'ir' ? ', on IR now' : ''].join(''))), r.gone.map((q) => line(q, 'is-out', `${words(pay(q, d.none.state))}, cut`)), r.taxi.map((q) => line(q, null, `${words(pay(q))}, taxi`)), r.signed.length || r.gone.length || r.taxi.length ? null : small('Nobody')];
-  const covers = (r) => (r.short ? h('b', { class: 'nx-short' }, `${r.short} to find`) : small('Covered')), cost = (r) => (r.signed.length ? words(r.cost) : '–');
+  const covers = CoverCell, cost = (r) => (r.signed.length ? words(r.cost) : '–');
   const buys = d.book.plan.buys, open = x.lineup.sf > 0;
   return h('section', { class: 'nr', 'aria-label': `${next} roster` }, h('p', { class: 'dc-note' }, h('b', null, `${x.lineup.filled} of 18 starting spots can be filled. `), starts.length ? `Still to find: ${starts.join(', ')}. ` : '', `${plural(x.n, 'player')} counted for ${next}, and a team needs ${LIM.min} to ${LIM.max}.`, buys.length ? ` That includes ${plural(buys.length, 'planned auction buy')} in “${name}”.` : ''),
-    table(`Signed for ${next} in “${name}”`, [['Position', 'l'], ['Starting spots', 'l'], [`Signed for ${next}`, 'l wrap'], `${next} salary`, ['How strong they have been', 'l wrap'], [`Contract ends after ${ends}`, 'l wrap']],
+    table(`Signed for ${next} in “${name}”`, [['Position', 'l'], ['Starting spots', 'l'], [`Signed for ${next}`, 'l wrap'], `${next} salary`, ['How strong they have been', 'l wrap'], [`Expiring after ${ends}`, 'l wrap']],
       [...rows.map((r) => [[h('b', null, r.pos), small(` starts ${r.need}`)], covers(r), signed(r), cost(r), Strength(d, r), r.ending.length ? some(r.ending, (q) => line(q, null, q.ppg == null ? '' : `${halfUpText(q.ppg)} PPG`)) : small('Nobody')]),
         [[h('b', null, 'Flex'), small(' starts 2')], x.lineup.flex ? h('b', { class: 'nx-short' }, `${x.lineup.flex} to find`) : small('Covered'), small('RB, WR or TE beyond the ones above'), '', '', ''],
         [[h('b', null, 'Superflex'), small(' starts 1')], open ? h('b', { class: 'nx-short' }, '1 to find') : small('Covered'), small('QB, RB, WR or TE'), '', Superflex(d, rows, open), ''],

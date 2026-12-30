@@ -19,8 +19,8 @@ import { FIGURES } from '../src/data/efficiency.js';
 import { CHANCES, MERGED, PRODUCTION, STATS, ZONE, ZONE_POS } from '../src/data/football_stats.js';
 import { adjustedBefore, allowedBefore } from '../src/data/matchups.js';
 import { CATEGORIES as FOUR, TOP_TWELVE, scoringSplit, topTwelveWeeks } from '../src/data/starter_level.js';
-import { NAME_MOST, carryOver, columnsNow, currentView, newNameTrouble, ownViews, removeOwn, saveNew, updateOwn, useView } from '../src/data/office_views.js';
-import { CATEGORIES, EVERY, LEAGUE_VIEWS, PLAYS, PRESETS, RENAMED, SPLITS, VIEWS } from '../src/components/front_office/roster_presets.js';
+import { NAME_MOST, carriedNames, carryOver, columnsNow, currentView, newNameTrouble, ownViews, removeOwn, saveNew, seenCarried, updateOwn, useView } from '../src/data/office_views.js';
+import { CATEGORIES, EVERY, LEAGUE_VIEWS, PLAYS, PRESETS, RENAMED, UPS_NAMES, SPLITS, VIEWS } from '../src/components/front_office/roster_presets.js';
 import { formColumns } from '../src/components/front_office/performance_view.js';
 import { Chip, givesUp, givesWords } from '../src/components/front_office/matchup_view.js';
 
@@ -165,19 +165,26 @@ describe('an owner’s own views', () => {   // a group of its own, so its hooks
   });
   test('columns changed before views were saved by name become views of the owner’s own, once, and the UPS views are left alone', () => {
     store.set('office.layout.roster', { 'Contracts & Cuts': ['y0', 'end', 'cut'], Performance: ['ppg', 'st1', 'st2'], Overview: ['av'] }); store.set('office.set.roster', 'x'); useView('roster', 'Performance');
-    assert.deepEqual(carryOver('roster', 'Overview'), ['Contracts (mine)', 'Performance (mine)'], 'one with no column left makes nothing'); assert.deepEqual(ownViews('roster'), { 'Contracts (mine)': { columns: ['y0', 'len', 'cut'], sort: null, pos: null, how: null }, 'Performance (mine)': { columns: ['ppg', '*'], sort: null, pos: null, how: null } });
-    assert.equal(currentView('roster'), 'Performance (mine)', 'the table still looks the way he left it'); const after = kept(); assert.deepEqual(carryOver('roster', 'Overview'), []); assert.deepEqual(kept(), after, 'once'); assert.ok(Object.keys(ownViews('roster')).every((n) => n.length <= NAME_MOST && !TAKEN.includes(n)));
+    assert.deepEqual(carryOver('roster', 'Overview'), ['My contracts', 'My performance'], 'one with no column left makes nothing'); assert.deepEqual(ownViews('roster'), { 'My contracts': { columns: ['y0', 'len', 'cut'], sort: null, pos: null, how: null }, 'My performance': { columns: ['ppg', '*'], sort: null, pos: null, how: null } });
+    assert.equal(currentView('roster'), 'My performance', 'the table still looks the way he left it'); const after = kept(); assert.deepEqual(carryOver('roster', 'Overview'), []); assert.deepEqual(kept(), after, 'once'); assert.ok(Object.keys(ownViews('roster')).every((n) => n.length <= NAME_MOST && !TAKEN.includes(n)));
   });
   test('the note about carried-over columns goes away when the owner says so', () => {
     store.set('office.layout.roster', { Performance: ['ppg', 'age'] }); onPage(() => { const S = readPinnedProjection(APP), page = () => drawn(ContractsTable(openDesk(S, officeTeam(S, A)), 'roster')); const first = page(); assert.match(read(first), /Your changed columns are now views/); const b = buttons(first, /^Got it$/)[0]; b.heard.click({ currentTarget: b }); assert.doesNotMatch(read(page()), /Your changed columns are now views/); });
   });
+  test('the note comes back after a reload until it has been read', () => {
+    store.set('office.layout.roster', { Performance: ['ppg', 'age'] }); carryOver('roster', 'Overview'); assert.deepEqual(carriedNames('roster'), ['My performance']); carryOver('roster', 'Overview'); assert.deepEqual(carriedNames('roster'), ['My performance']); seenCarried('roster'); assert.deepEqual(carriedNames('roster'), []);
+  });
+  test('a view named “(mine)” gets a plain name once, keeps its place and its columns, and stays on', () => {
+    saveNew('roster', 'First', view(['age']), TAKEN); saveNew('roster', 'Performance (mine)', view(['ppg']), TAKEN); saveNew('roster', 'My performance', view(['y0']), TAKEN); useView('roster', 'Performance (mine)'); carryOver('roster', 'Overview');
+    assert.deepEqual(Object.keys(ownViews('roster')), ['First', 'My performance 2', 'My performance']); assert.deepEqual(ownViews('roster')['My performance 2'].columns, ['ppg']); assert.equal(currentView('roster'), 'My performance 2'); const after = kept(); carryOver('roster', 'Overview'); assert.deepEqual(kept(), after);
+  });
   test('the oldest shape, one list for whichever view was on, goes to that view, or to the first one', () => {
-    store.set('office.columns.roster', ['name', 'y0', 'age']); assert.deepEqual(carryOver('roster', 'Overview'), ['Overview (mine)']); assert.deepEqual(ownViews('roster')['Overview (mine)'].columns, ['y0', 'age']); assert.deepEqual(store.get('office.columns.roster'), ['name', 'y0', 'age'], 'what the browser kept stays, for the next owner who signs in here');
-    store.set('office.columns.league', ['own', 'y0']); useView('league', 'Off-season'); assert.deepEqual(carryOver('league', 'Usual'), ['Off-season (mine)']); assert.equal(currentView('league'), 'Off-season (mine)');
+    store.set('office.columns.roster', ['name', 'y0', 'age']); assert.deepEqual(carryOver('roster', 'Overview'), ['My overview']); assert.deepEqual(ownViews('roster')['My overview'].columns, ['y0', 'age']); assert.deepEqual(store.get('office.columns.roster'), ['name', 'y0', 'age'], 'what the browser kept stays, for the next owner who signs in here');
+    store.set('office.columns.league', ['own', 'y0']); useView('league', 'Off-season'); assert.deepEqual(carryOver('league', 'Usual'), ['My off-season']); assert.equal(currentView('league'), 'My off-season');
   });
   test('carrying over never takes a name that is in use, and waits until it is known whose they are', () => {
-    saveNew('roster', 'Performance (mine)', view(['age']), TAKEN); store.set('office.layout.roster', { Performance: ['ppg'] }); who = ''; const before = kept(); assert.deepEqual(carryOver('roster', 'Overview'), []); assert.deepEqual(kept(), before, 'nobody signed in, so nothing moves'); who = A;
-    assert.deepEqual(carryOver('roster', 'Overview'), ['Performance (mine 2)']); assert.deepEqual([ownViews('roster')['Performance (mine)'].columns, ownViews('roster')['Performance (mine 2)'].columns], [['age'], ['ppg']]);
+    saveNew('roster', 'My performance', view(['age']), TAKEN); store.set('office.layout.roster', { Performance: ['ppg'] }); who = ''; const before = kept(); assert.deepEqual(carryOver('roster', 'Overview'), []); assert.deepEqual(kept(), before, 'nobody signed in, so nothing moves'); who = A;
+    assert.deepEqual(carryOver('roster', 'Overview'), ['My performance 2']); assert.deepEqual([ownViews('roster')['My performance'].columns, ownViews('roster')['My performance 2'].columns], [['age'], ['ppg']]);
     // the same columns again make no second copy
     store.set('office.layout.roster', { Performance: ['ppg'] }); assert.deepEqual(carryOver('roster', 'Overview').length, 0);
   });
@@ -191,14 +198,15 @@ describe('an owner’s own views', () => {   // a group of its own, so its hooks
     store.set(`office.sets.roster.by.${A}`, JSON.parse('{"constructor":["y0"],"Fine":{"columns":["y0"],"pos":"ZZ","how":"x"}}')); assert.deepEqual(ownViews('roster'), { Fine: { columns: ['y0'], sort: null, pos: null, how: null } });
   });
   test('two owners in one browser: neither loses the columns the browser kept, and one owner’s own never become the other’s', () => {
-    store.set('office.layout.roster', { Performance: ['ppg', 'age'] }); assert.deepEqual(carryOver('roster', 'Overview'), ['Performance (mine)']); who = B; assert.deepEqual(carryOver('roster', 'Overview'), ['Performance (mine)']);
-    clear(); keepApart(true); who = B; store.set('office.layout.roster', { Performance: ['ppg'] }); store.set(`office.layout.roster.by.${A}`, { Performance: ['ppg'] }); assert.deepEqual(carryOver('roster', 'Overview'), [], 'those are the other owner’s'); who = A; assert.deepEqual(carryOver('roster', 'Overview'), ['Performance (mine)']); keepApart(false);
+    store.set('office.layout.roster', { Performance: ['ppg', 'age'] }); assert.deepEqual(carryOver('roster', 'Overview'), ['My performance']); who = B; assert.deepEqual(carryOver('roster', 'Overview'), ['My performance']);
+    clear(); keepApart(true); who = B; store.set('office.layout.roster', { Performance: ['ppg'] }); store.set(`office.layout.roster.by.${A}`, { Performance: ['ppg'] }); assert.deepEqual(carryOver('roster', 'Overview'), [], 'those are the other owner’s'); who = A; assert.deepEqual(carryOver('roster', 'Overview'), ['My performance']); keepApart(false);
   });
   test('a new name in Settings follows the same rules as a new view, so a view can’t vanish or have a twin', () => {
     saveNew('roster', 'My cut', view(['cut']), TAKEN); saveNew('roster', 'Split', view(['y0']), TAKEN); const mine_ = { from: 'roster', name: 'My cut' };
     for (const bad of ['constructor', 'toString', '__proto__', 'performance', 'SPLIT', ' split ']) assert.notEqual(nameTrouble(A, mine_, bad, TAKEN), '', bad); for (const fine of ['My cut', 'MY CUT', 'Cuts']) assert.equal(nameTrouble(A, mine_, fine, TAKEN), '', fine);
   });
   test('Settings can’t give a view the name of any UPS view either', () => {
-    const lists = /const TAKEN = Object\.freeze\((\{[\s\S]*?\})\);/.exec(readFile(`${APP}/src/components/settings/settings.js`))[1], names = (from) => new RegExp(`${from}: \\[([^\\]]*)\\]`).exec(lists)[1]; for (const n of [...Object.keys(PRESETS), ...Object.keys(RENAMED)]) assert.ok(names('roster').includes(`'${n}'`), n); for (const n of Object.keys(LEAGUE_VIEWS)) assert.ok(names('league').includes(`'${n}'`), n);
+    assert.match(readFile(`${APP}/src/components/settings/settings.js`), /TAKEN = Object\.freeze\(\{ statistics: \[\], \.\.\.UPS_NAMES \}\)/, 'one list, the tables’ own'); assert.match(readFile(`${APP}/src/components/front_office/contracts_table.js`), /taken = UPS_NAMES\[kind\]/);
+    for (const n of [...Object.keys(PRESETS), ...Object.keys(RENAMED)]) { assert.ok(UPS_NAMES.roster.includes(n), n); assert.notEqual(nameTrouble('0001', { from: 'roster', name: 'Mine', page: '' }, n.toUpperCase(), UPS_NAMES.roster), '', n); } for (const n of [...Object.keys(LEAGUE_VIEWS), ...Object.keys(PRESETS)]) assert.ok(UPS_NAMES.league.includes(n) || n === 'Upcoming Schedule', n);
   });
 });

@@ -30,7 +30,7 @@ import { mymWait } from '../../data/mym_math.js';
 import { BOTH_SIDES, FINDS, LISTS, OFFENSE, PROPOSED, QUESTIONS, YOUNG, findFacts } from './finds.js';
 import { MymPanel } from './mym_panel.js';
 import { etClock } from '../../live/when.js';
-import { halfUpText } from '../../data/half_up.js';
+import { halfUp, halfUpText } from '../../data/half_up.js';
 
 const SIZE = 50, DAY = 86400;
 export const RELEASE_DAYS = 14;
@@ -86,7 +86,7 @@ export function FreeAgents(snapshot, franchiseId) {
 
   // ---------- columns ----------
   const pair = (games, ppg) => (games ? h('span', { class: 'market-period' }, h('span', { class: 'muted' }, `${games} · `), h('strong', null, points(ppg))) : none('None')), dash = (why) => h('span', { class: 'muted' }, h('span', { 'aria-hidden': 'true' }, '–'), h('span', { class: 'sr-only' }, why)), away = () => none('Not available');
-  const pct = (v) => `${Math.round(v * 100)}%`, one = (v) => (v === null ? null : Math.round(v * 10) / 10);
+  const pct = (v) => `${Math.round(v * 100)}%`, one = (v) => (v === null ? null : halfUp(v));
   const opps = (p, alone = false) => { if (!roles) return away(); const { now: n, change } = roles(p), by = alone ? null : one(change); return n === null ? dash('Not counted') : h('span', { class: 'market-period', title: `${halfUpText(n)} ${partWord(p.pos)} a game` }, halfUpText(n), by === null ? null : [' ', h('span', { class: by > 0 ? 'mk-up' : 'muted' }, `${by > 0 ? '+' : by < 0 ? '−' : ''}${halfUpText(Math.abs(by))}`)], DEFENSE.includes(p.pos) ? h('small', null, ' tackles') : null); };
   const short = (a, b) => (b < a ? 'none yet' : a === b ? `Wk ${a}` : `Wk ${a}–${b}`);   // the season's figures stop with the regular season and the recent ones run on into the playoffs
   const EVERY = [

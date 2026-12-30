@@ -24,6 +24,8 @@ function work(book, season, from, to) {
   }
   return out;
 }
+/** The last week there is anything for: `to`, or an earlier one when this season's plays stop sooner than its scores. The figures then say through which week they run. null: none are here. */
+export const zoneTo = (book, season, to) => { const s = book?.red_zone; return !s ? null : Number(season) === s.season ? (Math.min(to, s.through) >= 1 ? Math.min(to, s.through) : null) : to; };
 /**
  * Red-zone rushing over some weeks: Map(id -> { in20, in10, in5, td, kneels, team20, games, share }), or null when this copy doesn't hold those weeks.
  * in20 holds in10, and in10 holds in5. td: rushing touchdowns on runs that started inside the 20, so a long one isn't in it. team20: his team's runs inside the 20 in the games he played.

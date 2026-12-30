@@ -218,7 +218,7 @@ export function make(D){
   if(after(D.cal.freeAgentAuction,c.now))return no(`A cut after the auction starts is charged to ${cur?`the ${NEXT+1} cap`:'the season after next'}. The planner can’t price that yet.`,'unknown');
   const atEnd=!cur&&(m.at==='end'||!mine);   // contracts have rolled over: a cut planned for then is a cut now
   if(cur&&r.y.length<2)return no(`The contract ended with the ${end} season, so there is nothing left to cut.`);
-  if(atEnd&&r.y.length<2)return no(`The contract ends with the ${end} season, so there is nothing left to cut.`);
+  if(atEnd&&r.y.length<2)return no(`The contract expires after ${end}, so there is nothing left to cut then.`);
   state.delete(m.id);c.gone.set(m.id,'cut');
   if(atEnd){
    // still here for this season's cap and limits
@@ -346,8 +346,8 @@ export function make(D){
   for(const id of ids){
    const p=BY.get(id),r=state.get(id),n=p?.n??'A player';
    if(!r)return c.gone.has(id)?no(`${n} is already ${DID[c.gone.get(id)]} in this scenario.`,'conflict'):no(`${n} isn’t on your roster anymore.`,'gone');
-   if(r.y.length<2&&!r.rk&&(D.x[id]?.tl||/tag/i.test(D.x[id]?.cs??'')))return no(`${n}’s contract ends this season, so the player can’t be traded after it. ${D.x[id].tl??'A tagged player can’t be extended or tagged again.'}`);
-   if(r.y.length<2&&!r.rk)return no(`${n}’s contract ends this season, so the player can’t be traded after it. Extend or tag first in this scenario.`);
+   if(r.y.length<2&&!r.rk&&(D.x[id]?.tl||/tag/i.test(D.x[id]?.cs??'')))return no(`${n}’s contract is expiring, so the player can’t be traded after this season. ${D.x[id].tl??'A tagged player can’t be extended or tagged again.'}`);
+   if(r.y.length<2&&!r.rk)return no(`${n}’s contract is expiring, so the player can’t be traded after this season unless an extension or tag comes first in this scenario.`);
    if(!tradable(r,c.now))return rookieTooLate(n);
   }
   return null;
@@ -359,7 +359,7 @@ export function make(D){
    if(!p||p.fid!==m.fid)return no(`${n} isn’t with ${name(m.fid)} anymore.`,'gone');
    if(c.got.has(id))return no(`${n} is already coming in another trade in this scenario.`,'conflict');
    if(!x)return no(`No contract is recorded for ${n}.`,'unknown');
-   if(x.y.length<2&&!x.rk)return no(`${n}’s contract ends this season, so the player can’t be traded after it.`);
+   if(x.y.length<2&&!x.rk)return no(`${n}’s contract is expiring, so the player can’t be traded after this season unless that team extends or tags first.`);
    if(!tradable(x,c.now))return rookieTooLate(n);
   }
   return null;

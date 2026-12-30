@@ -30,6 +30,7 @@ import {Menu} from './menu.js';
 import {Leaders} from './leaders.js';
 import {ageOf,askAges,agesFailed,canAskAges} from './ages.js';
 import {reviewReason} from '../../data/contract_review.js';
+import {leftFor} from '../../data/expiring.js';
 import {markRows,onResearch} from './research.js';
 import {PlayerButton,StarButton,TeamMark,WeekStrip,WeekLegend,SalaryCell,salaryOf,contractOf,freeAgentScores,hasScore,watchlist,comparison,COMPARE_LIMIT} from './parts.js';
 import {changeText,halfUpText} from '../../data/half_up.js';
@@ -104,7 +105,7 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
  }
  const nextOf=(p,week)=>ahead?nextGames(p,ahead.games,ahead.allowed,week-1).find(g=>g.game.week===week)??null:null;
  const signedIn=()=>session().signedIn&&session().fid===franchiseId&&viewingFranchise().id===franchiseId;
- const stateOf=p=>model.acquisitionOf(p,{season:now.season,read:adds,signedIn:signedIn()});
+ const stateOf=p=>model.acquisitionOf(p,{season:now.contractSeason,read:adds,signedIn:signedIn(),left:leftFor(snapshot,p)});
 
  // ---------- columns ----------
  const none=(words='None')=>dash(words),number=(value,digits=1,words)=>value===null||value===undefined?none(words):halfUpText(value,digits),money=value=>typeof value==='number'?Money({value,compact:true}):none('Not recorded');

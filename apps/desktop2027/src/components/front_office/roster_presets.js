@@ -61,6 +61,9 @@ export const VIEWS = Object.freeze(['Overview', 'Contracts & Cuts', 'Performance
 export const WEEKLY = 'Matchups & Projections', SCHEDULE = 'Upcoming Schedule', NEXT = 'Next Season', CUTS = 'Contracts & Cuts', FORM = 'Performance';
 /** A view kept under a name it had before December 29, 2026. */
 export const RENAMED = Object.freeze({ Contracts: CUTS, 'Off-season': NEXT, Usual: 'Overview', 'Roster Overview': 'Overview' });
+/** The names no owner's view can have, by table: every UPS view and what older ones were called. The tables and Settings both ask here, so a name refused in one is refused in the other. */
+const OLDER = ['Overview', 'Usual', 'Contracts', 'Performance', 'Off-season'], names = (views) => Object.freeze([...new Set([...Object.keys(views), ...Object.keys(RENAMED), ...VIEWS, ...OLDER])]);
+export const UPS_NAMES = Object.freeze({ roster: names(PRESETS), league: names(LEAGUE_VIEWS) });
 /** Every column an owner can add to a view, in the categories approved December 30, 2026. A column stands in one of them only, so searching finds it once. */
 export const CATEGORIES = Object.freeze([
   ['Performance', ['ppg', 'pr', 'apr', 'pts', 'l4', 'l4s', 'tr', 'gms', 'con', 'stw', ...SPLITS, 't12', 'fin']],

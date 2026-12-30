@@ -5,7 +5,7 @@ import { recentForm } from '../../data/player_stats.js';
 import { boxTotals, statisticsBook, teamWeeks } from '../../data/statistics_model.js';
 import { FIGURES, LEAST, SHOWS, efficiencySums, figureOf, margin, middleOf } from '../../data/efficiency.js';
 import { CHANCES, PRODUCTION, STATS, ZONE, ZONE_POS } from '../../data/football_stats.js';
-import { TEAM_LEAST, redZoneSums } from '../../data/red_zone.js';
+import { TEAM_LEAST, redZoneSums, zoneTo } from '../../data/red_zone.js';
 import { CATEGORIES, STARTABLE_LEAST, availability, playedWeeks, scoreLadder, scoringSplit, startersAWeek, startableWeeks, topTwelveWeeks, usualSplit } from '../../data/starter_level.js';
 import { SplitBar, splitWords } from '../player/split.js';
 import { none } from './parts.js';
@@ -74,7 +74,7 @@ function splitColumns(index, pos, early, headed) {
 }
 let zones = null;
 /** Rushes near the goal line for the same weeks: Map(id -> sums), or null when this copy has none. */
-function redZone(index) { const book = statisticsBook(); if (zones?.index !== index || zones.book !== book) zones = { index, book, by: book && book.season === index.season ? redZoneSums(book, index.season, 1, index.regularThrough) : null }; return zones.by; }
+function redZone(index) { const book = statisticsBook(); if (zones?.index !== index || zones.book !== book) { const to = book?.season === index.season ? zoneTo(book, index.season, index.regularThrough) : null; zones = { index, book, to, by: to === null ? null : redZoneSums(book, index.season, 1, to) }; } return zones; }
 /**
  * The NFL statistics, one column for each whatever the position. whole: the season's total instead of a game. A dash is a statistic his position doesn't have; "No data" and "No games" say
  * why a figure he could have isn't here; 0 means he had none.
@@ -83,11 +83,13 @@ function statColumns(index, whole) {
   const box = boxes(index), of = (r) => box?.byId.get(r.id) ?? null, digits = (s) => (whole ? 0 : s.digits), gone = (r, here) => (!here ? small('Not in this copy') : small(r.player && playedWeeks(r.player, index).length ? 'No data' : 'No games')), other = () => none('Not a statistic for his position');
   const value = (s, r) => { const b = s.pos.includes(r.pos) ? of(r) : null; if (!b) return null; if (s.rate) return s.rate(b.totals); const v = s.amount(b.totals); return v === null ? null : whole ? v : v / b.games; };
   const out = Object.fromEntries(Object.entries(STATS).map(([k, s]) => [k, { label: s.label, menuLabel: s.name, sub: s.sub, num: true, sortValue: (r) => value(s, r), render: (r) => { if (!s.pos.includes(r.pos)) return other(); if (!of(r)) return gone(r, box); const v = value(s, r); return v === null ? small(s.rate ? 'None to count' : 'No data') : shown(v, s.rate ? s.digits : digits(s), s.mark); } }]));
-  const near = redZone(index), zone = (r) => near?.get(r.id) ?? null, field = { rz20: 'in20', rz10: 'in10', rz5: 'in5', rztd: 'td', kneel: 'kneels' };
+  const { by: near, to: zoned } = redZone(index), late = zoned !== null && zoned < index.regularThrough ? `through Week ${zoned}` : null, zone = (r) => near?.get(r.id) ?? null, field = { rz20: 'in20', rz10: 'in10', rz5: 'in5', rztd: 'td', kneel: 'kneels' };
   for (const [k, [label, sub, name]] of Object.entries(ZONE)) { const mine = (r) => ZONE_POS[k].includes(r.pos), amount = (r) => { const z = mine(r) ? zone(r) : null, v = z ? (k === 'rzshare' ? z.share : z[field[k]]) : null; return typeof v !== 'number' ? null : whole || k === 'rzshare' || !z.games ? v : v / z.games; };
-    out[k] = { label, menuLabel: name, sub: sub ?? undefined, num: true, sortValue: amount, render: (r) => { if (!mine(r)) return other(); const z = zone(r), v = amount(r); if (!z) return gone(r, near); if (k === 'rzshare') return v === null ? (typeof z.team20 === 'number' && z.team20 > 0 ? h('span', { class: 'mx-early', title: `His team had under ${TEAM_LEAST}, too few for a share.` }, `${z.in20} of ${z.team20}`) : small('No data')) : h('span', { class: 'mx-proj' }, h('b', null, `${Math.round(v)}%`), small(`${z.in20} of ${z.team20}`)); return v === null ? small('No data') : shown(v, whole ? 0 : 1); } }; }
+    out[k] = { label, menuLabel: name, sub: [sub, late].filter(Boolean).join(', ') || undefined, num: true, sortValue: amount, render: (r) => { if (!mine(r)) return other(); const z = zone(r), v = amount(r); if (!z) return gone(r, near); if (k === 'rzshare') return v === null ? (typeof z.team20 === 'number' && z.team20 > 0 ? h('span', { class: 'mx-early', title: `His team had under ${TEAM_LEAST}, too few for a share.` }, `${z.in20} of ${z.team20}`) : small('No data')) : h('span', { class: 'mx-proj' }, h('b', null, `${Math.round(v)}%`), small(`${z.in20} of ${z.team20}`)); return v === null ? small('No data') : shown(v, whole ? 0 : 1); } }; }
   return { ...out, main: { label: 'Main statistics', menuLabel: 'Main statistics, by his position', sub: whole ? 'season' : 'a game', sortable: false, render: (r) => { const list = (MAIN[r.pos] ?? []).map((k) => [value(STATS[k], r), STATS[k]]).filter(([v]) => v !== null); return list.length ? h('span', { class: 'mx-does' }, list.map(([v, s]) => h('span', null, h('b', null, shown(v, s.rate ? s.digits : digits(s), s.mark)), small(` ${s.label}`)))) : gone(r, box); } } };
 }
+/** The weeks the red-zone figures here cover, in words, or '' when there are none. */
+export const zoneWeeks = (index) => { const { to } = redZone(index); return to === null ? '' : `${index.season}, ${to === 1 ? 'Week 1' : `Weeks 1–${to}`}`; };
 /** Is this column an amount, which can be read a game or for the season? */
 export const isAmount = (k) => k === 'main' || Boolean(STATS[k]?.amount) || (Object.hasOwn(ZONE, k) && k !== 'rzshare');
 /** pos: the position the table is narrowed to, or 'all'. early: small samples are showing. whole: amounts are the season's total, not a game. */

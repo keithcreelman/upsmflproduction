@@ -71,7 +71,7 @@ function read(raw, before, lost = () => {}) {
 
 // ---------- two tabs ----------
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), byId = (l) => new Map(l.map((x) => [x.id, x])), PARTS = ['list', 'saved', 'checks'], BOTH = ', second copy';
-const bothKept = (n) => `“${n}” was changed in two tabs. Both are kept: “${n}” and “${secondName(n)}”.`, secondName = (n) => text(n, 40 - BOTH.length) + BOTH;
+const bothKept = (n, other) => `“${n}” was changed in two tabs. Both are kept: “${n}” and “${other}”.`, secondName = (n, among = []) => unusedName(among, firstOf(text(n, 40), 40 - BOTH.length) + BOTH);
 /**
  * What this tab has and what the other tab has, put together by id. before: what both started from. A change made in one place wins over none, a thing
  * changed in both is kept twice, and one deleted in one place but changed in the other stays. -> { rows, came, gone, news }: came and gone are the other
@@ -82,7 +82,7 @@ function together(before, mine, theirs, twice) {
   for (const m of mine) {
     const b = B.get(m.id), t = T.get(m.id), kept = b && same(m, b);
     if (!t) { if (kept) gone.push(m.id); else rows.push(m); } else if (same(t, m) || (b && same(t, b))) rows.push(m); else if (kept) take(t);
-    else { rows.push(m); const other = twice?.(t); if (other) { take(other); news.push(bothKept(t.n)); } }
+    else { rows.push(m); const other = twice?.(t); if (other) { take(other); news.push(bothKept(t.n, other.n)); } }
   }
   for (const t of theirs) if (!M.has(t.id)) { const b = B.get(t.id); if (!b) take(t, added); else if (!same(t, b)) { take(t, added); if (t.n) news.push(`“${t.n}” was deleted here and changed in another tab, so it was kept.`); } }
   return { rows: twice ? [...rows, ...added] : [...added, ...rows], came, gone, news };   // plans in the order made; scenarios and checks newest first
@@ -108,8 +108,8 @@ export function planBook(browser, franchiseId, season) {
   /** Brings in what another tab wrote since this one last looked. Steps to undo keep only this tab's own changes. -> whether anything here is different. */
   const bringIn = (cleared = false) => {
     const now = store.get(key), theirs = isObject(now) ? now : cleared ? {} : null, text = JSON.stringify(now); if (!theirs || text === seen) return false; seen = text;
-    const other = isObject(now) ? read(now, null, lose) : { ...START(), list: [] }, had = JSON.stringify(PARTS.map((p) => data[p])), parts = Object.fromEntries(PARTS.map((p) => [p, together(base[p], data[p], other[p], p === 'list' ? (t) => ({ ...copy(t), id: newId(), n: secondName(t.n) }) : null)]));
-    for (const t of parts.list.came) if (t.n.endsWith(BOTH) && !parts.list.news.length) heard(`A scenario was changed in two tabs. Both are kept, and the other one is “${t.n}”.`);
+    const other = isObject(now) ? read(now, null, lose) : { ...START(), list: [] }, had = JSON.stringify(PARTS.map((p) => data[p])), parts = Object.fromEntries(PARTS.map((p) => [p, together(base[p], data[p], other[p], p === 'list' ? (t) => ({ ...copy(t), id: newId(), n: secondName(t.n, [...data.list, ...other.list]) }) : null)]));
+    for (const t of parts.list.came) if (t.n.includes(BOTH) && !parts.list.news.length) heard(`A scenario was changed in two tabs. Both are kept, and the other one is “${t.n}”.`);
     for (const p of PARTS) parts[p].news.forEach(heard);
     join(data, (p) => parts[p].rows); base = copy(other); if (cleared) { past.length = next.length = 0; } else for (const l of [past, next]) l.splice(0, l.length, ...steps(parts, l, data));
     return JSON.stringify(PARTS.map((p) => data[p])) !== had;
@@ -171,9 +171,11 @@ export function planBook(browser, franchiseId, season) {
 export const moveKey = (m) => (m.k === 'trade' ? JSON.stringify([m.k, m.fid, [...m.out].sort(), [...m.in].sort(), [...m.po].sort(), [...m.pi].sort(), m.cs, m.cg]) : JSON.stringify([m.k, m.id, m.years ?? null, m.first ?? null, m.at ?? null, m.to ?? null]));
 /** Whether a move touches this player. */
 export const touches = (m, id) => (m.k === 'trade' ? m.out.includes(id) || m.in.includes(id) : m.id === id);
-/** A name no other scenario has, whatever its capitals: the one asked for, or that with a number after it. plans: the book's. but: the id of the one being named. */
-export function unusedName(plans, asked, but = null) {
-  const used = new Set(plans.filter((p) => p.id !== but).map((p) => p.n.toLowerCase())); let name = asked.slice(0, 40).trim();
-  for (let n = 2; used.has(name.toLowerCase()); n += 1) name = `${asked.slice(0, 40 - String(n).length - 1).trim()} ${n}`;
+/** The start of a name, never ending inside an emoji. */
+export const firstOf = (name, most) => name.slice(0, most).replace(/[\uD800-\uDBFF]$/, '').trim();
+/** A name no other scenario has, whatever its capitals: the one asked for, or that with a number after it. plans: the book's. but: the id of the one being named. most: the longest a name can be. */
+export function unusedName(plans, asked, but = null, most = 40) {
+  const used = new Set(plans.filter((p) => p.id !== but).map((p) => p.n.toLowerCase())); let name = firstOf(asked, most);
+  for (let n = 2; used.has(name.toLowerCase()); n += 1) name = `${firstOf(asked, most - String(n).length - 1)} ${n}`;
   return name;
 }

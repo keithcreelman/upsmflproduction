@@ -6,12 +6,14 @@
 //   both            nothing is replaced; the owner sees both and chooses            deleted there   the owner is asked before it goes here too
 // A thing that is merely missing here is never taken for a deletion (storage can be cleared or damaged). Only a deletion someone made here is passed on.
 // Only the signed-in owner's own team is kept. Plans they make while looking at another team stay in this browser.
-import { planBook, untouched, newId, MOST_PLANS, MOST_SCENARIOS } from './plans.js';
+import { planBook, untouched, newId, firstOf, unusedName, MOST_PLANS, MOST_SCENARIOS } from './plans.js';
 import { ownPlace, personal } from '../core/whose.js';
 import { forServer, fromServer } from './alert_choices.js';
 
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v), PART = { plan: 'list', scenario: 'saved', check: 'checks' }, KIND_OF = { list: 'plan', saved: 'scenario', checks: 'check' };
-const COLUMNS = ['roster', 'league'].flatMap((k) => [`office.columns.${k}`, `office.layout.${k}`, `office.set.${k}`, `office.sets.${k}`, `office.sets.${k}.moved`]).concat('office.compact.roster'), SETTINGS = ['prefs', 'home', 'gameday.remaining', 'player.tablePhotos'];
+const COLUMNS = ['roster', 'league'].flatMap((k) => [`office.columns.${k}`, `office.layout.${k}`, `office.set.${k}`, `office.sets.${k}`, `office.sets.${k}.moved`]).concat('office.compact.roster', 'office.form.amount', 'office.form.figures', 'office.form.small', 'office.matchups', 'office.next.depth', 'office.roster.closed', 'players.views', 'players.presets', 'players.columns', 'players.leaders'), SETTINGS = ['prefs', 'home', 'gameday.remaining', 'player.tablePhotos'];
+/** The views an owner named on two other pages, each a list of its own. Trades and bids being put together, and mock drafts, stay in the browser they were made in. */
+const VIEWS_AT = Object.freeze({ views: 'statsViews', market: 'market.views' });
 export const NAMES = Object.freeze({ plan: 'Plan', scenario: 'Scenario', check: 'Check', watchlist: 'Watchlist', columns: 'Columns and saved views', settings: 'Settings', alerts: 'Alert choices' });
 const inOrder = (v) => (Array.isArray(v) ? v.map(inOrder) : isObject(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, inOrder(v[k])])) : v);
 /** A short mark of some contents, the same whatever order its fields are in. */
@@ -28,7 +30,7 @@ const holds = (kind, v) => { const l = kind === 'plan' ? v?.moves : kind === 'sc
 const parsed = (item) => { try { const v = JSON.parse(item.data); return isObject(v) ? v : null; } catch { return null; } };
 /** The version an item starts from when the account has never had it. */
 const NEW = 0;
-const WAIT = 1500, BETWEEN = 150, FEW = 3, HERE = ', this device', cutTo = (n, most) => n.slice(0, most - HERE.length).trim() + HERE;
+const WAIT = 1500, BETWEEN = 150, FEW = 3, HERE = ', this device', cutTo = (n, most, among) => unusedName(among, firstOf(n, most - HERE.length) + HERE, null, most);
 
 /**
  * client: src/live/saved_items.js. store: this browser's. who(): the signed-in owner's own team, or ''. seasons: the ones the account takes.
@@ -52,7 +54,7 @@ export function createAccount({ client, store, who, seasons, now = Date.now, lat
     if (kind === 'alerts') return forServer(store.get(`alertChoices.by.${me}`, null));
     const pick = (keys) => Object.fromEntries(keys.map((k) => [k, own().chosen(k)]).filter(([, v]) => v !== undefined));
     if (kind === 'settings') { const v = pick(SETTINGS); return Object.keys(v).length ? v : null; }
-    const v = pick(COLUMNS), views = place().store.get(place().key(`statsViews.${me}`), null); return Object.keys(v).length || Array.isArray(views) ? { ...v, ...(Array.isArray(views) ? { views } : {}) } : null;
+    const v = pick(COLUMNS), named = Object.fromEntries(Object.entries(VIEWS_AT).map(([part, at]) => [part, place().store.get(place().key(`${at}.${me}`), null)]).filter(([, list]) => Array.isArray(list))); return Object.keys(v).length || Object.keys(named).length ? { ...v, ...named } : null;
   };
   /** Everything here that belongs on the account: key -> { kind, for_season, id, of, name, mark, data() }. */
   function here(r = record()) {
@@ -76,7 +78,7 @@ export function createAccount({ client, store, who, seasons, now = Date.now, lat
       if (kind === 'watchlist') place().store.set(place().key(`watchlist.${me}`), (Array.isArray(data.ids) ? data.ids : []).filter((x) => typeof x === 'string'));
       else if (kind === 'alerts') store.set(`alertChoices.by.${me}`, fromServer(store.get(`alertChoices.by.${me}`, null), data));
       else for (const k of kind === 'settings' ? SETTINGS : COLUMNS) if (Object.hasOwn(data, k)) own().set(k, data[k]); else own().remove(k);
-      if (kind === 'columns') { const p = place(), k = p.key(`statsViews.${me}`); if (Array.isArray(data.views)) p.store.set(k, data.views); else p.store.remove(k); }
+      if (kind === 'columns') for (const [part, at] of Object.entries(VIEWS_AT)) { const p = place(), k = p.key(`${at}.${me}`); if (Array.isArray(data[part])) p.store.set(k, data[part]); else p.store.remove(k); }
       redraw(kind);
     }
     if (entries.length) note((r) => { for (const { item } of entries) r.items[keyOf(item)] = { v: item.version, m: '' }; });   // agreed, whatever it holds; the mark follows
@@ -167,13 +169,13 @@ export function createAccount({ client, store, who, seasons, now = Date.now, lat
   const soon = () => { if (record().on !== true || !me) return; if (timer) return; timer = later(() => { timer = null; if (me && who() === me && record().on === true) run(phase === 'on' ? save : look); }, WAIT); };
   /** When each thing was last changed here, for the owner to compare with the account's own time. */
   const stamp = () => { const r = record(); if (r.on !== true) return; const late = [...here(r).values()].filter((u) => r.items[u.key]?.m !== u.mark && r.at[u.key]?.m !== u.mark); if (late.length) note((x) => { for (const u of late) x.at[u.key] = { m: u.mark, t: now() }; }); };
-  store.onSet?.((key) => { if (me && who() === me && !key.startsWith('account.') && (key === `plans.${me}.${seasons[0]}` || key === `plans.${me}.${seasons[1]}` || key === `watchlist.${me}.by.${me}` || key === `statsViews.${me}.by.${me}` || (alerts && key === `alertChoices.by.${me}`) || [...COLUMNS, ...SETTINGS].some((k) => key === `${k}.by.${me}`))) { stamp(); tell(); soon(); } });
+  store.onSet?.((key) => { if (me && who() === me && !key.startsWith('account.') && (key === `plans.${me}.${seasons[0]}` || key === `plans.${me}.${seasons[1]}` || key === `watchlist.${me}.by.${me}` || Object.values(VIEWS_AT).some((at) => key === `${at}.${me}.by.${me}`) || (alerts && key === `alertChoices.by.${me}`) || [...COLUMNS, ...SETTINGS].some((k) => key === `${k}.by.${me}`))) { stamp(); tell(); soon(); } });
 
   // ---------- what the owner chose ----------
   async function choose(key, choice) {
     const c = choices.get(key); if (!c || !me || (!c.item && !['keep', 'drop'].includes(choice))) return false; const u = here().get(key), { item } = c, entry = item && { item, data: parsed(item) };
     if (choice === 'theirs') bring([entry]);
-    else if (choice === 'copy') { const b = book(item.for_season), most = c.kind === 'plan' ? [b.plans, MOST_PLANS, 40] : [b.saved, MOST_SCENARIOS, 48]; if (most[0].length >= most[1]) return false; const n = cutTo(u.name, most[2]), data = u.data(); bring([entry]); b.fromAccount({ put: { [PART[c.kind]]: [{ ...data, id: newId(), n }] } }); }
+    else if (choice === 'copy') { const b = book(item.for_season), most = c.kind === 'plan' ? [b.plans, MOST_PLANS, 40] : [b.saved, MOST_SCENARIOS, 48]; if (most[0].length >= most[1]) return false; const n = cutTo(u.name, most[2], [...most[0], { n: item.name }]), data = u.data(); bring([entry]); b.fromAccount({ put: { [PART[c.kind]]: [{ ...data, id: newId(), n }] } }); }
     else if (choice === 'mine') { note((r) => { r.items[key] = { v: item.version, m: '' }; }); choices.delete(key); }
     else if (choice === 'together') { const ids = [...new Set([...(entry.data.ids ?? []), ...u.data().ids])]; bring([{ item, data: { ids } }]); note((r) => { r.items[key] = { v: item.version, m: '' }; }); }
     else if (choice === 'keep') { note((r) => { for (const k of Object.keys(r.items)) if (k === key || (c.kind === 'scenario' && k.startsWith(`check:${u.for_season}:${u.id}:`))) delete r.items[k]; }); choices.delete(key); }
@@ -181,7 +183,7 @@ export function createAccount({ client, store, who, seasons, now = Date.now, lat
     else return false;
     choices.delete(key); tell(); await run(save); return true;
   }
-  const forgetSingle = (kind) => { if (kind === 'watchlist') place().store.remove(place().key(`watchlist.${me}`)); else { for (const k of kind === 'settings' ? SETTINGS : COLUMNS) own().remove(k); if (kind === 'columns') place().store.remove(place().key(`statsViews.${me}`)); } redraw(kind); };
+  const forgetSingle = (kind) => { if (kind === 'watchlist') place().store.remove(place().key(`watchlist.${me}`)); else { for (const k of kind === 'settings' ? SETTINGS : COLUMNS) own().remove(k); if (kind === 'columns') for (const at of Object.values(VIEWS_AT)) place().store.remove(place().key(`${at}.${me}`)); } redraw(kind); };
 
   return Object.freeze({
     /** Asked after every sign-in and sign-out. */
