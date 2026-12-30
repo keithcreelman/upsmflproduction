@@ -19,7 +19,7 @@ const sum = (list) => list.reduce((a, b) => a + b, 0);
 
 /** Rosters and contracts belong together: a player can't be on one team's roster and another's books.
  *  ended: once the league year has turned, the players whose contract ended with it. MFL may still list them; they have no contract, which is not the same as one nobody can read. */
-function teamsPart(s, rosters, contracts, adjustments, ended = null) {
+function teamsPart(s, rosters, contracts, adjustments, ended = null, held = 0, disputed = 0) {
   const ids = s.rows.map((r) => r.franchiseId).slice().sort();
   const same = (list) => list.length === 12 && list.map((t) => t.id).sort().join() === ids.join();
   need(same(rosters.data.teams) && same(contracts.data.teams), 'team coverage');
@@ -50,7 +50,7 @@ function teamsPart(s, rosters, contracts, adjustments, ended = null) {
     deals.push(...own);
   }
   // most of the league can't change hands between two reads; a roster file that is far off is a bad answer, not news
-  need(unread.length <= 12 && (noAdjustments ? blankSalaries : summaries.filter((x) => x.reportedSalary === null).length) <= 3, 'contracts');
+  need(unread.length <= 12 + disputed && (noAdjustments ? blankSalaries : summaries.filter((x) => x.reportedSalary === null).length) <= 3 + held, 'contracts');   // held, disputed: known differences after a turn, not a bad answer
   need(ended || Math.abs(people.length - s.rosters.rows.length) <= 60, 'player count');
   const order = (a, b) => a.franchiseId.localeCompare(b.franchiseId) || a.name.localeCompare(b.name) || a.playerId.localeCompare(b.playerId);
   summaries.sort((a, b) => a.franchiseId.localeCompare(b.franchiseId));
@@ -149,8 +149,9 @@ function newMoves(s, season, list, draft) {
   try { return [...picks, ...list.map((t) => moveOf(t, { ids, season, winKind }))].filter((r) => r && r !== 'bid').map((r, i) => [r, i]).sort((a, b) => b[0].at - a[0].at || a[1] - b[1]).map(([r]) => r); } catch { return null; }
 }
 /**
- * The league year. MFL opening the next season changes nothing by itself: the new season's contracts are taken only when league_season.js finds every team's rolled
- * forward from the ones last confirmed here. Until then every figure stays as it is and the differences are listed. All twelve teams or none.
+ * The league year. MFL opening the next season changes nothing by itself: the new season's contracts are taken only when league_season.js finds the league rolled forward
+ * from the ones last confirmed here. Until then every figure stays as it is and the differences are listed. A team with a difference of its own never holds another back: its
+ * contract in question is left out, its room isn't known until the difference is settled, and the other teams move on.
  *   now: this update as it stands, on the season last confirmed. read: the `newSeason` snapshot {active, books, moves, draft}. log, charges: see checkRollover().
  */
 function leagueYearPart(now, read, { log, charges, injuries }) {
@@ -160,15 +161,15 @@ function leagueYearPart(now, read, { log, charges, injuries }) {
   if (!books) return { leagueYear: { active, exceptions: [{ franchiseId: null, playerId: null, player: null, expected: `The ${active} rosters and contracts`, shows: 'No answer that can be read' }] } };
   const rows = newMoves(now, active, moves, draft), ids = now.rows.map((r) => r.franchiseId), due = Object.fromEntries(ids.map((id) => [id, chargesDue(now, id, (at) => etDay(at * 1000))]));
   const found = checkRollover({ before: now, log, charges, moves: rows, uncharged: due, books: { season: books.season, salaryCap: books.salaryCap, teams: books.teams.map((t) => ({ id: t.id, players: t.players, adjustments: t.adjustmentTotal === null ? null : { total: t.adjustmentTotal, items: adjustmentItems(t) } })) } });
-  if (!found.ok) return { leagueYear: { active, exceptions: found.exceptions } };
-  const at = { state: 'ready', readAt: read.readAt }, status = { ROSTER: 'active', INJURED_RESERVE: 'ir', TAXI_SQUAD: 'taxi' }, ended = new Set(found.ended), fresh = { ...now, season: active };
+  if (!found.turns) return { leagueYear: { active, exceptions: found.exceptions } };
+  const at = { state: 'ready', readAt: read.readAt }, status = { ROSTER: 'active', INJURED_RESERVE: 'ir', TAXI_SQUAD: 'taxi' }, ended = new Set(found.ended), held = new Set(found.held), asked = new Set(found.disputed), blank = { salary: null, years: null, type: null, terms: null }, fresh = { ...now, season: active };
   const part = teamsPart(fresh, { ...at, data: { week: null, teams: books.teams.map((t) => ({ id: t.id, players: t.players.map((p) => ({ ...p, status: status[p.status] })) })) } },
-    { ...at, data: { salaryCap: books.salaryCap, teams: books.teams.map((t) => ({ id: t.id, players: t.players, salaryTotal: t.players.some((p) => p.salary === null && p.status !== 'TAXI_SQUAD' && !ended.has(p.id)) ? null : t.salaryTotal, salariesAgree: true, salariesMissing: t.players.filter((p) => p.salary === null && p.status !== 'TAXI_SQUAD' && !ended.has(p.id)).length })) } }, { data: { teams: null } }, ended);
+    { ...at, data: { salaryCap: books.salaryCap, teams: books.teams.map((t) => ({ id: t.id, players: t.players.map((p) => (asked.has(p.id) ? { ...p, ...blank } : p)), salaryTotal: held.has(t.id) || t.players.some((p) => p.salary === null && p.status !== 'TAXI_SQUAD' && !ended.has(p.id)) ? null : t.salaryTotal, salariesAgree: true, salariesMissing: t.players.filter((p) => p.salary === null && p.status !== 'TAXI_SQUAD' && !ended.has(p.id)).length })) } }, { data: { teams: null } }, ended, held.size, asked.size);
   const contracts = { ...part.contracts, season: active, ended: found.ended }, listed = attemptList(() => adjustmentsPart({ ...fresh, rosters: part.rosters, market: part.market }, { ...at, data: { teams: books.teams.map((t) => ({ id: t.id, total: t.adjustmentTotal })) } }, contracts, books.teams.map((t) => ({ franchiseId: t.id, rows: t.adjustmentRows }))));
   const names = new Map([...now.rosters.rows, ...part.rosters.rows].map((p) => [p.playerId, p])), people = [...new Set(rows.flatMap((r) => [...r.added, ...r.removed]).filter((x) => x[0] === 'p').map((x) => x.slice(1)))].map((id) => ({ playerId: id, name: names.get(id)?.name ?? null, position: names.get(id)?.position ?? null }));
   // the results keep their own week; the new season has none yet (contractView in league_season.js)
   return { rosters: { ...part.rosters, week: now.rosters.week }, contracts, market: part.market, adjustments: listed ?? undefined, ...(injuries?.state === 'ready' && now.injuries ? { injuries: attemptList(() => injuriesPart(now, injuries, [...part.rosters.rows, ...(part.market?.rows ?? [])])) ?? now.injuries } : {}),
-    leagueYear: { active, exceptions: [], review: found.review, unsure: found.unsure, before: now, transactions: { season: active, snapshotDate: etDay(read.readAt), players: people, rows: rows.filter((r) => r.kind !== 'unlisted') } } };
+    leagueYear: { active, exceptions: found.exceptions, held: found.held, unsettled: found.unsettled, disputed: found.disputed, review: found.review, unsure: found.unsure, before: now, transactions: { season: active, snapshotDate: etDay(read.readAt), players: people, rows: rows.filter((r) => r.kind !== 'unlisted') } } };
 }
 const attemptList = (make) => { try { return make(); } catch (e) { if (e instanceof Refused) return null; throw e; } };
 /** One team's charges and credits as the check needs them. */

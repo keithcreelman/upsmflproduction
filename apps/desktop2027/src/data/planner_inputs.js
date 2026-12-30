@@ -99,7 +99,9 @@ function missingFor(D,team,snapshot){
  const out=[],mine=team.rows.filter(r=>r.contract&&D.x[r.id]),names=test=>mine.filter(r=>test(D.x[r.id])).map(r=>r.name);
  const say=(who,one)=>{if(who.length)out.push((one+' '+listed(who)).replace(/\.$/,'')+'.');};
  const booked=D.booked[D.fid],unset=Object.keys(DATES).filter(k=>!D.cal[k]),charged=mine[0]?.chargeSeason??null;
- if(D.room[D.fid]===null)out.push(SEASON+' cap room isn’t known.');
+ const year=snapshot.leagueYear,held=year?.held?.includes(D.fid),disputed=new Set(year?.disputed??[]);
+ if(held)out.push('MFL’s '+SEASON+' records for this team differ from the last ones confirmed. The commissioner has the list. Until it is settled, '+SEASON+' cap room isn’t known.');
+ else if(D.room[D.fid]===null)out.push(SEASON+' cap room isn’t known.');
  if(rolled&&!lastConfirmed(snapshot))out.push('What each contract paid in '+(SEASON-1)+' isn’t known here.');
  if(D.most===null)out.push('Today’s active roster limit, 35 before the contract deadline and 30 after it, can’t be confirmed, so this season is held to 30.');
  if(booked===null)out.push('Penalties already charged to '+NEXT+' aren’t known, so '+NEXT+' room is the most it could be.');
@@ -117,7 +119,8 @@ function missingFor(D,team,snapshot){
  say(names(x=>x.tg&&x.tg.p===null),'The tag price isn’t known for');
  say(names(x=>x.tg?.al),'The tag price could be higher than shown for');
  say(names(x=>x.ld===null),'Whether the contract counts as loaded can’t be told for');
- say(team.rows.filter(r=>!r.contract&&!ended.has(r.id)).map(r=>r.name),'No contract is recorded for');
+ say(team.rows.filter(r=>!r.contract&&disputed.has(r.id)).map(r=>r.name),'MFL’s contract differs from the last one confirmed, so it isn’t used here, for');
+ say(team.rows.filter(r=>!r.contract&&!ended.has(r.id)&&!disputed.has(r.id)).map(r=>r.name),'No contract is recorded for');
  for(const r of mine){const a=action(r,'extend');if(a?.state==='closed')out.push(r.name+' can’t be extended. The league says: '+neutral(a.detail));}
  return out;
 }

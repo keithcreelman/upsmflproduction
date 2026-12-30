@@ -23,16 +23,27 @@ const stage=(s,today)=>{const x=seasonState(s,today);return [x.confirmed,x.plann
 const before=await turned(rolled(),{active:SEASON}),after=await turned(rolled({ended:'zero'}));
 const onRoster=(d,id)=>d.players.filter(p=>p.fid===id),yearsOf=(d,p)=>(d.x[p.id]?.y??[]).slice(1);
 const held=async(m,o)=>{const s=await turned(m,o);assert.equal(contractSeason(s),SEASON,'the season doesn’t move');assert.deepEqual(stage(s,spring),[SEASON,NEXT,'opened']);return s;};
+/** The league moves on, only these teams are held, and nothing about any other team is different from a season that rolled over without a difference. */
+const apart=async(m,ids,o)=>{const s=await turned(m,o);assert.deepEqual(stage(s,spring),[NEXT,NEXT,'rolled']);assert.deepEqual([...s.leagueYear.held],ids);
+ for(const id of IDS){const cap=capRoom({snapshot:s,franchiseId:id});if(ids.includes(id)){assert.equal(cap.room,null,id+': no room is claimed');assert.equal(D(s,id).room[id],null);assert.ok(D(s,id).missing.some(t=>/differ from the last ones confirmed/.test(t)));}
+  else{assert.equal(cap.room,capRoom({snapshot:after,franchiseId:id}).room,id+': not held up');same(none(D(s,id)).room,none(D(after,id)).room);assert.ok(!D(s,id).missing.some(t=>/differ from the last/.test(t)));}}return s;};
 /** Everything the planner works from, for every team, apart from the words about the step it is in. */
 const figures=s=>IDS.map(id=>{const {stage:_,...d}=D(s,id);return [d,none(D(s,id)).room,officeTeam(s,id).plan.map(y=>y.room)];});
 const same=(a,b)=>assert.equal(JSON.stringify(a),JSON.stringify(b));
 
 test('before the league opens the new season, this one is confirmed and the next is planned',()=>{assert.equal(IDS.length,12);assert.deepEqual(stage(before,spring),[SEASON,NEXT,'playing']);assert.equal(before.notUpdated.leagueYear,undefined);});
 
-test('(a) opened: MFL has the new season and one contract isn’t right. No figure changes for any team, and the difference is listed',async()=>{
- const m=rolled(),p=playerIn(m,'17144');p.salary='9000';const s=await held(m);
- same(figures(s),figures(before));
- const {notice,exceptions}=seasonState(s,spring);assert.match(notice,new RegExp('^MFL has opened its '+NEXT+' season'));assert.equal(exceptions.length,1);
+test('(a) opened: the league as a whole can’t be checked. No figure changes for any team',async()=>{
+ const m=rolled();m.league.league.salaryCapAmount='310000';const s=await held(m);same(figures(s),figures(before));const {notice,exceptions}=seasonState(s,spring);assert.match(notice,new RegExp('^MFL has opened its '+NEXT+' season'));assert.equal(exceptions[0].franchiseId,null);
+});
+test('(a) half the teams with a difference of their own is a league that hasn’t rolled over: nobody moves',async()=>{
+ const m=rolled(),wrong=n=>{for(const id of IDS.slice(0,n)){const p=teamIn(m,id).player.find(x=>Number(x.contractYear)>=1&&x.salary);p.salary=String(Number(p.salary)+1000);}};
+ wrong(5);await apart(m,IDS.slice(0,5));const more=rolled();for(const id of IDS.slice(0,6)){const p=teamIn(more,id).player.find(x=>Number(x.contractYear)>=1&&x.salary);p.salary=String(Number(p.salary)+1000);}same(figures(await held(more)),figures(before));
+});
+test('(a) one contract isn’t right: its team’s room isn’t claimed, the difference is listed, and the other eleven move on with their own figures',async()=>{
+ const m=rolled(),p=playerIn(m,'17144');p.salary='9000';const s=await apart(m,['0001']);
+ const row=officeTeam(s,'0001').rows.find(r=>r.id==='17144');assert.equal(row.contract,null,'neither contract is used');assert.ok(D(s,'0001').missing.some(t=>/isn’t used here, for/.test(t)));assert.deepEqual([...s.leagueYear.disputed],['17144']);
+ const {notice,exceptions}=seasonState(s,spring);assert.equal(notice,null);assert.equal(exceptions.length,1);
  assert.equal(exceptions[0].playerId,'17144');assert.equal(exceptions[0].franchiseId,'0001');assert.ok(exceptions[0].player);assert.match(exceptions[0].expected,/\$1,000 in 2027/);assert.ok(exceptions[0].shows);
 });
 
@@ -72,9 +83,9 @@ test('(b) a saved plan is the same plan, and does the same to the cap',()=>{
 });
 const diff=(p,q)=>Array.isArray(p)||Array.isArray(q)?[0,1].map(i=>{const v=z=>Array.isArray(z)?z[i]:z;return v(p)===null||v(q)===null?null:v(p)-v(q);}):p-q;   // a range keeps its ends apart
 
-test('(c) one wrong salary, one year that didn’t change or one unread team keeps all twelve on this season, by name',async()=>{
- const year=rolled(),p=playerIn(year,'13592');Object.assign(p,{contractYear:'2',salary:'30000'});let s=await held(year);assert.deepEqual(s.leagueYear.exceptions.map(e=>[e.franchiseId,e.playerId]),[['0001','13592']]);
- const salary=rolled(),q=playerIn(salary,'13592');q.salary='17000';q.contractInfo=q.contractInfo.replace(/16K/g,'17K');s=await held(salary);assert.equal(s.leagueYear.exceptions[0].playerId,'13592');
+test('(c) one wrong salary or one year that didn’t change holds that team, by name; a team that can’t be read keeps all twelve on this season',async()=>{
+ const year=rolled(),p=playerIn(year,'13592');Object.assign(p,{contractYear:'2',salary:'30000'});let s=await apart(year,['0001']);assert.deepEqual(s.leagueYear.exceptions.map(e=>[e.franchiseId,e.playerId]),[['0001','13592']]);
+ const salary=rolled(),q=playerIn(salary,'13592');q.salary='17000';q.contractInfo=q.contractInfo.replace(/16K/g,'17K');s=await apart(salary,['0001']);assert.equal(s.leagueYear.exceptions[0].playerId,'13592');
  const team=rolled();teamIn(team,'0007').player=[];s=await turned(team);assert.equal(contractSeason(s),SEASON);for(const id of IDS)same(D(s,id).x,D(before,id).x);
  const gone=rolled();gone.rosters.rosters.franchise=gone.rosters.rosters.franchise.filter(t=>t.id!=='0007');s=await turned(gone);assert.equal(contractSeason(s),SEASON);
  for(const l of [team,gone]){const x=await turned(l),st=seasonState(x,spring);assert.ok(st.exceptions.length||x.notUpdated.leagueYear,'and it says so');}
@@ -93,7 +104,7 @@ test('(d) a cut, a pickup and a trade logged after the roll are not differences'
  const wait=structuredClone(m);Object.assign(playerIn(wait,free),{salary:'',contractYear:'',contractStatus:'',contractInfo:''});const w=await turned(wait),e=D(w,'0001');assert.equal(contractSeason(w),NEXT);
  assert.ok(e.missing.some(t=>/No contract is recorded for/.test(t)&&/New/.test(t)));assert.equal(e.booked['0001'],null);assert.equal(none(e).room[1][0],null);
  // the same rosters with nothing logged: every one of them is a difference
- m.transactions.transactions={};const bare=await turned(m);assert.equal(contractSeason(bare),SEASON);assert.ok([cut.id,deal[0].id,deal[1].id,free].every(id=>bare.leagueYear.exceptions.some(e=>e.playerId===id)));
+ m.transactions.transactions={};const bare=await turned(m);assert.equal(contractSeason(bare),NEXT);assert.deepEqual([...bare.leagueYear.held],['0001','0002'],'both sides of the trade, and nobody else');for(const id of ['0001','0002'])assert.equal(capRoom({snapshot:bare,franchiseId:id}).room,null);assert.ok(Number.isFinite(capRoom({snapshot:bare,franchiseId:'0003'}).room));assert.ok([cut.id,deal[0].id,deal[1].id,free].every(id=>bare.leagueYear.exceptions.some(e=>e.playerId===id)));
 });
 
 test('(e) the second turn comes only after the contract deadline of the season already confirmed',()=>{
@@ -127,9 +138,9 @@ const signed=(m,p,line)=>teamIn(m,p.franchiseId).player.push({id:p.playerId,stat
 test('(d) after the roll, a tag, an extension or a drafted rookie doesn’t send a new visit back to last season, and what isn’t on a record is listed',async()=>{
  const tag=over[0],m=rolled();signed(m,tag,{salary:'40000',contractYear:'1',contractStatus:'Tag',contractInfo:'CL 1| TCV 40K| AAV 40K| Y1-40K'});
  let s=await turned(m);assert.equal(contractSeason(s),NEXT);assert.deepEqual(seasonState(s,spring).review.map(e=>e.playerId),[tag.playerId]);assert.equal(seasonState(s,spring).exceptions.length,0);
- const bad=rolled();signed(bad,tag,{salary:String(tag.currentSalary),contractYear:'1',contractStatus:tag.contractStatus,contractInfo:`CL 1| TCV ${tag.currentSalary/1000}K| AAV ${tag.currentSalary/1000}K| Y1-${tag.currentSalary/1000}K`});assert.equal(contractSeason(await turned(bad)),SEASON,'a contract that didn’t end still holds everyone');
+ const bad=rolled();signed(bad,tag,{salary:String(tag.currentSalary),contractYear:'1',contractStatus:tag.contractStatus,contractInfo:`CL 1| TCV ${tag.currentSalary/1000}K| AAV ${tag.currentSalary/1000}K| Y1-${tag.currentSalary/1000}K`});await apart(bad,[tag.franchiseId]);
  const pick=rolled();pick.players.players.player.push({id:'99901',name:'Rookie, New',position:'WR',team:'FA'});teamIn(pick,'0003').player.push({id:'99901',status:'ROSTER',salary:'5000',contractYear:'3',contractStatus:'Rookie-Draft',contractInfo:'CL 3| TCV 15K| AAV 5K| Y1-5K, Y2-5K, Y3-5K'});
- assert.equal(contractSeason(await turned(pick)),SEASON,'nothing says where he came from');
+ assert.deepEqual([...(await apart(pick,['0003'])).leagueYear.disputed],['99901'],'nothing says where he came from');
  pick.draftResults={draftResults:{draftUnit:{draftPick:[{round:'01',pick:'03',franchise:'0003',player:'99901',timestamp:String(at(NEXT+'-05-23T20:00:00Z')/1000)},{round:'01',pick:'04',franchise:'0004',player:'',timestamp:''}]}}};
  s=await turned(pick);assert.equal(contractSeason(s),NEXT);assert.equal(seasonState(s,spring).review.length,0);
 });
@@ -137,9 +148,9 @@ test('(d) every tag this site would price, on all 12 teams at once, passes the c
  const m=rolled(),want=[];for(const id of IDS){const d=D(before,id);for(const p of onRoster(d,id)){const k=d.x[p.id]?.tg?.p;if(typeof k!=='number'||d.x[p.id].y.length>1)continue;want.push(p.id);teamIn(m,id).player.push({id:p.id,status:p.st,salary:String(k),contractYear:'1',contractStatus:'Tag',contractInfo:`CL 1| TCV ${k/1000}K| AAV ${k/1000}K| Y1-${k/1000}K`});}}
  const s=await turned(m);assert.ok(want.length>150,want.length+' tags');assert.deepEqual(s.leagueYear.exceptions.map(e=>[e.player,e.shows]),[]);assert.equal(contractSeason(s),NEXT);assert.deepEqual(s.leagueYear.review.map(e=>e.playerId).sort(),want.sort());
 });
-test('(f) a team that owes a charge and has none in MFL keeps everyone on this season; one whose cuts may have been free turns, and its room is at most',async()=>{
+test('(f) a team that owes a charge and has none in MFL is held by itself; one whose cuts may have been free turns, and its room is at most',async()=>{
  const bare=id=>{const m=rolled();m.salaryAdjustments.salaryAdjustments.salaryAdjustment=m.salaryAdjustments.salaryAdjustments.salaryAdjustment.filter(a=>a.franchise_id!==id);return m;};let held_=0,most=0;
- for(const id of IDS){const s=await turned(bare(id));if(contractSeason(s)===SEASON){held_++;assert.deepEqual(s.leagueYear.exceptions.map(e=>e.franchiseId),[id]);}
+ for(const id of IDS){const s=await turned(bare(id));if(s.leagueYear.held.length){held_++;assert.deepEqual(s.leagueYear.exceptions.map(e=>e.franchiseId),[id]);await apart(bare(id),[id]);assert.equal(s.leagueYear.unsettled.length,0,'its contracts are still used: only the charge is in question');}
   else{most++;assert.deepEqual([...s.leagueYear.unsure],[id]);const o=IDS.find(x=>x!==id),draft=newDraft([id,o]),index=playerIndex(s);onPage(()=>{for(const part of [Outcome({snapshot:s,index,draft,list:[],me:id,steps:[]}),Always({snapshot:s,index,draft,list:[],me:id,onReview(){}}),Seasons({snapshot:s,draft})])assert.match(read(part),/at (most|least) \$/,id+': a trade says it too');});assert.equal(capRoom({snapshot:s,franchiseId:id}).atMost,true);assert.ok(D(s,id).missing.some(t=>/shows no .* charge/.test(t)),id);assert.ok(Array.isArray(none(D(s,id)).room[1]),'a range, never one settled figure');}}
  assert.ok(held_>=1&&most>=1,held_+' held, '+most+' at most');
 });
@@ -149,10 +160,11 @@ test('(f) a cut player the league’s record shows signed past last season, with
  const say=async log=>{const s=await turned(rolled(),{log});assert.equal(contractSeason(s),NEXT);return [[...(s.leagueYear.unsure??[])].includes(id),s.leagueYear.review.some(e=>e.playerId===player),capRoom({snapshot:s,franchiseId:id}).atMost===true];};
  assert.deepEqual(await say([row]),[true,true,true]);for(const off of [{void:true},{team:'0011'},{at:m.at+86400},{now:{type:'Vet-MYM',years:[1000]}}])assert.deepEqual(await say([{...row,...off}]),[false,false,false],JSON.stringify(off));
 });
-test('a turn proven once in a visit isn’t taken back by a later read, and the difference is still listed',async()=>{
+test('a turn proven once in a visit isn’t taken back by a later read, and a difference found later holds only its own team',async()=>{
  const memory={},first=await turned(rolled(),{memory});assert.equal(contractSeason(first),NEXT);
- const m=rolled();playerIn(m,'13592').salary='17000';const second=await turned(m,{memory});assert.equal(contractSeason(second),NEXT);assert.equal(second.leagueYear.exceptions[0].playerId,'13592');assert.ok(second.notUpdated.leagueYear);
- const other=await turned(m,{memory:{}});assert.equal(contractSeason(other),SEASON,'a new visit starts from what can be proven');
+ const m=rolled();playerIn(m,'13592').salary='17000';const second=await turned(m,{memory});assert.equal(contractSeason(second),NEXT);assert.equal(second.leagueYear.exceptions[0].playerId,'13592');assert.deepEqual([...second.leagueYear.held],['0001']);
+ const w=rolled();w.league.league.salaryCapAmount='310000';const third=await turned(w,{memory});assert.equal(contractSeason(third),NEXT);assert.ok(third.notUpdated.leagueYear);
+ assert.equal(contractSeason(await turned(w,{memory:{}})),SEASON,'a new visit starts from what can be proven');
 });
 
 test('after the roll: a cut lands on the new season at once, and the last year of a contract can still be extended later',()=>{

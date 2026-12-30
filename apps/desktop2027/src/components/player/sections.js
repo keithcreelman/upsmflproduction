@@ -295,7 +295,7 @@ function weekDetail(x, p, r, past) {
 /** MFL's own record, flagged when it can't be right. The figures are never changed. */
 const Flag = (c) => { const why = reviewReason(c); return why ? h('p', { class: 'pp-flag' }, ReviewTag(why), ' ', why, ' MFL’s figures are shown as recorded.') : null; };
 function contract(x, title = 'Contract') {
-  const { p, index } = x, c = p.contract; if (!c) return Section('Contract', null, Text(p.franchiseId ? 'No contract is recorded for him.' : 'Free agent. No UPS contract.'));
+  const { p, index } = x, c = p.contract; if (!c) return Section('Contract', null, Text(p.franchiseId ? x.snapshot.leagueYear?.disputed?.includes(p.id) ? 'MFL’s contract for him differs from the last one confirmed. It isn’t shown until the commissioner has settled it.' : 'No contract is recorded for him.' : 'Free agent. No UPS contract.'));
   const years = c.salarySchedule.slice(0, c.remainingYears), most = Math.max(1, ...years.filter((v) => v !== null)), row = officeRow(x), cut = row?.cut;
   const bars = years.length === 1 ? h('p', { class: 'pp-one' }, h('b', null, money(years[0])), ` in ${index.season}, his last season`) : h('div', { class: 'pp-years' }, years.map((v, i) => h('div', null, v === null ? 'Not recorded' : money(v), UprightBar(v === null ? 0 : Math.max(3, (v / most) * 100)), h('small', null, String(index.season + i)))));
   const old = cut && p.franchiseId === x.me ? oldPrices(x.me) : null, charge = !cut ? null : [h('b', null, cutWords(row, x.me)), effectLines(row, index.season),

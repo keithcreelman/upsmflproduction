@@ -153,7 +153,7 @@ const Tabs = (d, at) => { const n = d.counted(d.book.plan).moves.length; return 
 /** Every page of it: the scenario and its figures first, whatever is under them. */
 export function DecisionsTab(d, page, { selected = null, onSelect = () => {} } = {}) {
   bringTags(d); const rows = outlookRows(d), at = page === 'moves' && innerWidth > NARROW ? 'plan' : page === 'auction-contracts' ? 'plan' : page, name = planName(d, d.book.plan);
-  const top = [SeasonNote(d.snapshot), WhosePlan(d), Notices(d), viewParts()[0] === 'trade' ? NoTrades(d) : null, OldTags(d), ScenarioBar(d, page)];
+  const top = [SeasonNote(d.snapshot, d.me), WhosePlan(d), Notices(d), viewParts()[0] === 'trade' ? NoTrades(d) : null, OldTags(d), ScenarioBar(d, page)];
   if (page === 'saved') return [top, h('div', { class: 'fo-row fo-planbar' }, Go('‹ Back to the scenario', planHref('plan')), H('Saved versions')), Saved(d)];
   if (page === 'compare') return [top, H('Scenarios side by side'), ComparePlans(d)];
   const body = at === 'roster' ? NextRoster(d) : DecisionList(d, { auction: page === 'auction-contracts' ? AuctionView(d, { selected, onSelect }) : null });

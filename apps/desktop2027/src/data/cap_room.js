@@ -49,11 +49,13 @@ export const nextLimitsApply=(snapshot,day)=>bindsOn(snapshot,contractSeason(sna
 export const ceilingApplies=(snapshot,season,day=todayOr(snapshot.snapshotDate))=>bindsOn(snapshot,season,day);
 /** Contracts in the shape the yearly totals need. */
 export const contractYears=rows=>rows.map(r=>({id:r.playerId,status:STATUS[r.rosterStatus],years:Array.isArray(r.salarySchedule)?r.salarySchedule.slice(0,r.remainingYears):[]}));
+/** Why a team's room isn't shown after the league year turned: MFL differs from what was last confirmed for it, and the commissioner has the list. */
+const HELD='records on MFL that match the last ones confirmed for this team';
 export function capRoom({snapshot:league,franchiseId,season=contractSeason(league)??undefined,day}){
  const snapshot=contractView(league);
  const c=snapshot?.contracts,ahead=season-(snapshot?.season??season),rows=c?.rows?.filter(r=>r.franchiseId===franchiseId)??[],sum=c?.summaries?.find(s=>s.franchiseId===franchiseId);
  // A player whose contract MFL hasn't filled in yet: his salary is inside MFL's total, but nobody can say how the total splits, or what he costs next year.
- const blank=c?.unread?.some(u=>u.franchiseId===franchiseId&&u.rosterStatus!=='TAXI_SQUAD')??false;
+ const year=league?.leagueYear,held=year?.held?.includes(franchiseId)??false,blank=(c?.unread?.some(u=>u.franchiseId===franchiseId&&u.rosterStatus!=='TAXI_SQUAD')||year?.unsettled?.includes(franchiseId))??false;
  // Contracts here have moved on from that season, and nothing here kept what it came to: not known, never $0.
  if(ahead<0)return {season,limit:null,active:null,ir:null,adjustments:null,used:null,room:null,ceilingApplies:null,projected:false,missing:['that season']};
  const players=contractYears(rows),part=status=>{
@@ -66,7 +68,7 @@ export function capRoom({snapshot:league,franchiseId,season=contractSeason(leagu
  const charges=projected&&ahead===1?chargesFor(franchiseId,season):null,penalties=num(charges?.total);
  const out=(adjustments,used)=>({season,limit,active,ir,adjustments,used,...(!projected&&league?.leagueYear?.unsure?.includes(franchiseId)?{atMost:true}:{}),...(projected?{penalties,atMost:!chargesSettled(charges),beforePenalties:missing.length||limit===null||used===null?null:limit-used}:{}),room:missing.length||limit===null||used===null?null:penalties===null?limit-used:limit-used-penalties,ceilingApplies:snapshot?ceilingApplies(snapshot,season,day):null,projected,missing});
  if(limit===null)missing.push('the cap limit');
- if(blank&&ahead)missing.push('a contract MFL hasn’t filled in');
+ if(blank&&ahead)missing.push(held?HELD:'a contract MFL hasn’t filled in');
  else if(!blank&&(active===null||ir===null))missing.push('salaries');
  const salaries=active===null||ir===null?null:active+ir;
  if(ahead>=2){missing.push('the '+season+' limit');return {...out(null,salaries),assumed:limit===null||salaries===null?null:{limit,room:limit-salaries}};}
@@ -76,7 +78,7 @@ export function capRoom({snapshot:league,franchiseId,season=contractSeason(leagu
  // The itemized list, when the build has one, must add up to the same amount.
  const listed=snapshot?.adjustments?.teams?.find(t=>t.franchiseId===franchiseId);
  if(listed&&adjustments!==null&&listed.total!==adjustments)adjustments=null;
- if(total===null)missing.push('MFL’s salary total');
+ if(total===null)missing.push(held?HELD:'MFL’s salary total');
  else if(adjustments===null&&salaries!==null)missing.push('adjustments that match MFL’s total');
  return out(adjustments,total);
 }
