@@ -84,11 +84,12 @@ function injuriesPart(s, read, people) {
  *  raw: the league's own entries (reads.adjustmentRows()). A name comes from the entry's player ID or the reviewed list, never from its text. */
 function adjustmentsPart(s, read, contracts, raw) {
   need(Array.isArray(raw), 'adjustment entries');
-  need(read.data.teams.every((t) => Number.isSafeInteger(t.total)), 'adjustment totals');
+  need(read.data.teams.some((t) => Number.isSafeInteger(t.total)), 'adjustment totals');
   const names = new Map([...(s.transactions?.players ?? []), ...(s.market?.rows ?? []), ...s.rosters.rows].filter((r) => r.name).map((r) => [String(r.playerId), r.name]));
   const books = new Set(contracts.summaries.map((c) => c.franchiseId)), teams = [];
   need(read.data.teams.every((t) => books.has(t.id)), 'adjustment teams');
   for (const t of read.data.teams) {
+    if (!Number.isSafeInteger(t.total)) continue;   // one team's total that can't be read holds back that team's list and nobody else's
     const p = parseTeamRows(raw.find((x) => x.franchiseId === t.id)?.rows, { fid: t.id, season: s.season, total: t.total, resolveName: (id) => names.get(String(id)) ?? null });
     if (!p.reconciled || p.unverified || p.duplicates) continue;
     teams.push({ franchiseId: t.id, total: p.total, items: p.items.map(({ category, amount, playerId, playerName, posted, cutDate, detail }) => ({ category, amount, playerId, playerName: playerName ? playerName.split(', ').reverse().join(' ') : null, posted: posted ?? null, cutDate, detail })) });

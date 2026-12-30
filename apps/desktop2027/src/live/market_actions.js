@@ -62,7 +62,7 @@ export function marketActions(kit) {
       lines.push(...overCap(S, k.cap, fid, accepted));
     } else lines.push(...(accepted === null ? [] : [acceptedLine(accepted)]), 'The league’s cap and contract check hasn’t been run.');
     if (lines.some((l) => /over the .*cap by/.test(l))) lines.push('Once all three have accepted, the league asks each team over the cap for this again before the trade runs.');
-    return { key: `${fid}:trades`, fid, title: `Three-team trade with ${nameOfTeam(S, b)} and ${nameOfTeam(S, c)}`, confirm: 'Send to both teams', lines, about: { touch: legs.flatMap((l) => l.tokens) },
+    return { key: `${fid}:trades`, fid, title: `Three-team trade with ${nameOfTeam(S, b)} and ${nameOfTeam(S, c)}`, confirm: 'Send to both teams', lines, about: { touch: legs.flatMap((l) => l.tokens), deal: { kind: 'three', teams: [b, c], legs: legs.map(({ from, to, tokens }) => ({ from, to, tokens: tokens.map((t) => String(t).replace(/^P_/, '')) })) } },
       async run() {
         let r = null; try { r = await U.submit.trades.threeCreate(cfg, fid, B.body); } catch (e) { if (e && e.local) throw e; }
         const said = (r && r.body) || {}; if (r && (!r.ok || said.ok === false) && !vague(r)) return say('refused', T.why(r, 'Nothing was sent.'));
@@ -77,7 +77,7 @@ export function marketActions(kit) {
     const { S, fid } = await trading(), r = await threes(fid); if (!r) stop('This can’t be done here yet: your three-team trades can’t be read safely.');
     const t = r.trades.find((x) => x.id === String(id)) ?? stop('That trade is no longer on your list.');
     if (!t.canCancel) stop('Only the team that started a three-team trade can call it off, and only while it is waiting.');
-    return { key: `${fid}:trades`, fid, title: 'Call off this three-team trade', confirm: 'Call it off', lines: [`With ${t.others.map((x) => nameOfTeam(S, x)).join(' and ')}.`, 'All three teams are told. The trade stays in your history.'],
+    return { key: `${fid}:trades`, fid, title: 'Call off this three-team trade', confirm: 'Call it off', lines: [`With ${t.others.map((x) => nameOfTeam(S, x)).join(' and ')}.`, 'All three teams are told. The trade stays in your history.'], about: { touch: [], deal: { kind: 'three_cancel', id: String(id) } },
       async run() {
         let x = null; try { x = await U.submit.trades.threeCancel(cfg, fid, id); } catch (e) { if (e && e.local) throw e; }
         const said = (x && x.body) || {}; if (x && (!x.ok || said.ok === false) && !vague(x)) return say('refused', T.why(x, 'Nothing changed.'));

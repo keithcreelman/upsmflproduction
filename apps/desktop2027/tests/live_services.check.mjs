@@ -14,6 +14,8 @@ import { createReads, READS, capSnapshot } from '../src/live/reads.js';
 import { pendingSends } from '../src/live/pending.js';
 import { createStore } from '../src/core/store.js';
 import { createActions, SENDS_ENABLED, AVAILABLE, NOT_AVAILABLE } from '../src/live/actions.js';
+/** A browser that can keep things: a send is refused when its record can't be kept. */
+function keeps() { const m = new Map(); return createStore({ getItem: (x) => m.get(x) ?? null, setItem: (x, v) => m.set(x, v), removeItem: (x) => m.delete(x) }); }
 import { buildRoster, averageOf } from '../src/live/roster_source.js';
 import { READ, OUTCOMES } from '../src/components/kit/kit.js';
 import { capRoom } from '../src/data/cap_room.js';
@@ -100,7 +102,7 @@ function league(change = {}) {
   L.sent = (p) => L.log.filter((x) => x.method !== 'GET' && (!p || x.path === p));
   return L;
 }
-async function open(L, { signedIn = true, parts = { openSession, createReads, createActions }, connect = L && L.connect, clock = { t: 0 }, data, as = MADE_UP, pending = pendingSends({ store: createStore() }) } = {}) {
+async function open(L, { signedIn = true, parts = { openSession, createReads, createActions }, connect = L && L.connect, clock = { t: 0 }, data, as = MADE_UP, pending = pendingSends({ store: keeps() }) } = {}) {
   const b = browser(), now = () => Date.now() + clock.t, D = connect ? pageDoor(askLeague(connect, SERVER), signedIn ? as : '') : null; if (D) b.env.channel = D.channel;
   const session = parts.openSession({ env: b.env, config: CONFIG, connect, door: D?.door, now }); const reads = parts.createReads({ phone: session.phone, now });
   const actions = parts.createActions({ phone: session.phone, session, reads, now, setTimeout: later, pending, ...(data ? { league: () => data } : {}) });
@@ -331,7 +333,7 @@ test('enabled copy: everything is checked again on a fresh read right before sen
   L.rosters['0001'].find((p) => p.id === '119').salary = '9000'; L.penalties && Object.assign(L.penalties, {}); const again = await o.actions.send(cut); assert.ok(['refused', 'confirmed'].includes(again.outcome)); if (again.outcome === 'refused') assert.equal(L.sent('/roster-workbench/action').length, 0);
 });
 test('enabled copy: a contract move MFL hasn’t confirmed holds back another contract and a cut for that player only, and never his place', async () => {
-  const post = '/api/contracts/mym', L = league({ desk: true, posts: { [post]: () => [200, { ok: true, status: 'unconfirmed' }], '/roster-workbench/action': () => [200, { ok: true, verification: { ok: true } }] } }), store = createStore(), list = pendingSends({ store }), o = await open(L, { parts, pending: list });
+  const post = '/api/contracts/mym', L = league({ desk: true, posts: { [post]: () => [200, { ok: true, status: 'unconfirmed' }], '/roster-workbench/action': () => [200, { ok: true, verification: { ok: true } }] } }), store = keeps(), list = pendingSends({ store }), o = await open(L, { parts, pending: list });
   const plan = await o.actions.prepare('mym', { playerId: '100', years: 2 }); assert.equal((await o.actions.send(plan)).outcome, 'not_confirmed'); assert.deepEqual(list.list('0001').map((x) => [x.action, x.playerId, x.state]), [['mym', '100', 'pending']]);
   for (const [id, args] of [['mym', { playerId: '100', years: 3 }], ['extension', { playerId: '100', years: 1 }]]) { const no = await o.actions.prepare(id, args); assert.equal(no.ok, false); assert.equal(no.pending, true); assert.match(no.why, /^Pending: .*may have gone through\. Until it’s settled he can’t get another contract, be cut/); }
   assert.equal((await o.actions.prepare('roster_move', { playerId: '100', move: 'drop' })).pending, true, 'a cut waits'); assert.equal((await o.actions.prepare('roster_move', { playerId: '100', move: 'to_ir' })).pending, undefined, 'his place isn’t held back'); assert.equal(L.sent(post).length, 1);
@@ -340,20 +342,20 @@ test('enabled copy: a contract move MFL hasn’t confirmed holds back another co
   Object.assign(L.rosters['0001'][0], { contractYear: '2', contractInfo: 'CL 2| TCV 10K| AAV 5K| Y1-5K, Y2-5K' }); second.reads.invalidate(); await second.actions.prepare('mym', { playerId: '100', years: 3 }); assert.deepEqual(list.list('0001').map((x) => x.state), ['completed']);
 });
 test('enabled copy: a cut MFL never answered stays on the list, can’t be sent twice, and holds back every other move of that player alone', async () => {
-  const path = '/roster-workbench/action', L = league({ posts: { [path]: () => [502, null] } }), store = createStore(), list = pendingSends({ store }), o = await open(L, { parts, pending: list }), args = { playerId: '100', move: 'drop' };
+  const path = '/roster-workbench/action', L = league({ posts: { [path]: () => [502, null] } }), store = keeps(), list = pendingSends({ store }), o = await open(L, { parts, pending: list }), args = { playerId: '100', move: 'drop' };
   const plan = await o.actions.prepare('roster_move', args); assert.equal(plan.ok, true, plan.why); assert.equal((await o.actions.send(plan)).outcome, 'not_confirmed'); assert.deepEqual(list.list('0001').map((x) => [x.action, x.move, x.state]), [['roster_move', 'drop', 'pending']]);
   const again = await o.actions.prepare('roster_move', args); assert.equal(again.pending, true); assert.match(again.why, /nothing else can be done with the players or picks in it, except set a lineup/); assert.equal(L.sent(path).length, 1);
   assert.equal((await o.actions.prepare('mym', { playerId: '100', years: 2 })).pending, true, 'he may be gone, so a new contract for him waits'); assert.equal(list.inTheWay('0001', { key: '0001:player:101', action: 'mym', playerId: '101' }), null, 'no other player waits'); assert.equal(list.inTheWay('0001', { key: '0001:lineup', action: 'lineup' }), null);
   assert.equal((await o.actions.prepare('roster_move', { playerId: '100', move: 'to_ir' })).pending, true); list.dismiss('0001', list.list('0001')[0].id); assert.equal((await o.actions.prepare('roster_move', args)).pending, true, 'nobody clears it by saying so');
 });
 test('a pending cut is completed by a second read without him, never by one, and never by the same read twice', () => {
-  const list = pendingSends({ store: createStore() }), him = { id: '9', franchiseId: '0001', status: 'active' }, other = { id: '8', franchiseId: '0001', status: 'active' }, shown = (...who) => ({ season: 2026, teams: [{ id: '0001', players: [other] }], byId: Object.fromEntries([other, ...who].map((p) => [p.id, p])) }), state = () => list.list('0001').map((x) => x.state)[0];
+  const list = pendingSends({ store: keeps() }), him = { id: '9', franchiseId: '0001', status: 'active' }, other = { id: '8', franchiseId: '0001', status: 'active' }, shown = (...who) => ({ season: 2026, teams: [{ id: '0001', players: [other] }], byId: Object.fromEntries([other, ...who].map((p) => [p.id, p])) }), state = () => list.list('0001').map((x) => x.state)[0];
   list.end('0001', list.begin('0001', { key: 'k', action: 'roster_move', playerId: '9', title: 'Drop him', move: 'drop' }), 'not_confirmed');
   list.settle('0001', shown(), 100); list.settle('0001', shown(), 100); assert.equal(state(), 'pending', 'one read may be missing him'); list.settle('0001', shown(him), 200); list.settle('0001', shown(), 300); assert.equal(state(), 'pending', 'he was back, so the count starts again');
   list.settle('0001', shown(), 400); assert.equal(state(), 'completed');
 });
 test('a send that never said how it ended is pending, and one under way holds back the same thing in another tab', () => {
-  let t = 1000; const store = createStore(), one = pendingSends({ store, now: () => t }), two = pendingSends({ store, now: () => t }), id = one.begin('0001', { key: '0001:lineup', action: 'lineup', title: 'Week 5 lineup' });
+  let t = 1000; const store = keeps(), one = pendingSends({ store, now: () => t }), two = pendingSends({ store, now: () => t }), id = one.begin('0001', { key: '0001:lineup', action: 'lineup', title: 'Week 5 lineup' });
   assert.ok(two.inTheWay('0001', { key: '0001:lineup', action: 'lineup' })); assert.equal(two.inTheWay('0002', { key: '0001:lineup', action: 'lineup' }), null); one.end('0001', id, 'not_confirmed'); assert.deepEqual(two.list('0001'), [], 'a lineup is never held back or listed');
   one.begin('0001', { key: '0001:player:9', action: 'tag', playerId: '9', title: 'Tag him' }); t += 4 * 60 * 1000; assert.equal(two.list('0001')[0].state, 'pending'); assert.ok(two.inTheWay('0001', { key: '0001:player:9', action: 'extension', playerId: '9' })); assert.equal(two.inTheWay('0001', { key: '0001:player:9', action: 'roster_move', move: 'to_ir', playerId: '9' }), null); assert.ok(two.inTheWay('0001', { action: 'roster_move', move: 'drop', playerId: '9' }));
 });

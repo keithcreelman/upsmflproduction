@@ -12,7 +12,7 @@ import { SIM_FRANCHISES } from '../src/data/sim_franchises.js';
 import { shownFinder } from '../src/data/plan_done.js';
 import { movedPage } from '../src/data/moved_pages.js';
 import { sitePages } from '../src/data/site_pages.js';
-import { pendingSends, pending, contractMark } from '../src/live/pending.js';
+import { pendingSends, contractMark } from '../src/live/pending.js';
 import { createStore, store as browserStore } from '../src/core/store.js';
 import { tagChoices } from '../src/data/tag_choice.js';
 import { openDesk } from '../src/components/front_office/desk.js';
@@ -53,8 +53,8 @@ test('Execute says why when a move can’t be sent, and never needs the move to 
     assert.match(executeOf(d, r('1'), of('1', 'cut', 'end')).why, /opens when contracts roll over to 2027/);
     const mym = executeOf(d, r('2'), of('2', 'mym')); assert.equal(mym.id, 'mym');
     // a send that isn't settled holds back another contract move for him and a cut, and never anybody else
-    const sent = pending.begin(MINE, { key: 'k', action: 'mym', playerId: '2', title: 'MYM', was: 'x' }); pending.end(MINE, sent, 'no_answer');
-    try { assert.match(executeOf(d, r('2'), of('2', 'mym')).why, /is pending\. MFL has to show how it ended first/); assert.match(executeOf(d, r('2'), of('2', 'cut')).why, /is pending/); assert.equal(executeOf(d, r('1'), of('1', 'cut', 'now')).id, 'roster_move'); } finally { pending.end(MINE, sent, 'refused'); }
+    browserStore.set(`sends.${MINE}`, [{ id: 'k', key: 'k', action: 'mym', playerId: '2', title: 'MYM', was: 'x', at: Date.now(), state: 'pending' }]);
+    try { assert.match(executeOf(d, r('2'), of('2', 'mym')).why, /is pending\. MFL has to show how it ended first/); assert.match(executeOf(d, r('2'), of('2', 'cut')).why, /is pending/); assert.equal(executeOf(d, r('1'), of('1', 'cut', 'now')).id, 'roster_move'); } finally { browserStore.remove(`sends.${MINE}`); }
     assert.match(executeOf(d, { ...r('1'), franchiseId: OTHER }, of('1', 'cut', 'now')).why, /Only this team’s owner/); });
 });
 test('one send, one state: pending holds back his contracts and a cut, never his place; a refusal leaves nothing behind', () => {

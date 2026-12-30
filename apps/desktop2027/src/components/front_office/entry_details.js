@@ -3,6 +3,7 @@
 import { h } from '../../lib/dom.js';
 import { openDialog } from '../dialog/dialog.js';
 import { dayLabel, easternDay } from '../../data/cap_team.js';
+import { movesOf } from '../../data/league_season.js';
 import { cutWorked, roundingWorked, ruleFor, ROUNDS_TO, NOMINATION_RULE } from '../../data/cut_worked.js';
 import { PAST_KINDS, STATUS } from '../../data/adjustments_past.js';
 import { plural, timeLabel } from '../../format/index.js';
@@ -31,8 +32,8 @@ export function TradeBody(d, x, season, entriesOf = () => null) {
   const names = new Map((d.snapshot.transactions?.players ?? []).map((q) => [q.playerId, q.name])), what = (ref) => (ref[0] === 'p' ? NameLink(d, ref.slice(1), names.get(ref.slice(1)) ?? 'Name not listed') : ref[0] === 'm' ? `${usd(Number(ref.slice(1)))} in traded salary` : pickLabel(ref));
   const Side = (team, refs) => h('div', null, h('h3', null, `${d.teamOf(team)} got`), refs.length ? h('ul', null, refs.map((r) => h('li', null, what(r)))) : p('Nothing recorded.'));
   // each side's charge or credit is what MFL's own list has. A side without an entry isn't said to have been charged.
-  const room = cash(x.added) - cash(x.removed), line = (team, v) => { const l = entriesOf(team), r = l?.find((e) => e.category === 'Traded Salary' && tradeOf(d.snapshot.transactions?.rows, team, e) === x), late = r?.posted && Math.abs(Date.parse(r.posted) - Date.parse(easternDay(x.at))) > 2 * 864e5;
-    return [`${d.teamOf(team)}, ${season} cap`, l && !r ? `${v > 0 ? 'Sent' : 'Took on'} salary. MFL’s list has no entry for it.` : `${v > 0 ? 'Sent salary, so it has more room.' : 'Took on salary, so it has less room.'}${late ? ` Put on MFL’s list ${dayLabel(r.posted)}.` : ''}`, l && !r ? 'Nothing on MFL’s list' : `${usd(Math.abs(v))} ${v > 0 ? 'credit' : 'charge'}`]; };
+  const room = cash(x.added) - cash(x.removed), line = (team, v) => { const l = entriesOf(team); if (!l) return [`${d.teamOf(team)}, ${season} cap`, `${v > 0 ? 'Sent' : 'Took on'} salary. MFL’s entries for this team can’t be listed here, so this can’t be checked.`, 'Not checked']; const r = l.find((e) => e.category === 'Traded Salary' && tradeOf(movesOf(d.snapshot), team, e) === x), late = r?.posted && Math.abs(Date.parse(r.posted) - Date.parse(easternDay(x.at))) > 2 * 864e5;
+    return [`${d.teamOf(team)}, ${season} cap`, !r ? `${v > 0 ? 'Sent' : 'Took on'} salary. MFL’s list has no entry for it.` : `${v > 0 ? 'Sent salary, so it has more room.' : 'Took on salary, so it has less room.'}${late ? ` Put on MFL’s list ${dayLabel(r.posted)}.` : ''}`, !r ? 'Nothing on MFL’s list' : `${usd(Math.abs(v))} ${v > 0 ? 'credit' : 'charge'}`]; };
   const people = [...x.added, ...x.removed].filter((r) => r[0] === 'p').map((r) => names.get(r.slice(1))).filter(Boolean), stories = tradeStories(d.snapshot.center, { day: easternDay(x.at), teams: [x.franchiseId, x.partnerId], players: people });
   return [p(`${timeLabel(x.at * 1000)}.${x.byCommissioner ? ' Entered by the commissioner.' : ''}`), h('div', { class: 'ed-sides' }, Side(x.franchiseId, x.added), Side(x.partnerId, x.removed)),
     room ? [Lines([line(x.franchiseId, room), line(x.partnerId, -room)]), p('An ordinary part of a trade, not a penalty.')] : p('No salary was traded, so neither cap changed by an adjustment. Each player’s contract went with him.'), stories.length ? StoryLinks(stories) : null];
@@ -56,7 +57,7 @@ const FineBody = (r, season) => [p(r.detail ? `${NTH[r.detail.nth] ?? `${r.detai
 /** One entry of this season's list. items: every entry of the same team, for the rounding. */
 export function openCharge(d, { team, r, season, items, entriesOf }, opener) {
   if (r.category === 'Traded Salary') {
-    const x = tradeOf(d.snapshot.transactions?.rows, team, r); if (x) return openTrade(d, x, season, opener, entriesOf);
+    const x = tradeOf(movesOf(d.snapshot), team, r); if (x) return openTrade(d, x, season, opener, entriesOf);
     return openDetails({ title: r.detail?.with ? `Trade with ${d.teamOf(r.detail.with)}` : 'Traded salary', opener, body: [p('The trade behind this entry can’t be picked out of the season’s moves here.'), Lines([[`${d.teamOf(team)}, ${season} cap`, r.amount > 0 ? 'Took on salary' : 'Sent salary', `${usd(Math.abs(r.amount))} ${r.amount > 0 ? 'charge' : 'credit'}`, true]]), p(posted(r))] });
   }
   const [title, body] = r.category === 'Cut Penalty' ? [`${r.playerName ?? 'Player not identified'}${r.cutDate ? `, cut ${dayLabel(r.cutDate)}` : ', cut penalty'}`, CutBody(d, r, season)] : r.category === 'Rounding' ? ['Rounding of the cut penalties', RoundingBody(r, items, season)] : r.category === 'FA Auction Fine' ? ['Missed nomination', FineBody(r, season)]

@@ -5,7 +5,8 @@ import { ownOr } from '../kit/own.js';
 import { h } from '../../lib/dom.js';
 import { StatePanel } from '../state/state.js';
 import { SIM_FRANCHISES } from '../../data/sim_franchises.js';
-import { dayLabel, easternDay, allTeams } from '../../data/cap_team.js';
+import { dayLabel, easternDay, allTeams, officeTeam } from '../../data/cap_team.js';
+import { movesOf, lastConfirmed } from '../../data/league_season.js';
 import { cutsAhead } from '../../data/cap_season.js';
 import { askLeague } from '../kit/act.js';
 import { sectionHref } from '../kit/kit.js';
@@ -42,7 +43,7 @@ const KIND = { 'Cut Penalty': 'cut', 'Traded Salary': 'trade', 'FA Auction Fine'
 /** The team of that number that season: a past season belongs to whoever had the team then. */
 const teamThen = (season, id) => pastTeamName({ season, franchiseId: id, name: DRAFT_BOOK?.teams?.[season] ? '-' : '' });
 /** This season's lines for one team, from MFL's entries. team: said only when every team is listed. */
-const partnerOf = (d, id, r) => { if (r.category !== 'Traded Salary') return null; if (r.detail?.with) return r.detail.with; const x = r.detail?.kind === 'three_team' ? null : tradeOf(d.snapshot.transactions?.rows, id, r); return x ? (x.franchiseId === id ? x.partnerId : x.franchiseId) : null; };
+const partnerOf = (d, id, r) => { if (r.category !== 'Traded Salary') return null; if (r.detail?.with) return r.detail.with; const x = r.detail?.kind === 'three_team' ? null : tradeOf(movesOf(d.snapshot), id, r); return x ? (x.franchiseId === id ? x.partnerId : x.franchiseId) : null; };
 const thisSeason = (d, id, list) => list.items.map((r) => ({ id, kind: KIND[r.category], amount: r.amount, day: r.cutDate ?? r.detail?.date ?? r.posted ?? null, type: WORDS[r.category], what: r.category === 'Cut Penalty' ? r.playerName ?? 'Player not identified' : partnerOf(d, id, r) ? `Trade with ${d.teamOf(partnerOf(d, id, r))}` : r.category === 'Traded Salary' ? adjustmentWords(r) : r.category === 'FA Auction Fine' && r.detail ? `${NTH[r.detail.nth] ?? `${r.detail.nth}th`} missed nomination` : adjustmentWords(r),
   note: r.category === 'Traded Salary' ? (r.amount > 0 ? 'Took on salary' : 'Sent salary') : null, open: (e) => openCharge(d, { team: id, r, season: d.team.season, items: list.items, entriesOf: entriesFor(d) }, e.currentTarget) }));
 const earlier = (d, id, season) => { const team = teamThen(season, id) ?? 'Name not on record'; return (pastList(SAVED_ADJUSTMENTS, season, id)?.items ?? []).map((r) => ({ id, kind: KIND[r.kind] ?? 'other', amount: r.amount, day: r.posted, type: PAST_KINDS[r.kind], what: r.player ?? PAST_KINDS[r.kind], note: STATUS[r.status], open: (e) => openPast(d, { r, season, team }, e.currentTarget) })); };
@@ -65,7 +66,7 @@ function show(d, adj, rows, { season, total, note, whole = false, nameOf = d.tea
   const list = only(rows, adj), filtered = list.length !== rows.length;
   return [Figures(rows, { season, total, note, none }), list.length ? Ledger(d, list, { season, whole, nameOf, filtered, soFar }) : h('p', { role: 'status', class: 'lg-none' }, rows.length ? 'Nothing matches. ' : none ? `Nothing is charged to the ${season} cap.` : `MFL’s list has nothing for the ${season} cap.`, rows.length ? button('Clear', () => { Object.assign(adj, { type: '', find: '' }); d.draw(); }, { variant: 'sm' }) : null), foot];
 }
-const roomWords = (t) => (t.cap.room == null ? '' : ` Room left: ${usd(t.cap.room)}`);
+const roomWords = (t, d) => (d.over || t.cap.room == null ? '' : ` Room left: ${usd(t.cap.room)}`);
 
 /** Every team's total beside the lines, each name opening that team. */
 const ByTeam = (d, adj, season, rows, totals, nameOf) => table(`Every team’s ${season} adjustments`, [['Team', 'l'], 'Cut penalties', 'Traded salary', 'Commissioner', 'Rounding and other', `${season} total`], SIM_FRANCHISES.map((f) => { const own = rows.filter((r) => r.id === f.id), of = (k) => { const l = own.filter((r) => r.kind === k); return l.length ? usd(sum(l)) : '–'; };
@@ -77,9 +78,9 @@ function Now(d, adj) {
     return [ByTeam(d, adj, season, rows, totals, d.teamOf), missing ? h('p', { class: 'muted' }, `The separate entries aren’t available here for ${missing === lists.length ? 'any team' : plural(missing, 'team')}, so only their totals show.`) : null, rows.length ? show(d, adj, rows, { season, total: sum(rows), note: missing ? 'Only the teams listed' : 'All 12 teams, matches MFL', whole: true }) : null, OwedPicks(d)];
   }
   const t = teams.find((x) => x.franchiseId === adj.team), list = listedFor(d.snapshot, adj.team, t.cap.adjustments), total = t.cap.adjustments;
-  if (!list || list.total !== total) return [h('div', { class: 'lg-figs' }, h('div', null, h('span', null, `Total on the ${season} cap`), h('b', null, total === null ? 'Not known' : usd(total)), small(total === null ? '' : `From MFL.${roomWords(t)}`))),
+  if (!list || list.total !== total) return [h('div', { class: 'lg-figs' }, h('div', null, h('span', null, `Total on the ${season} cap`), h('b', null, total === null ? 'Not known' : usd(total)), small(total === null ? '' : `From MFL.${roomWords(t, d)}`))),
     StatePanel({ kind: 'unavailable', title: list ? 'The entries don’t add up to MFL’s total' : 'The separate entries aren’t available here yet', body: list ? 'They are hidden until they match.' : 'The total is MFL’s salary total for the team, less its salaries. MFL lists each entry.' })];
-  return show(d, adj, thisSeason(d, adj.team, list), { season, total, note: `Matches MFL.${roomWords(t)}`, foot: h('p', { class: 'muted cap' }, `Press an entry for what is behind it.${list.savedOn ? ` MFL’s entries were read ${dayLabel(list.savedOn)}.` : ''}`) });
+  return show(d, adj, thisSeason(d, adj.team, list), { season, total, note: `Matches MFL.${roomWords(t, d)}`, foot: h('p', { class: 'muted cap' }, `Press an entry for what is behind it.${list.savedOn ? ` MFL’s entries were read ${dayLabel(list.savedOn)}.` : ''}`) });
 }
 function Past(d, adj) {
   const { season } = adj, name = (id) => teamThen(season, id) ?? 'Name not on record', foot = [h('p', { class: 'muted cap' }, STATUS_RULE, ' From MFL’s own list. The day shown is the day an entry was posted.'), h('details', { class: 'fo-how' }, h('summary', null, 'What the three words mean'), statusMeanings()), h('p', { class: 'muted cap' }, `Lineup rulings from ${season} aren’t on record here. That doesn’t mean there were none.`)];
@@ -110,12 +111,16 @@ function Owed(d, adj) {
   const since = () => cutsAhead(d.snapshot, d.me, easternDay), { next, team } = d;
   const open = h('div'), fill = () => { const mine = chargesFor(d.me, next), cuts = mine ? null : since(), known = Number.isFinite(mine?.total); open.replaceChildren(...[mine ? (known ? `${usd(mine.total)} charged${mine.complete && !mine.waiting ? '' : ' so far'}. ` : 'Total not known. ') : `Total not known here. ${cuts === null ? '' : `${plural(cuts.length, 'cut')} since the ${team.season} auction began. `}`, button(`Open the ${next} cap`, () => { Object.assign(adj, { season: next, team: d.me, type: '', find: '' }); d.draw(); }, { variant: 'sm', fk: 'lg-next' }), mine?.unpriced?.length ? h('p', { class: 'muted' }, `Not priced yet, so not in this total: ${mine.unpriced.join(', ')}.`) : null].filter(Boolean)); };
   fill(); askLeague(d.me, 'nextSeason', {}, fill); const { rulings, picks } = LineupStanding(d), row = (what, ...x) => h('div', null, h('dt', null, what), h('dd', null, x));
-  return h('section', { class: 'lg-owed' }, H('Outstanding obligations', small(d.teamOf(d.me))), h('dl', { class: 'fo-facts' }, row(`${next} cap`, open), row('Lineup rulings', rulings), row('Picks owed', picks), row(`${next} picks`, OwnPicks(d))), h('p', { class: 'muted cap' }, Go('The penalty ladder, and every posted ruling, in Rules & Help', RULINGS_HREF())));
+  return h('section', { class: 'lg-owed' }, H('Outstanding obligations', small(d.teamOf(d.me))), h('dl', { class: 'fo-facts' }, next === team.season ? null : row(`${next} cap`, open), row('Lineup rulings', rulings), row('Picks owed', picks), row(`${next} picks`, OwnPicks(d))), h('p', { class: 'muted cap' }, Go('The penalty ladder, and every posted ruling, in Rules & Help', RULINGS_HREF())));
 }
+/** The season before this one as it stood when contracts rolled over: the same ledger, read from last season's own books. null before the first turn. */
+export function lastBooks(d) { const before = lastConfirmed(d.snapshot); return before ? Object.create(d, { snapshot: { value: before }, team: { value: officeTeam(before, d.me) }, over: { value: true } }) : null; }
+/** Every season the ledger can show, newest first: next season's, this one, last season's after a turn, and the earlier ones kept with this version. */
+export const ledgerSeasons = (d) => { const now = d.team.season, last = lastConfirmed(d.snapshot)?.season ?? null; return [...new Set([d.next, now, ...(last ? [last] : []), ...pastSeasons(SAVED_ADJUSTMENTS).filter((y) => y < now)])].sort((a, b) => b - a); };
 const start = (d) => ({ season: d.team.season, team: d.me, type: '', find: '' });
 export function AdjustmentsTab(d) {
-  const now = d.team.season, seasons = [d.next, now, ...(SAVED_ADJUSTMENTS?.season === now ? pastSeasons(SAVED_ADJUSTMENTS) : [])], adj = d.view.adj ??= start(d), body = h('div', { class: 'lg-body' }); if (!seasons.includes(adj.season)) adj.season = now;
-  const set = (change) => { Object.assign(adj, change); d.draw(); }, draw = () => body.replaceChildren(...[adj.season === now ? Now(d, adj) : adj.season === d.next ? Next(d, adj) : Past(d, adj)].flat(5).filter(Boolean));
+  const now = d.team.season, seasons = ledgerSeasons(d), last = lastBooks(d), adj = d.view.adj ??= start(d), body = h('div', { class: 'lg-body' }); if (!seasons.includes(adj.season)) adj.season = now;
+  const set = (change) => { Object.assign(adj, change); d.draw(); }, draw = () => body.replaceChildren(...[adj.season === now ? Now(d, adj) : adj.season === d.next ? Next(d, adj) : adj.season === last?.team.season ? Now(last, adj) : Past(d, adj)].flat(5).filter(Boolean));
   draw();
   return [h('div', { class: 'tbar lg-bar' }, select('fo-adj-season', 'Season', seasons.map((y) => [String(y), `${y} cap`]), String(adj.season), (v) => set({ season: Number(v) })), select('fo-adj-team', 'Franchise', [['', 'Every team'], ...SIM_FRANCHISES.map((f) => [f.id, f.name])], adj.team, (v) => set({ team: v })), select('fo-adj-type', 'Type', TYPES, adj.type, (v) => { adj.type = v; draw(); }),
     h('input', { class: 'field', type: 'search', id: 'fo-adj-find', placeholder: 'Find a player or trade', 'aria-label': 'Find a player or a trade in the entries', value: adj.find, on: { input: (e) => { adj.find = e.target.value; draw(); } } }), button('What each cut would cost', () => { showCuts(d); location.hash = sectionHref(AREA, 'Roster'); }, { variant: 'fo-end' })),

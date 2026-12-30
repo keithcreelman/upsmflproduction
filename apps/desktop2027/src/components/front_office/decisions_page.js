@@ -10,7 +10,7 @@ import { DataTable } from '../table/table.js';
 import { tagBoard, tagPriceList, tagBasis } from '../../data/tag_plan.js';
 import { reviewWords } from '../../data/tag_status.js';
 import { tagChoices } from '../../data/tag_choice.js';
-import { pending, CONTRACT_SENDS } from '../../live/pending.js';
+import { pending, endWords, CONTRACT_SENDS } from '../../live/pending.js';
 import { CheckButton } from './settle.js';
 import { OldTrades, NoTrades } from './trade_plan.js';
 import { SeasonNote } from './season_note.js';
@@ -83,15 +83,16 @@ function CutTable(d, list) {
 // ---------- the plan's moves beside it ----------
 const FAILED = { refused: 1, held: 1 }, MOVED = { cut: 'drop', up: 'from_taxi' }, ON_ROSTER = [...CONTRACT_SENDS, 'roster_move', 'add_player'];
 /** The plan's moves and this owner's sends, each in one state: planned, waiting, pending, completed, failed, left out. A send and the move it came from are one line, not two. */
+const ENDED = { not_made: 'Didn’t happen', unknown: 'Not known how it ended' };
 export function statesOf(d) {
   const sends = pending.list(d.me), out = { planned: [], waiting: [], out: [], pending: [], completed: [], failed: notMine(d) ? [] : sentHere().filter((s) => FAILED[s.outcome]) }, action = { ext: 'extension', mym: 'mym', tag: 'tag', rs: 'restructure', opt: 'rookie_option', cut: 'roster_move', up: 'roster_move' }, used = new Set();
   for (const z of d.x.items) {
-    const r = d.team.rows.find((q) => q.id === z.m.id) ?? null, s = sends.find((q) => q.state !== 'not_made' && q.playerId === z.m.id && q.action === action[z.m.k] && (!MOVED[z.m.k] || (q.move === MOVED[z.m.k] && z.m.at !== 'end')) && (q.state === 'completed') === !!z.done); if (s) used.add(s.id);
+    const r = d.team.rows.find((q) => q.id === z.m.id) ?? null, s = sends.find((q) => !ENDED[q.state] && q.playerId === z.m.id && q.action === action[z.m.k] && (!MOVED[z.m.k] || (q.move === MOVED[z.m.k] && z.m.at !== 'end')) && (q.state === 'completed') === !!z.done); if (s) used.add(s.id);
     const o = r && z.ok && !z.done ? optionsOf(d, r).find((q) => q.k === z.m.k && (z.m.years ?? null) === (q.move.years ?? null) && (z.m.at ?? null) === (q.move.at ?? null)) : null, run = o ? executeOf(d, r, o, z.m) : null, row = { z, r, o, run, send: s ?? null };
     (z.done ? out.completed : s ? out.pending : !z.ok ? out.out : run?.id ? out.planned : out.waiting).push(row);
   }
-  if (!notMine(d)) out.notMade = sends.filter((s) => s.state === 'not_made'); else out.notMade = [];
-  for (const s of sends) if (!used.has(s.id) && s.state !== 'not_made' && (s.state !== 'completed' || ON_ROSTER.includes(s.action))) (s.state === 'completed' ? out.completed : out.pending).push({ z: null, send: s });
+  if (!notMine(d)) out.notMade = sends.filter((s) => ENDED[s.state]); else out.notMade = [];
+  for (const s of sends) if (!used.has(s.id) && !ENDED[s.state] && (s.state !== 'completed' || ON_ROSTER.includes(s.action))) (s.state === 'completed' ? out.completed : out.pending).push({ z: null, send: s });
   return out;
 }
 /** Players the owner has decided to let go. A choice for planning only: it moves no figure and is never sent. */
@@ -110,7 +111,7 @@ export function PlanSide(d) {
   const go = LetGo(d);
   return [any ? STATES.map(([k, t]) => (s[k].length ? h('section', { class: `pl-state is-${k}` }, h('p', { class: 'pl-h' }, t, small(` ${s[k].length}`)), h('ul', { class: 'pl-list' }, s[k].map((row) => PlanLine(d, row, k)))) : null)) : h('p', { class: 'muted' }, 'No moves yet. Press a player, then Plan. Nothing here is sent to MFL.'), go,
     s.failed.length ? h('section', { class: 'pl-state is-failed' }, h('p', { class: 'pl-h' }, 'Failed on this visit', small(` ${s.failed.length}`)), h('ul', { class: 'pl-list' }, s.failed.map((f) => h('li', null, h('div', null, h('b', null, f.title), h('small', { class: 'fo-warn' }, `${f.message ?? ''} Nothing was changed on MFL.`.trim())))))) : null,
-    s.notMade.length ? h('section', { class: 'pl-state is-failed' }, h('p', { class: 'pl-h' }, 'Didn’t happen', small(` ${s.notMade.length}`)), h('ul', { class: 'pl-list' }, s.notMade.map((f) => h('li', null, h('div', null, h('b', null, f.title), h('small', null, `Sent ${at(f.at)}. MFL still showed it as it was at two later checks, so it can be sent again.`)), h('div', { class: 'pl-go' }, button('OK', () => { pending.dismiss(d.me, f.id); d.draw(); }, { variant: 'sm', fk: `pl-ok-${f.id}`, name: `Take off this list: ${f.title}` })))))) : null,
+    Object.entries(ENDED).map(([k, t]) => [t, s.notMade.filter((f) => f.state === k)]).map(([t, rows]) => rows.length ? h('section', { class: 'pl-state is-failed' }, h('p', { class: 'pl-h' }, t, small(` ${rows.length}`)), h('ul', { class: 'pl-list' }, rows.map((f) => h('li', null, h('div', null, h('b', null, f.title), h('small', null, `Sent ${at(f.at)}. ${endWords(f)}`)), h('div', { class: 'pl-go' }, button('OK', () => { pending.dismiss(d.me, f.id); d.draw(); }, { variant: 'sm', fk: `pl-ok-${f.id}`, name: `Take off this list: ${f.title}` })))))) : null),
     x.buy[1] ? h('p', { class: 'pl-buys' }, h('b', null, 'Auction buys planned: '), words(x.buy[1]), ' in ', String(next), '. ', Go('Auctions, Prepare', '#/auctions/prepare')) : null, OldTrades(d), Checks(d), tagTotals(x, next),
     x.picks.length ? h('details', { class: 'fo-how fo-picks', 'data-more': 'dc-picks' }, h('summary', { 'data-fk': 'dc-picks' }, `${plural(x.picks.length, 'rookie pick')}, and where each could land`), x.unplaced ? small(`${plural(x.unplaced, 'pick')} not placed, so not in the roster or taxi count.`) : null, PickRows(d), h('p', null, Go('My picks', '#/rookie-draft/my-picks'))) : null];
 }

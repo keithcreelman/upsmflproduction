@@ -10,7 +10,7 @@ import { officeTeam } from '../src/data/cap_team.js';
 import { rolled, turned } from './lib/rolled_league.mjs';
 import { SIM_FRANCHISES } from '../src/data/sim_franchises.js';
 import { unusedName } from '../src/data/plans.js';
-import { pending } from '../src/live/pending.js';
+import { store } from '../src/core/store.js';
 import { openDesk } from '../src/components/front_office/desk.js';
 import { optionsOf, executeOf, Chips } from '../src/components/front_office/decision.js';
 import { byDeadline, DecisionsTab } from '../src/components/front_office/decisions_page.js';
@@ -47,8 +47,8 @@ test('a cut planned for the end of the season has no way to be sent, on any of t
   let n = 0; for (const id of TEAMS) { const d = openDesk(S, officeTeam(S, id)); for (const r of d.team.rows) for (const o of d.terms(r.id) ? optionsOf(d, r) : []) if (o.k === 'cut' && o.move.at === 'end') { const run = executeOf(d, r, o); n++; assert.equal(run.id, undefined, `${id} ${r.name}`); assert.ok(run.why); } } assert.ok(n > 100, `${n} looked at`);
 }));
 test('a cut MFL hasn’t confirmed holds back a second cut and any new contract for that player, and nobody else’s', () => world((open) => {
-  const sent = pending.begin(MINE, { key: 'c', action: 'roster_move', playerId: '2', title: 'Drop him', move: 'drop' }); pending.end(MINE, sent, 'no_answer');
-  try { const d = open(), run = (id, k) => { const r = d.team.rows.find((x) => x.id === id); return executeOf(d, r, optionsOf(d, r).find((o) => o.k === k)); }; for (const k of ['cut', 'mym']) assert.match(run('2', k).why, /“Drop him” is pending/, k); assert.equal(run('1', 'cut').id, 'roster_move'); } finally { pending.end(MINE, sent, 'refused'); }
+  store.set(`sends.${MINE}`, [{ id: 'c', key: 'c', action: 'roster_move', playerId: '2', title: 'Drop him', move: 'drop', at: Date.now(), state: 'pending' }]);
+  try { const d = open(), run = (id, k) => { const r = d.team.rows.find((x) => x.id === id); return executeOf(d, r, optionsOf(d, r).find((o) => o.k === k)); }; for (const k of ['cut', 'mym']) assert.match(run('2', k).why, /“Drop him” is pending/, k); assert.equal(run('1', 'cut').id, 'roster_move'); } finally { store.remove(`sends.${MINE}`); }
 }));
 test('a list of one kind of choice is sorted by that choice’s own day', () => world((open) => {
   const d = open(), all = byDeadline(d), one = byDeadline(d, ['ext']); assert.ok(all.due.some((g) => g.open && g.list.some((z) => z.r.id === '2')), 'his MYM is open now'); assert.ok(!one.due.some((g) => g.open && g.list.some((z) => z.r.id === '2')), 'his extension isn’t');

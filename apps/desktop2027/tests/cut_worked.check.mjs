@@ -23,3 +23,8 @@ test('each traded salary finds the one trade behind it, from the right side, or 
   for (const { id, r } of traded) { const x = tradeOf(rows, id, r); assert.ok(x, `${id} ${r.amount}`); assert.ok((x.franchiseId === id ? x.added : x.removed).includes(`m${Math.abs(r.amount)}`) === (r.amount < 0)); if (r.detail?.with) assert.ok([x.franchiseId, x.partnerId].includes(r.detail.with)); }
   const { id, r } = traded[0], x = tradeOf(rows, id, r); assert.equal(tradeOf(rows, id, { ...r, amount: r.amount + 1 }), null); assert.equal(tradeOf([x, { ...x }], id, r), null, 'two that fit is no answer'); assert.equal(tradeOf(rows, id, { ...r, amount: -r.amount, posted: '2020-01-01' }), null);
 });
+
+test('a cut in January or February counts the finished season as earned, and an amount the rule doesn’t give says so', () => {
+  const was = { type: 'Veteran', salary: 20000, length: 2, left: 2, total: 40000 }, jan = cutWorked({ amount: 10000, cutDate: '2027-01-20', was }); assert.deepEqual([jan.comes, jan.agrees], [10000, true]);
+  const off = cutWorked({ amount: 1, cutDate: '2026-10-14', was }); assert.equal(off.agrees, false); assert.ok(off.comes > 0); assert.ok(off.steps.length > 1);
+});

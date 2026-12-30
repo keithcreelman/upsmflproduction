@@ -4,7 +4,7 @@ import { mine } from '../../core/whose.js';
 import { dayLabel, easternDay } from '../../data/cap_team.js';
 import { timeLabel, moneyExact } from '../../format/index.js';
 import { onOutcome } from '../kit/outcome_news.js';
-import { pending } from '../../live/pending.js';
+import { pending, endWords } from '../../live/pending.js';
 import { contractLog, CONTRACT_KINDS } from './contract_log_view.js';
 import { notMine } from './plan_panel.js';
 import { small, Tag, NameLink } from './desk.js';
@@ -19,8 +19,8 @@ const sent = new Map(), MOST = 20, NEWEST = 4;   // kept for this visit only, on
 onOutcome(({ title, outcome, message, lines, at, sendId }) => { if (!WORDS[outcome]) return; const key = mine('sent'), list = sent.get(key) ?? []; list.unshift({ title, outcome, message, lines, at, sendId }); sent.set(key, list.slice(0, MOST)); drawn?.(); });
 export const sentHere = () => sent.get(mine('sent')) ?? [];
 /** One send as it stands now: MFL may have shown since then how an unclear one ended. */
-const ENDED = { completed: ['confirmed', 'MFL shows it now.'], not_made: ['not_made', 'MFL still showed it as it was at two later checks, so it can be sent again.'], let_go: ['let_go', 'He is on another team now, so it isn’t followed anymore. Nothing says it went through.'] };
-const standsNow = (d, s) => { const end = s.outcome === 'not_confirmed' && s.sendId ? ENDED[pending.fate(d.me, s.sendId)] : null; return end ? { ...s, outcome: end[0], message: end[1] } : s; };
+const ENDED = { completed: 'confirmed', not_made: 'not_made', unknown: 'let_go' };
+const standsNow = (d, s) => { const end = s.outcome === 'not_confirmed' && s.sendId ? pending.fate(d.me, s.sendId) : null; return end ? { ...s, outcome: ENDED[end.state], message: endWords(end) } : s; };
 
 /** word: the state in a few words, or a label already made. */
 const row = (word, tone, title, lines, side = null) => h('li', null, typeof word === 'string' ? Tag(word, tone) : word, h('div', { class: 'fo-entry' }, h('strong', null, title), lines.filter(Boolean).map((t) => h('span', { class: 'muted' }, t))), side);

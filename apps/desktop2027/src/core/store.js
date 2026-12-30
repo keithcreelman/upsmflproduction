@@ -10,7 +10,7 @@ export function createStore(storage) {
     get persistent() { return ok; },
     get(key, fallback = null) {
       try {
-        const raw = ok ? backing.getItem(PREFIX + key) : mem.get(key);
+        const raw = mem.has(key) ? mem.get(key) : backing ? backing.getItem(PREFIX + key) : null;   // once the browser is full, what it kept before is still there to read
         return raw == null ? fallback : JSON.parse(raw);
       } catch { return fallback; }
     },
@@ -20,7 +20,7 @@ export function createStore(storage) {
       if (!kept) mem.set(key, raw);
       told.forEach((fn) => fn(key)); return kept;
     },
-    remove(key) { if (ok) { try { backing.removeItem(PREFIX + key); } catch { /* ignore */ } } mem.delete(key); },
+    remove(key) { if (backing) { try { backing.removeItem(PREFIX + key); } catch { /* ignore */ } } mem.delete(key); },
     /** fn(key) after this tab keeps something. */
     onSet(fn) { told.add(fn); return () => told.delete(fn); },
     /** fn(cleared) runs when another tab of this browser changes that key, or clears it. */
@@ -29,7 +29,7 @@ export function createStore(storage) {
       const on = (e) => { if (ok && e.storageArea === backing && (e.key === null || e.key === PREFIX + key)) fn(e.key === null || e.newValue === null); };
       addEventListener('storage', on); return () => removeEventListener('storage', on);
     },
-    keys() { return ok ? Object.keys(backing).filter((k) => k.startsWith(PREFIX)).map((k) => k.slice(PREFIX.length)) : [...mem.keys()]; },
+    keys() { return [...new Set([...(backing ? Object.keys(backing).filter((k) => k.startsWith(PREFIX)).map((k) => k.slice(PREFIX.length)) : []), ...mem.keys()])]; },
   };
 }
 export const store = createStore();

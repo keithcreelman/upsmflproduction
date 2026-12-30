@@ -16,7 +16,7 @@ import {offseasonOf,weeksFinished,kindOpen} from './cap_season.js';
 import {canMove,loadedKind,LIMITS} from './restructure.js';
 import {tagBoard,tagEstimate} from './tag_plan.js';
 import {leagueAnswer,leagueWide,leagueCut} from './league_answers.js';
-import {tagLimit,tagAnswer,noExtension,limitWord,CHECK} from './tag_limits.js';
+import {tagLimit,limitNow,tagAnswer,noExtension,limitWord,CHECK} from './tag_limits.js';
 import {TAXI,DEFENSE,taxiVerdict,countedWeeks,earlierCallups,joinHistory,APART_CUT,taxiRoom,usedWords,nth} from './taxi_rule.js';
 import {activeIn2025} from './taxi_2025.js';
 import {CALLUP_HISTORY} from './callup_history.js';
@@ -108,6 +108,8 @@ function build(s,franchiseId,said){
    get chargeSeason(){return about(season,leagueAnswer(franchiseId,'cutPrices'))?.chargedTo??chargeSeason;}};
   row.tagLimit=c?tagLimit(r.playerId,c.contractStatus,season,s):null;
   if(row.tagLimit&&!row.tagLimit.tagged&&s.results&&!tagLimit(r.playerId,c.contractStatus,season,s.results))row.tagLimit=null;   // last season's own moves settle it
+  // a contract that ended keeps its tag limits (C8): the one he had last season says so, and so does the league's answer
+  if(ended){const before=lastConfirmed(s.results??s),had=before?.contracts?.rows?.find(x=>x.playerId===r.playerId);if(had)row.tagLimit=limitNow(tagAnswer(season)??tagAnswer(season-1),r.playerId,had.contractStatus,season-1,before);}
   row.tag=c&&row.finalYear?tagEstimate(tagBoard(s,season+1),{id:r.playerId,position:r.position,kind:row.kind==='Tag'?'tag':/^Rookie/.test(c.contractStatus)?'rookie':'vet',gaps:info?.gaps??null}):null;
   if(row.tag&&row.tagLimit&&!row.tagLimit.tagged)row.tag={ok:false,price:null,side:row.tag.side,why:row.tagLimit.why};
   row.nextYears=years.slice(off.ahead);

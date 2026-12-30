@@ -2,6 +2,7 @@
 // Everything persisted goes through core/store.js (localStorage only). Subscribers are told after every change.
 import { store } from './store.js';
 import { keysHere } from './whose.js';
+import { unsettledIn } from '../live/pending.js';
 import { loadPrefs, savePrefs, applyPrefs, loadHome, saveHome, resetHome, loadAlertPrefs, saveAlertPrefs } from './prefs.js';
 import { SIM_FRANCHISES, franchiseById, DEFAULT_VIEWING_AS } from '../data/sim_franchises.js';
 import { DEFAULT_SCENARIO, scenarioById } from '../data/sim_scenarios.js';
@@ -45,4 +46,6 @@ export function recheck() { state.attempt += 1; notify(); }
 export function settleAlerts(ms = 350) { setTimeout(() => { state.alertsReady = true; notify(); }, ms); }
 /** What this browser keeps for the person here now, and what is nobody's: the Settings list, and all that "Clear everything" clears. */
 export const localKeys = () => keysHere(store);
-export function clearLocal(keys) { keys.forEach((k) => store.remove(k)); }
+/** A move MFL hasn't confirmed stays: without its record the same move could be sent twice. */
+export function clearLocal(keys) { keys.forEach((k) => { const open = unsettledIn(store, k); if (open) store.set(k, open); else store.remove(k); }); }
+export const keepsMoves = () => localKeys().some((k) => unsettledIn(store, k));

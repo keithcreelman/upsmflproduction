@@ -6,6 +6,7 @@ import { store } from '../../core/store.js';
 import { plural } from '../../format/index.js';
 import { expiring } from '../../data/expiring.js';
 import { easternDay } from '../../data/cap_team.js';
+import { movesOf } from '../../data/league_season.js';
 import { day } from '../../data/planner.js';
 import { pending } from '../../live/pending.js';
 import { openDialog } from '../dialog/dialog.js';
@@ -36,7 +37,7 @@ export function standing(d, r) {
   const now = d.x.state.get(r.id)?.y?.[1] ?? null, was = d.none.state.get(r.id)?.y?.[1] ?? null, held = d.x.items.filter((z) => z.ok && !z.done && z.m.k !== 'trade' && z.m.id === r.id).map((z) => z.m), cut = held.find((m) => m.k === 'cut') ?? null;
   if (now !== null) return { group: 'signed', how: was === null ? 'planned' : 'under', move: held.at(-1) ?? null, why: '' };
   if (cut || was !== null) return { group: 'back', how: 'planned', move: cut, why: cut ? moveWords(d, cut).toLowerCase() : 'in this plan' };
-  const e = expiring(r); if (e?.state === 'required') return { group: 'back', how: 'required', move: null, why: r.tagLimit?.tagged ? `tagged in ${d.team.season}` : 'by the tag rule', full: e.why };
+  const e = expiring(r); if (e?.state === 'required') return { group: 'back', how: 'required', move: null, why: r.tagLimit?.tagged ? `tagged in ${d.team.season - (r.ended ? 1 : 0)}` : 'by the tag rule', full: e.why };
   if (e?.state === 'none') return { group: 'back', how: 'required', move: null, why: 'no option left', full: e.why };
   if (d.book.plan.go.includes(r.id)) return { group: 'back', how: 'planned', move: null, why: 'your choice' };
   return { group: 'expiring', how: e?.state === 'check' ? 'check' : 'open', move: null, why: e?.why ?? '' };
@@ -44,7 +45,7 @@ export function standing(d, r) {
 /** The players this team released this season whom nobody has: MFL shows each move, so these are the confirmed ones. [{ id, name, pos, at }], latest first. */
 export function released(d) {
   const out = new Map(), gone = ['freeAgent', 'blindBid', 'commissioner'];
-  for (const r of d.snapshot.transactions?.rows ?? []) if (r.franchiseId === d.me && gone.includes(r.kind)) for (const ref of r.removed ?? []) { const p = ref[0] === 'p' ? d.player(ref.slice(1)) : null; if (p && !p.franchiseId && !(out.get(p.id)?.at >= r.at)) out.set(p.id, { id: p.id, pos: p.pos, at: r.at }); }
+  for (const r of movesOf(d.snapshot) ?? []) if (r.franchiseId === d.me && gone.includes(r.kind)) for (const ref of r.removed ?? []) { const p = ref[0] === 'p' ? d.player(ref.slice(1)) : null; if (p && !p.franchiseId && !(out.get(p.id)?.at >= r.at)) out.set(p.id, { id: p.id, pos: p.pos, at: r.at }); }
   return [...out.values()].sort((a, b) => b.at - a.at);
 }
 
@@ -73,7 +74,7 @@ const Undecided = (d, z, kinds) => h('li', { class: 'pb-p', 'data-row': z.r.id }
 const HOW = { planned: 'Planned', required: 'Required', confirmed: 'Confirmed' };
 const Back = (d, { r, s }) => h('li', { class: 'pb-p', 'data-row': r.id }, Who(d, r), h('span', { class: `pb-is is-${s.how}` }, HOW[s.how]), small(s.why), Wait(d, r));
 /** Released already. Folded, because it is over: nothing here can be decided. */
-const Gone = (d, list, key) => (list.length ? h('details', { class: 'pb-gone', 'data-more': `pb-gone-${key}` }, h('summary', { 'data-fk': `pb-gone-${key}` }, h('span', { class: 'pb-is is-confirmed' }, HOW.confirmed), ` ${list.length} released this season`), h('ul', { class: 'pb-list' }, list.map((p) => h('li', { class: 'pb-p' }, h('span', null, d.nameOf(p.id)), small(`${p.pos}, ${day(easternDay(p.at))}`))))) : null);
+const Gone = (d, list, key) => (list.length ? h('details', { class: 'pb-gone', 'data-more': `pb-gone-${key}` }, h('summary', { 'data-fk': `pb-gone-${key}` }, h('span', { class: 'pb-is is-confirmed' }, HOW.confirmed), ` ${list.length} released, on no team now`), h('ul', { class: 'pb-list' }, list.map((p) => h('li', { class: 'pb-p' }, h('span', null, d.nameOf(p.id)), small(`${p.pos}, ${day(easternDay(p.at))}`))))) : null);
 const Taxi = (d, list) => (list.length ? h('p', { class: 'pb-taxi' }, h('b', null, 'Taxi: '), list.map((z, i) => [i ? ', ' : '', Who(d, z.r), small(` ${pay(d, z.r)}`)])) : null);
 const posOf = (d, b) => b.pos || (b.who ? d.player(b.who)?.pos : '') || '';
 const Buys = (d, list) => list.map((b) => h('li', { class: 'pb-p is-planned' }, b.who ? h('span', null, d.nameOf(b.who)) : h('span', null, b.pos ? `One ${b.pos}` : 'One player'), h('b', { class: 'pb-will' }, 'Planned: auction buy'), small(usd(b.amt))));

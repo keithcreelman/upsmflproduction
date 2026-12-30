@@ -47,9 +47,10 @@ export function cutWorked(r){
   const week=weekOf(Date.parse(r.cutDate+'T17:00:00Z')/1000,year);
   if(week){   // in the season: finished weeks out of 17, or out of those left when a pickup's contract began, which isn't on record here
    if(/WW/i.test(c.type??''))return none('The week his contract began isn’t on record here, so the penalty can’t be worked out again.',rule);
-   share=(week-1)/SEASON_WEEKS;const earned=Math.round(share*c.salary);if(!near(Math.max(0,guaranteed-before-earned),r.amount))return none('How many weeks had counted by then isn’t on record here, so the penalty can’t be worked out again.',rule);
+   share=(week-1)/SEASON_WEEKS;const earned=Math.round(share*c.salary);
    steps.push({what:'Earned that season',note:`${week-1} of ${SEASON_WEEKS} weeks`,value:-earned});return done({rule,steps},Math.max(0,guaranteed-before-earned));
   }
+  if(Number(r.cutDate.slice(5,7))<3){share=1;steps.push({what:'Earned that season',note:'The season was over, so all of it',value:-c.salary});}   // January and February: every week had been played
  }
  const mine=done({rule,steps},Math.max(0,guaranteed-before-Math.round(c.salary*share)));
  // recorded as another kind of contract, but charged what the waiver rule gives: said, and nothing on the record is changed

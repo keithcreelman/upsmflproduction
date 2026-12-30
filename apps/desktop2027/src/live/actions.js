@@ -229,7 +229,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
       };
       const bad = problem(); if (bad) stop(bad);
       return { key: `${fid}:waivers`, fid, title: bs.work.length ? `Bids for group ${g}` : `Cancel group ${g}`, confirm: bs.work.length ? 'Submit bids' : 'Cancel these bids',
-        about: { touch: bs.work.flatMap((p) => [p.add_pid, p.drop_pid]), group: g, bids: bs.work.map(({ add_pid, bid_dollars, drop_pid }) => ({ add_pid, bid_dollars, drop_pid })) }, lines: bs.work.length ? [...bs.work.map((p, i) => `${i + 1}. ${nameOf(S, p.add_pid)}, ${money(p.bid_dollars)}${p.drop_pid ? `, dropping ${nameOf(S, p.drop_pid)}` : ''}`), ...warned] : ['Every bid in this group comes off MFL.'],
+        about: { touch: bs.work.flatMap((p) => [p.add_pid, p.drop_pid]), group: g, bids: bs.work.map(({ add_pid, bid_dollars, drop_pid }) => ({ add_pid, bid_dollars, drop_pid })), by: run }, lines: bs.work.length ? [...bs.work.map((p, i) => `${i + 1}. ${nameOf(S, p.add_pid)}, ${money(p.bid_dollars)}${p.drop_pid ? `, dropping ${nameOf(S, p.drop_pid)}` : ''}`), ...warned] : ['Every bid in this group comes off MFL.'],
         async run() {
           const W = U.submit.waivers; const readBids = () => W.pending(cfg).then((r) => (r && r.ok ? M.pendRounds(r.body) : null), () => null);
           const before = await readBids(); if (!before) return say('refused', 'Your bids on MFL couldn’t be checked. Nothing was sent.');
@@ -241,7 +241,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
           const answer = await W.bidPlan(cfg, fid, plan.map((x) => ({ round: x.round, picks: x.picks }))).catch((e) => { if (e && e.local) throw e; return null; });
           const row = M.cartGrade(answer, plan, await readBids())[0];
           if (row.state === 'saved') return say('confirmed', row.withdraw ? 'MFL shows the group is empty.' : 'MFL shows these bids.');
-          return row.state === 'not' ? say('refused', `MFL still has the earlier bids. ${row.reason || ''}`.trim()) : say('not_confirmed', 'MFL doesn’t show exactly these bids. Check your bids before sending again.');
+          return row.state === 'not' && answer && !vague(answer) ? say('refused', `MFL still has the earlier bids. ${row.reason || ''}`.trim()) : say('not_confirmed', 'MFL doesn’t show exactly these bids. Check your bids before sending again.');
         } };
     },
 
@@ -287,7 +287,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
         S.tr.chk = { state: 'ok', sig: B.sig, c }; if (!T.canSend(S, B, gate)) stop('This trade would put a team over the loaded-contract limit.');
         lines.push(...overCap(S, c.cap, fid, accepted));
       } else lines.push(...(accepted === null ? [] : [acceptedLine(accepted)]), 'The league’s cap and contract check hasn’t been run.');
-      return { key: `${fid}:trades`, fid, title: `${original ? 'Counter' : 'Trade'} offer to ${S.model.teams.find((t) => t.id === other).name}`, confirm: original ? 'Send counter' : 'Send offer', lines, about: { touch: [...ids(give), ...ids(get)], offerId: original?.id ?? null, deal: { kind: 'offer', to: other, give: bare(give), get: bare(get) } },
+      return { key: `${fid}:trades`, fid, title: `${original ? 'Counter' : 'Trade'} offer to ${S.model.teams.find((t) => t.id === other).name}`, confirm: original ? 'Send counter' : 'Send offer', lines, about: { touch: [...ids(give), ...ids(get)], offerId: original?.id ?? null, deal: { kind: 'offer', to: other, give: B.expect.giveUp, get: B.expect.receive } },
         async run() {
           let before; try { before = (await offers(S, fid)).map((o) => o.id); } catch { return say('refused', 'Your offers on MFL couldn’t be checked first. Nothing was sent.'); }   // so a new one can be told from an old one
           let r = null; const post = (ok) => (original ? U.submit.trades.counter(cfg, fid, original.id, B.body) : U.submit.trades.create(cfg, B.body, ok));
@@ -317,7 +317,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
         if (SENDS_ENABLED === true) lines.push(...(await acceptable(S, fid, o, accepted)).lines); else lines.push(...(accepted === null ? [] : [acceptedLine(accepted)]), 'The league’s cap and contract check hasn’t been run.');
         lines.push('Can’t be undone.');
       }
-      return { key: `${fid}:trades`, fid, title: { accept: 'Accept this trade', decline: 'Reject this offer', cancel: 'Cancel your offer' }[answer], confirm: { accept: 'Accept trade', decline: 'Reject offer', cancel: 'Cancel offer' }[answer], lines, danger: verb === 'accept', about: { answer, touch: verb === 'accept' ? [...x.give, ...x.get] : [], offerId: o.id, deal: { kind: verb === 'accept' ? 'accept' : 'answer', give: bare(x.give), get: bare(x.get) } },
+      return { key: `${fid}:trades`, fid, title: { accept: 'Accept this trade', decline: 'Reject this offer', cancel: 'Cancel your offer' }[answer], confirm: { accept: 'Accept trade', decline: 'Reject offer', cancel: 'Cancel offer' }[answer], lines, danger: verb === 'accept', about: { answer, touch: verb === 'accept' ? [...x.give, ...x.get] : [], offerId: o.id, deal: { kind: { accept: 'accept', reject: 'answer', revoke: 'cancel' }[verb], to: x.other, give: bare(x.give), get: bare(x.get) } },
         async run() {
           if (verb === 'accept') {   // the league's amount now, then this owner's acceptance of it, then the trade: a changed amount never reaches the accept
             try { const now0 = await acceptable(S, fid, o, accepted); if (now0.over && !(await saveOver(fid, o.raw, accepted))) return say('refused', 'The league didn’t save that you accept being over the cap. Nothing changed on MFL.'); }
@@ -487,7 +487,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
   const soft = (r) => `Still pending: “${r.title}”. MFL hasn’t confirmed it, so it could still change this.`;
   /** A pending send is settled as soon as any read of MFL shows how it ended, not only when the next action is started. */
   const settleNow = (fid) => { const { model, readAt } = reads.forActions(); if (fid && model) pending.settle(fid, model, readAt ?? null); };
-  const LISTS = { myBids: (d, readAt) => ({ bids: d.groups, readAt }), myOffers: (d, readAt) => (d.unread ? null : { offers: d.offers, readAt }) };
+  const LISTS = { myBids: (d, readAt) => ({ bids: d.groups, readAt }), myOffers: (d, readAt) => (d.unread ? null : { offers: d.offers, readAt }), transactions: (d, readAt) => ({ trades: d.rows, readAt }), threeTeam: (d, readAt) => (d.unread ? null : { threes: d.trades, readAt }) };
   reads.subscribe?.((name, r) => { if (r?.state !== 'ready') return; const fid = session.current?.().fid; if (name === 'rosters') settleNow(fid); else if (LISTS[name] && fid && r.data) { const said = LISTS[name](r.data, r.readAt ?? null); if (said) pending.settleLists(fid, said); } });
   async function prepare(id, args = {}) {
     const missing = NOT_AVAILABLE.find((a) => a.id === id); if (missing) return no(missing.why, { notAvailable: true });
@@ -531,6 +531,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
       if (!again.ok) return again.ask ? Object.freeze({ ...say('refused', `${again.why} Nothing was sent.`), ask: again.ask }) : say('refused', `${again.why} Nothing was sent.`);
       if (terms(again) !== terms(plan)) return say('refused', 'This changed after you reviewed it. Review the new terms; nothing was sent.');
       sent = pending.begin(fid, { key, action: id, playerId: playerId ?? (id === 'add_player' && args?.add != null ? String(args.add) : null), title: plan.title, lines: plan.lines, was, same: sameAs(id, args), move: id === 'roster_move' ? args.move : null, ...(about.touch ? {} : { touch: [playerId] }), ...about });
+      if (sent === null) return say('refused', 'This browser can’t keep a record of what you send, so nothing was sent. Free some space in it, or use another browser.');
       try { answer = await run(); return { ...answer, sendId: sent }; } finally { reads.invalidate(); }
     } catch (e) {
       return answer = e && (e.local || e instanceof Stop) ? say('refused', `${e instanceof Stop ? e.message : 'It couldn’t be sent.'} Nothing was sent.`) : say('not_confirmed', 'Something went wrong while sending. Check MFL before trying again.');
