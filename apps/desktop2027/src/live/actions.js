@@ -25,7 +25,7 @@ import { listStarters } from './reads.js';
 import { marketActions } from './market_actions.js';
 import { APART_CUT } from '../data/taxi_rule.js';
 import { capNow, capYear, tradeWindow } from '../data/trade_season.js';
-import { pending as allPending, contractMark, sameAs, CONTRACT_SENDS } from './pending.js';
+import { pending as allPending, contractMark, sameAs, waitWords, CONTRACT_SENDS } from './pending.js';
 
 const OFF = 'Sending is turned off in this version. Nothing was sent.';
 const PLAN_KEPT_MS = 5 * 60 * 1000;
@@ -46,7 +46,7 @@ export const NOT_AVAILABLE = Object.freeze([
 
 const MOVES = Object.freeze({ drop: 'drop_player', to_ir: 'deactivate_ir', from_ir: 'activate_ir', to_taxi: 'demote_taxi', from_taxi: 'promote_taxi' });
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
-const ids = (list) => (Array.isArray(list) ? list.map(String) : []);
+const ids = (list) => (Array.isArray(list) ? list.map(String) : []), bare = (list) => ids(list).map((t) => t.replace(/^P_/, ''));
 
 /** league: the data the pages read; its dates, deadline averages and season scores decide what a restructure or tag may be. */
 export function createActions({ phone, session, reads, now = leagueNow, setTimeout: wait = globalThis.setTimeout, league = () => LEAGUE, extensionOf = null, countsApart = null, pending = allPending }) {
@@ -229,7 +229,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
       };
       const bad = problem(); if (bad) stop(bad);
       return { key: `${fid}:waivers`, fid, title: bs.work.length ? `Bids for group ${g}` : `Cancel group ${g}`, confirm: bs.work.length ? 'Submit bids' : 'Cancel these bids',
-        lines: bs.work.length ? [...bs.work.map((p, i) => `${i + 1}. ${nameOf(S, p.add_pid)}, ${money(p.bid_dollars)}${p.drop_pid ? `, dropping ${nameOf(S, p.drop_pid)}` : ''}`), ...warned] : ['Every bid in this group comes off MFL.'],
+        about: { touch: bs.work.flatMap((p) => [p.add_pid, p.drop_pid]), group: g, bids: bs.work.map(({ add_pid, bid_dollars, drop_pid }) => ({ add_pid, bid_dollars, drop_pid })) }, lines: bs.work.length ? [...bs.work.map((p, i) => `${i + 1}. ${nameOf(S, p.add_pid)}, ${money(p.bid_dollars)}${p.drop_pid ? `, dropping ${nameOf(S, p.drop_pid)}` : ''}`), ...warned] : ['Every bid in this group comes off MFL.'],
         async run() {
           const W = U.submit.waivers; const readBids = () => W.pending(cfg).then((r) => (r && r.ok ? M.pendRounds(r.body) : null), () => null);
           const before = await readBids(); if (!before) return say('refused', 'Your bids on MFL couldn’t be checked. Nothing was sent.');
@@ -252,7 +252,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
       if (drop) { const p = mine(team, drop); await cutPrices(S); const d = U.moves.dropCheck(S, p, true); if (!d.ok) stop(`${p.name} can’t be dropped: ${unpriced(S, p.id) ? APART_CUT : d.why}`); }
       if (U.trades.capRoom(S, fid) === null) stop('Your cap room couldn’t be checked.');
       const block = M.addBlock(S, drop ? String(drop) : ''); if (block) stop(block);
-      return { key: `${fid}:player:${id}`, fid, title: `Add ${nameOf(S, id)}`, confirm: `Confirm add · ${money(1000)}`, lines: [`${money(1000)}, one year, by league rule.`, drop ? `Dropping ${nameOf(S, drop)}` : 'No one is dropped.'], danger: !!drop,
+      return { key: `${fid}:player:${id}`, fid, title: `Add ${nameOf(S, id)}`, confirm: `Confirm add · ${money(1000)}`, lines: [`${money(1000)}, one year, by league rule.`, drop ? `Dropping ${nameOf(S, drop)}` : 'No one is dropped.'], danger: !!drop, about: { touch: [id, drop] },
         async run() {
           const TITLES = { confirmed: 'Completed. MFL shows the add.', not_confirmed: 'Pending. It was sent, but MFL hasn’t confirmed it. Check MFL before trying again.', refused: 'Failed. Nothing was added.' }, told = await go(); return Object.freeze({ ...told, title: TITLES[told.outcome] });
           async function go() {
@@ -287,7 +287,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
         S.tr.chk = { state: 'ok', sig: B.sig, c }; if (!T.canSend(S, B, gate)) stop('This trade would put a team over the loaded-contract limit.');
         lines.push(...overCap(S, c.cap, fid, accepted));
       } else lines.push(...(accepted === null ? [] : [acceptedLine(accepted)]), 'The league’s cap and contract check hasn’t been run.');
-      return { key: `${fid}:trades`, fid, title: `${original ? 'Counter' : 'Trade'} offer to ${S.model.teams.find((t) => t.id === other).name}`, confirm: original ? 'Send counter' : 'Send offer', lines,
+      return { key: `${fid}:trades`, fid, title: `${original ? 'Counter' : 'Trade'} offer to ${S.model.teams.find((t) => t.id === other).name}`, confirm: original ? 'Send counter' : 'Send offer', lines, about: { touch: [...ids(give), ...ids(get)], offerId: original?.id ?? null, deal: { kind: 'offer', to: other, give: bare(give), get: bare(get) } },
         async run() {
           let before; try { before = (await offers(S, fid)).map((o) => o.id); } catch { return say('refused', 'Your offers on MFL couldn’t be checked first. Nothing was sent.'); }   // so a new one can be told from an old one
           let r = null; const post = (ok) => (original ? U.submit.trades.counter(cfg, fid, original.id, B.body) : U.submit.trades.create(cfg, B.body, ok));
@@ -317,7 +317,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
         if (SENDS_ENABLED === true) lines.push(...(await acceptable(S, fid, o, accepted)).lines); else lines.push(...(accepted === null ? [] : [acceptedLine(accepted)]), 'The league’s cap and contract check hasn’t been run.');
         lines.push('Can’t be undone.');
       }
-      return { key: `${fid}:trades`, fid, title: { accept: 'Accept this trade', decline: 'Reject this offer', cancel: 'Cancel your offer' }[answer], confirm: { accept: 'Accept trade', decline: 'Reject offer', cancel: 'Cancel offer' }[answer], lines, danger: verb === 'accept',
+      return { key: `${fid}:trades`, fid, title: { accept: 'Accept this trade', decline: 'Reject this offer', cancel: 'Cancel your offer' }[answer], confirm: { accept: 'Accept trade', decline: 'Reject offer', cancel: 'Cancel offer' }[answer], lines, danger: verb === 'accept', about: { answer, touch: verb === 'accept' ? [...x.give, ...x.get] : [], offerId: o.id, deal: { kind: verb === 'accept' ? 'accept' : 'answer', give: bare(x.give), get: bare(x.get) } },
         async run() {
           if (verb === 'accept') {   // the league's amount now, then this owner's acceptance of it, then the trade: a changed amount never reaches the accept
             try { const now0 = await acceptable(S, fid, o, accepted); if (now0.over && !(await saveOver(fid, o.raw, accepted))) return say('refused', 'The league didn’t save that you accept being over the cap. Nothing changed on MFL.'); }
@@ -483,23 +483,26 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
   Object.assign(build, forMarket.builders);
 
   const PLAYER_ACTIONS = ['extension', 'mym', 'restructure', 'tag', 'rookie_option', 'auction_contract', 'roster_move'];
-  const heldUp = (r, id) => (r.state === 'sending' ? 'This is already being sent. Wait for its answer.' : `Pending: “${r.title}” was sent and MFL hasn’t confirmed it. ${CONTRACT_SENDS.includes(r.action) || CONTRACT_SENDS.includes(id) ? 'No other contract move can be sent for this player until it is settled' : 'It can’t be sent a second time until it is settled'}. It’s listed beside your scenario, under Decisions & Cap Plan.`);
-  /** A pending send is completed as soon as any read of MFL's rosters shows it, not only when the next action is started. */
+  const heldUp = (r) => (r.state === 'sending' ? 'This is already being sent. Wait for its answer.' : `Pending: “${r.title}” was sent and MFL hasn’t confirmed it, so it may have gone through. ${waitWords(r)} It’s listed beside your plan, in Cap Plan, where MFL can be checked again.`);
+  const soft = (r) => `Still pending: “${r.title}”. MFL hasn’t confirmed it, so it could still change this.`;
+  /** A pending send is settled as soon as any read of MFL shows how it ended, not only when the next action is started. */
   const settleNow = (fid) => { const { model, readAt } = reads.forActions(); if (fid && model) pending.settle(fid, model, readAt ?? null); };
-  reads.subscribe?.((name, r) => { if (name === 'rosters' && r?.state === 'ready') settleNow(session.current?.().fid); });
+  const LISTS = { myBids: (d, readAt) => ({ bids: d.groups, readAt }), myOffers: (d, readAt) => (d.unread ? null : { offers: d.offers, readAt }) };
+  reads.subscribe?.((name, r) => { if (r?.state !== 'ready') return; const fid = session.current?.().fid; if (name === 'rosters') settleNow(fid); else if (LISTS[name] && fid && r.data) { const said = LISTS[name](r.data, r.readAt ?? null); if (said) pending.settleLists(fid, said); } });
   async function prepare(id, args = {}) {
     const missing = NOT_AVAILABLE.find((a) => a.id === id); if (missing) return no(missing.why, { notAvailable: true });
     if (!Object.hasOwn(build, id)) return no('That action doesn’t exist.', { notAvailable: true });
     const playerId = PLAYER_ACTIONS.includes(id) && args?.playerId != null ? String(args.playerId) : null;
     try {
-      // a pending contract is said first: the reason a new one can't go is that the last one isn't settled, whatever else is true of it
-      const check = (fid, key) => { settleNow(fid); return pending.inTheWay(fid, { key, action: id, playerId, same: sameAs(id, args) }); };
-      if (playerId && CONTRACT_SENDS.includes(id)) { const { fid } = await ready(), wait = check(fid, `${fid}:player:${playerId}`); if (wait) return no(heldUp(wait, id), { pending: true }); }
-      const { key, fid, run, lines, ...shown } = await build[id](args || {});
-      const wait = check(fid, key); if (wait) return no(heldUp(wait, id), { pending: true });
+      // what is pending for him is said first: the reason this can't go is that the last one isn't settled, whatever else is true of it
+      const asks = (about) => ({ action: id, move: id === 'roster_move' ? args?.move : null, playerId, same: sameAs(id, args), touch: [playerId], ...about }), check = (fid, key, about) => { settleNow(fid); return pending.inTheWay(fid, { key, ...asks(about) }); };
+      if (playerId) { const { fid } = await ready(), wait = check(fid, `${fid}:player:${playerId}`); if (wait) return no(heldUp(wait), { pending: true }); }
+      const { key, fid, run, lines: said, about = {}, ...shown } = await build[id](args || {});
+      const wait = check(fid, key, about); if (wait) return no(heldUp(wait), { pending: true });
+      const lines = [...said, ...pending.warns(fid, asks(about)).map(soft)];
       const was = playerId ? contractMark(reads.forActions().model?.byId?.[playerId]) : null;
       const plan = Object.freeze({ ok: true, id, danger: false, ...shown, lines: Object.freeze(lines) });
-      inside.set(plan, { plan, id, args, key, fid, run, playerId, was, at: now(), answer: null });
+      inside.set(plan, { plan, id, args, key, fid, run, playerId, was, about, at: now(), answer: null });
       return plan;
     } catch (e) { return no(e instanceof Stop ? e.message : 'This couldn’t be checked. Try again.', e instanceof Early ? { early: true } : e instanceof Ask ? { ask: e.ask } : {}); }
   }
@@ -514,7 +517,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
   /** Everything the review said, for telling whether any of it is different now. */
   const terms = (p) => JSON.stringify([p.title, p.lines, p.terms ?? null]);
   async function once(held) {
-    const { plan, id, args, key, fid, run, at, playerId, was } = held;
+    const { plan, id, args, key, fid, run, at, playerId, was, about } = held;
     if (busy.has(key)) return say('refused', 'Something else for this is still being sent. Nothing more was sent.');
     if (now() - at > PLAN_KEPT_MS) return say('refused', 'This was reviewed a while ago. Review it again; nothing was sent.');
     busy.add(key); let sent = null, answer = null;
@@ -527,7 +530,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
       reads.invalidate(); const again = await prepare(id, args);
       if (!again.ok) return again.ask ? Object.freeze({ ...say('refused', `${again.why} Nothing was sent.`), ask: again.ask }) : say('refused', `${again.why} Nothing was sent.`);
       if (terms(again) !== terms(plan)) return say('refused', 'This changed after you reviewed it. Review the new terms; nothing was sent.');
-      sent = pending.begin(fid, { key, action: id, playerId: playerId ?? (id === 'add_player' && args?.add != null ? String(args.add) : null), title: plan.title, lines: plan.lines, was, same: sameAs(id, args), move: id === 'roster_move' ? args.move : null });
+      sent = pending.begin(fid, { key, action: id, playerId: playerId ?? (id === 'add_player' && args?.add != null ? String(args.add) : null), title: plan.title, lines: plan.lines, was, same: sameAs(id, args), move: id === 'roster_move' ? args.move : null, ...(about.touch ? {} : { touch: [playerId] }), ...about });
       try { answer = await run(); return answer; } finally { reads.invalidate(); }
     } catch (e) {
       return answer = e && (e.local || e instanceof Stop) ? say('refused', `${e instanceof Stop ? e.message : 'It couldn’t be sent.'} Nothing was sent.`) : say('not_confirmed', 'Something went wrong while sending. Check MFL before trying again.');

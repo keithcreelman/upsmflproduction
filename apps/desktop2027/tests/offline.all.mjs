@@ -112,6 +112,7 @@ import './roster_limit.check.mjs';
 import './league_season.check.mjs';
 import './league_rollover.check.mjs';
 import './expiring.check.mjs';
+import './pending_holds.check.mjs';
 import './market_actions.check.mjs';
 import './trade_views.check.mjs';
 import './trade_ledger.check.mjs';

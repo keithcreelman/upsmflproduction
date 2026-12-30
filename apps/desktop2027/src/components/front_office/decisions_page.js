@@ -11,7 +11,7 @@ import { tagBoard, tagPriceList, tagBasis } from '../../data/tag_plan.js';
 import { reviewWords } from '../../data/tag_status.js';
 import { tagChoices } from '../../data/tag_choice.js';
 import { pending, CONTRACT_SENDS } from '../../live/pending.js';
-import { SettleButton } from './settle.js';
+import { CheckButton } from './settle.js';
 import { OldTrades, NoTrades } from './trade_plan.js';
 import { SeasonNote } from './season_note.js';
 import { ScenarioBar, Figures, SheetFigures } from './workspace.js';
@@ -114,11 +114,12 @@ const FAILED = { refused: 1, held: 1 }, MOVED = { cut: 'drop', up: 'from_taxi' }
 export function statesOf(d) {
   const sends = pending.list(d.me), out = { planned: [], waiting: [], out: [], pending: [], completed: [], failed: notMine(d) ? [] : sentHere().filter((s) => FAILED[s.outcome]) }, action = { ext: 'extension', mym: 'mym', tag: 'tag', rs: 'restructure', opt: 'rookie_option', cut: 'roster_move', up: 'roster_move' }, used = new Set();
   for (const z of d.x.items) {
-    const r = d.team.rows.find((q) => q.id === z.m.id) ?? null, s = sends.find((q) => q.playerId === z.m.id && q.action === action[z.m.k] && (!MOVED[z.m.k] || (q.move === MOVED[z.m.k] && z.m.at !== 'end')) && (q.state === 'completed') === !!z.done); if (s) used.add(s.id);
+    const r = d.team.rows.find((q) => q.id === z.m.id) ?? null, s = sends.find((q) => q.state !== 'not_made' && q.playerId === z.m.id && q.action === action[z.m.k] && (!MOVED[z.m.k] || (q.move === MOVED[z.m.k] && z.m.at !== 'end')) && (q.state === 'completed') === !!z.done); if (s) used.add(s.id);
     const o = r && z.ok && !z.done ? optionsOf(d, r).find((q) => q.k === z.m.k && (z.m.years ?? null) === (q.move.years ?? null) && (z.m.at ?? null) === (q.move.at ?? null)) : null, run = o ? executeOf(d, r, o, z.m) : null, row = { z, r, o, run, send: s ?? null };
     (z.done ? out.completed : s ? out.pending : !z.ok ? out.out : run?.id ? out.planned : out.waiting).push(row);
   }
-  for (const s of sends) if (!used.has(s.id) && (s.state !== 'completed' || ON_ROSTER.includes(s.action))) (s.state === 'completed' ? out.completed : out.pending).push({ z: null, send: s });
+  if (!notMine(d)) out.notMade = sends.filter((s) => s.state === 'not_made'); else out.notMade = [];
+  for (const s of sends) if (!used.has(s.id) && s.state !== 'not_made' && (s.state !== 'completed' || ON_ROSTER.includes(s.action))) (s.state === 'completed' ? out.completed : out.pending).push({ z: null, send: s });
   return out;
 }
 function PlanLine(d, row, state) {
@@ -126,7 +127,7 @@ function PlanLine(d, row, state) {
   const note = state === 'completed' ? `${send ? `Completed ${at(send.doneAt)}. ` : z?.done && !z.guess ? `Completed ${at(z.done * 1000)}. ` : ''}Your roster and cap already show it.` : state === 'pending' ? `Sent ${at(send.at)}. MFL hasn’t confirmed it.${m ? '' : ' Not in the figures until it does.'}` : state === 'out' ? `Not counted. ${z.why}` : state === 'waiting' ? run?.why ?? '' : o?.act?.to ? `Closes ${brief(o.act.to, d.now)}` : '';
   return h('li', null, h('div', null, h('b', null, m ? NameLink(d, m.id, m.n) : send.title), m ? h('span', null, moveWords(d, m)) : null, note ? h('small', { class: state === 'out' ? 'fo-warn' : null }, note) : null, was ? h('small', { class: 'fo-warn' }, `Was ${changeWords(m.was[1])} when you added it.`) : null, z?.ok && z.ask?.length ? h('small', { class: 'fo-ask' }, z.ask.join(' ')) : null),
     z?.ok && !z.done ? h('div', { class: 'pl-does' }, h('b', null, changeWords(z.d[1])), small(String(d.next))) : null,
-    h('div', { class: 'pl-go' }, state === 'planned' ? button('Execute', (e) => startAction({ id: run.id, args: run.args, estimate: run.estimate, opener: e.currentTarget }), { variant: 'sm', disabled: !canStart(d.me), fk: `pl-go-${moveKey(m)}`, name: `Execute: ${moveWords(d, m)}, ${name}` }) : null, state === 'pending' && send.state === 'pending' && !notMine(d) ? SettleButton(d, send) : null, off));
+    h('div', { class: 'pl-go' }, state === 'planned' ? button('Execute', (e) => startAction({ id: run.id, args: run.args, estimate: run.estimate, opener: e.currentTarget }), { variant: 'sm', disabled: !canStart(d.me), fk: `pl-go-${moveKey(m)}`, name: `Execute: ${moveWords(d, m)}, ${name}` }) : null, state === 'pending' && send.state === 'pending' && !notMine(d) ? CheckButton(d, send) : null, off));
 }
 const STATES = [['planned', 'Planned, open now'], ['waiting', 'Planned, waiting for its window'], ['pending', 'Pending'], ['completed', 'Completed'], ['out', 'Left out of the figures']];
 /** Its moves, by where each one stands. The figures they come to are in the strip above, so they aren't said again here. */
@@ -134,6 +135,7 @@ export function PlanSide(d) {
   const { x, next } = d, s = statesOf(d), any = STATES.some(([k]) => s[k].length);
   return [any ? STATES.map(([k, t]) => (s[k].length ? h('section', { class: `pl-state is-${k}` }, h('p', { class: 'pl-h' }, t, small(` ${s[k].length}`)), h('ul', { class: 'pl-list' }, s[k].map((row) => PlanLine(d, row, k)))) : null)) : h('p', { class: 'muted' }, 'No moves yet. Press a player’s choice, then Add to scenario. Nothing here is sent to MFL.'),
     s.failed.length ? h('section', { class: 'pl-state is-failed' }, h('p', { class: 'pl-h' }, 'Failed on this visit', small(` ${s.failed.length}`)), h('ul', { class: 'pl-list' }, s.failed.map((f) => h('li', null, h('div', null, h('b', null, f.title), h('small', { class: 'fo-warn' }, `${f.message ?? ''} Nothing was changed on MFL.`.trim())))))) : null,
+    s.notMade.length ? h('section', { class: 'pl-state is-failed' }, h('p', { class: 'pl-h' }, 'Didn’t happen', small(` ${s.notMade.length}`)), h('ul', { class: 'pl-list' }, s.notMade.map((f) => h('li', null, h('div', null, h('b', null, f.title), h('small', null, `Sent ${at(f.at)}. MFL still showed it as it was at two later checks, so it can be sent again.`)), h('div', { class: 'pl-go' }, button('OK', () => { pending.dismiss(d.me, f.id); d.draw(); }, { variant: 'sm', fk: `pl-ok-${f.id}`, name: `Take off this list: ${f.title}` })))))) : null,
     x.buy[1] ? h('p', { class: 'pl-buys' }, h('b', null, 'Auction buys planned: '), words(x.buy[1]), ' in ', String(next), '. ', Go('Auctions, Prepare', '#/auctions/prepare')) : null, OldTrades(d), Checks(d), tagTotals(x, next),
     x.picks.length ? h('details', { class: 'fo-how fo-picks', 'data-more': 'dc-picks' }, h('summary', { 'data-fk': 'dc-picks' }, `${plural(x.picks.length, 'rookie pick')}, and where each could land`), x.unplaced ? small(`${plural(x.unplaced, 'pick')} not placed, so not in the roster or taxi count.`) : null, PickRows(d), h('p', null, Go('My picks', '#/rookie-draft/my-picks'))) : null];
 }

@@ -9,7 +9,7 @@ import { firstLeast, day } from '../../data/planner.js';
 import { kindOpen } from '../../data/cap_season.js';
 import { tagHold } from '../../data/tag_holds.js';
 import { priceReasons } from '../../data/tag_plan.js';
-import { pending, onPending, CONTRACT_SENDS } from '../../live/pending.js';
+import { pending, onPending, waitWords } from '../../live/pending.js';
 import { keepPlace } from '../../lib/keep_place.js';
 import { canStart, startAction, actionNote, askLeague, liveRead, TagNote } from '../kit/act.js';
 import { openDialog } from '../dialog/dialog.js';
@@ -46,16 +46,13 @@ export function optionsOf(d, r) {
     return { key: `${k}${w.move?.years ?? ''}${w.move?.at ?? ''}`, k, kind: actionKey(k), name: NAMES[k](move), note: w.edit === 'rs' ? '' : w.note, move, ok: w.ok && !stuck, why: stuck || (w.r?.why ?? ''), on: !!w.on, cut: !!w.out, split: !!w.split, before, act, rule, stage: act ? stageOf(act) ?? 'open' : rule?.state === 'later' || (k === 'rs' && kindOpen(d.team.off, 'restructure') !== true) ? 'can' : 'open', when: w.r ? whenOf(d, w) : '' };
   });
 }
-/** What holds back a contract move for this player: a contract send that isn't settled. The same rule as the send itself (live/pending.js). */
-export const pendingFor = (d, id) => pending.list(d.me).find((s) => s.playerId === String(id) && s.state !== 'completed' && CONTRACT_SENDS.includes(s.action)) ?? null;
-/** A cut of his that MFL hasn't confirmed: a second cut, or a new contract for him, can't be right until it is settled (live/pending.js). */
-const cutPending = (d, id) => pending.list(d.me).find((s) => s.playerId === String(id) && s.state !== 'completed' && s.move === 'drop') ?? null;
+/** What isn't settled and holds back this move for this player: the same rule as the send itself (live/pending.js). */
+export const pendingFor = (d, id, action, move = null) => pending.inTheWay(d.me, { action, move, touch: [id] });
 /** What Execute would start for a choice as it stands: { id, args, estimate }, or { why } it can't be done today. */
 export function executeOf(d, r, o, move = o.move) {
-  const { team } = d, a = o.rule, wait = pendingFor(d, r.id);
+  const { team } = d, a = o.rule, wait = pendingFor(d, r.id, SENDS[o.k], o.k === 'cut' ? 'drop' : null);
   if (r.franchiseId !== d.me || notMine(d)) return { why: 'Only this team’s owner can do this.' };
-  if (wait && SENDS[o.k] !== 'roster_move') return { why: `“${wait.title}” is pending. It has to be settled first.` };
-  const gone = cutPending(d, r.id); if (gone) return { why: `“${gone.title}” is pending. It has to be settled first.` };
+  if (wait) return { why: `“${wait.title}” is pending. MFL has to show how it ended first.` };
   if (!o.ok) return { why: o.why };
   if (o.k === 'cut' && move.at === 'end' && d.E.cur) return { why: 'Contracts have rolled over, so this needs a new choice. Take it out of the scenario, or use Cut now.' };
   if (o.k === 'cut' && move.at === 'end') return { why: `This opens when contracts roll over to ${d.next}. To cut today, use Cut now.` };
@@ -84,7 +81,7 @@ const setWhen = (d, o) => { const s = o.act; return o.stage === 'can' ? (o.k ===
 /** One joined set for each kind of choice, solid while it is open and dashed until it opens. kinds: the planner's words for the kinds to show, or null for all.
  *  open(key, node): shows that choice. popup: it opens in a window of its own, so nothing on the page is marked as open. */
 export function Chips(d, r, { options = optionsOf(d, r), kinds = null, sel = null, open, popup = false }) {
-  const can = options.filter((o) => (o.ok || o.on) && (!kinds || kinds.includes(o.k))), cut = can.find((o) => o.cut && o.on) ?? can.find((o) => o.cut), sets = [...new Set(can.filter((o) => !o.cut).map((o) => o.k))].map((k) => can.filter((o) => o.k === k)), wait = pendingFor(d, r.id);
+  const can = options.filter((o) => (o.ok || o.on) && (!kinds || kinds.includes(o.k))), cut = can.find((o) => o.cut && o.on) ?? can.find((o) => o.cut), sets = [...new Set(can.filter((o) => !o.cut).map((o) => o.k))].map((k) => can.filter((o) => o.k === k)), wait = pending.about(d.me, r.id);
   if (!can.length) return null;
   const press = (o, cls, inside) => h('button', { type: 'button', class: `${cls}${o.on ? ' is-on' : ''}`, ...(popup ? { 'aria-haspopup': 'dialog' } : { 'aria-expanded': String(sel === o.key || (o.cut && !!sel?.startsWith('cut'))), 'aria-controls': `dc-${r.id}` }), 'aria-label': `${o.name}, ${r.name}${o.note ? `, ${o.note}` : ''}${o.on ? ', in this scenario' : ''}`, 'data-fk': `dc-${r.id}-${o.cut ? 'cut' : o.key}`, on: { click: (e) => open(sel === o.key ? null : o.key, e.currentTarget) } }, inside);
   return h('div', { class: 'dc-chips', role: 'group', 'aria-label': `Choices for ${r.name}` }, sets.map((list) => h('div', { class: `dc-set for-${list[0].kind ?? 'none'} at-${list[0].stage}` }, h('span', { class: 'dc-kind' }, h('b', null, SETS[list[0].k]), h('small', null, setWhen(d, list[0]))),
@@ -154,9 +151,9 @@ export function RosterMoves(d, r, { only = MOVES } = {}) {
 const stuck = (r) => r.actions.find((a) => ['auction', 'tagLimit'].includes(a.key)) ?? null;
 /** The whole thing for one player, for a window or a page about him. */
 export function Decision(d, r, { state, redraw, folded = narrow() }) {
-  const options = optionsOf(d, r), x = d.terms(r.id), can = options.filter((o) => o.ok || o.on), held = d.movesOf(r.id), wait = pendingFor(d, r.id), no = stuck(r); if (!x) return h('p', { class: 'muted' }, 'His contract isn’t available, so nothing can be planned or sent.');
+  const options = optionsOf(d, r), x = d.terms(r.id), can = options.filter((o) => o.ok || o.on), held = d.movesOf(r.id), wait = pending.about(d.me, r.id), no = stuck(r); if (!x) return h('p', { class: 'muted' }, 'His contract isn’t available, so nothing can be planned or sent.');
   state.sel = can.some((o) => o.key === state.sel) ? state.sel : (can.find((o) => o.on) ?? can.find((o) => o.stage === 'open' && !o.cut) ?? can.find((o) => !o.cut) ?? can[0])?.key ?? null;
-  return h('div', { class: 'dc' }, Contract(d, r), wait ? h('p', { class: 'dc-wait' }, Tag('Pending', 'is-off'), ` ${wait.title}. Sent ${at(wait.at)}; MFL hasn’t confirmed it. No other contract move can be sent for him until it is settled.`) : null,
+  return h('div', { class: 'dc' }, Contract(d, r), wait ? h('p', { class: 'dc-wait' }, Tag('Pending', 'is-off'), ` ${wait.title}. Sent ${at(wait.at)}; MFL hasn’t confirmed it. ${waitWords(wait)}`) : null,
     held.length ? h('p', { class: 'dc-held' }, Tag('Planned', 'is-plan'), ` ${held.map((m) => moveWords(d, m)).join('; ')}`) : null, no ? h('p', null, h('b', null, `${no.label}. `), no.detail) : null,
     folded && can.length > 1 ? Chips(d, r, { options, sel: state.sel, open: (key) => { state.sel = key ?? state.sel; redraw(); } }) : null, Compare(d, r, { options, sel: state.sel, state, redraw, folded }), options.some((o) => ['ext', 'mym', 'tag'].includes(o.k)) ? TagNote('p', 'muted cap') : null, RosterMoves(d, r));
 }
@@ -171,9 +168,9 @@ function Context(d, r) {
 const Contract = (d, r) => { const { y } = d.terms(r.id); return h('p', { class: 'dc-now' }, h('span', { class: 'muted' }, 'Contract now '), h('b', null, y.map((v, i) => (i < d.E.cur ? null : `${words(v)} in ${d.Y[i]}`)).filter(Boolean).join(', ')), small(` ends after ${d.Y[0] + y.length - 1}`)); };
 /** One action and nothing else. A cut now and a cut after the season are two choices in one window, and only the first can ever be executed from it. */
 function One(d, r, { options, state, redraw }) {
-  const now = options.find((o) => o.key === state.key), group = options.filter((o) => o.k === now.k), can = group.filter((o) => o.ok || o.on), list = can.length ? can : [now], o = list.includes(now) ? now : list[0], wait = pendingFor(d, r.id) ?? cutPending(d, r.id), noteId = `dc-note-${r.id}`, note = actionNote(d.me), other = d.movesOf(r.id).filter((m) => m.k !== o.k);
+  const now = options.find((o) => o.key === state.key), group = options.filter((o) => o.k === now.k), can = group.filter((o) => o.ok || o.on), list = can.length ? can : [now], o = list.includes(now) ? now : list[0], wait = pending.about(d.me, r.id), noteId = `dc-note-${r.id}`, note = actionNote(d.me), other = d.movesOf(r.id).filter((m) => m.k !== o.k);
   const split = o.split && (state.split === r.id || o.move.first != null), onSplit = () => { state.split = split ? null : r.id; if (split) delete state.typed?.[`${r.id}-${o.key}`]; if (split && o.move.first != null) d.toggle({ id: r.id, k: 'ext', years: 2 }); else redraw(); };
-  return h('div', { class: 'dc is-one', id: `dc-${r.id}` }, Context(d, r), Contract(d, r), wait ? h('p', { class: 'dc-wait' }, Tag('Pending', 'is-off'), ` ${wait.title}. Sent ${at(wait.at)}; MFL hasn’t confirmed it.`) : null,
+  return h('div', { class: 'dc is-one', id: `dc-${r.id}` }, Context(d, r), Contract(d, r), wait ? h('p', { class: 'dc-wait' }, Tag('Pending', 'is-off'), ` ${wait.title}. Sent ${at(wait.at)}; MFL hasn’t confirmed it. ${waitWords(wait)}`) : null,
     other.length ? h('p', { class: 'dc-held' }, Tag('Planned', 'is-plan'), ` “${d.book.plan.n}” already has ${other.map((m) => moveWords(d, m)).join(' and ')} for this player.`) : null,
     list.length > 1 && VARIANT[o.k] ? h('div', { class: 'useg dc-which', role: 'group', 'aria-label': `Which ${TITLE[o.k]}` }, list.map((q) => h('button', { type: 'button', 'aria-pressed': String(q === o), 'data-fk': `dc-${r.id}-which-${q.key}`, on: { click: () => { state.key = q.key; redraw(); } } }, VARIANT[o.k](q.move), q.on ? h('span', { class: 'sr-only' }, ', planned') : null))) : null,
     Card(d, r, o, { sel: false, noteId, state, alone: true, split, onSplit }), note ? h('p', { class: 'muted cap', id: noteId }, note) : null, ['ext', 'mym', 'tag'].includes(o.k) ? TagNote('p', 'muted cap') : null, button(`All contract options for ${r.name}`, () => { state.all = true; redraw(); }, { variant: 'fo-nm', fk: `dc-${r.id}-all` }));

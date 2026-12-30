@@ -62,7 +62,7 @@ export function marketActions(kit) {
       lines.push(...overCap(S, k.cap, fid, accepted));
     } else lines.push(...(accepted === null ? [] : [acceptedLine(accepted)]), 'The league’s cap and contract check hasn’t been run.');
     if (lines.some((l) => /over the .*cap by/.test(l))) lines.push('Once all three have accepted, the league asks each team over the cap for this again before the trade runs.');
-    return { key: `${fid}:trades`, fid, title: `Three-team trade with ${nameOfTeam(S, b)} and ${nameOfTeam(S, c)}`, confirm: 'Send to both teams', lines,
+    return { key: `${fid}:trades`, fid, title: `Three-team trade with ${nameOfTeam(S, b)} and ${nameOfTeam(S, c)}`, confirm: 'Send to both teams', lines, about: { touch: legs.flatMap((l) => l.tokens) },
       async run() {
         let r = null; try { r = await U.submit.trades.threeCreate(cfg, fid, B.body); } catch (e) { if (e && e.local) throw e; }
         const said = (r && r.body) || {}; if (r && (!r.ok || said.ok === false) && !vague(r)) return say('refused', T.why(r, 'Nothing was sent.'));
