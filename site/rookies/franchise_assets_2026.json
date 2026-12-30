@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-29T17:32:11.681285+00:00",
+    "generated_at_utc": "2026-12-30T17:17:45.832250+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -1305,7 +1305,7 @@
           "display": "Justin Joly",
           "player_id": "17548",
           "position": "TE",
-          "nfl_team": "MIA",
+          "nfl_team": "TEN",
           "salary": 2000,
           "contract_year": 3,
           "contract_status": "Rookie-Draft",
@@ -3137,8 +3137,8 @@
           "position": "WR",
           "nfl_team": "KCC",
           "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
+          "contract_year": 3,
+          "contract_status": "Vet-MYM",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -4074,30 +4074,6 @@
           "salary": 8000,
           "contract_year": 3,
           "contract_status": "Vet-FAA",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_16174",
-          "display": "Chris Rodriguez",
-          "player_id": "16174",
-          "position": "RB",
-          "nfl_team": "JAC",
-          "salary": 7000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_13595",
-          "display": "Mason Rudolph",
-          "player_id": "13595",
-          "position": "QB",
-          "nfl_team": "PIT",
-          "salary": 7000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
