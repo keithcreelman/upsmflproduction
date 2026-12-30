@@ -16,7 +16,7 @@ export const markOf = (marks, v) => (v === null ? null : marks.findLast((m) => v
 export const milestones = (item) => item.marks ?? [];
 /**
  * Whether a moment is worth interrupting an owner for, by what it did to UPS and never by what kind of NFL play it was: 'lead', 'high', 'all-play', 'correction', 'milestone' or null.
- * mine: the owner's team, whose own matchup and All-Play count sooner. Over all of Week 16 this is about 35 of 1,742 moments; the rest are in the list and interrupt nobody.
+ * mine: the owner's team, whose own matchup and All-Play count sooner. Over all of Week 16 this is about 40 of 1,742 moments; the rest are in the list and interrupt nobody.
  */
 export function alertOf(item, mine = null) {
   const my = (p) => p.a === mine || p.b === mine, swing = (t) => (t.allPlay[0] && t.allPlay[1] ? Math.abs(t.allPlay[1].w - t.allPlay[0].w) : 0);
