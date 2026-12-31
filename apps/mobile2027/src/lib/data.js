@@ -61,6 +61,8 @@
     { path: "/api/nfl-news", query: ["season", "team"] }, { path: "/api/nfl-depth", query: ["team", "season"] },
     // the reported layer (Keith 2026-11-29 ruled "A" on #1356): reporters' Bluesky posts (part=social) and team-site headlines (part=teams)
     { path: "/api/nfl-reported", query: ["part", "season"] },
+    // Offseason cuts (Keith 2026-12-31): are cuts open now, and if not, why and what reopens them. One answer, the same words in every app
+    { path: "/api/cut-window", query: [] },
     // Contracts R17 (Keith 2026-11-29): the league's contract calendar (every row, plus NFL Week 1/3/5 kickoffs and the contract-ladder rung the Worker
     // resolves), the same read the current phone app's Contracts uses (site/m/app.js fetchContractCalendar)
     { path: "/api/league-events", query: ["season", "from", "limit", "kickoffs"] },   // nfl-game: one game's box score; scoring-rules: the league's MFL scoring settings (Keith 2026-11-28)
@@ -128,6 +130,7 @@
       scores: function (w) { return base + "/api/mfl-export?" + q({ TYPE: "playerScores", L: L, YEAR: Y, JSON: 1, W: w }); },
       players: base + "/api/mfl-export?" + q({ TYPE: "players", L: L, YEAR: Y, JSON: 1 }),
       penalty: base + "/api/cap-penalty/preview?" + q({ L: L, YEAR: Y }),
+      cuts: base + "/api/cut-window",
       status: base + "/api/player-status?" + q({ season: Y, L: L }),
       matchups: function (w) { return base + "/api/lineup-matchups?" + q({ YEAR: Y, W: w }); },
       nextSeason: base + "/api/cap-adjustments/next-season?" + q({ L: L, YEAR: Y }),
@@ -740,7 +743,16 @@
       var y = Number(c.applies_to_season);
       return c.ok === true && Math.floor(y) === y && y > 2000 ? { ok: true, season: y } : { ok: false, reason: String(c.reason || "unresolved") };
     }
+    // Why cuts can't be made now, in the worker's own words, or null: open, or the answer couldn't be had (the worker still refuses the cut itself).
+    function cutsClosed(r) {
+      var j = r && r.state === "ok" ? r.data : null;
+      return j && j.ok === true && (j.state === "closed" || j.state === "unknown") && typeof j.title === "string" && typeof j.message === "string" ? { short: j.title, why: j.title + ". " + j.message } : null;
+    }
     function loadPenalty() {
+      var cuts = cfg.projections === "mfl" ? settle(get(urls.cuts, "whether cuts are open")) : Promise.resolve(null);
+      return Promise.all([cutPrices(), cuts]).then(function (x) { x[0].cuts = cutsClosed(x[1]); return x[0]; });
+    }
+    function cutPrices() {
       return settle(get(urls.penalty, "contract calculations")).then(function (r) {
         if (r.state !== "ok") return r;
         var j = r.data;
