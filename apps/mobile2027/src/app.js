@@ -499,6 +499,7 @@
     if (S.sample.on) return Promise.resolve();
     var mine = quiet ? gen : ++gen, mc = ++coreGen;
     S.coreTried = Date.now();
+    loadCuts();
     if (quiet) { S.bg = { state: "loading" }; render(true); }   // C-25: the screen stays as it is; the freshness line says "updating…"
     else if (S.copy) { S.bg = null; S.copy.state = "updating"; render(); }   // the saved copy stays on screen (labeled) while the fresh read is out
     else { S.bg = null; S.load = { core: "loading", coreNotes: [], error: "" }; render(); }
@@ -844,8 +845,16 @@
     renderSoon();
   }
 
+  // Offseason cuts: whether cuts are open, asked again after a minute whenever the cut prices are wanted or the league is read again
+  function loadCuts() {
+    var c = S.cuts || (S.cuts = { at: 0, closed: null });
+    if (S.sample.on || Date.now() - c.at < 60000) return;
+    c.at = Date.now();
+    loader.loadCuts().then(function (closed) { if (S.cuts === c && JSON.stringify(closed) !== JSON.stringify(c.closed)) { c.closed = closed; renderSoon(); } });
+  }
   function loadPenalty(force) {
     if (S.sample.on) return;
+    loadCuts();
     if (!force && (S.penalty.state === "loading" || S.penalty.state === "ok")) return;
     S.penalty = { state: "loading" };
     var mine = gen;

@@ -871,13 +871,14 @@
     var opts = '<option value="">' + (needSpot ? "Choose who to drop" : "No drop") + "</option>" + mine.sort(function (a, b) { return (POS_SORT[a.pos] || 99) - (POS_SORT[b.pos] || 99) || (Number(b.salary) || 0) - (Number(a.salary) || 0) || a.name.localeCompare(b.name); }).map(function (p) {
       var sel = String(cur) === String(p.id), dc = chk ? chk(S, p, true) : null;
       var noSpot = !!needSpot && p.status !== "active";
-      var tail = noSpot ? " · opens no spot" : dc && dc.ok ? " · cut " + (dc.exempt ? "$0" : k$(dc.penalty)) : dc ? " · " + dc.why.replace(/\.$/, "") : "";
+      var tail = noSpot ? " · opens no spot" : dc && dc.ok ? " · cut " + (dc.exempt ? "$0" : k$(dc.penalty)) : dc ? " · " + (dc.short || dc.why).replace(/\.$/, "") : "";
       return '<option value="' + esc(p.id) + '"' + (sel ? " selected" : "") + ((noSpot || (dc && !dc.ok)) && !sel ? " disabled" : "") + ">" + esc("Drop " + p.name + " " + posText(p.pos) + (p.status !== "active" ? " (" + p.status.toUpperCase() + ")" : "") + tail) + "</option>";
     }).join("");
     return '<select class="mksel" data-act="' + act + '"' + (i == null ? "" : ' data-i="' + i + '"') + ' aria-label="Who to drop">' + opts + "</select>";
   }
   // Keith 2026-12-04 ruling (#1503, one screen): build every bid here and finish here. Submit to MFL sends every changed group in ONE request;
   // + Add another player searches free agents in place. Leaving with unsent changes asks first (app.js). Nothing unsent is listed anywhere else.
+  function cutsLine(S) { var c = S.cuts && S.cuts.closed; return c ? '<div class="mu sm warn mkcuts">' + esc(c.why) + "</div>" : ""; }   // offseason cuts: said once on the sheet
   function nameBid(S, p) { var y = info(S, p.add_pid); return (y ? y.name : p.add_pid) + " " + k$(p.bid_dollars); }
   function bidSheet(S) {
     var m = S.mk, bs = m.bs, x = bs && bs.pid ? info(S, bs.pid) : null, snap = cartSnapshot(S), n = Object.keys(snap).length;
@@ -941,6 +942,7 @@
     var stale = groups.some(function (g) { return g.stale; }), can = n > 0 && !stale && !m.busy && !(bs && bs.pid && !bs.where) && !fit.waiting;
     if (n && fit.waiting) out += '<div class="mu sm mkcapq">Checking cap space…</div>';
     if (n && fit.backs.length) out += '<div class="sm warn mkfitn">' + esc("Not sent: " + groupsText(fit.backs) + ". Tap Submit to see why.") + "</div>";
+    out += cutsLine(S);
     out += btn("mksubmit", "btn pri blk", can ? "" : " disabled", esc(m.busy ? "Sending…" : n ? (fit.backs.length && !fit.sendable.length ? "Nothing fits yet · tap to see why" : "Submit to MFL (" + (fit.backs.length ? fit.sendable.length + " of " + n : n) + (n === 1 ? " group)" : " groups)")) : "Submit to MFL"));
     out += btn("mkaddmore", "btn blk", m.busy || (bs && bs.pid && !bs.where) ? " disabled" : "", "+ Add another player");
     out += '<div class="mu sm ctr">' + (n ? "Not on MFL until you tap Submit to MFL." : "Nothing changed yet.") + "</div>" + btn("mkclose", "btn blk", "", n ? "Close" : "Cancel");
@@ -963,7 +965,7 @@
   function addSheet(S) {
     var ad = S.mk.ad, x = info(S, ad.pid), block = addBlock(S, ad.drop);
     var out = '<div class="ex">' + esc((x ? posText(x.pos) + " · " + (x.club || "FA") + " · " : "") + "$1K · 1 year · first come, first served") + "</div>" +
-      dropSelect(S, "mkadddrop", null, ad.drop, addNeedsSpot(S)) + rosterLine(S, { drop_pid: ad.drop }) + capLine(S, ADD_SALARY, ad.drop, " after this add") + dropLine(S, ad.drop) +
+      dropSelect(S, "mkadddrop", null, ad.drop, addNeedsSpot(S)) + cutsLine(S) + rosterLine(S, { drop_pid: ad.drop }) + capLine(S, ADD_SALARY, ad.drop, " after this add") + dropLine(S, ad.drop) +
       (ad.drop ? '<div class="mu sm">A drop can’t be undone.</div>' : "") + (block ? '<div class="sm warn"><b>' + esc(block) + "</b></div>" : "") +
       btn("mkaddsend", "btn pri blk", S.mk.busy || block ? " disabled" : "", S.mk.busy ? "Adding…" : "Add now") + btn("mkclose", "btn blk", "", "Cancel");
     return sheet("Add · " + (x ? x.name : "Player " + ad.pid), out);
