@@ -106,7 +106,8 @@ test('Quick look beside a table takes all three away or none', { skip: !tools },
 });
 test('Statistics: a season without the figures is never left in their order', { skip: !tools }, async () => {
   const page = await open('statistics/player-stats'); await page.locator('#stats-columns').click(); await page.locator('[data-group="xfp"] input').check(); await page.keyboard.press('Escape'); await page.locator('.st-ledger thead').getByRole('button', { name: /^xFP/ }).click(); assert.equal(await page.locator('.st-ledger th[aria-sort]').getAttribute('data-column'), 'xfp');
-  await page.locator('#stats-season').evaluate((n, y) => { n.value = y; n.dispatchEvent(new Event('change', { bubbles: true })); }, String(index.season - 3)); await page.waitForFunction(() => !document.querySelector('.st-ledger [data-column="xfp"]')); assert.equal(await page.locator('.st-ledger th[aria-sort]').getAttribute('data-column'), 'pointsRank'); await shut(page);
+  await page.locator('#stats-season').evaluate((n, y) => { n.value = y; n.dispatchEvent(new Event('change', { bubbles: true })); }, String(index.season - 3)); await page.waitForFunction(() => !document.querySelector('.st-ledger [data-column="xfp"]')); assert.equal(await page.locator('.st-ledger th[aria-sort]').getAttribute('data-column'), 'pointsRank');
+  await page.locator('#stats-season').evaluate((n, y) => { n.value = y; n.dispatchEvent(new Event('change', { bubbles: true })); }, String(index.season)); await page.locator('.st-ledger [data-column="xfp"]').first().waitFor(); assert.equal(await page.locator('.st-ledger th[aria-sort]').getAttribute('data-column'), 'xfp', 'the order he chose is back'); await shut(page);
 });
 test('Players: too few rushes for a rate is gray, after everyone who has enough', { skip: !tools }, async () => {
   const page = await open('players'); await production(page, 'RB'); await page.locator('.players-ledger thead').getByRole('button', { name: /^Yds\/rush/ }).click();
