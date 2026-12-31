@@ -13,6 +13,7 @@
 //   Left out, both come from what the league has already told the signed-in owner. That is only ever the owner's own team.
 import {officeTeam,extensionPrice,RULES} from './cap_team.js';
 import {contractStartWeeks,cutCost,SEASON_WEEKS,weekOf} from './cap_cut.js';
+import {TAXI} from './taxi_rule.js';
 import {OPENINGS} from './cap_season.js';
 import {leagueAnswer,chargesFor,chargesSettled} from './league_answers.js';
 import {playerIndex} from './player_index.js';
@@ -35,21 +36,23 @@ const action=(row,key)=>row.actions.find(a=>a.key===key)??null;
 const inSeason=(move,season)=>!!move&&ADDED.includes(move.kind)&&weekOf(move.at,season)>0;
 
 /**
- * What a cut costs once contracts have rolled over: {cost, rolls}. Every week is earned by then. A taxi player who can go now for nothing still can then.
+ * What a cut costs once contracts have rolled over: {cost, rolls}. Every week is earned by then. A taxi player who can go now for nothing still can then, and so can one on the
+ * active roster if every week still to come leaves him within his three call-ups (B2: the free cut follows eligibility, not the roster spot). If it might not, his price isn't known.
  * A total under $5,000 is priced by the years left (league_context_v1.md §1.D1), and rolling over takes one off, so two years left become the free last year.
  * rolls: what the same cut would cost while both years are still left, when that is different.
  */
-function cutAfterSeason(row,startWeeks){
+function cutAfterSeason(row,startWeeks,completed){
  if(row.cut.cost===null||!startWeeks)return {cost:null,rolls:null};
- const c=cutCost(row.contract,{completedWeeks:SEASON_WEEKS,startWeek:startWeeks.get(row.id),taxi:row.cut.cost===0&&row.status==='taxi'});
+ const free=row.cut.rule==='taxi',most=row.taxi?.most??null,stays=row.status==='taxi'||(most!==null&&Number.isInteger(completed)&&most+Math.max(0,SEASON_WEEKS-completed)<=TAXI.callups);
+ const c=cutCost(row.contract,{completedWeeks:SEASON_WEEKS,startWeek:startWeeks.get(row.id),taxi:free?stays||null:false});
  return c.rule==='flat'&&row.contract.remainingYears===2?{cost:0,rolls:c.cost}:{cost:orNull(c.cost),rolls:null};
 }
 /** One contract as the planner reads it. at: {confirmed, planning}. was: what last season paid, once contracts have rolled over. */
-function contractRecord(row,startWeeks,at,was){
+function contractRecord(row,startWeeks,at,was,completed=null){
  const c=row.contract,kind=loadedKind(c),extend=action(row,'extend')??action(row,'extendLater'),refused=extend?.state==='closed',tag=row.tag;
  const price=years=>{const p=extensionPrice(row,years,at.confirmed);return p.ok&&!refused?p.next:null;};
  // A cut charged to any other season isn't this planner's to price.
- const cut=row.chargeSeason===at.planning?orNull(row.cut.cost):null,rolled=at.confirmed===at.planning,after=rolled?{cost:cut,rolls:null}:cutAfterSeason(row,startWeeks);
+ const cut=row.chargeSeason===at.planning?orNull(row.cut.cost):null,rolled=at.confirmed===at.planning,after=rolled?{cost:cut,rolls:null}:cutAfterSeason(row,startWeeks,completed);
  const x={y:rolled?[orNull(was),...row.years]:row.years.slice(),ld:kind===null?null:kind?1:0,rk:/^Rookie/.test(c.contractStatus)&&!/WW/.test(c.contractStatus)?1:0,term:c.term,cut,end:after.cost,cs:c.contractStatus};
  if(after.rolls!==null)x.rolls=after.rolls;
  if(row.tagLimit&&!row.tagLimit.tagged)x.tl=neutral(row.tagLimit.why);   // under a tag's limits, though the contract doesn't say "Tag"
@@ -149,7 +152,7 @@ export function plannerInputs(snapshot,{franchiseId,now,charges,answers}={}){
  const teams=new Map(ids.map(id=>[id,officeTeam(snapshot,id)])),startWeeks=view.transactions?contractStartWeeks(view.transactions.rows,SEASON):null,rows=new Map(),paid=new Map((last?.contracts?.rows??[]).map(c=>[c.playerId,c.currentSalary])),ended=new Set(rolled?view.contracts?.ended??[]:[]);
  for(const [id,team] of teams){
   D.room[id]=orNull(team.plan[0]?.room);
-  for(const row of team.rows){rows.set(row.id,row);if(row.contract)D.x[row.id]=contractRecord(row,startWeeks,at,paid.get(row.id));}
+  for(const row of team.rows){rows.set(row.id,row);if(row.contract)D.x[row.id]=contractRecord(row,startWeeks,at,paid.get(row.id),team.completed);}
   // MFL's own charges for the season being planned, now that it is the confirmed one: the same amount its cap room is worked out with
   // A team that cut players and has no charge in MFL yet: its room is the most it can be (checkRollover in league_season.js).
   if(rolled){const v=orNull(team.plan[0]?.adjustments);D.booked[id]=v!==null&&snapshot.leagueYear?.unsure?.includes(id)?[v,null]:v;}

@@ -20,7 +20,7 @@ export function makeWorld({ kind = 'full', artwork = 'none', beforeFinalize, tes
   fs.mkdirSync(dist, { recursive: true }); fs.mkdirSync(priv, { recursive: true });
   if (kind === 'full') writeCoreFiles(APP, dist);
   if (beforeFinalize) beforeFinalize(dist);
-  const passing = { artwork, commit, at: NOW, browser: true, pass: 222, fail: 0, skipped: 0, rows: [{ label: 'offline tests', pass: 140, fail: 0, skipped: 0 }, { label: 'browser: behavior', pass: 12, fail: 0, skipped: 0 }] };
+  const passing = { artwork, commit, at: NOW, browser: true, pass: 222, fail: 0, skipped: 0, known: [], rows: [{ label: 'offline tests', pass: 140, fail: 0, skipped: 0 }, { label: 'browser: behavior', pass: 12, fail: 0, skipped: 0 }] };
   const { stamp } = finalizeDist(dist, { kind, artwork, commit, dirty: false, builtAtMs: Date.parse(NOW), tests: tests === undefined ? passing : tests, previousCommit: null, changes: [] });
   const tokenPath = path.join(tmp, 'token_declaration.json');
   fs.writeFileSync(tokenPath, JSON.stringify({ expires_utc: iso(Date.parse(NOW) + tokenDays * 864e5), permissions: tokenPerms, declared_utc: NOW }));

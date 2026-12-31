@@ -3,6 +3,7 @@ import {h} from '../../lib/dom.js';
 import {Tile} from '../player/portrait.js';
 import {openPlayerProfile} from '../player/profile.js';
 import {fname} from '../league/season_model.js';
+import {overWord} from '../league/result_label.js';
 import {byUnit,placedByScore,placed,kickoffText,round} from './week_model.js';
 import {Mark,Score,one,signed,tone,none,marginText,minutesLeft} from './bits.js';
 import {StillToPlay,lead} from './around.js';
@@ -20,7 +21,7 @@ export function PrimeTime({model,id,opponent,onOpponent,bios=()=>()=>null}){
  const units=[me,...opponents.map(o=>model.team(o))].filter(t=>t?.known).map(t=>({t,u:byUnit(t,model.final?placedByScore:placed)})),what=before?'finish':'points',still=StillToPlay(model,sides.map(t=>t.id));
  return h('div',{class:'gd-prime-view ondark',id:'gd-band'},
   opponents.length>1?h('div',{class:'gd-prime-pick',role:'group','aria-label':'Opponent'},opponents.map(o=>{const t=model.team(o),m=marginText(model,me,t);return h('button',{type:'button',id:'gd-opponent-'+o,'aria-pressed':String(o===opponent),on:{click:()=>onOpponent(o,'gd-opponent-'+o)}},h('span',{class:'gd-pick-name'},fname(o)),t.points!==null?h('b',null,one(t.points)):t.finish?.total!=null?h('b',null,h('small',null,'proj'),' ',one(t.finish.total)):h('b',null,'–'),m?h('span',{class:tone(m.d)},signed(m.d)):null);})):null,
-  h('div',{class:'gd-faceoff'},side(me,false),h('div',{class:'gd-between'},now?[h('b',{class:tone(now.d)},signed(now.d)),h('span',null,model.final?'Final':'now'),!model.final&&ahead!==null?h('span',null,signed(ahead)+' projected'):null]:!model.final&&ahead!==null?[h('b',{class:tone(ahead)},signed(ahead)),h('span',null,'projected')]:h('span',null,'vs'),h('small',null,fname(id))),them?side(them,true):h('div',{class:'gd-face is-right'},h('span',{class:'gd-waiting'},'No game'))),
+  h('div',{class:'gd-faceoff'},side(me,false),h('div',{class:'gd-between'},now?[h('b',{class:tone(now.d)},signed(now.d)),h('span',null,model.final?overWord(model.snapshot,model.week):'now'),!model.final&&ahead!==null?h('span',null,signed(ahead)+' projected'):null]:!model.final&&ahead!==null?[h('b',{class:tone(ahead)},signed(ahead)),h('span',null,'projected')]:h('span',null,'vs'),h('small',null,fname(id))),them?side(them,true):h('div',{class:'gd-face is-right'},h('span',{class:'gd-waiting'},'No game'))),
   lost?h('p',{class:'gd-prime-off'},'Player scores aren’t available right now. This view fills in when MFL answers.'):[h('h3',null,HEAD[model.final?'final':model.state]??HEAD.before),h('div',{class:'gd-pair'},sides.map(list))],still?[h('h3',null,'Still to play'),still]:null,
   units.length?[h('h3',null,before?'Projected by unit':'By unit'),h('table',{class:'gd-units'},h('caption',{class:'sr-only'},before?'Projected points by unit':'Points by unit'),h('thead',null,h('tr',null,h('th',{scope:'col'},'Unit'),units.map(x=>h('th',{scope:'col'},h('span',{class:'gd-unit-name'},fname(x.t.id)),h('span',{class:'gd-unit-code'},Mark(x.t.id)))))),
    h('tbody',null,units[0].u.map((r,i)=>h('tr',null,h('th',{scope:'row'},UNIT[r.group]??r.group),units.map(x=>h('td',null,x.u[i][what]===null?none('Not available'):one(x.u[i][what]))))),h('tr',{class:'is-total'},h('th',{scope:'row'},'Total'),units.map(x=>{const v=before?x.t.finish?.total??null:x.t.points;return h('td',null,v===null?none('Not available'):one(v));}))))]:null);

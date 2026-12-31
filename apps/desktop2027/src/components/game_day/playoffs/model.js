@@ -21,10 +21,13 @@ export const pickLabel=(n,round=1)=>round+'.'+String(n).padStart(2,'0');
 // ---------- how sure a result is ----------
 /** When a week's scores were read, in seconds, or null. */
 const readAt=(s,week)=>{const r=(s.resultReads??[]).find(r=>r.week===week);if(r)return r.readAt/1000;const at=Date.parse(s.sourceCommitUtc??s.snapshotDate+'T12:00:00Z');return Number.isFinite(at)?at/1000:null;};
-/** {state, readAt, closes}: official only when the scores were read after corrections closed, at noon Eastern on the following Thursday. */
+/** How many of that week's scores MFL has changed since this copy read them: named when every player's scores were read again (scripts/lib/everyone_snapshot.mjs). Once the
+ *  week itself has been read again after that, it holds MFL's newer answer. */
+export const scoresChanged=(s,week)=>{const at=readAt(s,week);return at!==null&&at*1000>=Date.parse(s.everyone?.readAt)?0:(s.everyone?.changed??[]).filter(c=>c.week===week).length;};
+/** {state, readAt, closes, changed}: official only when the scores were read after corrections closed, at noon Eastern on the following Thursday, and MFL isn't known to say otherwise now. */
 export function resultStanding(s,week){
- const closes=weekStarts(s.season,week+1)+5*HOUR,at=readAt(s,week);
- return {state:at!==null&&at>=closes?'official':'provisional',readAt:at,closes};
+ const closes=weekStarts(s.season,week+1)+5*HOUR,at=readAt(s,week),changed=scoresChanged(s,week);
+ return {state:at!==null&&at>=closes&&!changed?'official':'provisional',readAt:at,closes,changed};
 }
 
 // ---------- the season being played ----------

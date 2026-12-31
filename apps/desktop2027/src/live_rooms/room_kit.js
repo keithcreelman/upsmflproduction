@@ -1,7 +1,7 @@
 // What both rooms share: the replay strip and its clock, times in words, and what an owner keeps privately in this browser.
 import {h} from '../lib/dom.js';
 import {store} from '../core/store.js';
-import {placeFor} from '../core/whose.js';
+import {placeFor,whose} from '../core/whose.js';
 import {boardBook} from '../data/draft_board.js';
 import {announce,releaseAnnouncement} from '../core/announcer.js';
 import {etClock,etDay} from '../live/when.js';
@@ -93,6 +93,13 @@ export function dayJumps(from,to){
  for(;;){day=new Date(Date.parse(day+'T00:00:00Z')+24*HOUR).toISOString().slice(0,10);const at=Date.parse(day+'T12:00:00Z');if(at>=to)break;out.push({at,label:weekdayDateLabel(day)});}
  return [...out,{at:to,label:'The end'}];
 }
+
+// ---------- whose room this is ----------
+/**
+ * The one question before anything of an owner's own is worked out or shown, in the replays too: is the reader signed in as this team? Nobody signed in, another
+ * owner, the commissioner, and a copy with no sign-in at all all get the public board. feed: a practice event on one Mac has a sign-in of its own.
+ */
+export const ownRoom=(team,feed=null)=>{const self=whose();return self===team||self===null&&!!feed&&feed.signedInAs()===team;};
 
 // ---------- kept in this browser, for one team ----------
 /** Target prices and notes: {player: {target, note}}. Nobody else sees them and they are never sent. */

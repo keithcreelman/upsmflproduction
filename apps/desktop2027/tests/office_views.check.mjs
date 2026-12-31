@@ -117,10 +117,10 @@ test('the adjusted rank by hand: each game against what that opponent scored in 
   const early = adjustedBefore(made, { season: 2026 }, 3); assert.deepEqual([early.from, early.to], [1, 2]); near(early.teams.AAA.QB.by, ((10 - 14) + (20 - 22)) / 2, 1e-9, 'nothing from Week 3 is in it');
   assert.equal(adjustedBefore(made, { season: 2026 }, 2).teams.AAA.QB, undefined, 'after one week nobody has another game to compare with, which isn’t a 0'); for (const [b, s, w] of [[made, 2026, 1], [made, 2026, 5], [made, 2025, 3], [null, 2026, 3]]) assert.equal(adjustedBefore(b, { season: s }, w), null);
 });
-test('the adjusted rank for 2026, Weeks 1–15, against a program kept apart from this one; the plain rank is its own figure', () => {
+test('the adjusted rank for 2026, Weeks 1–15, against a program kept apart from this one (run again December 31, once every scorer had his box score); the plain rank is its own figure', () => {
   const adjusted = adjustedBefore(book, index, 16), plain = allowedBefore(book, index, 16);
   // [position, team, above or below what its opponents usually score, adjusted rank, plain rank]
-  for (const [pos, team, by, rank, raw] of [['QB', 'IND', 0.7, 17, 19], ['QB', 'MIN', -11.3, 32, 32], ['QB', 'DAL', 6.2, 2, 3], ['QB', 'CIN', 2.4, 10, 16], ['QB', 'SEA', -8.3, 31, 30], ['RB', 'DEN', -0.6, 19, null], ['WR', 'BUF', 2.3, 10, null], ['PN', 'KC', 1.2, 9, null]]) {
+  for (const [pos, team, by, rank, raw] of [['QB', 'IND', 0.7, 17, 19], ['QB', 'MIN', -11.3, 32, 32], ['QB', 'DAL', 6.2, 2, 3], ['QB', 'CIN', 2.4, 10, 16], ['QB', 'SEA', -8.3, 31, 30], ['RB', 'DEN', -0.5, 19, 11], ['WR', 'BUF', 2.3, 10, null], ['PN', 'KC', 1.2, 9, null]]) {
     const a = adjusted.teams[team][pos]; near(a.by, by, 0.051, `${pos} ${team}`); assert.deepEqual([a.rank, a.of, a.games], [rank, 32, 14], `${pos} ${team}`); if (raw !== null) assert.equal(plain.teams[team][pos].rank, raw, `${pos} ${team}`);
   }
 });

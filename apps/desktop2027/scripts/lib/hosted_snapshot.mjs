@@ -65,10 +65,11 @@ const list=(v,n,fields,label)=>{
 const AT=/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/;
 function validateEveryone(s){
  const unique=(rows,label)=>{if(new Set(rows.map(r=>r.playerId)).size!==rows.length||rows.some(r=>!/^\d{1,10}$/.test(r.playerId)))refuse(label);};
- obj(s.everyone,keys('readAt throughWeek checkedScores rows'),'all player scores');
+ obj(s.everyone,keys('readAt throughWeek checkedScores changed rows'),'all player scores');
+ list(s.everyone.changed,null,keys('week playerId was now'),'scores MFL has changed');
  list(s.everyone.rows,null,keys('playerId weeks'),'all player score rows');unique(s.everyone.rows,'all player score rows');
  const through=s.everyone.throughWeek;
- if(!AT.test(s.everyone.readAt)||!Number.isInteger(through)||through<s.throughWeek||through>=s.postseason.currentWeek||s.everyone.rows.some(r=>!Array.isArray(r.weeks)||r.weeks.length!==through||r.weeks.some(v=>v!==null&&!Number.isFinite(v))||r.weeks.every(v=>v===null)))refuse('all player scores');
+ if(!AT.test(s.everyone.readAt)||!Number.isInteger(through)||through<s.throughWeek||through>=s.postseason.currentWeek||s.everyone.changed.some(c=>!Number.isInteger(c.week)||c.week<1||c.week>through||!/^\d{1,10}$/.test(c.playerId)||c.was===c.now||[c.was,c.now].some(v=>v!==null&&!Number.isFinite(v)))||s.everyone.rows.some(r=>!Array.isArray(r.weeks)||r.weeks.length!==through||r.weeks.some(v=>v!==null&&!Number.isFinite(v))||r.weeks.every(v=>v===null)))refuse('all player scores');
  obj(s.projections,keys('week readAt rows'),'projections');
  list(s.projections.rows,null,keys('playerId points'),'projection rows');unique(s.projections.rows,'projection rows');
  if(!AT.test(s.projections.readAt)||s.projections.week!==through+1||s.projections.rows.some(r=>!Number.isFinite(r.points)))refuse('projections');
@@ -141,7 +142,7 @@ export function validateProjection(s){
  };
  // The schema above covers all deliberately nested objects. Reject object/array
  // substitution into every ordinary scalar field by checking allowed paths.
- const nested=new Set(['rows','matchups','rosters','playerScores','contracts','market','draft','lineups','players','weeks','summaries','subtotals','gross','amounts','aavSegments','salarySchedule','inventory','history','postseason','completed','upcoming','injuries','seeds','calendar','center','issues','sections','transactions','added','removed','seedDetail','postseasonLineups','champions','everyone','projections']);
+ const nested=new Set(['rows','matchups','rosters','playerScores','contracts','market','draft','lineups','players','weeks','summaries','subtotals','gross','amounts','aavSegments','salarySchedule','inventory','history','postseason','completed','upcoming','injuries','seeds','calendar','center','issues','sections','transactions','added','removed','seedDetail','postseasonLineups','champions','everyone','changed','projections']);
  const check=(v)=>{
   if(Array.isArray(v)){for(const x of v)check(x);return;}
   if(v&&typeof v==='object'){for(const [k,x] of Object.entries(v)){if(x!==null&&typeof x==='object'&&!nested.has(k))refuse('nested scalar field');check(x);}return;}
@@ -200,8 +201,10 @@ function secureModes(dir){
   if(e.isDirectory())secureModes(p);else fs.chmodSync(p,0o600);
  }
 }
+/** Every known failure is in the record by name, as many as the parts counted. A record that doesn't say is refused: nobody could tell what it left out. */
+const knownNamed=r=>Array.isArray(r.known)&&r.known.every(k=>typeof k?.name==='string'&&k.name.length>0)&&Array.isArray(r.rows)&&r.rows.reduce((n,x)=>n+(x.known??0),0)===r.known.length;
 export function validTestRecord(record,commit,artwork){
- return record?.commit===commit&&record.artwork===artwork&&record.browser===true&&record.fail===0&&record.skipped===0&&Number.isInteger(record.pass)&&record.pass>0&&Number.isFinite(Date.parse(record.at))&&
+ return record?.commit===commit&&record.artwork===artwork&&record.browser===true&&record.fail===0&&record.skipped===0&&Number.isInteger(record.pass)&&record.pass>0&&Number.isFinite(Date.parse(record.at))&&knownNamed(record)&&
  Array.isArray(record.rows)&&REQUIRED_LABELS.every(label=>record.rows.some(r=>r.label===label&&r.pass>0&&r.fail===0&&r.skipped===0));
 }
 /** The text of that season's contract log, or null when there isn't one. */
@@ -244,7 +247,7 @@ export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,ar
  const digest=digestOf(hashes(core));
  const stamp={kind:'snapshot-candidate',tier:TIER,buildId:'t1c-'+commit.slice(0,8)+'-'+digest.slice(0,8),commit,digest,
   builtAt:tests.at,builtDate:tests.at.slice(0,10),validatedAt:tests.at,sourceDate:SOURCE.snapshotDate,network:'read-only',artwork,
-  snapshotSha256:sha256(read(DATA_PATH)),articlesSha256:articles?sha256(read(ARTICLES_PATH)):null,historySha256:history?sha256(read(HISTORY_PATH)):null,draftBookSha256:draftBook?sha256(read(BOOK_PATH)):null,statisticsSha256:statistics?sha256(read(STATISTICS_PATH)):null,leagueHistorySha256:leagueHistory?sha256(read(LEAGUE_HISTORY_PATH)):null,roomsSha256:rooms?sha256(read(ROOMS_PATH)):null,...(primeReplay?{primeReplaySha256:sha256(read(PRIME_REPLAY_PATH))}:{}),...(callups?{callupsSha256:sha256(read(CALLUPS_PATH))}:{}),...(contractHistory?{contractHistorySha256:sha256(read(CONTRACT_HISTORY_PATH))}:{}),...(expectedPoints?{expectedPointsSha256:sha256(read(EXPECTED_POINTS_PATH))}:{}),files:core.size,tests:{pass:tests.pass,fail:0,skipped:0,browser:true}};
+  snapshotSha256:sha256(read(DATA_PATH)),articlesSha256:articles?sha256(read(ARTICLES_PATH)):null,historySha256:history?sha256(read(HISTORY_PATH)):null,draftBookSha256:draftBook?sha256(read(BOOK_PATH)):null,statisticsSha256:statistics?sha256(read(STATISTICS_PATH)):null,leagueHistorySha256:leagueHistory?sha256(read(LEAGUE_HISTORY_PATH)):null,roomsSha256:rooms?sha256(read(ROOMS_PATH)):null,...(primeReplay?{primeReplaySha256:sha256(read(PRIME_REPLAY_PATH))}:{}),...(callups?{callupsSha256:sha256(read(CALLUPS_PATH))}:{}),...(contractHistory?{contractHistorySha256:sha256(read(CONTRACT_HISTORY_PATH))}:{}),...(expectedPoints?{expectedPointsSha256:sha256(read(EXPECTED_POINTS_PATH))}:{}),files:core.size,tests:{pass:tests.pass,fail:0,skipped:0,known:tests.known.map(k=>k.name),browser:true}};
  write(dir,'build.json',JSON.stringify(stamp,null,2)+'\n');
  write(dir,'build-info.js','window.__UPS_BUILD__ = Object.freeze('+JSON.stringify(stamp)+');\n');
  write(dir,'MANIFEST.sha256',manifest(filesAt(dir)));

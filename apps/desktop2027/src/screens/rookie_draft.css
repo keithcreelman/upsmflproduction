@@ -319,6 +319,7 @@
 .dm-people li { display:grid; grid-template-columns:4ch minmax(0,1fr) auto; align-items:center; gap:var(--ups-space-3); padding-block:var(--ups-space-3); border-block-end:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
 .dm-people li > div { display:grid; gap:var(--ups-space-1); justify-items:start; min-width:0; }
 .dm-people small { color:var(--ups-color-text-secondary); }
+.dm-room.is-public .dm-people li { grid-template-columns:minmax(0,1fr); }
 .dm-people .dm-rank { text-align:center; color:var(--ups-color-accent-interactive); }
 .dm-people-act { display:flex; gap:var(--ups-space-2); }
 /* the window before a selection is sent */

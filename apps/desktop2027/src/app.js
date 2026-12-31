@@ -17,7 +17,7 @@ import { Ribbon } from './components/ribbon/ribbon.js';
 import { renderHeader, installFolding } from './components/header/header.js';
 import { Footer, noticesWords } from './components/footer/footer.js';
 import { createPopovers, Menu, AlertsPanel } from './components/panel/panel.js';
-import { openDialog, whenDialogsClose } from './components/dialog/dialog.js';
+import { leaveWindows, openDialog, whenDialogsClose } from './components/dialog/dialog.js';
 import { installToastHost, toast, getMessages, onMessages, resetMessages } from './components/toast/toast.js';
 import { Identity, loadIdentityManifest } from './components/identity/identity.js';
 import { Button } from './components/controls/controls.js';
@@ -305,6 +305,7 @@ function arrive() {
 }
 
 function onRoute(screen, id) {
+  leaveWindows(true);   // first, so no window from the page being left is over the next one, and the keyboard goes on to that page's title
   if (namesFor) askOwnerNames();   // only when the last try got no answer
   const back = arrive();
   if (LOCAL_STANDINGS && id === 'commissioner') screen = isCommissioner() ? { ...screen, title: 'Commissioner' } : notFound;   // for anyone else the address is like any that doesn't exist
@@ -331,7 +332,7 @@ function welcome() {
 
 let lastSummary = null;
 S.subscribe(() => {
-  render();
+  leaveWindows(); render();
   setTimeout(welcome);
   const v = S.alertsView();
   if (!LOCAL_STANDINGS && v && v.summary !== lastSummary + '') {
@@ -366,6 +367,7 @@ async function start() {
   mountAnnouncer(); installToastHost(); installEventRecorder(); resetMessages();
   pop = createPopovers(els.header);
   onMessages((n) => { const m = $('#ups-messages'); if (m) { m.textContent = noticesWords(n); m.hidden = !n; } });
+  onWhose(() => leaveWindows()); addEventListener('pageshow', (e) => { if (e.persisted) leaveWindows(true); });   // another person here, or a page the browser kept whole and shows again on Back
   onWhose(resetMessages);   // one person's notices are never left for the next
   { // the build stamp arrives as a script file (build-info.js), never through the network API: the content policy forbids any request
     const b = window.__UPS_BUILD__;

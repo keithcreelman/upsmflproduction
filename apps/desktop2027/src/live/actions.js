@@ -508,17 +508,20 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
     } catch (e) { return no(e instanceof Stop ? e.message : 'This couldn’t be checked. Try again.', e instanceof Early ? { early: true } : e instanceof Ask ? { ask: e.ask } : {}); }
   }
 
-  function send(plan) {
+  /** why(): asked right before anything goes out: the reason the page it was reviewed on is no longer the one on the screen, or null. */
+  function send(plan, why = null) {
     if (SENDS_ENABLED !== true) return Promise.resolve(say('sending_off', OFF));
     const held = plan && inside.get(plan);
     if (!held) return Promise.resolve(say('refused', 'Review it again first. Nothing was sent.'));
-    if (!held.answer) held.answer = once(held);   // a second click gets the first one's answer
+    if (!held.answer) held.answer = once(held, why);   // a second click gets the first one's answer
     return held.answer;
   }
   /** Everything the review said, for telling whether any of it is different now. */
   const terms = (p) => JSON.stringify([p.title, p.lines, p.terms ?? null]);
-  async function once(held) {
+  async function once(held, why) {
+    const left = () => { if (!why) return null; try { const w = why(); return w ? say('refused', `${w} Nothing was sent.`) : null; } catch { return say('refused', 'This couldn’t be checked again, so nothing was sent.'); } };
     const { plan, id, args, key, fid, run, at, playerId, was, about } = held;
+    const early = left(); if (early) return early;
     if (busy.has(key)) return say('refused', 'Something else for this is still being sent. Nothing more was sent.');
     if (now() - at > PLAN_KEPT_MS) return say('refused', 'This was reviewed a while ago. Review it again; nothing was sent.');
     busy.add(key); let sent = null, answer = null;
@@ -531,6 +534,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
       reads.invalidate(); const again = await prepare(id, args);
       if (!again.ok) return again.ask ? Object.freeze({ ...say('refused', `${again.why} Nothing was sent.`), ask: again.ask }) : say('refused', `${again.why} Nothing was sent.`);
       if (terms(again) !== terms(plan)) return say('refused', 'This changed after you reviewed it. Review the new terms; nothing was sent.');
+      const late = left(); if (late) return late;   // the last thing asked. From the next line on it counts as sent, and leaving the page changes nothing
       sent = pending.begin(fid, { key, action: id, playerId: playerId ?? (id === 'add_player' && args?.add != null ? String(args.add) : null), title: plan.title, lines: plan.lines, was, same: sameAs(id, args), move: id === 'roster_move' ? args.move : null, ...(about.touch ? {} : { touch: [playerId] }), ...about });
       if (sent === null) return say('refused', 'This browser can’t keep a record of what you send, so nothing was sent. Free some space in it, or use another browser.');
       try { answer = await run(); return { ...answer, sendId: sent }; } finally { reads.invalidate(); }

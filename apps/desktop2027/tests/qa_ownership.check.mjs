@@ -77,7 +77,7 @@ test('League history doesn’t say past ownership is unconfirmed',()=>{
 test('the two old team names that wait for the commissioner are in no built file: every data file of the whole private build is read',()=>{
  const dir=fs.mkdtempSync(path.join(tmpdir(),'ups-held-')),commit='a'.repeat(40);
  try{
-  const tests={commit,artwork:'none',at:'2026-12-24T15:00:00Z',pass:1,fail:0,skipped:0,browser:true,rows:REQUIRED_LABELS.map(label=>({label,pass:1,fail:0,skipped:0}))};
+  const tests={commit,artwork:'none',at:'2026-12-24T15:00:00Z',pass:1,fail:0,skipped:0,known:[],browser:true,rows:REQUIRED_LABELS.map(label=>({label,pass:1,fail:0,skipped:0}))};
   buildCandidate(APP,dir,S,{commit,tests,articles:readPinnedArticles(APP,S),history:readPlayoffHistory(APP),draftBook:readDraftBook(APP),statistics:readStatistics(APP),primeReplay:readPrimeReplay(),leagueHistory:readLeagueHistory(APP),rooms:readRooms(APP),callups:{2026:{1:[1]}},contractHistory:process.env.UPS_CONTRACT_HISTORY?readContractHistory(process.env.UPS_CONTRACT_HISTORY):{book:madeUpHistory(),review:JSON.stringify(MADE_UP_REVIEW)},expectedPoints:madeUpBook({2026:{through:14,players:lines([{id:'1',pos:'RB'}],14)}})});   // the call-up record exists only after the season; it holds player numbers and weeks
   const files=everyFile(dir),built=f=>f.startsWith('js/data/');assert.ok(['_headers','MANIFEST.sha256','robots.txt','index.html'].every(f=>files.has(f)),'every type of file is read');
   // Every data file the build fills in is really filled in, so none is passed over because it is empty.

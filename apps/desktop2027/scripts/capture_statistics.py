@@ -29,7 +29,7 @@ FIELDS = {
     "RB": [*RUSH, "rush_first_downs", *CATCH, "team_rush_att", "team_targets", "rush_att_i20", "rush_att_i5", "targets_i20"],
     "WR": WIDE, "TE": WIDE, "DL": TACKLE, "LB": TACKLE, "DB": TACKLE,
     "PK": ["fg_made", "fg_att", "fg_made_50plus", "fg_distance_sum_made", "xp_made", "xp_att"],
-    "PN": ["punts", "punt_yds", "punt_inside20", "punt_inside10", "punt_inside5", "punt_tb"]}
+    "PN": ["punts", "punt_yds", "punt_inside20", "punt_inside10", "punt_inside5", "punt_tb", "punt_net_yds"]}
 BOX = {"pass_yds": "passing_yards", "pass_tds": "passing_tds", "pass_ints": "passing_interceptions", "pass_cmp": "completions", "pass_att": "attempts", "pass_sacks": "sacks_suffered",
        "passing_air_yards": "passing_air_yards", "pass_first_downs": "passing_first_downs", "rush_yds": "rushing_yards", "rush_att": "carries", "rush_tds": "rushing_tds", "rush_first_downs": "rushing_first_downs",
        "rec_yds": "receiving_yards", "targets": "targets", "receptions": "receptions", "rec_tds": "receiving_tds", "receiving_air_yards": "receiving_air_yards", "rec_first_downs": "receiving_first_downs",
@@ -62,6 +62,8 @@ def plays(path, last):
     add(made[made.kick_distance >= 50], "kicker_player_id", "fg_made_50plus"); add(made, "kicker_player_id", "fg_distance_sum_made", "kick_distance")
     p = d[d.play_type == "punt"].copy(); p["net"] = (p.kick_distance - p.return_yards.fillna(0)).clip(lower=0); p["spot"] = p.yardline_100 - p.net
     add(p, "punter_player_id", "punts"); add(p[p.kick_distance.notna()], "punter_player_id", "punt_yds", "kick_distance"); add(p[p.punt_inside_twenty == 1], "punter_player_id", "punt_inside20"); add(p[p.touchback == 1], "punter_player_id", "punt_tb")
+    # the NFL's net: his yards, less what was returned, less 20 for a touchback. A blocked punt is a punt of no yards, as in his average
+    p["net_yds"] = p.kick_distance.fillna(0) - p.return_yards.fillna(0) - 20 * (p.touchback == 1); add(p, "punter_player_id", "punt_net_yds", "net_yds")
     add(p[(p.spot > 0) & (p.spot < 10)], "punter_player_id", "punt_inside10"); add(p[(p.spot > 0) & (p.spot < 5)], "punter_player_id", "punt_inside5")
     ball = d[d.play_type.isin(["run", "pass"]) & d.posteam.notna() & d.defteam.notna()]
     pace = [[int(w), team(o), team(f), int(len(g)), int((g.play_type == "pass").sum())] for (w, o, f), g in ball.groupby(["week", "posteam", "defteam"])]

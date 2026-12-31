@@ -89,3 +89,9 @@ table.dt .dt-group th { background:var(--ups-color-surface-sunken); font-weight:
 .dt-short { display:none; }
 @media (width < 600px) { .dt-long { display:none; } .dt-short { display:inline; } }
 #ups-app.is-docked .dt-long { display:none; } #ups-app.is-docked .dt-short { display:inline; }
+/* One column with several figures: its name once, then a button for each figure. */
+.dt-figs { display: inline-flex; flex-direction: column; align-items: flex-end; line-height: var(--ups-lh-tight); } .dt-figs > b { color: var(--ups-color-text-primary); font-weight: var(--ups-weight-semibold); } .dt-figs > small { font-weight: var(--ups-weight-regular); }
+.dt-figs .sortbtn { min-block-size: var(--ups-space-8); min-inline-size: var(--ups-space-8); justify-content: flex-end; align-items: center; color: var(--ups-color-accent-interactive); } .dt-figs .sortbtn:has(.ind) { text-decoration: underline; text-underline-offset: var(--ups-space-1); }
+table.dt th:not(.num) .dt-figs { align-items: flex-start; } table.dt th:not(.num) .dt-figs .sortbtn { justify-content: flex-start; }
+table.dt tbody td.is-by { background: var(--ups-color-surface-selected); }
+.dt-rest { display: none; }

@@ -300,4 +300,4 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
  root.append(presetBar,position,h('div',{class:'pl-bar'},h('span',{class:'pl-search'},icon('search'),query),chips,filterButton,optionsButton,periodMenu.node,columnMenu.node,viewMenu.node,reset,h('div',{class:'pl-bar-end'},exportMenu.node,howLink)),panel,leaders,context,rules,result,cue,below,h('div',{class:'pl-foot'},count,h('p',{class:'muted cap'},'Last 4 G = last four games played; “Last 4 NFL weeks” is its own column in Recent Form')),more,tray,how);
  return [root];
 }
-export const playersStamp=snapshot=>{const i=playerIndex(snapshot);return (i.injuriesDate?'Rosters and injuries ':'Rosters ')+snapshotDateLabel(i.snapshotDate)+' · '+scoresLine(i,'scores');};
+export const playersStamp=snapshot=>{const i=playerIndex(snapshot);return (i.injuriesDate?'Rosters and injuries ':'Rosters ')+snapshotDateLabel(i.snapshotDate)+' · '+scoresLine(i,'scores',snapshot);};

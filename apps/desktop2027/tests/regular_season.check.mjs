@@ -30,7 +30,7 @@ test('Week 1, with nothing finished: its pairings, its scores and its projection
   assert.equal(playerIndex(next).projections.week, 1); assert.equal(playerIndex(next).byId.get(pid(0, 0)).projected, 12);
   assert.ok(!S.asked.includes('standings'), 'there is no table to ask for yet'); assert.deepEqual(next.notUpdated, { teams: 'not read', injuries: 'not read' });
   const rows = seasonRows(next); assert.ok(rows.every((r) => r.wins + r.losses + r.ties === 0 && r.recordPct === null && r.allPlayPct === null && r.recordRank === null && r.perWeek === null && r.highWeeks.length === 0));
-  assert.equal(standingsLine(next), 'No week is final yet, so every team is level'); assert.match(resultsLine(next), /no week is final yet$/); assert.equal(weeksText(1, 0), 'no finished weeks yet'); assert.match(scoresLine(playerIndex(next)), /^Scores: no finished weeks yet/);
+  assert.equal(standingsLine(next), 'No week is over yet, so every team is level'); assert.match(resultsLine(next), /no week is over yet$/); assert.equal(weeksText(1, 0), 'no finished weeks yet'); assert.match(scoresLine(playerIndex(next)), /^Scores: no finished weeks yet/);
   const p = playerIndex(next).byId.get(pid(0, 0)); assert.deepEqual([p.games, p.points, p.ppg, p.pointsRank], [0, null, null, null]); assert.equal(tagBoard(next, 2028).ranks, null, 'no tag rank before a week is played');
 });
 test('a copy without the remaining schedule stays as it was: no current week, no live scores', async () => {
@@ -61,7 +61,7 @@ test('several weeks at once go in one at a time and in order; a bad one stops th
   }
 });
 test('partial answers: a finished week that can’t be read, and a first try that fails altogether', async () => {
-  const S = server({ done: 5, down: new Set(['scores5']) }), round = visit(league(4), S), lost = await round(); assert.equal(currentWeek(lost), 5); assert.equal(lost.notUpdated.weeks, 'week 5 not read'); assert.deepEqual(record(lost), recordsThrough(4)); assert.match(resultsLine(lost), /through Week 4 .* · Week 5 is final but didn’t load$/);
+  const S = server({ done: 5, down: new Set(['scores5']) }), round = visit(league(4), S), lost = await round(); assert.equal(currentWeek(lost), 5); assert.equal(lost.notUpdated.weeks, 'week 5 not read'); assert.deepEqual(record(lost), recordsThrough(4)); assert.match(resultsLine(lost), /through Week 4 .* · Week 5 is over but didn’t load$/);
   S.down.clear(); assert.equal(currentWeek(await round()), 6);
   // and once a week is in, a failed round never takes it back
   for (const n of ['games', 'liveScores', 'standings', 'projections', 'scores']) S.down.add(n); const down = await round(); assert.equal(currentWeek(down), 6); assert.deepEqual(record(down), recordsThrough(5)); assert.equal(down.notUpdated.weeks, 'not read'); assert.equal(down.notUpdated.week, 'not read'); assert.equal(down.liveWeek.week, 6, 'the last scores stay, with their own time');
@@ -69,7 +69,7 @@ test('partial answers: a finished week that can’t be read, and a first try tha
 });
 test('standings wait for the league’s own table: the week moves on, the records don’t', async () => {
   const S = server({ done: 5, listed: 4 }), round = visit(league(4), S), next = await round();
-  assert.equal(currentWeek(next), 6); assert.equal(isFinal(next, 5), true); assert.equal(next.throughWeek, 4); assert.deepEqual(record(next), recordsThrough(4)); assert.match(standingsLine(next), /^Standings through Week 4 · Week 5 is final but not in them yet/); assert.equal(next.notUpdated.standings, 'week 5 not in the standings');
+  assert.equal(currentWeek(next), 6); assert.equal(isFinal(next, 5), true); assert.equal(next.throughWeek, 4); assert.deepEqual(record(next), recordsThrough(4)); assert.match(standingsLine(next), /^Standings through Week 4 · Week 5 is over but not in them yet/); assert.equal(next.notUpdated.standings, 'week 5 not in the standings');
   assert.equal(allGames(next).filter((g) => g.week === 5 && g.resultA).length, 12); assert.equal(allGames(next).length, LAST * 12); assert.ok(meetings(next, ...['franchiseA', 'franchiseB'].map((k) => next.regular.games[0][k])).some((g) => g.week === 5));
   await round(); assert.ok(!S.asked.includes('standings'), 'asked again only after half an hour'); S.listed = 5;
   await later(S, 31 * 60e3, async () => { const now = await round(); assert.ok(S.asked.includes('standings')); assert.equal(now.throughWeek, 5); assert.deepEqual(record(now), recordsThrough(5)); assert.equal(now.notUpdated.standings, undefined); });
@@ -109,7 +109,7 @@ test('the scores belong to the games that were set: another pairing, or a team m
 test('the last regular week leads into the brackets, by the league’s own seeds and its own Week 15', async () => {
   const seeds = byAllPlay(), S = server({ done: 13, seeds }), round = visit(league(12), S), before = await round(); assert.equal(currentWeek(before), 14); assert.equal(weekName(before, 14), 'Regular season'); assert.equal(before.postseason, undefined); assert.equal(before.seeds, undefined);
   S.done = 14; const next = await round(); assert.equal(next.throughWeek, 14); assert.equal(currentWeek(next), 15); assert.equal(weekName(next, 15), 'Round 1'); assert.equal(isPostseason(next, 15), true); assert.deepEqual(next.notUpdated, before.notUpdated); assert.equal(next.liveWeek.week, 15);
-  assert.deepEqual(next.seeds.rows.map((r) => r.franchiseId), seeds.map((t) => IDS[t])); assert.deepEqual(record(next), recordsThrough(14)); assert.equal(next.postseason.upcoming.length, 4); assert.equal(bracketSide(next, 'championship').rounds[0].games.every((g) => g.recorded && g.status === 'open'), true); assert.equal(pathOf(next, IDS[seeds[0]]).seed, 1); assert.match(standingsLine(next), /^Regular season final, Weeks 1 to 14/);
+  assert.deepEqual(next.seeds.rows.map((r) => r.franchiseId), seeds.map((t) => IDS[t])); assert.deepEqual(record(next), recordsThrough(14)); assert.equal(next.postseason.upcoming.length, 4); assert.equal(bracketSide(next, 'championship').rounds[0].games.every((g) => g.recorded && g.status === 'open'), true); assert.equal(pathOf(next, IDS[seeds[0]]).seed, 1); assert.match(standingsLine(next), /^Regular season, Weeks 1 to 14/);
   // then the playoff path takes over, from the same copy
   S.done = 15; S.change.scores = (d, w) => { if (w === 16) { const r = results(16, { open: true }); d.games = r.games.slice(0, 0); } }; const after = await round(); assert.equal(lastFinalWeek(after), 15); assert.equal(after.postseason.completed.length, 4); assert.equal(currentWeek(after), 16); assert.deepEqual(record(after), recordsThrough(14)); assert.equal(playerIndex(after).regularThrough, 14); assert.equal(playerIndex(after).through, 15);
 });
@@ -118,7 +118,7 @@ test('no brackets until the league’s table is complete and its Week 15 follows
   for (const [name, change] of Object.entries(bad)) { const next = await visit(league(13), server({ done: 14, seeds, change: { standings: change } }))(); assert.equal(next.throughWeek, 14, name); assert.equal(next.postseason, undefined, name); assert.equal(next.seeds, undefined, name); assert.equal(currentWeek(next), 14, name); assert.equal(next.notUpdated.pairings, 'the league’s seeds', name); }
   const swapped = await visit(league(13), server({ done: 14, seeds, change: { scores: (d, w) => { if (w === 15) d.games[0][0].id = IDS[seeds[0]]; } } }))(); assert.equal(swapped.postseason, undefined); assert.match(swapped.notUpdated.pairings, /week 15 pairings/);
   // a table that lags: the brackets wait with it, and come in when it is complete
-  const S = server({ done: 14, listed: 13, seeds }), round = visit(league(13), S), wait = await round(); assert.equal(wait.postseason, undefined); assert.equal(wait.throughWeek, 13); assert.match(standingsLine(wait), /through Week 13 · Week 14 is final but not in them yet/); S.listed = 14; await later(S, 31 * 60e3, async () => { assert.equal(currentWeek(await round()), 15); });
+  const S = server({ done: 14, listed: 13, seeds }), round = visit(league(13), S), wait = await round(); assert.equal(wait.postseason, undefined); assert.equal(wait.throughWeek, 13); assert.match(standingsLine(wait), /through Week 13 · Week 14 is over but not in them yet/); S.listed = 14; await later(S, 31 * 60e3, async () => { assert.equal(currentWeek(await round()), 15); });
   // opened only after Round 1 is over
   const late = await visit(league(12), server({ done: 15, seeds }))(); assert.equal(lastFinalWeek(late), 15); assert.equal(late.postseason.completed.length, 4);
   // a copy saved the day after the last regular week, with no pairings left to save

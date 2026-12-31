@@ -11,6 +11,7 @@ import { TAXI } from '../../data/taxi_rule.js';
 import { snapshotDateLabel } from '../../format/index.js';
 import { onPending } from '../../live/pending.js';
 import { openDesk, select, PLAN, AREA } from './desk.js';
+import { watchWindows } from './window_watch.js';
 import { CapHead } from './cap_head.js';
 import { PlanMoves } from './plan_panel.js';
 import { RosterTab } from './roster_tab.js';
@@ -37,7 +38,7 @@ export function FrontOffice(snapshot, franchise) {
   const limits = () => (at === 'compare' ? TagNote('p', 'muted cap fo-limits') : null);
   const drawHead = () => keepPlace(head, null, () => head.replaceChildren(...CapHead(d, { planning }).filter(Boolean)));
   const drawBody = () => keepPlace(body, null, () => body.replaceChildren(...[title, limits(), draw()].flat(5).filter(Boolean)), () => page.querySelector('#ups-h1'));
-  const refresh = ({ plan = false } = {}) => { d = desk(); follow(); drawHead(); if (!plan || showsPlan) drawBody(); moves.draw(); };
+  const refresh = ({ plan = false } = {}) => { d = desk(); follow(); drawHead(); if (!plan || showsPlan) drawBody(); moves.draw(); windows.set(); };
 
   // someone else signing in, or signing out, puts other plans on this page
   let off = () => {}, book = null; const follow = () => { if (d.book === book) return; off(); const { book: now } = d; book = now; off = now.watch(() => (page.isConnected ? refresh({ plan: true }) : stop())); };
@@ -46,12 +47,14 @@ export function FrontOffice(snapshot, franchise) {
     h('p', { class: 'muted fo-stamp' }, `MFL rosters and contracts, ${snapshotDateLabel(snapshot.contracts.snapshotDate)}.`));
   page.classList.add('fo-page', 'fo-real'); page.dataset.section = sectionSlug(active);
   const moves = PlanMoves(page, () => d, { fill: PlanSheet });
-  drawHead(); drawBody(); moves.draw(); follow();
+  // a choice that opens or closes while the page is open changes it at that minute
+  const windows = watchWindows({ get: () => d, refresh: () => refresh(), on: () => page.isConnected || (stop(), false) }), looked = () => { if (document.visibilityState !== 'hidden') windows.check(); };
+  drawHead(); drawBody(); moves.draw(); follow(); windows.set(); document.addEventListener('visibilitychange', looked);
 
   const keys = (e) => { if (!page.isConnected) return stop(); if (!(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== 'z' || typing(e.target)) return; if (!(e.shiftKey ? d.book.canRedo : d.book.canUndo)) return; e.preventDefault(); (e.shiftKey ? d.redo : d.undo)(); };
   // a send that starts, is confirmed or can't be confirmed changes what this page may offer
   const offSends = onPending(() => (page.isConnected ? refresh() : stop()));
-  const stop = () => { off(); offSends(); document.removeEventListener('keydown', keys); }; document.addEventListener('keydown', keys);
+  const stop = () => { off(); offSends(); windows.stop(); document.removeEventListener('keydown', keys); document.removeEventListener('visibilitychange', looked); }; document.addEventListener('keydown', keys);
   // the league's own charges, prices and counts, when this copy can ask; each changes what a plan comes to
   let waiting = false; const news = () => { if (waiting) return; waiting = true; queueMicrotask(() => { waiting = false; if (page.isConnected) refresh(); }); };
   const asks = ['nextSeason', 'midYear', 'cutPrices']; if (d.team.season > TAXI.trackedFrom) asks.push('taxiCallups');   // earlier seasons' call-ups

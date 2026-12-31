@@ -20,7 +20,8 @@ import { PageHead } from '../components/kit/kit.js';
 import { snapshotDateLabel } from '../format/index.js';
 import { RULEBOOK } from '../data/rulebook.js';
 import { playerIndex, readsOf } from '../data/player_index.js';
-import { readText, resultReads, missingLine } from '../components/standings/as_of.js';
+import { readText, resultReads, missingLine, pendingScores } from '../components/standings/as_of.js';
+import { openScores } from '../components/league/result_label.js';
 import { lastFinalWeek } from '../components/league/season_model.js';
 import { etClock, etDay } from '../live/when.js';
 import { LeagueSettings } from '../components/settings/settings.js';
@@ -46,8 +47,8 @@ export const phasesScreen = defineScreen({ id: 'phases', title: 'Phase list', ti
 export function dataSources(s, past = LEAGUE_HISTORY) {
   const day = snapshotDateLabel, index = playerIndex(s), join = (...parts) => parts.filter(Boolean).join(' · '), rows = [
     ['Regular-season standings and scores', 'MFL', s.throughWeek < 1 ? 'No week is final yet' : join(`Through Week ${s.throughWeek}`, readText(readsOf(s.throughWeek, s.snapshotDate, (s.regular && s.resultReads || []).filter((r) => r.week <= s.throughWeek))))],
-    s.postseason && ['Weekly results, playoff games included', 'MFL', join(`Through Week ${lastFinalWeek(s)}`, readText(resultReads(s)))],
-    index.everyoneReads && ['Every player’s scores and ranks, free agents included', 'MFL', index.through < 1 ? 'No week is final yet' : join(`Through Week ${index.through}`, readText(index.everyoneReads), missingLine(index))],
+    s.postseason && ['Weekly results, playoff games included', 'MFL', join(`Through Week ${lastFinalWeek(s)}`, readText(resultReads(s)), openScores(s, lastFinalWeek(s))?.words)],
+    index.everyoneReads && ['Every player’s scores and ranks, free agents included', 'MFL', index.through < 1 ? 'No week is final yet' : join(`Through Week ${index.through}`, readText(index.everyoneReads), missingLine(index), ...pendingScores(s, index.through))],
     index.projections && ['Projected points', 'MFL’s estimates', join(`Week ${index.projections.week}`, 'read ' + day(etDay(index.projections.readAt)))],
     s.rosters && ['Rosters', 'MFL', day(s.rosters.snapshotDate)],
     s.market && ['Free agents', 'MFL', day(s.market.snapshotDate)],

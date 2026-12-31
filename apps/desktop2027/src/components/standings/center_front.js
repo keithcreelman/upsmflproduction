@@ -45,7 +45,7 @@ export const Masthead=(where,active)=>h('div',{class:'cf-mast'},h('div',null,h('
 /** 'The UPS weekly publication · 2026 season · Week 16 playoffs, not started'. */
 export function edition(snapshot){
  const week=currentWeek(snapshot),state=Number.isInteger(week)&&week?{final:'final',on:'in progress',open:'not started'}[weekState(snapshot,week)]:null;
- return 'The UPS weekly publication · '+snapshot.season+' season'+(state?' · Week '+week+(isPostseason(snapshot,week)?' playoffs ':' ')+state+(isUnofficial(snapshot,week)?', unofficial':''):'');
+ return 'The UPS weekly publication · '+snapshot.season+' season'+(state?' · Week '+week+(isPostseason(snapshot,week)?' playoffs ':' ')+(isUnofficial(snapshot,week)?'over, unofficial':state):'');
 }
 /** Puts the address of an issue on the clipboard. Nothing is posted anywhere. */
 export function ShareLink(issue){

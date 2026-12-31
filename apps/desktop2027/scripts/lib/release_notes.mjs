@@ -20,8 +20,9 @@ const dl = (rows) => `<dl class="ukv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt>
 
 export function testsSummary(tests) {
   if (!tests) return { line: 'No regression record for this commit.', rows: [], ok: false };
-  const rows = (tests.rows || []).map((r) => `${r.label}: ${r.pass} passed, ${r.fail} failed${r.skipped ? `, ${r.skipped} skipped` : ''}`);
-  return { line: `${tests.pass} passed, ${tests.fail} failed${tests.skipped ? `, ${tests.skipped} skipped` : ''}${tests.browser ? ' (offline and browser suites)' : ' (offline suite only; browser suite not run)'}`, rows, ok: tests.fail === 0 };
+  const rows = (tests.rows || []).map((r) => `${r.label}: ${r.pass} passed, ${r.fail} failed${r.skipped ? `, ${r.skipped} skipped` : ''}${r.known ? `, ${r.known} known failure${r.known === 1 ? '' : 's'}` : ''}`);
+  const known = tests.known || [];
+  return { line: `${tests.pass} passed, ${tests.fail} failed, ${tests.skipped || 0} skipped, ${known.length} known failure${known.length === 1 ? '' : 's'}${tests.browser ? ' (offline and browser suites)' : ' (offline suite only; browser suite not run)'}`, rows: [...rows, ...known.map((k) => `Known failure: ${k.name}`)], ok: tests.fail === 0 };
 }
 /** What is not verified, for every build. Dynamic items are added from the build's own record. */
 export function unverifiedItems(stamp) {
@@ -42,7 +43,7 @@ export const rollbackLine = (prevCommit) => (prevCommit
 /** The release record for one build (also written as release.json so later builds can list it). */
 export function releaseRecord(stamp, { previousCommit = null, changes = [] } = {}) {
   return { buildId: stamp.buildId, commit: stamp.commit, builtAt: stamp.builtAt, builtDate: stamp.builtDate, digest: stamp.digest, phases: stamp.phases, tier: stamp.tier, kind: stamp.kind,
-    tests: stamp.tests ? { pass: stamp.tests.pass, fail: stamp.tests.fail, skipped: stamp.tests.skipped, browser: !!stamp.tests.browser, rows: stamp.tests.rows || [] } : null,
+    tests: stamp.tests ? { pass: stamp.tests.pass, fail: stamp.tests.fail, skipped: stamp.tests.skipped, known: stamp.tests.known || [], browser: !!stamp.tests.browser, rows: stamp.tests.rows || [] } : null,
     previousCommit, changes: changes.map(neutral), unverified: unverifiedItems(stamp), rollback: rollbackLine(previousCommit) };
 }
 export function releaseNoteHtml(rec, stamp) {

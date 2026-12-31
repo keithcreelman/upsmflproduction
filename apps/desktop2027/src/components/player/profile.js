@@ -10,7 +10,7 @@ import { SavedLine } from '../kit/saved.js';
 import { defineScreen } from '../../core/tier.js';
 import { announce, releaseAnnouncement } from '../../core/announcer.js';
 import { franchise as viewingFranchise } from '../../core/app_state.js';
-import { openDialog } from '../dialog/dialog.js';
+import { drawnAgain, openDialog } from '../dialog/dialog.js';
 import { StatePanel } from '../state/state.js';
 import { LEAGUE as LOCAL_STANDINGS } from '../../data/league_now.js';
 import { playerIndex, playerName, contractText, ROSTER_STATUS } from '../../data/player_index.js';
@@ -85,7 +85,7 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
   }
   function choose(t, focus) { v.tab = t; saved.tab = t; onTab?.(t); draw(); const s = scroller(), bar = $('.pp-bar', root); if (s) s.scrollTop = Math.min(s.scrollTop, bar.offsetTop); if (focus) $(`#pp-t-${sectionSlug(t)}`, root)?.focus({ preventScroll: true }); }
   function draw() {
-    const league = snap(), index = playerIndex(league), p = index?.byId.get(v.id);
+    drawnAgain(root); const league = snap(), index = playerIndex(league), p = index?.byId.get(v.id);
     if (!p) return root.replaceChildren(h('div', { class: 'pp-sheet' }, StatePanel({ kind: 'unavailable', title: 'This player isn’t in the league data right now.' })));
     const tab_ = current(), facts = factsFor(p, index, news, { whole: view.period === 'All weeks' }), bio = facts.who;
     const row = p.franchiseId && league.contracts ? officeTeam(league, p.franchiseId).rows.find((r) => r.id === p.id) : null;

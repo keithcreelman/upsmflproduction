@@ -27,3 +27,7 @@ test('position leaders follow the points rank and never count an unranked player
   assert.deepEqual(leadersOf(list, 'RB', ['RB', 'WR']).map((x) => x.id), ['2', '1', '6']);
   assert.deepEqual(leadersOf(list, 'all', ['WR', 'RB', 'TE']).map((x) => x.id), ['4', '2']);
 });
+test('no menu line says plays arrive live while no play feed is connected', async () => {
+  const words = JSON.stringify(NAV), { provider } = await import('../src/plays/provider.js');
+  assert.equal(provider(), null); assert.match(words, /MFL’s scores in every game/); assert.doesNotMatch(words, /as it happens|live plays|play-by-play/i);
+});

@@ -27,13 +27,14 @@ import {practiceDesk,ANSWERS} from './practice.js';
 import {flat,yearsOnWin,THREE_YEAR_MOST} from './win_years.js';
 import {LIMITS} from '../data/restructure.js';
 import {MFL_PAGES} from '../data/league_links.js';
-import {auctionAt,auctionFrom,mostOn,startOn,whyNotBid,whyNotNominate,whyNotYears,takesBids,pool,noticesBetween} from './auction_model.js';
+import {auctionAt,auctionFrom,ownModel,mostOn,startOn,whyNotBid,whyNotNominate,whyNotYears,takesBids,pool,noticesBetween} from './auction_model.js';
 import {lastSeason,shortSpan,rookiePast} from './auction_facts.js';
-import {whose} from '../core/whose.js';
+import {onWhose} from '../core/whose.js';
+import {drawPublic,publicChoices} from './auction_public.js';
 import {Band,PinnedBar,AlertsLine,createTicker,justWon,MaximumCard,OutbidTable,PlanningMoney,Tracker,WindowStrip,HowItWorks,MyActivity,SectionHead,phaseText,closesHead,closesNote,isMflTime,CLOSING} from './auction_parts.js';
 import {openBidPanel} from './auction_sheet.js';
 import {NominatePage,poolState} from './auction_pool.js';
-import {createReplay,createLive,endedAs,lookOnReturn,behindLine,othersLine,aheadLine,sentHere,dayJumps,spanText,when,choice,pick,privatePlan,finalStep,refuse,requestId,speak,STALE,staleLine,connectionButton,practiceTag,settleButtons} from './room_kit.js';
+import {ownRoom,createReplay,createLive,endedAs,lookOnReturn,behindLine,othersLine,aheadLine,sentHere,dayJumps,spanText,when,choice,pick,privatePlan,finalStep,refuse,requestId,speak,STALE,staleLine,connectionButton,practiceTag,settleButtons} from './room_kit.js';
 
 const fname=id=>franchiseById(id).name,team=id=>FranchiseCell({franchise:franchiseById(id)}),muted=t=>h('span',{class:'muted'},t);
 /** The 2026 record's salaries come from one read a morning and the league's own contract times, and nobody has checked them against MFL's own. The room server's figures are its own check. */
@@ -50,31 +51,36 @@ const rooms=new Map(),PAGE=16;
 /** What a reader chooses in one auction, kept while moving around the site. selected: the player whose maximum is shown. hidden: columns turned off. */
 const choices=()=>({view:'open',filter:'all',pos:'all',query:'',mine:new Map(),more:new Set(),shown:PAGE,sort:{key:'left',dir:'asc'},selected:null,hidden:new Set(),whatIf:null,pool:poolState()});
 if(LIVE)lookOnReturn(()=>[...rooms.values()].map(r=>r.feed));
+/** Somebody else is here now, or nobody. What the last reader practiced, chose, typed and was told goes with them; only the replay's own clock stays where it is. */
+function forget(room){Object.assign(room,choices(),{typed:'',pub:publicChoices(),practice:!!room.feed},room.feed?{}:{lostAt:null,answer:'normal'});}
+onWhose(()=>rooms.forEach(forget));
 /** One auction's replay and what the reader has chosen in it, kept while moving around the site. */
 function roomOf(id){
  if(!rooms.has(id)&&LIVE){
   const feed=createFeed({server:LIVE,id,keepIn:team=>sentHere(team,id),hidden:()=>document.hidden});
-  rooms.set(id,{id,feed,replay:createLive(feed),...choices(),practice:true,get lostAt(){return feed.lostAt;}});
+  rooms.set(id,{id,feed,replay:createLive(feed),...choices(),pub:publicChoices(),practice:true,get lostAt(){return feed.lostAt;}});
  }
  if(!rooms.has(id)){
   const rows=ROOMS_REPLAY.events[id].rows,event=auctionEvent(ROOMS_REPLAY,id),to=rows.at(-1)[0]*1000+60000;
   rooms.set(id,{id,event,replay:createReplay({name:id,from:event.opensAt,to,speeds:SPEEDS.auction,start:1,times:rows.map(r=>r[0]*1000),days:dayJumps(event.opensAt,to)}),
-   ...choices(),practice:false,lostAt:null,answer:'normal'});
+   ...choices(),pub:publicChoices(),practice:false,lostAt:null,answer:'normal'});
  }
  return rooms.get(id);
 }
-/** Practice for one team in one auction: its bids, its request desk, its notices. */
+/** Practice for one team in one auction: its bids, its request desk, its notices. Only its own signed-in owner has any. */
 function practiceOf(room,teamId){
+ if(!ownRoom(teamId,room.feed))throw new Error('Not signed in as this team.');
  if(!room.mine.has(teamId)){
   const p={bids:[],years:new Map(),notices:[],waiting:[],refused:[]};room.mine.set(teamId,p);
   if(room.feed){p.desk=room.feed.desk;return p;}
-  p.desk=practiceDesk({now:()=>room.replay.clock.at,answer:()=>room.answer,check:(r,{holds})=>{if(room.lostAt!==null)return {ok:false,why:STALE};const m=modelOf(room,teamId,undefined,holds),x={replay:ROOMS_REPLAY,player:r.target,amount:r.amount,who:WHO},why=r.kind==='years'?whyNotYears(m,{player:r.target,schedule:r.schedule}):r.kind==='bid'?whyNotBid(m,x):whyNotNominate(m,x);return why?{ok:false,why:say(why)}:{ok:true};},place:r=>r.kind==='years'?p.years.set(r.target,r.schedule):p.bids.push({at:Math.floor(room.replay.clock.at/1000),playerId:r.target,max:r.amount}),
-   statusOf:r=>{if(r.kind==='years')return 'years set';const b=modelOf(room,teamId).board.byPlayer.get(r.target);return b?.leader===teamId?'Leading':b?'Outbid':null;}});
+  p.desk=practiceDesk({now:()=>room.replay.clock.at,answer:()=>room.answer,check:(r,{holds})=>{if(!ownRoom(teamId))return {ok:false,why:'You’re no longer signed in as this team.'};if(room.lostAt!==null)return {ok:false,why:STALE};const m=modelOf(room,teamId,undefined,holds),x={replay:ROOMS_REPLAY,player:r.target,amount:r.amount,who:WHO},why=r.kind==='years'?whyNotYears(m,{player:r.target,schedule:r.schedule}):r.kind==='bid'?whyNotBid(m,x):whyNotNominate(m,x);return why?{ok:false,why:say(why)}:{ok:true};},place:r=>r.kind==='years'?p.years.set(r.target,r.schedule):p.bids.push({at:Math.floor(room.replay.clock.at/1000),playerId:r.target,max:r.amount}),
+   statusOf:r=>{if(!ownRoom(teamId))return null;if(r.kind==='years')return 'years set';const b=modelOf(room,teamId).board.byPlayer.get(r.target);return b?.leader===teamId?'Leading':b?'Outbid':null;}});
  }
  return room.mine.get(teamId);
 }
 /** holds: what this team's own requests hold; the desk gives them to its rules check, and the page shows the same money the check will use. */
-const modelOf=(room,teamId,now=room.lostAt??room.replay.clock.at,holds=null)=>{if(room.feed)return auctionFrom({board:room.feed.board,own:room.feed.own(teamId),team:teamId,now,who:WHO,holds:room.feed.desk.holds(teamId),ahead:room.feed.desk.ahead(teamId),newer:room.feed.ownNewer});const p=room.practice?practiceOf(room,teamId):null;return auctionAt({replay:ROOMS_REPLAY,id:room.id,team:teamId,now,who:WHO,...(p?{bids:p.bids,years:p.years,holds:holds??p.desk.holds(teamId)}:{})});};
+const modelOf=(...x)=>ownModel(roomAt(...x));
+const roomAt=(room,teamId,now=room.lostAt??room.replay.clock.at,holds=null)=>{if(!ownRoom(teamId,room.feed))throw new Error('Not signed in as this team.');if(room.feed)return auctionFrom({board:room.feed.board,own:room.feed.own(teamId),team:teamId,now,who:WHO,holds:room.feed.desk.holds(teamId),ahead:room.feed.desk.ahead(teamId),newer:room.feed.ownNewer});const p=room.practice?practiceOf(room,teamId):null;return auctionAt({replay:ROOMS_REPLAY,id:room.id,team:teamId,now,who:WHO,...(p?{bids:p.bids,years:p.years,holds:holds??p.desk.holds(teamId)}:{})});};
 
 /** head.say(text, tone): what the badge beside the page's title says about this auction. The switch between the two auctions is in the page's head, not here. */
 export function AuctionRoom(snapshot,teamId,{event='faa',head=null,moment=null}={}){
@@ -82,7 +88,7 @@ export function AuctionRoom(snapshot,teamId,{event='faa',head=null,moment=null}=
  function redrawAll(){
   leave();if(!DATA){head?.say('No auction is running','off');return page.replaceChildren(StatePanel({kind:'empty',title:'No auction is running',body:dates[event]}),h('p',null,h('a',{class:'ulink',href:auctionHref('Prepare',event)},'Get ready for the next one')));}
   const room=roomOf(event);if(moment!==null&&!room.feed){room.replay.pause();room.replay.go(moment);moment=null;}if(room.feed&&!room.feed.board)return waitFor(room);
-  const made=draw(snapshot,teamId,room,dates[event],head);leave=made.leave;page.replaceChildren(...made.nodes);
+  const mine=()=>ownRoom(teamId,room.feed),turn=()=>{if(page.isConnected)redrawAll();},made=mine()?draw(snapshot,teamId,room,dates[event],head,turn):drawPublic({snapshot,teamId,room,pub:room.pub,data:DATA,who:WHO,nextDate:dates[event],head,mine,turn});leave=made.leave;page.replaceChildren(...made.nodes);
  }
  /** Until the server has given a board there is nothing to draw. The page looks again by itself. */
  function waitFor(room){
@@ -90,6 +96,8 @@ export function AuctionRoom(snapshot,teamId,{event='faa',head=null,moment=null}=
   page.replaceChildren(room.replay.strip(),say);let on=true;leave=room.replay.watch(()=>{if(!on||!say.isConnected)return false;if(room.feed.board){on=false;redrawAll();return false;}tell();return true;});
  }
  redrawAll();
+ // A sign-in or a sign-out changes whose room this is at once, whether or not the replay is moving.
+ const off=onWhose(()=>{if(!page.isConnected)return off();if(DATA)redrawAll();});
  return [page];
 }
 function nextDates(snapshot){
@@ -97,7 +105,7 @@ function nextDates(snapshot){
  return {faa:line('freeAgentAuction'),era:line('expiredRookieAuction')};
 }
 
-function draw(snapshot,teamId,room,nextDate,head){
+function draw(snapshot,teamId,room,nextDate,head,turn){
  const {replay,feed=null}=room,season=DATA.season,faa=room.id==='faa',index=playerIndex(snapshot),stats=lastSeason(index,season),watch=watchlist(teamId),plan=privatePlan(teamId),me=()=>practiceOf(room,teamId);
  const alerts=h('div',{class:'ar-alerts-at'}),pinned=h('div',{class:'lr-pin'}),bar=h('div',{class:'ar-bar'}),ticker=createTicker(),notices=h('div',{class:'lr-notices'}),body=h('div',{class:'lr-main'}),rail=h('aside',{class:'lr-rail','aria-label':'My auction'}),tools=h('div',{class:'ar-views ar-tools'}),count=h('p',{role:'status',class:'muted cap'});
  let model=modelOf(room,teamId),drawnAt=0,signature='',sheet=null;
@@ -127,15 +135,13 @@ function draw(snapshot,teamId,room,nextDate,head){
  /** Turns columns on and off. The choice lasts while the site is open. */
  const Columns=list=>h('details',{class:'ar-menu is-end'},h('summary',{class:'ubtn sm','data-fk':'columns'},'Columns'),h('div',{class:'ar-menu-in'},list.map(([key,label])=>h('label',{class:'ar-check-row'},h('input',{type:'checkbox','data-fk':'col:'+key,id:'lr-col-'+key,checked:!room.hidden.has(key),on:{change:e=>{e.target.checked?room.hidden.delete(key):room.hidden.add(key);paint(true);}}}),label))));
  const starting=(id,nominate=false)=>startOn(model,{replay:DATA,player:id,who:WHO,nominate}),cantStart=(id,nominate=false)=>{const s=starting(id,nominate);return s.state==='no'?s:null;};
- /** Any team can be looked at, so what gives a team's own money is only for whoever is signed in as it, or for a copy with no sign-in at all. */
- const ownView=()=>{const self=whose();return self===null||self===teamId;};
- /** The reason beside him before anything is pressed, or null. Someone looking at another team reads that it can't be done, never its money. */
- const startText=(id,nominate=false)=>{const s=starting(id,nominate);return s.state==='yes'?null:s.own&&!ownView()?(nominate?'He can’t be nominated now.':'No bid can be made on him now.'):s.code==='own_cut'?s.why.split('. ')[0]+'.':s.why;};
+ /** The reason beside him before anything is pressed, or null. */
+ const startText=(id,nominate=false)=>{const s=starting(id,nominate);return s.state==='yes'?null:s.code==='own_cut'?s.why.split('. ')[0]+'.':s.why;};
  /** His maximum, or none at all when this team may not go after him. */
  const mostFor=(id,to)=>{const no=cantStart(id);return no?.code==='own_cut'?{known:true,most:0,keep:null,reserve:null,needs:null,warn:null,...no}:mostOn(model,id,WHO,to);};
  /** Everything the room's pieces need. They read it; only this file changes it. */
  const c={snapshot,room,team:teamId,rules:AUCTION_RULES[room.id],faa,data:DATA,who:WHO,live:!!LIVE,season,stats,plan,watch,get model(){return model;},nameOf,posOf,placeOf,Name,Pick,Star,Ppg,Left,TeamMark,Columns,lastText,inPractice,rookie,say,selected,staleText:STALE,
-  most:id=>mostFor(id),mostFor,starting,cantStart,startText,ownView,known:()=>!room.practice||me().desk.moneyKnown(teamId),waiting:()=>room.practice?me().desk.waiting(teamId):[],refused:()=>room.practice?me().refused:[],unlisted:()=>unlisted(),notNominated:()=>pool(model,{replay:DATA,who:WHO}).length,
+  most:id=>mostFor(id),mostFor,starting,cantStart,startText,known:()=>!room.practice||me().desk.moneyKnown(teamId),waiting:()=>room.practice?me().desk.waiting(teamId):[],refused:()=>room.practice?me().refused:[],unlisted:()=>unlisted(),notNominated:()=>pool(model,{replay:DATA,who:WHO}).length,
   expiredFrom:id=>rookie(id).from,pastOf:id=>{const x=rookie(id);return x.from?'expired from '+fname(x.from)+(x.slot?' (drafted '+x.year+' '+x.slot+')':''):null;},Profile:id=>index.byId.has(id)?profile(id,'Profile','linklike'):h('span',{class:'muted'},'No profile'),
   marks:()=>feed?practiceTag():teamPractice(teamId)?practiceTag('Practice numbers, not '+season):null,canNominate:id=>room.lostAt===null&&!whyNotNominate(model,{replay:DATA,player:null,who:WHO})&&!cantStart(id,true),bid:(id,opener)=>bid(id,opener),nominate:(opener,id)=>nominate(opener,id),show:view=>show(view),paint:force=>paint(force),focusSort:key=>layout.querySelector('.sortbtn[data-k="'+key+'"]')?.focus()};
 
@@ -149,7 +155,7 @@ function draw(snapshot,teamId,room,nextDate,head){
   return me().desk.waiting(teamId).length?['Not confirmed yet','Your last one isn’t confirmed. Check it before you bid or nominate again.']:null;
  }
  const send=(kind,id,amount)=>()=>me().desk.submit({id:requestId(),kind,team:teamId,target:id,amount}).then(r=>feed&&r.why?{...r,why:say(r)}:r);
- const after=r=>{if(r.step==='not_confirmed')me().waiting.push(r);else if(r.step==='refused'||r.step==='not_made')me().refused=[{at:r.at,target:r.target,why:r.why??'It wasn’t accepted.'},...me().refused].slice(0,10);paint(true);};
+ const after=r=>{if(!ownRoom(teamId,feed))return;if(r.step==='not_confirmed')me().waiting.push(r);else if(r.step==='refused'||r.step==='not_made')me().refused=[{at:r.at,target:r.target,why:r.why??'It wasn’t accepted.'},...me().refused].slice(0,10);paint(true);};
  const panel=more=>{feed?.watching(more.id);sheet=openBidPanel(c,{...more,after,onClose:()=>{sheet=null;feed?.watching(null);paint(true);}});};
  /** The panel opens wherever some amount could be taken, or might be. Where none could, the row already says why and this says it again. */
  async function bid(id,opener){
@@ -254,6 +260,7 @@ function draw(snapshot,teamId,room,nextDate,head){
 
  // ---------- redraw only what moved ----------
  function paint(force=false){
+  if(!ownRoom(teamId,feed))return whole.isConnected?turn():undefined;   // nothing of this owner's is worked out again once they've left
   const before=model;if(feed)for(const x of feed.news()){const text='Practice: '+({bid:'your bid on ',nominate:'your nomination of '})[x.kind]+nameOf(x.target)+': '+endedAs(x);me().notices.unshift({practice:true,settled:true,text});speak(text);force=true;}
   if(!force&&replay.clock.playing&&Date.now()-drawnAt<450)return;
   model=modelOf(room,teamId);const now=model.now;
@@ -269,8 +276,8 @@ function draw(snapshot,teamId,room,nextDate,head){
   keepPlace(whole,null,()=>{page=null;body.replaceChildren(...VIEW[room.view]());rail.replaceChildren(...Rail().filter(Boolean));alerts.replaceChildren(AlertsLine(c));pinned.replaceChildren(Band(c));bar.replaceChildren(PinnedBar(c));notices.replaceChildren(...Notices());});
   if(faa)ticker.draw(justWon(c));if(sheet)sheet.tell();const p=phaseText(c);head?.say(p.text,p.tone);head?.watching(feed?null:model.now);
  }
- /** This team's spots and money, and whether its own owner is looking: when any of them moves, every row is drawn again without a reload. */
- const standSign=()=>{const s=model.me?.stand;return ownView()+(s?JSON.stringify([s.size,s.withLeads,s.counts,s.available,s.unknown,model.range]):'');};
+ /** This team's spots and money: when any of them moves, every row is drawn again without a reload. */
+ const standSign=()=>{const s=model.me?.stand;return (s?JSON.stringify([s.size,s.withLeads,s.counts,s.available,s.unknown,model.range]):'');};
  const waitingText=()=>me().desk.waiting(teamId).map(r=>r.id+r.step+r.why).join();
  /** The board and its three other views. The nomination page is one step in from the board, with its own way back. */
  function Tools(){
@@ -286,6 +293,6 @@ function draw(snapshot,teamId,room,nextDate,head){
  const seen=new IntersectionObserver(([e])=>{bar.classList.toggle('is-on',!e.isIntersecting&&e.boundingClientRect.top<0);},{rootMargin:'0% 0% 9999% 0%'});seen.observe(pinned);
  Tools();Answers();explain();
  const strip=feed?replay.strip():replay.strip(practice,answers);paint(true);
- const stop=replay.watch(()=>{if(!layout.isConnected)return false;paint();return true;});
+ const stop=replay.watch(()=>{if(!layout.isConnected)return false;paint();return ownRoom(teamId,feed);});
  return {nodes:[feed?null:h('p',{class:'lr-off'},h('b',null,'No auction is running now. '),nextDate),strip,about,whole].filter(Boolean),leave(){seen.disconnect();stop?.();}};
 }

@@ -137,7 +137,7 @@ export function inspect(dir,pin=pinFor(dir),marks=heldMarks(ROOT)){
  if(read('_headers').toString()!==candidateHeaders())refuse('security headers differ');
  if(read(ROUTES_PATH).toString()!==ROUTES_TEXT)refuse('the relay must answer /live/ only');
  const stamp=JSON.parse(read('build.json').toString());
- if(['commit','buildId','digest','snapshotSha256','sourceDate'].some(k=>stamp[k]!==pin[k])||stamp.kind!=='snapshot-candidate'||stamp.tier!=='hosted-snapshot-candidate'||stamp.network!=='read-only'||stamp.artwork!=='review'||stamp.tests?.pass!==pin.pass||stamp.tests?.fail!==0||stamp.tests?.skipped!==0||stamp.tests?.browser!==true)refuse('build stamp differs');
+ if(['commit','buildId','digest','snapshotSha256','sourceDate'].some(k=>stamp[k]!==pin[k])||stamp.kind!=='snapshot-candidate'||stamp.tier!=='hosted-snapshot-candidate'||stamp.network!=='read-only'||stamp.artwork!=='review'||stamp.tests?.pass!==pin.pass||stamp.tests?.fail!==0||stamp.tests?.skipped!==0||JSON.stringify(stamp.tests?.known??[])!==JSON.stringify(pin.known??[])||stamp.tests?.browser!==true)refuse('build stamp differs');
  return files.size;
 }
 export function parseArgs(args){

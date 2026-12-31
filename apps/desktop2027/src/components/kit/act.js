@@ -3,14 +3,15 @@
 //   checks fail   → the reason         checks pass → review, then one send, then a receipt (openAction in kit.js)
 // Sending itself is switched off in src/live/actions.js and refused again by the site's relay; the last step then says so plainly.
 import { h } from '../../lib/dom.js';
-import { openDialog } from '../dialog/dialog.js';
+import { openDialog, openedFor } from '../dialog/dialog.js';
+import { hereNow, movedOn, notHere } from '../../core/here.js';
 import { StatePanel } from '../state/state.js';
 import { openAction, LiveNotice } from './kit.js';
 import { acceptOver } from './accept_over.js';
 import { openSignIn } from '../league/sign_in.js';
 import { LEAGUE } from '../../data/league_now.js';
 import { setLeagueAnswers } from '../../data/league_answers.js';
-import { setWhose, whoseChanged } from '../../core/whose.js';
+import { setWhose, whose, whoseChanged } from '../../core/whose.js';
 import { capRoom } from '../../data/cap_room.js';
 import { nowOr } from '../../data/today.js';
 import { heldBy } from '../../data/tag_limits.js';
@@ -86,25 +87,37 @@ const effect = (id, args, lines) => { try { return effectOf?.(id, args, session(
 // `estimate` is what this page already worked out ({ title, lines, confirm }). It is shown only when the league's own price can't be read here,
 // is labeled as this site's own figure, and can never be sent: its last step is always "sending is off".
 // restart: how to begin again once an owner has accepted an amount, for a page that wraps this (trade_parts.js).
-export async function startAction({ id, args = {}, opener, estimate = null, restart = startAction }) {
-  if (!live || !live.connected) return null;
-  if (!session().signedIn) { const s = await live.session.check(); if (!s.signedIn) return openSignIn({ live, opener }); }
-  const wait = openDialog({ title: 'Checking…', returnFocus: opener, body: StatePanel({ kind: 'loading', title: 'Checking your roster, cap and the league’s rules…' }), actions: [{ label: 'Cancel', reason: 'cancel' }] });
+// from: what was on the screen when the page or window the button is in was opened (core/here.js). It is compared before anything is checked and again before
+// anything is sent, so a button from a page, team or window that has gone starts nothing.
+export async function startAction({ id, args = {}, opener, estimate = null, restart = startAction, from = startedFrom(opener) }) {
+  if (!live || !live.connected || !from) return null;
+  if (notHere(from)) return tooLate(from, opener);
+  if (!session().signedIn) {
+    const s = await live.session.check(); if (!s.signedIn) return movedOn({ ...from, who: whose() }) ? null : openSignIn({ live, opener });
+    if (from.who === '') from = Object.freeze({ ...from, who: whose() });   // who it is has only now become known
+    if (notHere(from)) return tooLate(from, opener);
+  }
+  const wait = openDialog({ title: 'Checking…', returnFocus: opener, from, body: StatePanel({ kind: 'loading', title: 'Checking your roster, cap and the league’s rules…' }), actions: [{ label: 'Cancel', reason: 'cancel' }] });
   const plan = await live.actions.prepare(id, args);
   if (!wait.dialog.isConnected) return null;   // canceled while checking
-  wait.close('go');
+  wait.close('go'); if (movedOn(from)) return tooLate(from, opener);
+  from = hereNow();   // same page, team and person; the review below is made from the data as it is now
   const does = effect(id, args, (plan.ok ? plan : estimate)?.lines);
   // early: right, but MFL hasn't opened that season. The review shows what it would be; it can't be sent, and nothing says a request would be kept.
-  if (!plan.ok && estimate && (plan.early || (/^This can’t be done here yet/.test(plan.why) && !canSend()))) return openAction({ title: estimate.title, opener, confirm: estimate.confirm, run: async () => (canSend() ? { outcome: 'refused', message: plan.why } : { outcome: 'sending_off' }),
+  if (!plan.ok && estimate && (plan.early || (/^This can’t be done here yet/.test(plan.why) && !canSend()))) return openAction({ title: estimate.title, opener, from, confirm: estimate.confirm, run: async () => (canSend() ? { outcome: 'refused', message: plan.why } : { outcome: 'sending_off' }),
     review: [linesOf(estimate.lines, does), does, plan.early ? h('p', null, h('strong', null, plan.why)) : null, h('p', { class: 'muted' }, (estimate.source || 'Worked out here from MFL’s contract.') + ' The league checks it again before anything is sent.'), LiveNotice(canSend())].flat().filter(Boolean) });
   // the league asks this owner to accept being over the cap by an exact amount: the same review again, with that amount accepted
-  const askAgain = (ask) => acceptOver({ ask, opener, go: (accepted) => restart({ id, args: { ...args, accepted }, opener, estimate }) });
+  const askAgain = (ask) => acceptOver({ ask, opener, go: (accepted) => restart({ id, args: { ...args, accepted }, opener, estimate, from }) });
   if (!plan.ok && plan.ask) return askAgain(plan.ask);
   if (!plan.ok) return openDialog({ title: plan.pending ? 'Still pending' : 'This can’t be done now', returnFocus: opener, body: h('p', null, plan.why), actions: [{ label: 'Close', reason: 'cancel' }] });
-  const sheet = openAction({ title: plan.title, opener, confirm: plan.confirm, run: async () => { const r = await sendAndReport(plan, HAS_TERMS.includes(id) ? () => changedTerms(plan, () => live.actions.prepare(id, args), () => restart({ id, args, opener, estimate })) : null); if (r.ask) setTimeout(() => { if (!sheet.dialog.isConnected) return; sheet.close('go'); askAgain(r.ask); }); return r; },
+  const sheet = openAction({ title: plan.title, opener, from, confirm: plan.confirm, run: async (why) => { const r = await sendAndReport(plan, why, HAS_TERMS.includes(id) ? () => changedTerms(plan, () => live.actions.prepare(id, args), () => restart({ id, args, opener, estimate, from })) : null); if (r.ask) setTimeout(() => { if (!sheet.dialog.isConnected || movedOn(from)) return; sheet.close('go'); askAgain(r.ask); }); return r; },
     review: [linesOf(plan.lines, does), does, LiveNotice(canSend())].flat().filter(Boolean) });
   return sheet;
 }
+
+/** What the button that starts a move belongs to: the window it is in, or the page. null when either has gone. */
+function startedFrom(opener) { const of = openedFor(opener); return of === undefined ? hereNow() : of; }
+const tooLate = (from, opener) => openDialog({ title: 'Open this again', returnFocus: opener, body: h('p', null, `${notHere(from)} Nothing was sent.`), actions: [{ label: 'Close', reason: 'cancel' }] });
 
 // ---------- after a send: read the league again, and say what it changed ----------
 const STATUS = [['ROSTER', 'Active roster'], ['INJURED_RESERVE', 'Injured reserve'], ['TAXI_SQUAD', 'Taxi squad']];
@@ -121,8 +134,8 @@ export function changes(before, after) {
   return [...(before.room === after.room ? [] : [`Cap room: ${amount(before.room)} before, ${amount(after.room)} now.`]),
     ...STATUS.flatMap(([, name], i) => (before.counts[i] === after.counts[i] ? [] : [`${name}: ${before.counts[i]} before, ${after.counts[i]} now.`]))];
 }
-async function sendAndReport(plan, terms = null) {
-  const fid = session().fid, before = standingOf(LEAGUE, fid), r = await live.actions.send(plan);
+async function sendAndReport(plan, why, terms = null) {
+  const fid = session().fid, before = standingOf(LEAGUE, fid), r = await live.actions.send(plan, why);
   if (r.outcome === 'refused' && terms && !r.ask) { const more = await terms(); return more ? { ...r, more } : r; }
   if (r.outcome !== 'confirmed' && r.outcome !== 'not_confirmed') return r;
   const read = reread ? await reread().catch(() => null) : null;   // the pages behind the receipt redraw from this same read

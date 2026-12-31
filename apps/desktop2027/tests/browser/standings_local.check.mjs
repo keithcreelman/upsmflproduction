@@ -74,7 +74,7 @@ test('Home and Front Office with league data: facts, filters, the shared profile
       await page.waitForTimeout(450);
       assert.equal(await page.evaluate(async()=>(await import('/js/core/app_state.js')).state.alertsReady),false);
       await page.goto(base+'/#/front-office');
-      const office=page.locator('.fo-real'),names=office.locator('.fo-contracts tbody .player-name button');
+      const office=page.locator('.fo-real'),names=office.locator('.rp-results tbody .player-name button');
       await office.waitFor();
       assert.match(await page.locator('.fo-head').evaluate(e=>e.textContent),/\$288,000[\s\S]*Active roster\s*1 of 30[\s\S]*Injured reserve\s*1 of 15[\s\S]*Taxi squad\s*1 of 10/);
       await page.locator('[data-fk="fo-fig-0"]').click();   // a figure opens how it adds up

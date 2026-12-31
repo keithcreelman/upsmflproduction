@@ -307,6 +307,16 @@ test('enabled copy: the sign-in, team, week and age are checked again at the cli
   for (const change of [(L) => { L.fid = '0002'; }, (L) => { L.signIn = 'ended'; }, (L) => { L.week = 11; }, (L) => { L.down.add('/api/current-lineup-week'); }, (L, o) => { o.clock.t = 6 * 60 * 1000; }]) { const L = league({ posts: { '/api/submit-lineup': LINEUP } }); const o = await lineupPlan(L); change(L, o); await none(o, L); }
   const o = await start(); assert.equal((await o.actions.send({ ...o.plan })).outcome, 'refused');   // a copy a page made up is not a plan
 });
+test('enabled copy: the page a move was reviewed on is asked for at the click and again as the last thing before it goes out', async () => {
+  const start = async () => { const L = league({ posts: { '/api/submit-lineup': LINEUP } }); return { L, ...await lineupPlan(L) }; }, GONE = 'You left the page.';
+  for (const after of [0, 1]) {   // gone at the click, or gone while the roster was being read again
+    const o = await start(); let asked = 0; const r = await o.actions.send(o.plan, () => (asked++ >= after ? GONE : null)); assert.equal(asked, after + 1); assert.equal(r.outcome, 'refused'); assert.equal(r.message, `${GONE} Nothing was sent.`); assert.equal(o.L.sent().length, 0);
+    assert.equal(await o.actions.send(o.plan, () => null), r, 'a refused plan stays refused');
+  }
+  const broken = await start(); assert.equal((await broken.actions.send(broken.plan, () => { throw new Error('x'); })).outcome, 'refused'); assert.equal(broken.L.sent().length, 0);
+  // once it has gone out nobody asks again, and the answer is the league's
+  let asked = 0; const o = await start(), done = await o.actions.send(o.plan, () => { assert.equal(o.L.sent().length, 0); asked += 1; return null; }); assert.equal(asked, 2); assert.equal(done.outcome, 'confirmed'); assert.equal(o.L.sent().length, 1);
+});
 test('enabled copy: a drop says its charge and is confirmed by MFL', async () => {
   for (const [body, want] of [[{ ok: true, verification: { ok: true } }, 'confirmed'], [{ ok: true, verification: { ok: false } }, 'not_confirmed'], [{ ok: false, error: 'mfl_reject', mfl_status: 200 }, 'refused']]) {
     const L = league({ posts: { '/roster-workbench/action': () => [200, body] } }); const o = await open(L, { parts }); const plan = await o.actions.prepare('roster_move', { playerId: '119', move: 'drop' });

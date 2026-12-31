@@ -2,7 +2,8 @@
 // league exports (playerScores, players, projectedScores), captured by scripts/capture_player_exports.mjs into one reviewed file and pinned by hash.
 // The daily snapshot's weekly results list only players on a UPS active roster. They stay the record: every score they hold must be the same here,
 // or the build is refused. The one exception is a score MFL corrected after the league copy was taken: the file keeps MFL's answer as it came and names each one under
-// "later" ([week, player, the league copy's score, MFL's now]). The pages show the league copy's, because its team totals were added up from it. Missing stays missing, never zero.
+// "later" ([week, player, the league copy's score, MFL's now]). The pages show the league copy's, because its team totals were added up from it, and
+// say how many MFL has changed since (`changed`). Missing stays missing, never zero.
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -67,7 +68,7 @@ export function reconcileEveryone(c,snapshot){
  for(const r of byRoster)r.weeks.forEach((v,i)=>need(v===null||score(r.playerId,i+1)===v,'roster score of player '+r.playerId));
  for(const r of snapshot.rosters.rows)need(!c.teams[r.playerId]||!r.position||c.teams[r.playerId][0]===r.position,'position of player '+r.playerId);
  const wanted=[...snapshot.rosters.rows,...snapshot.market.rows].map(r=>r.playerId),known=new Set(wanted),readAt=type=>oldest(c.sources.filter(s=>s.type===type));
- const everyone={readAt:readAt('playerScores'),throughWeek:through,checkedScores:same,rows:wanted.filter(id=>c.scores[id]?.slice(0,through).some(v=>v!==null)).sort((a,b)=>a-b).map(id=>({playerId:id,weeks:c.scores[id].slice(0,through).map((v,i)=>score(id,i+1))}))};
+ const everyone={readAt:readAt('playerScores'),throughWeek:through,checkedScores:same,changed:later.filter(([w])=>w<=through).map(([week,playerId,was,now])=>({week,playerId,was,now})),rows:wanted.filter(id=>c.scores[id]?.slice(0,through).some(v=>v!==null)).sort((a,b)=>a-b).map(id=>({playerId:id,weeks:c.scores[id].slice(0,through).map((v,i)=>score(id,i+1))}))};
  const week=c.sources.find(s=>s.type==='projectedScores').week;
  const projections={week,readAt:readAt('projectedScores'),rows:Object.entries(c.projected).filter(([id])=>known.has(id)).map(([playerId,points])=>({playerId,points}))};
  const market={...snapshot.market,teamsAt:readAt('players'),rows:snapshot.market.rows.map(r=>{

@@ -81,7 +81,7 @@ test('a finished week that is malformed is left out whole, and says so', () => {
     const reads = final16(); change(reads.weeks[16].data); const next = overlay(s, reads);
     assert.match(next.notUpdated.weeks ?? '', /^week 16/, name); assert.equal(next.live.weeks, undefined, name); assert.equal(next.postseason, s.postseason, name); assert.equal(next.postseasonLineups, s.postseasonLineups, name);
   }
-  const lost = overlay(s, { games: complete(16), weeks: {} }); assert.equal(lost.notUpdated.weeks, 'week 16 not read'); assert.match(resultsLine(lost), /through Week 15 · read Dec 22, 2026 · Week 15 is unofficial, .* · Week 16 is final but didn’t load/);
+  const lost = overlay(s, { games: complete(16), weeks: {} }); assert.equal(lost.notUpdated.weeks, 'week 16 not read'); assert.match(resultsLine(lost), /through Week 15 · read Dec 22, 2026 · Week 15 is unofficial, .* · Week 16 is over but didn’t load/);
   // a bad later week leaves the good one before it
   const reads = { games: complete(17), weeks: { 16: ready(answer(16)), 17: ready(answer(17)) } }; reads.weeks[17].data.games[0][0].score = null; const part = overlay(s, reads);
   assert.equal(lastFinalWeek(part), 16); assert.match(part.notUpdated.weeks, /^week 17/); assert.equal(part.live.weeks, AT);

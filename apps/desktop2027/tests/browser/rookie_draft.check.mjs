@@ -2,7 +2,7 @@
 // board, and the reveal’s rehearsal. The league is the saved copy of the real one; two made-up leagues cover the start and the end of the playoffs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {loadTools,runAxe,THEMES} from './harness.mjs';
+import {loadTools,runAxe,signInAsShown,THEMES} from './harness.mjs';
 import {APP} from '../lib/files.mjs';
 import {league} from '../lib/playoffs_league.mjs';
 import {createLocalPreview} from '../../scripts/preview_standings.mjs';
@@ -25,7 +25,7 @@ async function open(part,{state='real',width=1440,theme='light',me='0008',font=t
  await page.addInitScript(([theme,who])=>{localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'}));localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(who));},[theme,me]);
  const go=async p=>{await page.evaluate(h=>{location.hash=h;},'#/rookie-draft/'+p);await page.waitForFunction(h=>location.hash===h&&document.querySelector('.dr-page')&&document.querySelector('[aria-current][href="'+(h.endsWith('/all-picks')?'#/rookie-draft/my-picks':h.split('/').slice(0,3).join('/'))+'"]'),'#/rookie-draft/'+p).catch(()=>assert.fail(p+' never opened'));};
  if(!font)await page.route(u=>u.pathname.endsWith('.css'),async r=>{const a=await r.fetch();await r.fulfill({response:a,body:(await a.text()).replace(/@font-face\s*\{[^}]*\}/g,'')});});
- await page.goto(base+'/#/rookie-draft/'+part);await page.waitForFunction(()=>window.__upsReady===true);await page.locator('.dr-page').waitFor();
+ await page.goto(base+'/#/rookie-draft/'+part);await page.waitForFunction(()=>window.__upsReady===true);await page.locator('.dr-page').waitFor();if(part==='draft-room')await signInAsShown(page);
  return {page,go,close:async()=>{assert.deepEqual([errors,outside,sent],[[],[],[]],state+' '+part);await ctx.close();}};
 }
 // The letters inside a team's stand-in picture (no artwork in a test build) are part of the picture, so their size isn't text size.
@@ -210,7 +210,7 @@ checked('Draft Room: who is on the clock stays in view, on a first look and whil
 });
 checked('Draft Room: the players, the private rank, sorting and the queue are on the same screen, and nothing private is on the board',async()=>{
  const {page,close}=await open('draft-room',{width:1280});
- await page.evaluate(()=>localStorage.setItem('ups2.f0.draftboard.0008.2026',JSON.stringify({v:1,order:['17499','17502','17557'],queue:['17502','17499'],info:{'17499':{n:'Hands after the catch'}}})));await page.reload();await page.waitForFunction(()=>window.__upsReady===true);await nextUntil(page,/^On the clock\s+1\.09\s+Real Deal Creel · you/);
+ await page.evaluate(()=>localStorage.setItem('ups2.f0.draftboard.0008.2026',JSON.stringify({v:1,order:['17499','17502','17557'],queue:['17502','17499'],info:{'17499':{n:'Hands after the catch'}}})));await page.reload();await page.waitForFunction(()=>window.__upsReady===true);await signInAsShown(page);await nextUntil(page,/^On the clock\s+1\.09\s+Real Deal Creel · you/);
  const heads=await page.locator('.dm-players thead th').allInnerTexts();for(const w of ['My rank','Prospect','Pos','NFL','NFL draft position','Draft status'])assert.ok(heads.some(t=>t.startsWith(w)),w);
  const first=()=>page.locator('.dm-players tbody tr').first().innerText();assert.match(await first(),/David Bailey[\s\S]*Round 1, pick 2[\s\S]*Available/);
  await page.selectOption('#lr-sort','mine');assert.match(await first(),/^1\s[\s\S]*Omar Cooper Jr\./);await page.selectOption('#lr-sort','nfl');
@@ -218,8 +218,12 @@ checked('Draft Room: the players, the private rank, sorting and the queue are on
  await page.click('[data-fk="lr-only:all"]');await page.fill('#lr-search','Makai Lemon');assert.match(await first(),/Hands after the catch[\s\S]*Selected[\s\S]*1\.06 Hawks/);assert.equal(await page.locator('[data-fk="pick:17499"]').isDisabled(),true);await page.fill('#lr-search','');
  const rail=await page.locator('.dm-rail').innerText();assert.match(rail,/My queue private[\s\S]*Omar Cooper Jr\. WR[\s\S]*my rank 1 · NFL draft round 1, pick 30/);assert.match(rail,/Just picked[\s\S]*1\.08[\s\S]*Kenyon Sadiq TE\s+CBP · .*entered by the commissioner/);
  for(const l of ['grid','round','team']){await page.click('[data-fk="lr-layout:'+l+'"]');assert.doesNotMatch(await page.locator('.dm-boardpart').innerHTML()+await page.locator('.dm-band').innerHTML(),/my rank|Hands after|queue/i,l);}
- await page.evaluate(()=>localStorage.setItem('ups2.f0.viewingAs','"0001"'));await page.addInitScript(()=>localStorage.setItem('ups2.f0.viewingAs','"0001"'));await page.reload();await page.waitForFunction(()=>window.__upsReady===true);await nextUntil(page,/^On the clock\s+1\.09\s+Real Deal Creel(?! · you)/);
+ await page.evaluate(()=>localStorage.setItem('ups2.f0.viewingAs','"0001"'));await page.addInitScript(()=>localStorage.setItem('ups2.f0.viewingAs','"0001"'));await page.reload();await page.waitForFunction(()=>window.__upsReady===true);await signInAsShown(page);await nextUntil(page,/^On the clock\s+1\.09\s+Real Deal Creel(?! · you)/);
  assert.doesNotMatch(await page.locator('.dm-room').innerHTML(),/Hands after|my rank \d/);assert.ok(await page.locator('.dm-select').evaluateAll(l=>l.length>0&&l.every(b=>b.disabled)),'Select is off for a team that isn’t on the clock');
+ // Nobody signed in, looking at the team on the clock: the public board, at every width, with nothing of its owner's and no way to pick for it
+ await page.evaluate(async()=>{(await import('/js/core/whose.js')).setWhose(()=>'');(await import('/js/core/app_state.js')).setFranchise('0008');});await page.locator('.lr-public').waitFor();
+ for(const width of [1280,375,320]){await page.setViewportSize({width,height:900});await page.waitForTimeout(150);const text=await page.locator('.dm-room').innerText();assert.match(text,/This is the public draft board/);assert.doesNotMatch(text.replace(/This is the public draft board[^\n]*/,''),/\byour?\b|\bmy\b|practice/i,String(width));
+  assert.equal(await page.locator('.dm-select,.research-star,.lr-queue,.dm-foot,#lr-practice').count(),0);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0,String(width));assert.deepEqual(await runAxe(page,tools.axeSource),[]);}
  await close();
 });
 checked('Draft Room: the last look before a pick shows five checks and the rookie contract, keeps the choice, and sends nothing',async()=>{

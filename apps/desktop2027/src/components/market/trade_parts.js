@@ -26,9 +26,9 @@ export const wordsFor = ({ snapshot, index }) => {
   const item = (r, { pay = true, injury = true } = {}) => { const p = r[0] === 'p' ? index.byId.get(r.slice(1)) : null; return p ? [PlayerButton({ ...p, rawPos: null, ...(injury ? {} : { injury: null }) }, open, { pos: true }), pay ? [' ', none(p.contract ? moneyExact(p.contract.currentSalary) : p.franchiseId ? 'Salary not on file' : 'Free agent')] : null] : ref(r); };
   return { who, open, ref, item, list: (title, refs, opts) => h('div', null, h('h6', null, title), refs.length ? h('ul', null, refs.map((r) => h('li', null, item(r, opts)))) : h('p', { class: 'muted' }, 'Nothing listed')) };
 };
-/** Runs `after` once the action's dialog is closed. Only a build that can send has anything new to read. */
+/** Runs `after(reason)` once the action's dialog is closed. reason 'left': the reader had already gone to another page. Only a build that can send has anything new to read. */
 export async function start(action, after) {
   const dialog = await startAction({ ...action, restart: (again) => start(again, after) });
   if (!dialog || !canSend()) return;
-  const close = dialog.close; dialog.close = (reason) => { close(reason); if (reason !== 'go') after?.(); };
+  const close = dialog.close; dialog.close = (reason) => { close(reason); if (reason !== 'go') after?.(reason); };
 }

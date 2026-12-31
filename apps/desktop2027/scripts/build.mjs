@@ -12,6 +12,7 @@ import { stageReview } from './lib/identity_review.mjs';
 import { finalizeDist } from './lib/finalize.mjs';
 import { parseLog, lastDeployedCommit } from './lib/private_log.mjs';
 import { logPath, notesDir } from './lib/paths.mjs';
+import { totalText } from './lib/test_count.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -43,4 +44,4 @@ if (previousCommit) { try { changes = git('log', '--no-merges', '--format=%s', `
 const priorNotes = [];
 try { for (const d of readdirSync(notesDir(process.env))) { const r = readJson(join(notesDir(process.env), d, 'release.json')); const h = join(notesDir(process.env), d, 'index.html'); if (r && existsSync(h) && /^[a-z0-9.-]+$/.test(d) && r.buildId === d) priorNotes.push({ record: r, html: readFileSync(h, 'utf8') }); } } catch { /* no earlier notes */ }
 const { stamp, files } = finalizeDist(DIST, { artwork, kind: 'full', commit, dirty, builtAtMs: process.env.SOURCE_DATE_EPOCH ? Number(process.env.SOURCE_DATE_EPOCH) * 1000 : Date.now(), tests, previousCommit, changes, priorNotes });
-console.log(`built ${DIST}\n  build ID ${stamp.buildId}\n  ${stamp.files} core files (${files} with the stamp), digest ${stamp.digest.slice(0, 16)}\n  tests: ${tests ? `${tests.pass} passed, ${tests.fail} failed` : 'no record for this commit'}`);
+console.log(`built ${DIST}\n  build ID ${stamp.buildId}\n  ${stamp.files} core files (${files} with the stamp), digest ${stamp.digest.slice(0, 16)}\n  tests: ${tests ? totalText({ known: [], ...tests }) : 'no record for this commit'}`);

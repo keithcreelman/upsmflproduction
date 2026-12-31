@@ -19,9 +19,9 @@ export const byProjection=(a,b)=>(b.proj??-1)-(a.proj??-1)||a.name.localeCompare
 const sorter=allowed=>({proj:down(p=>p.proj),ppg:down(p=>p.who?.ppg),matchup:up(p=>allowsOf(p,allowed)?.rank),kickoff:up(p=>p.kickoff)});
 /** The orders of a list of players. The matchup order puts the defense that has given up the most to his position first. */
 export const sorted=(list,by,allowed)=>[...list].sort((a,b)=>sorter(allowed)[by](a,b)||byProjection(a,b)||byName(a,b));
-/** What isn't a number in the columns: his last four, his place, the betting lines and the weather. */
+/** What isn't a number in the columns: the last four weeks, his place, the betting lines and the weather. */
 const extra=(p,notes)=>{
- const who=p.who,n=notes?.teams?.[p.team]??null,line=[who?.lastFour==null?null:'Last 4: '+one(who.lastFour),who?.pointsRank?p.pos+' '+who.pointsRank.rank+' this season':null,
+ const who=p.who,n=notes?.teams?.[p.team]??null,line=[who?.recentPPG==null?null:'Last 4 weeks: '+one(who.recentPPG),who?.pointsRank?p.pos+' '+who.pointsRank.rank+' this season':null,
   n?.spread==null||n.spread===0?null:n.spread<0?'favored by '+Math.abs(n.spread):'underdog by '+n.spread,n?.total==null?null:'game total '+n.total,n?.total==null||n?.spread==null?null:'implied points '+one((n.total-n.spread)/2),n?.sky??null].filter(Boolean);
  return line.length?h('small',{class:'gd-opt-more'},line.join(' · ')):null;
 };

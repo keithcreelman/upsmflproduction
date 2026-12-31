@@ -2,6 +2,7 @@
 // order, and a copy without the figures says nothing about them.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as R from './roster_page.mjs';
 import { loadTools, runAxe } from './harness.mjs';
 import { createLocalPreview } from '../../scripts/preview_standings.mjs';
 import { readPinnedProjection } from '../../scripts/lib/hosted_snapshot.mjs';
@@ -24,25 +25,28 @@ async function open(route, { width = 1440, theme = 'light', status = OK, has = t
   await page.goto(`${base}/#/${route}`); await page.waitForFunction(() => window.__upsReady === true); return page;
 }
 const axe = async (page) => assert.deepEqual(await runAxe(page, tools.axeSource), []), shut = async (page) => { await page.close(); assert.deepEqual(errors, []); };
-const efficiency = async (page, pos = 'WR') => { await page.locator('#fo-view').click(); await page.locator('.fo-view .pl-menu-list').getByRole('button', { name: 'Performance', exact: true }).click(); await (await page.locator('#fo-pos-pick').isVisible() ? page.locator('#fo-pos-pick').selectOption(pos) : page.locator('#fo-pos').getByRole('button', { name: pos === 'all' ? 'All' : pos, exact: true }).click()); };
+const efficiency = async (page, pos = 'WR') => { await R.report(page, 'Performance'); await R.position(page, pos); };
+/** The roster's one column for expected points: xFP a game, how far his points are from it, and the points it is compared with. */
+const XF = '.rp-results td[data-column="xf"]', xfOf = async (page, id) => (await page.locator('.rp-results tbody tr', { hasText: index.byId.get(id).name }).locator('[data-column="xf"]').first().innerText()).replace(/\s+/g, ' ').trim(), hasXf = async (page) => (await R.columns(page)).includes('xf');
 /** Every position on show, where an owner has added expected points himself: the UPS view has none then. */
-const mixed = async (page) => { await efficiency(page, 'all'); assert.deepEqual(await showing(page, '.fo-contracts'), []); await page.locator('[data-fk="fo-columns"]').click(); await page.locator('[data-fk="fo-ed-add"]').click(); await page.locator('[data-fk="fo-col-xfp"]').click(); await page.locator('[data-fk="fo-ed-done"]').click(); };
+const mixed = async (page) => { await efficiency(page, 'All'); assert.equal(await hasXf(page), false); await R.addColumn(page, 'xf'); };
 /** Which of the three a table shows on screen. */
 const showing = (page, at) => page.locator(at).first().evaluate((t, keys) => keys.filter((k) => { const n = t.querySelector(`thead [data-column="${k}"]`); return n && getComputedStyle(n).display !== 'none'; }), [...XFP_KEYS]);
 const cellOf = (page, at, id, key) => page.locator(at).locator('tr', { has: page.locator('td,th').filter({ hasText: index.byId.get(id).name }) }).locator(`[data-column="${key}"]`).first().innerText();
 
-test('Front Office: Performance shows all three at every width, and says Provisional for a quarterback', { skip: !tools }, async () => {
+test('Front Office: Performance shows all three together at every width, and says Provisional for a quarterback', { skip: !tools }, async () => {
+  const three = /^\d+\.\d( [A-Z]{2}\d+)? [+−]\d+\.\d vs\. xFP comparable \d+\.\d$/;
   await Promise.all([['light', 1440], ['dark', 1100], ['hc', 900]].map(async ([theme, width]) => {
-    const page = await open('front-office/roster', { width, theme }); const qb = starter('QB'), rb = starter('RB'); await efficiency(page, 'QB'); assert.deepEqual(await showing(page, '.fo-contracts'), [...XFP_KEYS], width); assert.match(await cellOf(page, '.fo-contracts', qb.id, 'xfp'), /^\d+\.\d$/); assert.match(await page.locator('.fo-contracts thead [data-column="xfp"]').first().innerText(), /Provisional/);
-    await efficiency(page, 'RB'); assert.deepEqual(await showing(page, '.fo-contracts'), [...XFP_KEYS], width); assert.match(await cellOf(page, '.fo-contracts', rb.id, 'xfp'), /^\d+\.\d$/); assert.match(await cellOf(page, '.fo-contracts', rb.id, 'xpm'), /^\+0\.5$/);
+    const page = await open('front-office/roster', { width, theme }); await efficiency(page, 'QB'); assert.match(await xfOf(page, starter('QB').id), three, width); assert.match(await page.locator('.rp-results thead [data-column="xf"]').first().innerText(), /Provisional/);
+    for (const pos of ['RB', 'WR', 'TE']) { await efficiency(page, pos); assert.match(await xfOf(page, starter(pos).id), three, `${pos} ${width}`); assert.doesNotMatch(await page.locator('.rp-results thead [data-column="xf"]').first().innerText(), /Provisional|Suspended/); } assert.match(await xfOf(page, starter('TE').id), /\+0\.5/);
     await axe(page); await shut(page);
   }));
-  const phone = await open('front-office/roster', { width: 375 }); await mixed(phone); assert.match(await phone.locator('.fo-contracts').innerText(), /17\.0\s*Provisional\s+\+0\.5/); assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0); await shut(phone);
+  const phone = await open('front-office/roster', { width: 375 }); await mixed(phone); assert.match(await xfOf(phone, starter('QB').id), /17\.0.*Provisional.*\+0\.5/); assert.equal(await R.sideways(phone), 0); await shut(phone);
 });
 test('a suspended position: no figure, no place in any order, and words on the player page', { skip: !tools }, async () => {
   const status = { ...OK, RB: 'suspended' }, rb = starter('RB'), wr = starter('WR');
   await Promise.all([(async () => {
-    const page = await open('front-office/roster', { status }); await mixed(page); for (const k of XFP_KEYS) assert.equal((await cellOf(page, '.fo-contracts', rb.id, k)).trim(), 'Suspended'); assert.match(await cellOf(page, '.fo-contracts', wr.id, 'xfp'), /^\d/); await shut(page);
+    const page = await open('front-office/roster', { status }); await mixed(page); assert.equal(await xfOf(page, rb.id), 'Suspended'); assert.match(await xfOf(page, wr.id), /^\d/); await page.locator('#rp-sort').selectOption('xfp'); const rows = await page.locator('.rp-results tbody tr:not(.dt-group):not(.dt-more)').evaluateAll((l) => l.map((n) => [n.querySelector('.rp-who, [data-column="name"]').innerText, n.querySelector('[data-column="xf"]').innerText.trim()])), backs = rows.filter(([who]) => /\bRB · /.test(who)); assert.ok(backs.length > 1 && backs.every(([, t]) => t === 'Suspended'), 'no back has a figure or a place'); assert.ok(rows.some(([who, t]) => /\bWR · /.test(who) && /^\d/.test(t))); await shut(page);
   })(), (async () => {
     const page = await open(`player/${rb.id}/performance`, { status }), box = page.locator('section.pp-s', { has: page.getByRole('heading', { name: 'Expected points', exact: true }) }); await box.waitFor(); const said = await box.innerText(); assert.match(said, /Suspended: RB xFP hasn’t passed its latest check/); assert.doesNotMatch(said, /\d\.\d|Comparable/); await shut(page);
   })()]);
@@ -77,7 +81,7 @@ test('Players, Compare, Market and Statistics: the three come together, and Comp
   })()]);
 });
 test('a copy without the figures has no column, no choice and no section for them', { skip: !tools }, async () => {
-  await Promise.all([(async () => { const page = await open('front-office/roster', { has: false }); await efficiency(page); assert.deepEqual(await showing(page, '.fo-contracts'), []); await page.locator('[data-fk="fo-columns"]').click(); assert.doesNotMatch(await page.locator('#fo-editor').innerText(), /xFP|Expected points/); await shut(page); })(),
+  await Promise.all([(async () => { const page = await open('front-office/roster', { has: false }); await efficiency(page); assert.equal(await hasXf(page), false); await R.panel(page, 'c'); assert.doesNotMatch(await page.locator('#rp-panel').innerText(), /xFP|Expected points/); await shut(page); })(),
     (async () => { const page = await open(`player/${starter('RB').id}/performance`, { has: false }); await page.getByRole('heading', { name: 'Statistics', exact: true }).first().waitFor(); assert.equal(await page.getByRole('heading', { name: 'Expected points', exact: true }).count(), 0); await shut(page); })(),
     (async () => { const page = await open('players', { has: false }); await production(page, 'RB'); assert.doesNotMatch(await page.locator('#ups-main').innerText(), /expected points/i); await page.getByRole('button', { name: /^Columns/ }).first().click(); await page.getByText('Choose your own').first().click(); assert.doesNotMatch(await page.locator('.pl-columns').innerText(), /expected points/i); await shut(page); })(),
     (async () => { const page = await open('statistics/player-stats', { has: false }); await page.locator('#stats-columns').click(); assert.equal(await page.locator('[data-group="xfp"]').count(), 0); await shut(page); })()]);
@@ -94,9 +98,9 @@ test('a season he played at another position stands on that position’s status'
   const page = await open(`player/${p.id}/performance`, { own, status: { ...OK, [old]: 'suspended', [p.pos]: 'validated' } }), row = page.locator('table.pp-table tr', { hasText: `${was}, as a ${old}` }); await row.waitFor(); const said = await row.innerText(); assert.match(said, /Suspended/); assert.equal((said.match(/\d+\.\d/g) ?? []).length, 1, 'only his PPG'); await shut(page);
   const again = await open(`player/${p.id}/performance`, { own, status: { ...OK, [old]: 'provisional', [p.pos]: 'suspended' } }), there = again.locator('table.pp-table tr', { hasText: `${was}, as a ${old}` }); await there.waitFor(); assert.match((await there.innerText()).replace(/\s+/g, ' '), /\d+\.\d Provisional/, 'today’s position doesn’t hide it'); await shut(again);
 });
-test('on a phone, ordering by one of the three brings the other two', { skip: !tools }, async () => {
+test('on a phone the roster shows all three together, and in Players ordering by one brings the other two', { skip: !tools }, async () => {
   await Promise.all([(async () => {
-    const page = await open('front-office/roster', { width: 375 }); await efficiency(page); assert.deepEqual(await onPhone(page), [...XFP_KEYS]); await shut(page);
+    const page = await open('front-office/roster', { width: 375 }); await efficiency(page); assert.ok(await page.locator(XF).first().isVisible()); assert.match(await xfOf(page, starter('WR').id), /vs\. xFP.*comparable/); await shut(page);
   })(), (async () => {
     const page = await open('players', { width: 375 }); await production(page, 'QB'); assert.deepEqual(await page.locator('[data-phone="under-set"]').count(), 0); await page.getByLabel('Sort by').selectOption({ label: 'vs. xFP, Comparable less xFP/G' });
     assert.deepEqual(await onPhone(page), [...XFP_KEYS]); assert.equal(await page.locator('.dt-said').innerText(), 'QB xFP is Provisional.'); assert.doesNotMatch(await page.locator('[data-phone="under-set"][data-column="xfp"]').first().innerText(), /Provisional/); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0); await axe(page); await shut(page);
@@ -111,9 +115,9 @@ test('files keep each figure’s own name and its status', { skip: !tools }, asy
     await page.locator('.market-ledger thead').getByRole('button', { name: /^xFP/ }).click(); await page.getByRole('button', { name: 'WR', exact: true }).first().click(); assert.deepEqual(await showing(page, '#ups-main'), []); assert.equal(await page.locator('.market-ledger th[aria-sort]').count(), 1, 'the order is one that shows'); await shut(page);
   })()]);
 });
-test('Quick look beside a table takes all three away or none', { skip: !tools }, async () => {
+test('Quick look beside the roster leaves expected points whole', { skip: !tools }, async () => {
   await Promise.all([1200, 1500, 1900].map(async (width) => {
-    const page = await open('front-office/roster', { width }); await efficiency(page); await page.locator('.fo-contracts .fo-player, .fo-contracts [data-player]').first().click(); await page.locator('.pp-dock').waitFor(); await page.waitForTimeout(300); const n = (await showing(page, '.fo-contracts')).length; assert.ok(n === 0 || n === 3, `${width}: ${n}`); await shut(page);
+    const page = await open('front-office/roster', { width }); await efficiency(page); await page.locator('.rp-results [data-player]').first().click(); await page.locator('.pp-dock').waitFor(); await page.waitForTimeout(300); assert.match(await xfOf(page, starter('WR').id), /vs\. xFP.*comparable/, `${width}`); assert.equal(await R.sideways(page), 0); await shut(page);
   }));
 });
 test('Statistics: a season without the figures is never left in their order', { skip: !tools }, async () => {
@@ -127,8 +131,8 @@ test('Players: too few rushes for a rate is gray, after everyone who has enough'
 });
 test('a table of quarterbacks says Provisional once, and a mixed table on each quarterback', { skip: !tools }, async () => {
   await Promise.all([1440, 375].map(async (width) => {
-    const page = await open('front-office/roster', { width }), seen = () => page.locator('.fo-contracts').evaluate((t) => { const walk = document.createTreeWalker(t, NodeFilter.SHOW_TEXT); let n = 0; while (walk.nextNode()) { const e = walk.currentNode.parentElement; if (/Provisional/.test(walk.currentNode.data) && e.getClientRects().length && e.getBoundingClientRect().width > 2) n++; } return n; });
+    const page = await open('front-office/roster', { width }), seen = () => page.locator('.rp-results').evaluate((t) => { const walk = document.createTreeWalker(t, NodeFilter.SHOW_TEXT); let n = 0; while (walk.nextNode()) { const e = walk.currentNode.parentElement; if (/Provisional/.test(walk.currentNode.data) && e.getClientRects().length && e.getBoundingClientRect().width > 2) n++; } return n; });
     await mixed(page); const mine = index.players.filter((p) => p.pos === 'QB' && p.franchiseId === ME && p.games).length; assert.equal(await seen(), mine, `${width}: each quarterback in a mixed table`);
-    await (width < 768 ? page.locator('#fo-pos-pick').selectOption('QB') : page.locator('#fo-pos').getByRole('button', { name: 'QB', exact: true }).click()); assert.equal(await seen(), 1, `${width}: once`); await shut(page);
+    await R.position(page, 'QB'); if (width < 768) assert.match(await page.locator(XF).first().getAttribute('data-label'), /Provisional/, 'a phone has no headings, so it is in the name over each figure'); else assert.equal(await seen(), 1, `${width}: once`); await shut(page);
   }));
 });

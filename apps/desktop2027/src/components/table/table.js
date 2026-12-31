@@ -6,10 +6,12 @@
 //            lowFirst: the first press of a number's heading puts the lowest first, for a figure where less is better. ties(a, b): the order of rows with the same value, whichever way the column runs
 //            fit: 1 or more lets Quick look hide the column when the page has no room for it, highest first. Without it the column always stays
 //            group: { key, label, short? } puts the column under a heading shared with its neighbors of the same key, with a line where one group ends and the next begins
+//            figures: [{ key, name, full?, value(row), lowFirst?, own? }] when one column holds several figures. Each has a button of its own in the heading and a line of its own in the Sort menu, and
+//              the table is sorted by the figure's key. With one figure the whole heading is its button. value: null when he can't be ranked, which puts him last both ways
 //            a missing value renders "Not available", never "0" and never an empty cell
 //            phone: on a phone a table with any of these becomes a list of rows instead of a squeezed table. 'lead' (a star, a tick), 'name', 'figure' (beside the
 //              name, with its heading), 'under' (two of them, on a second line). A column without it is left out there, unless the list is sorted by it. phoneLabel: a
-//              shorter heading for that list. A Sort menu takes the place of the headings.
+//              shorter heading for that list. A Sort menu takes the place of the headings. 'more': in the list, but folded until the row's own "n more" is pressed (phoneMore).
 //   rows: array of objects; mineKey: (row) => boolean  marks the viewing franchise's row; rowClass: (row) => string|null  any other state a row shows;
 //         expand: (row) => Node|null  drawn across the whole table under that row (the row's own button says whether it is open)
 // Sorting announces its result once (announcer) and keeps focus on the sort button.
@@ -21,10 +23,12 @@ import { viewState } from '../../core/view_state.js';
 
 /** A shared heading covers only the columns that are showing, and goes when none of its columns are. */
 export const joinGroups = (table, gone) => table.querySelectorAll('tr.grp > [data-of]').forEach((cell) => { const n = cell.dataset.of.split(' ').filter((k) => !gone.has(k)).length; cell.hidden = n === 0; if (n) cell.colSpan = n; });
-export function DataTable({ caption, region, columns, rows, sort, first, onSort, mineKey, rowClass, expand, foot, definitions, grouping, tableClass, phoneRows }) {
+export function DataTable({ caption, region, columns, rows, sort, first, onSort, mineKey, rowClass, expand, foot, definitions, grouping, tableClass, phoneRows, phoneMore = null, sortMenu = true }) {
+  // what can be sorted by: a column, or one of the figures inside it
+  const sorts = new Map(columns.flatMap((c) => (c.figures?.length ? c.figures.map((f) => [f.key, { c, f, label: f.full ?? f.name, value: f.value, low: f.lowFirst, num: true }]) : c.sortable ? [[c.key, { c, f: null, label: c.label, value: c.sortValue ?? ((r) => r[c.key]), low: c.lowFirst, num: c.num }]] : []))), holds = (c, key) => sorts.get(key)?.c === c;
   // The order a reader picks is kept for Back and for a page drawn again with new data. A caller that takes onSort keeps the order itself.
   const kept = onSort ? null : viewState(`table:${caption}:${JSON.stringify(sort ?? null)}`, { sort: null }), chosen = kept?.now.sort;
-  const state = { sort: chosen && columns.some((c) => c.sortable && c.key === chosen.key) ? { ...chosen } : sort ? { ...sort } : null };
+  const state = { sort: chosen && sorts.has(chosen.key) ? { ...chosen } : sort ? { ...sort } : null };
   // neighbors with the same group, in the order the columns stand
   const runs = columns.some((c) => c.group) ? columns.reduce((all, c) => { const last = all.at(-1), key = c.group?.key ?? null; if (last && last.key === key) last.of.push(c.key); else all.push({ key, label: c.group?.label ?? null, short: c.group?.short ?? null, of: [c.key] }); return all; }, []) : null;
   const starts = new Map((runs ?? []).filter((r) => r.key).flatMap((r) => r.of.map((k, i) => [k, `in-${r.key}${i ? '' : ' gstart'}`])));
@@ -32,8 +36,8 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
   const sorted = () => {
     const list = rows.slice();
     if (!state.sort) return list;
-    const c = columns.find((x) => x.key === state.sort.key);
-    const val = (r) => (c.sortValue ? c.sortValue(r) : r[c.key]);
+    const at_ = sorts.get(state.sort.key); if (!at_) return list;
+    const { c, value: val } = at_;
     const dir = state.sort.dir === 'desc' ? -1 : 1;
     return list.sort((a, b) => {
       const lead = first ? first(a) - first(b) : 0; if (lead) return lead;
@@ -48,34 +52,37 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
   const table = h('table', { class: 'dt'+(tableClass?' '+tableClass:'')+(listed?' is-list':''), role: role('table') });
   const places = new Map(); for (const c of columns) if (c.phone) places.set(c.key, c.phone === 'lead' || c.phone === 'under' ? c.phone + [...places.values()].filter((x) => x.startsWith(c.phone)).length : c.phone);
   // columns of one set go together: when one of them has a place or sets the order, all of them have one
-  const inSet = (c) => Boolean(c.set) && columns.some((x) => x.set === c.set && (places.has(x.key) || state.sort?.key === x.key));
-  const place = (c) => (listed ? places.get(c.key) ?? (inSet(c) ? 'under-set' : state.sort?.key === c.key ? 'figure' : 'off') : null), nameOf = (c) => c.phoneLabel ?? (typeof c.label === 'string' ? c.label : '');
+  const inSet = (c) => Boolean(c.set) && columns.some((x) => x.set === c.set && (places.has(x.key) || holds(x, state.sort?.key)));
+  const place = (c) => (listed ? places.get(c.key) ?? (inSet(c) ? 'under-set' : holds(c, state.sort?.key) ? 'figure' : 'off') : null), nameOf = (c) => c.phoneLabel ?? (typeof c.label === 'string' ? c.label : '');
   // a phone has no column headings, so what a heading says once about its whole column (phoneNote) is said once above the list
   const saidOnce = listed && columns.some((c) => c.phoneNote) ? h('p', { class: 'dt-said' }) : null, sayOnce = () => { if (!saidOnce) return; const t = columns.filter((c) => c.phoneNote && place(c) !== 'off').map((c) => c.phoneNote).join(' '); saidOnce.textContent = t; saidOnce.hidden = !t; };
-  const startsAt = (c) => (c.num && !c.lowFirst ? 'desc' : 'asc'), orders = listed ? columns.filter((c) => c.sortable && nameOf(c)) : [], pickSort = (key, dir) => { state.sort = { key, dir }; releaseAnnouncement('sort:' + caption); render(); announce('sort:' + caption, sortText()); told(); };
-  const sorter = orders.length ? h('select', { class: 'field', 'aria-label': 'Sort by', on: { change: (e) => { const c = columns.find((x) => x.key === e.target.value); if (c) pickSort(c.key, startsAt(c)); } } }, state.sort ? null : h('option', { value: '' }, 'Usual order'), orders.map((c) => h('option', { value: c.key }, (c.menuLabel ?? nameOf(c)) + (c.sub ? ', ' + c.sub : '')))) : null;
+  const startsAt = (key) => { const x = sorts.get(key); return x?.num && !x.low ? 'desc' : 'asc'; }, orders = listed && sortMenu ? columns.filter((c) => (c.sortable || c.figures?.length) && nameOf(c)) : [], option = (key, words) => h('option', { value: key }, words), pickSort = (key, dir) => { state.sort = { key, dir }; releaseAnnouncement('sort:' + caption); render(); announce('sort:' + caption, sortText()); told(); };
+  const sorter = orders.length ? h('select', { class: 'field', 'aria-label': 'Sort by', on: { change: (e) => { if (sorts.has(e.target.value)) pickSort(e.target.value, startsAt(e.target.value)); } } }, state.sort ? null : h('option', { value: '' }, 'Usual order'), orders.map((c) => (c.figures?.length > 1 ? h('optgroup', { label: c.menuLabel ?? nameOf(c) }, c.figures.map((f) => option(f.key, f.full ?? f.name))) : option(c.figures?.length ? c.figures[0].key : c.key, (c.menuLabel ?? nameOf(c)) + (c.sub ? ', ' + c.sub : ''))))) : null;
   const turn = h('button', { type: 'button', class: 'ubtn sm', title: 'Reverse the order', on: { click: () => { if (state.sort) pickSort(state.sort.key, state.sort.dir === 'asc' ? 'desc' : 'asc'); } } });
   const told = () => { kept?.put({ sort: state.sort }); onSort && onSort(state.sort); };
   const live = h('span', { class: 'sr-only dt-sorted' });
   const labelOf = (c) => (c.sub ? h('span', { class: 'dt-two' }, c.label, h('small', null, c.sub)) : c.label);
-  const sortText = () => (state.sort ? `Sorted by ${columns.find((c) => c.key === state.sort.key).label} (${state.sort.dir === 'desc' ? 'high to low' : 'low to high'})` : 'Not sorted');
+  const sortText = () => (state.sort ? `Sorted by ${sorts.get(state.sort.key).label} (${state.sort.dir === 'desc' ? 'high to low' : 'low to high'})` : 'Not sorted');
   function render() {
     clear(table); sayOnce();
     table.append(h('caption', { class: 'sr-only' }, caption));
     table.append(h('thead', { role: role('rowgroup') }, runs ? h('tr', { class: 'grp', role: role('row') }, runs.map((r) => (r.label ? h('th', { scope: 'colgroup', colspan: r.of.length, class: `in-${r.key} gstart`, 'data-of': r.of.join(' ') }, r.short ? [h('span', { class: 'dt-long' }, r.label), h('span', { class: 'dt-short' }, r.short)] : r.label) : h('td', { colspan: r.of.length, 'data-of': r.of.join(' ') })))) : null, h('tr', { role: role('row') }, columns.map((c) => {
-      const s = state.sort && state.sort.key === c.key ? state.sort : null;
+      const s = state.sort && holds(c, state.sort.key) ? state.sort : null, mark = () => h('span', { class: 'ind', 'aria-hidden': 'true' }, icon(s.dir === 'desc' ? 'sort-desc' : 'sort-asc')), press = (key, words) => h('button', { type: 'button', class: 'sortbtn', dataset: { k: key }, on: { click: () => toggle(key) } }, words, s?.key === key ? mark() : null);
       const th = h('th', { scope: 'col', role: role('columnheader'), class: cellClass(c), 'data-column':c.key, 'data-fit':c.fit || null, 'data-set':c.set || null, 'aria-sort': s ? (s.dir === 'desc' ? 'descending' : 'ascending') : null });
-      if (c.sortable) {
-        th.append(h('button', { type: 'button', class: 'sortbtn', dataset: { k: c.key }, on: { click: () => toggle(c) } }, labelOf(c), s ? h('span', { class: 'ind', 'aria-hidden': 'true' }, icon(s.dir === 'desc' ? 'sort-desc' : 'sort-asc')) : null));
-      } else th.append(labelOf(c));
+      if (c.figures?.length > 1) th.append(h('span', { class: 'dt-figs' }, h('b', null, c.label), c.sub ? h('small', null, c.sub) : null, c.figures.map((f) => h('span', null, press(f.key, [h('span', { class: 'sr-only' }, `${f.full ? '' : `${typeof c.label === 'string' ? c.label : ''}, `}`), f.full && f.full !== f.name ? [h('span', { 'aria-hidden': 'true' }, f.name), h('span', { class: 'sr-only' }, f.full)] : f.name])))));
+      else if (c.sortable || c.figures?.length) th.append(press(c.figures?.[0]?.key ?? c.key, labelOf(c)));
+      else th.append(labelOf(c));
       return th;
     }))));
     const more = (r) => { const node = expand?.(r); return node ? h('tr', { class: 'dt-more', role: role('row') }, h('td', { colspan: columns.length, role: role('cell') }, node)) : null; };
-    const rowNode = (r) => [rowOf(r), more(r)], rowOf = (r) => h('tr', { role: role('row'), class: [mineKey && mineKey(r) ? 'mine' : null, rowClass ? rowClass(r) : null].filter(Boolean).join(' ') || null }, columns.map((c) => {
+    const rowNode = (r) => [rowOf(r), more(r)], rowOf = (r) => h('tr', { role: role('row'), class: [mineKey && mineKey(r) ? 'mine' : null, rowClass ? rowClass(r) : null, phoneMore?.open.has(phoneMore.key(r)) ? 'is-open' : null].filter(Boolean).join(' ') || null }, columns.map((c) => {
       const v = c.render ? c.render(r) : r[c.key];
       const content = v == null || v === '' ? STATE.NOT_AVAILABLE : v;
-      return h(c.id0 ? 'th' : 'td', { scope: c.id0 ? 'row' : null, role: role(c.id0 ? 'rowheader' : 'cell'), class: cellClass(c), 'data-column':c.key, 'data-phone': place(c), 'data-label': listed ? nameOf(c) || null : null }, content);
-    }));
+      return h(c.id0 ? 'th' : 'td', { scope: c.id0 ? 'row' : null, role: role(c.id0 ? 'rowheader' : 'cell'), class: `${cellClass(c)}${holds(c, state.sort?.key) ? ' is-by' : ''}`.trim(), 'data-column':c.key, 'data-phone': place(c), 'data-label': listed ? nameOf(c) || null : null }, content);
+    }), restOf(r));
+    /** On a phone the rest of a row is folded under its own button. A wider screen shows every column, so it isn't there. */
+    const restOf = (r) => { const n = phoneMore ? columns.filter((c) => place(c) === 'more').length : 0; if (!n) return null; const id = phoneMore.key(r), on = phoneMore.open.has(id);
+      return h('td', { class: 'dt-rest', role: role('cell') }, h('button', { type: 'button', class: 'dt-rest-b', 'aria-expanded': String(on), on: { click: (e) => { const now = !phoneMore.open.has(id), tr = e.currentTarget.closest('tr'); phoneMore.open[now ? 'add' : 'delete'](id); tr.classList.toggle('is-open', now); e.currentTarget.setAttribute('aria-expanded', String(now)); e.currentTarget.firstChild.textContent = now ? 'Less' : `${n} more`; } } }, h('span', null, on ? 'Less' : `${n} more`), h('span', { class: 'sr-only' }, phoneMore.name ? ` for ${phoneMore.name(r)}` : ''))); };
     const ordered = sorted();
     if (grouping) {
       for (const group of grouping.groups) {
@@ -100,14 +107,14 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
     } else table.append(h('tbody', { role: role('rowgroup') }, ordered.map(rowNode)));
     if (phoneRows && !grouping) hideLater(ordered.length);
     if (foot) table.append(h('tfoot', null, h('tr', null, columns.map((c) => h('td', { class: cellClass(c) }, foot[c.key] == null ? '' : foot[c.key])))));
-    live.textContent = sortText(); if (sorter) { sorter.value = state.sort?.key ?? ''; const up = state.sort?.dir === 'asc', words = columns.find((c) => c.key === state.sort?.key)?.id0; turn.textContent = words ? (up ? 'A to Z' : 'Z to A') : up ? 'Lowest first' : 'Highest first'; }
+    live.textContent = sortText(); if (sorter) { sorter.value = state.sort?.key ?? ''; const up = state.sort?.dir === 'asc', words = sorts.get(state.sort?.key)?.c.id0; turn.textContent = words ? (up ? 'A to Z' : 'Z to A') : up ? 'Lowest first' : 'Highest first'; }
   }
-  function toggle(c) {
-    const same = state.sort && state.sort.key === c.key;
-    state.sort = { key: c.key, dir: same ? (state.sort.dir === 'asc' ? 'desc' : 'asc') : startsAt(c) };
+  function toggle(key) {
+    const same = state.sort && state.sort.key === key;
+    state.sort = { key, dir: same ? (state.sort.dir === 'asc' ? 'desc' : 'asc') : startsAt(key) };
     releaseAnnouncement('sort:' + caption);
     render();
-    const b = table.querySelector(`.sortbtn[data-k="${CSS.escape(c.key)}"]`); if (b) b.focus();
+    const b = table.querySelector(`.sortbtn[data-k="${CSS.escape(key)}"]`); if (b) b.focus();
     announce('sort:' + caption, sortText());
     told();
   }

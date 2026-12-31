@@ -2,7 +2,7 @@
 // under 12 px, no accessibility finding; a bid stops at "not sent"; practice shows each way a bid can end; nothing leaves the page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {loadTools,runAxe} from './harness.mjs';
+import {loadTools,runAxe,signInAsShown} from './harness.mjs';
 import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {season} from './sample_league.mjs';
 const tools=loadTools();
@@ -12,7 +12,7 @@ test('The auction and draft rooms: usable at every width, nothing is sent, and e
   const p=await browser.newPage({viewport:{width:w,height:900}}),say=t=>found.push(hash+' '+w+' '+theme+': '+t);p.say=say;
   p.on('pageerror',e=>say(e.message));p.on('request',r=>{if(!r.url().startsWith(base+'/')||r.method()!=='GET'||/api\/rooms/.test(r.url()))say('asked '+r.method()+' '+r.url());});
   await p.addInitScript(t=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme:t,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
-  await p.goto(base+'/#/'+hash);await p.waitForFunction(()=>window.__upsReady===true&&document.querySelector('.lr-replay'));return p;
+  await p.goto(base+'/#/'+hash);await p.waitForFunction(()=>window.__upsReady===true&&document.querySelector('.lr-replay'));await signInAsShown(p);return p;
  };
  const look=async(p,where)=>{
   const m=await p.evaluate(()=>({wide:document.documentElement.scrollWidth-innerWidth,over:[...document.querySelectorAll('.lr-room dl > div')].filter(d=>{const at=n=>{const r=document.createRange();r.selectNodeContents(n);return [...r.getClientRects()];},[k,...v]=[...d.children];return k&&v.some(x=>at(k).some(a=>at(x).some(b=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2)));}).map(d=>d.innerText.replace(/\s+/g,' ').slice(0,60)),small:[...document.querySelectorAll('.lr-room *')].filter(n=>n.childNodes.length&&[...n.childNodes].some(c=>c.nodeType===3&&c.data.trim())&&n.getClientRects().length&&!n.closest('.sr-only,.u-init,[aria-hidden=true]')&&parseFloat(getComputedStyle(n).fontSize)<12).length,

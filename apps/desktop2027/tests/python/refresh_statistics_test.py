@@ -62,6 +62,11 @@ class Availability(unittest.TestCase):
         self.assertEqual(c.weeks({1: on("AA"), 2: on("AA"), 3: on("AA"), 4: on("AA"), 5: on("BB"), 6: on("BB")}, self.PLAYED, 6), "AAABBA", "traded into a second bye")
         self.assertEqual(c.weeks({1: on("BB"), 2: on("BB"), 3: on("BB"), 4: on("BB"), 5: on("AA"), 6: on("AA")}, self.PLAYED, 6), "AAAAAA", "or into none")
 
+    def test_the_team_each_week_is_kept_only_for_a_player_two_teams_listed(self):
+        on = lambda *clubs, status="ACT": [(status, "A01", t) for t in clubs]
+        self.assertIsNone(c.clubs_of({w: on("AA") for w in range(1, 7)}, 6)); self.assertEqual(c.clubs_of({1: on("AA"), 2: on("AA"), 3: on("BB"), 4: on("BB")}, 4), [[1, "AA"], [3, "BB"]])
+        self.assertEqual(c.clubs_of({1: on("AA"), 2: on("AA", "BB"), 4: on("BB"), 5: on("BB", status="CUT")}, 5), [[1, "AA"], [2, 0], [4, "BB"], [5, 0]], "two lists, no list and released are not guessed")
+
     def test_a_week_on_nobodys_list(self):
         on = lambda club, status="ACT", code="A01": [(status, code, club)]
         self.assertEqual(c.weeks({3: on("AA"), 5: on("AA"), 6: on("AA")}, self.PLAYED, 6), "NNABAA", "not signed yet, then his team's bye")

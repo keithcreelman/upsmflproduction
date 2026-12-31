@@ -12,7 +12,7 @@ export const playoffsFrom = (season) => formatOf(season)?.firstWeek ?? null;
 export const phaseOf = (game, now) => (!game ? null : game.final ? 'over' : !game.kickoff ? null : game.kickoff * 1000 <= now ? 'playing' : 'ahead');
 
 /**
- * Every week of his UPS season, in order: { week, state: 'done' | 'now' | 'later', bye, game, points, place, of, phase, allows, playoffs }.
+ * Every week of his UPS season, in order: { week, state: 'done' | 'now' | 'later', bye, teamUnknown (a finished week: which NFL team he was on isn't on file), game, points, place, of, phase, allows, playoffs }.
  * games: seasonGames() or the saved ones, or null. allowed: pointsAllowed() or null. box: his weekly NFL lines, which say what team he was on, or null.
  * A finished game never carries the opponent's rank: that game is part of what the rank is made of. before: what each team gave up before the week being played,
  * for that week's own game. Without it that game carries `allowed`, which may already count some of the week.
@@ -22,7 +22,7 @@ export function schedule(player, index, { games, allowed = null, before = null, 
   const open = openWeek(index), first = playoffsFrom(index.season), past = logRows(player, box, games), list = player.team ? games.byTeam[player.team] ?? [] : [];
   return Array.from({ length: LAST_WEEK }, (_, i) => {
     const week = i + 1, playoffs = first !== null && week >= first, old = past.find((r) => r.week === week);
-    if (week <= index.through) return Object.freeze({ week, state: 'done', bye: Boolean(old?.bye), game: old?.game ?? null, points: old?.points ?? null, place: old?.place ?? null, of: old?.of ?? null, phase: 'over', allows: null, playoffs });
+    if (week <= index.through) return Object.freeze({ week, state: 'done', bye: Boolean(old?.bye), teamUnknown: Boolean(old?.teamUnknown), game: old?.game ?? null, points: old?.points ?? null, place: old?.place ?? null, of: old?.of ?? null, phase: 'over', allows: null, playoffs });
     const game = list.find((g) => g.week === week) ?? null, state = week === open ? 'now' : 'later', scored = state === 'now' ? player.later?.find((w) => w.week === week)?.points ?? null : null;
     return Object.freeze({ week, state, bye: player.bye === week, game, points: scored, place: null, of: null, phase: state === 'now' ? phaseOf(game, now) : 'ahead', allows: game ? (state === 'now' && before ? before : allowed)?.teams[game.opponent]?.[player.pos] ?? null : null, playoffs });
   });

@@ -64,3 +64,5 @@ export async function runAxe(page, axeSource, context) {
 }
 /** Market's list of everybody without a UPS team: a button on a wide page, one choice in a list on a phone. */
 export async function everyFreeAgent(page) { const pick = page.locator('#market-view'), button = page.getByRole('button', { name: 'Every free agent' }); await pick.or(button).first().waitFor(); if (await pick.count()) await pick.selectOption('every'); else await button.click(); }
+/** Signs the page's reader in as the team on screen, for what only that team's own owner is shown. No name, no password and no request: it tells the page who is here, and nothing else. */
+export const signInAsShown = (page) => page.evaluate(async () => { const { franchise } = await import('/js/core/app_state.js'), team = franchise().id; (await import('/js/core/whose.js')).setWhose(() => team); });

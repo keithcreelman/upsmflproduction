@@ -48,7 +48,7 @@ export function factsFor(p, index, onNews, { whole = false } = {}) {
   const who = { playerId: p.id }, get = (name, args) => ask(name, args, onNews), group = p.pos, book = statisticsBook(), savedWeeks = book ? savedBox(book, index, p) : null;
   const bio = get('playerBio', who), none = { state: 'unavailable' };
   const pool = (through) => { const make = () => savedPool(book, index, group, through); return withShares(orSaved(get('positionPool', { group, through }), make, book), make); }, liveBox = get('playerBox', who);
-  if (usable(liveBox) && !mixed.has(liveBox.data)) mixed.set(liveBox.data, withSaved(liveBox, savedWeeks).data);
+  if (usable(liveBox) && !mixed.has(liveBox.data)) mixed.set(liveBox.data, savedWeeks?.clubs ? { ...withSaved(liveBox, savedWeeks).data, clubs: savedWeeks.clubs } : withSaved(liveBox, savedWeeks).data);
   return {
     bio, who: usable(bio) ? bioOf(bio.data) : null, box: usable(liveBox) ? { ...liveBox, data: mixed.get(liveBox.data) } : orSaved(liveBox, () => savedWeeks, book), seasons: get('playerSeasons', who),
     past: book ? savedSeasons(book, index, p) : null,   // earlier seasons with the NFL team, the ranks and the playoffs apart; the live answer has none of the three

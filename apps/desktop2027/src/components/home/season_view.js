@@ -22,7 +22,7 @@ import {offersText,draftCapital,tagsAhead} from './rail.js';
 import {eligibleWords,allowedWords} from '../../data/tag_status.js';
 import {lastConfirmed} from '../../data/league_season.js';
 import {lineupGap} from './home_league.js';
-import {Unofficial,isUnofficial,matchupOpen} from '../league/result_label.js';
+import {Unofficial,isUnofficial,matchupOpen,overWord} from '../league/result_label.js';
 import {halfUpText} from '../../data/half_up.js';
 const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text,' ',icon('arrow-right'));
 const fname=id=>franchiseById(id)?.name??'Not available',team=id=>FranchiseCell({franchise:franchiseById(id)});
@@ -99,7 +99,7 @@ export function Matchups(snapshot,facts,id){
  const week=facts.week,host=h('div',{class:'hmatch-board'});
  const draw=()=>{
   const m=weekFor(snapshot,week);if(!m)return host.replaceChildren(h('p',null,'No game is on the schedule.'));
-  const rivals=[...new Set(m.opponents(id))],me=m.team(id),said=t=>m.final?'Final':standsNow(snapshot,week,t,t.id===id);
+  const rivals=[...new Set(m.opponents(id))],me=m.team(id),said=t=>m.final?overWord(snapshot,week):standsNow(snapshot,week,t,t.id===id);
   const big=t=>t.points!==null?h('strong',{class:'num hbig'},one(t.points)):h('strong',{class:'hbig is-none'},t.started?'Not available':'–',t.started?null:h('span',{class:'sr-only'},' not started'));
   host.replaceChildren(h('div',{class:'hmatch-own'},team(id),big(me),h('span',{class:'muted cap'},said(me))),
    h('div',{class:'hmatch-opponents'},rivals.length?rivals.map(x=>{const t=m.team(x),gap=me.points!==null&&t.points!==null?Math.round((me.points-t.points)*10)/10:null,word=gap===null?null:gap>0?m.final?'Won':'Leading':gap<0?m.final?'Lost':'Trailing':'Tied';

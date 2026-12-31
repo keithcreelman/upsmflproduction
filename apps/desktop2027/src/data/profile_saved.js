@@ -8,11 +8,14 @@ const kept=new WeakMap();
 const once=(owner,key,make)=>{if(!kept.has(owner))kept.set(owner,new Map());const m=kept.get(owner);if(!m.has(key))m.set(key,make());return m.get(key);};
 const now=(book,index)=>book&&book.season===index.season?book.seasons[book.season]:null;
 
-/** His NFL box scores this season, a line a week: {through, weeks: [{week, box}]}. A place past the end of a saved line is a recorded zero. */
+/** His NFL box scores this season, a line a week: {through, weeks: [{week, box}]}. A place past the end of a saved line is a recorded zero.
+ *  clubs: only for a player more than one NFL team listed this season, the team each week from the NFL's weekly rosters, null where they don't settle it. */
 export function savedBox(book,index,p){
  const s=now(book,index),fields=book?.fields[p.pos];if(!s||!fields)return null;
  const lines=once(s,'lines',()=>new Map(s.players.map(([id,weeks])=>[String(id),weeks]))).get(p.id)??[];
- return {through:s.through,weeks:lines.map(w=>({week:w[0],box:lineOf(book,p,fields,w)}))};
+ const runs=book.availability?.season===index.season?book.availability.clubs?.[p.id]:null;
+ const clubs=runs?Array.from({length:book.availability.through},(_,i)=>runs.filter(r=>r[0]<=i+1).at(-1)?.[1]||null):null;
+ return {...(clubs?{clubs}:{}),through:s.through,weeks:lines.map(w=>({week:w[0],box:lineOf(book,p,fields,w)}))};
 }
 const lineOf=(book,p,fields,w)=>{const sums=Object.fromEntries(fields.map((k,i)=>[k,i+2<w.length?w[i+2]:0]).filter(([k])=>!isTeamTotal(k)));return {team:w[1],...sums,...weekShares(book,p.id,p.pos,w[0],w[1],sums)};};
 /** His part of his NFL team's chances this season over some weeks together, or null when it isn't known (shares.js). */

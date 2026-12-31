@@ -52,7 +52,7 @@ function figures(body,at,changed){
 }
 const Changed=list=>h('p',{class:'rd-late'},h('b',null,'MFL’s score changed after this issue'),' · ',[...new Set(list.map(c=>c.week))].map(w=>'Week '+w+': '+list.filter(c=>c.week===w).map(c=>franchiseById(c.franchiseId).name+' '+c.was.toFixed(1)+' → '+c.now.toFixed(1)).join(', ')).join('. ')+'. The issue keeps the figures it was published with. ',h('a',{class:'ulink',href:CORRECTIONS},'See every score change'),'.');
 const nameOf=i=>i.kind==='weekly'?'Week '+i.week:i.franchiseId?franchiseById(i.franchiseId).name:i.kind==='forecast'?'Season forecast':articleFor(i)?.headline??'UPS Center feature';
-const WEEK_STATE={final:'Final',unofficial:'Final, unofficial',on:'Live · not final',open:'Not played yet'};
+const WEEK_STATE={final:'Final',unofficial:'Unofficial',on:'Live · not final',open:'Not played yet'};
 /** What League says now, beside an issue that never changes. */
 function FromLeague(issue,league){
  const week=issue.kind==='weekly'&&issue.week<league.lastWeek?issue.week+1:null;

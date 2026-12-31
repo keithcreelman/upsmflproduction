@@ -52,7 +52,7 @@ export const MORE_SECTIONS=Object.freeze(['Points against','Schedule','Pace','Dr
 export const INNER_SECTIONS=Object.freeze([['Compare','Player stats'],['Stat corrections','Methods'],['Week by week','Player stats'],['By week','Player stats'],['Consistency','Player stats'],['How it works','Methods'],['Season highs','Records']]);
 export function statisticsStamp(snapshot){
  const live=snapshot.live,index=playerIndex(snapshot);
- return (index.everyoneReads?scoresLine(index):resultsLine(snapshot,'Scores'))+(live?.teams?' · rosters '+etClock(live.teams):live?' · rosters from '+snapshotDateLabel(snapshot.snapshotDate):'');
+ return (index.everyoneReads?scoresLine(index,'Scores',snapshot):resultsLine(snapshot,'Scores'))+(live?.teams?' · rosters '+etClock(live.teams):live?' · rosters from '+snapshotDateLabel(snapshot.snapshotDate):'');
 }
 const VIEWS={Trends,Value,Records,Methods,Compare,'Stat corrections':Corrections,'Points against':PointsAgainst,Schedule,Pace,'Draft prices':DraftPrices,'Betting lines':BettingLines,'Positions by era':Eras};
 /** The main sections as tabs, and the second group in one menu that names the open one. */

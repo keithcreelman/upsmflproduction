@@ -39,9 +39,9 @@ function leagueMarket(franchise,snapshot){
   const panel=h('section',{id:'market-panel',class:'fo-panel','aria-labelledby':'market-heading',dataset:{tier:TIERS.verified.id}});
   const build={'Free agents':()=>VerifiedMarket(snapshot,id),'My bids':()=>MarketBids(snapshot,id),'Trade war room':()=>MarketTrades(snapshot,id),Results:()=>MarketResults(snapshot,id)};
   panel.dataset.view=active;panel.append(h('h2',{id:'market-heading',tabindex:'-1',class:'market-subheading'},active),...build[active]());
-  const quiet=active==='Trade war room'||active==='Results',sub='Free agents, waivers and trades',read=h('span',{class:'mk-updated'},'Free agents and rosters '+snapshotDateLabel(snapshot.market.snapshotDate)+' · '+scoresLine(playerIndex(snapshot),'scores'));
+  const quiet=active==='Trade war room'||active==='Results',sub='Free agents, waivers and trades',read=h('span',{class:'mk-updated'},'Free agents and rosters '+snapshotDateLabel(snapshot.market.snapshotDate)+' · '+scoresLine(playerIndex(snapshot),'scores',snapshot));
   let band,detail=null;if(quiet){[band]=Band({title:'Market',sub,right:read});band.dataset.aux='1';}else [band,detail]=MarketBand(snapshot,id,{sub:read});
-  if(!quiet)panel.append(h('p',{class:'mk-dim mk-read'},'Free agents and rosters '+snapshotDateLabel(snapshot.market.snapshotDate)+' · '+scoresLine(playerIndex(snapshot),'scores')+'.'));   // a phone says it here instead of at the top
+  if(!quiet)panel.append(h('p',{class:'mk-dim mk-read'},'Free agents and rosters '+snapshotDateLabel(snapshot.market.snapshotDate)+' · '+scoresLine(playerIndex(snapshot),'scores',snapshot)+'.'));   // a phone says it here instead of at the top
   const page=Page(band,
     SectionTabs({area:'market',label:'Market sections',sections,active}),detail,panel);
   page.classList.add('research-page','market-page','market-real');return page;

@@ -36,13 +36,13 @@ const sample=()=>({
  seedDetail:{rows:repeat(12,{franchiseId:fid,division:'A',divisionRank:1,place:'bye',divisionWins:1,divisionLosses:0,divisionTies:0,belowBecause:null})},
  postseasonLineups:{rows:[{week:15,franchiseId:fid,points:1,players:[{playerId:pid,points:1,status:'starter'}]}]},
  champions:{rows:[{year:2025,franchiseId:fid,teamName:'Sample Team',sources:1}]},
- everyone:{readAt:'2026-12-23T16:00:00Z',throughWeek:15,checkedScores:1,rows:[{playerId:pid,weeks:[1.5,...Array(14).fill(null)]}]},
+ everyone:{readAt:'2026-12-23T16:00:00Z',throughWeek:15,checkedScores:1,changed:[{week:15,playerId:pid,was:1.5,now:2}],rows:[{playerId:pid,weeks:[1.5,...Array(14).fill(null)]}]},
  projections:{week:16,readAt:'2026-12-23T16:00:00Z',rows:[{playerId:pid,points:9.4}]},
  transactions:{snapshotDate,sourceCommit,players:[{playerId:pid,name:'Sample Player',position:'QB'}],bidsNotListed:3,otherAuctionWins:0,otherAuctionFrom:null,otherAuctionTo:null,rows:[
   {at:1797775200,kind:'trade',franchiseId:fid,partnerId:'0002',added:['p1','m2000'],removed:['f2027-4-0001','d2026-1-04'],amount:null,byCommissioner:false},
   {at:1797775100,kind:'blindBid',franchiseId:fid,partnerId:null,added:['p1'],removed:[],amount:1000,byCommissioner:false}]}
 });
-const commit='a'.repeat(40),tests={commit,artwork:'none',at:'2026-12-21T15:00:00Z',pass:384,fail:0,skipped:0,browser:true,rows:REQUIRED_LABELS.map(label=>({label,pass:1,fail:0,skipped:0}))};
+const commit='a'.repeat(40),tests={commit,artwork:'none',at:'2026-12-21T15:00:00Z',pass:384,fail:0,skipped:0,known:[{name:'a made-up known failure'}],browser:true,rows:REQUIRED_LABELS.map(label=>({label,pass:1,fail:0,skipped:0,known:label==='offline tests'?1:0}))};
 const options={commit,tests};
 function inTemp(fn){const dir=fs.mkdtempSync(path.join(tmpdir(),'ups-t1-test-'));try{return fn(dir);}finally{fs.rmSync(dir,{recursive:true,force:true});}}
 
@@ -55,7 +55,7 @@ test('hosted candidate rejects extra nested fields, unsafe scalar, missing cover
 });
 test('exact commit, artwork and full test groups required',()=>{
  assert.ok(validTestRecord(tests,commit,'none'));
- for(const t of [{...tests,skipped:1},{...tests,browser:false},{...tests,artwork:'review'},...tests.rows.map((_,i)=>({...tests,rows:tests.rows.filter((_,j)=>j!==i)})),{...tests,rows:tests.rows.map((r,i)=>i===3?{...r,fail:1}:r)}])assert.equal(validTestRecord(t,commit,'none'),false);
+ for(const t of [{...tests,skipped:1},{...tests,known:undefined},{...tests,known:[]},{...tests,known:[{}]},{...tests,known:[...tests.known,{name:'one no part counted'}]},{...tests,browser:false},{...tests,artwork:'review'},...tests.rows.map((_,i)=>({...tests,rows:tests.rows.filter((_,j)=>j!==i)})),{...tests,rows:tests.rows.map((r,i)=>i===3?{...r,fail:1}:r)}])assert.equal(validTestRecord(t,commit,'none'),false);
 });
 test('candidate no-store headers cover all paths, the page may ask its own address only, and no immutable cache exception',()=>{
  const h=candidateHeaders();assert.match(h,/\/\*\n/);assert.match(h,/! Cache-Control\n  Cache-Control: no-store/);assert.match(h,/connect-src 'self';/);assert.match(h,/img-src 'self' data: https:\/\/a\.espncdn\.com https:\/\/www48\.myfantasyleague\.com;/);assert.doesNotMatch(h.replace(/img-src[^;]*;/,''),/https?:|\*;|unsafe/);assert.doesNotMatch(h,/immutable|max-age/);

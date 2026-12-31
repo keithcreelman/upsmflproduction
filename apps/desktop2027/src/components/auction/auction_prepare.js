@@ -83,15 +83,15 @@ const dayIn=at=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).f
 function toSpend(snapshot,id){const x=snapshot.contracts?openDesk(snapshot,officeTeam(snapshot,id)).x:null,after=x?.after[1]??null;return {x,room:Array.isArray(after)?after[1]:after,players:x?x.need:null};}
 const daysTo=(day,from)=>Math.round((Date.parse(day)-Date.parse(from))/864e5);
 /** Where the team stands, with the moves in its live plan counted: the same figures as the Cap Plan. */
-function Standing({snapshot,season,d,when}){
+function Standing({snapshot,id,season,d,when}){
  const x=d?.x,money=x?spendOf(d):null,moves=x?x.items.filter(i=>i.ok).length:0,lineup=x?openStarts(x):[],today=todayOr(snapshot.snapshotDate),next=when.find(w=>w.day&&w.day>=today)??null,tile=(label,big,...more)=>h('div',null,h('dt',null,label),h('dd',null,big),h('dd',{class:'ar-tn'},...more));
  const left=v=>Array.isArray(v)&&v[1]<0?'Over by '+moneyExact(-v[1]):typeof v==='number'&&v<0?'Over by '+moneyExact(-v):words(v),text=x?left(money.left):'Not available';
- return h('section',{class:'ar-stand','aria-label':'Where you stand for '+season},h('dl',{class:'ar-tiles'},
-  tile('To spend in '+season,text[0].toUpperCase()+text.slice(1),(moves?plural(moves,'planned move')+' and rookies counted':'As signed today, after rookies')+(money?.auction?', less '+moneyExact(money.auction)+' you’ve planned here':'')+'. ',link('Decisions & Cap Plan →',sectionHref('front-office','Decisions & Cap Plan'))),
-  tile('Players to sign',x?String(x.need):'Not available',x?.need?'to reach '+FAA.rosterLeast+' when the auction closes':x?'You already have '+FAA.rosterLeast+'.':''),
+ return h('section',{class:'ar-stand','aria-label':ownOr(id,'Where you stand for ','Where this team stands for ')+season},h('dl',{class:'ar-tiles'},
+  tile('To spend in '+season,text[0].toUpperCase()+text.slice(1),(moves?plural(moves,'planned move')+' and rookies counted':'As signed today, after rookies')+(money?.auction?', less '+moneyExact(money.auction)+' '+ownOr(id,'you’ve planned here','in this plan'):'')+'. ',link('Decisions & Cap Plan →',sectionHref('front-office','Decisions & Cap Plan'))),
+  tile('Players to sign',x?String(x.need):'Not available',x?.need?'to reach '+FAA.rosterLeast+' when the auction closes':x?ownOr(id,'You already have ','It already has ')+FAA.rosterLeast+'.':''),
   tile('Starting spots open',x?String(18-x.lineup.filled):'Not available',lineup.length?lineup.join(' · '):x?'Every spot can be filled.':''),
   tile('Next date',next?noYear(next.day).replace(/^\w+, /,''):'Not set',next?next.name+', in '+plural(daysTo(next.day,today),'day')+'.':'The commissioner sets it.')),
-  h('p',{class:'ar-foot'},next&&next.day>today?'No actions required now. '+(next.id==='cuts'?'You only need to cut if you are over the roster limit then.':''):link('See the room →',auctionHref('Room','faa'))));
+  h('p',{class:'ar-foot'},next&&next.day>today?'No actions required now. '+(next.id==='cuts'?ownOr(id,'You only need to cut if you are over the roster limit then.','Cuts are needed only over the roster limit then.'):''):link('See the room →',auctionHref('Room','faa'))));
 }
 function Rules(){
  const [first,then,last]=NOMINATION_FINES.map(v=>moneyExact(v));
@@ -105,7 +105,7 @@ function PrepareFaa({snapshot,id,wins,replay}){
  let plan=null;const tryIt=h('div');
  /** The plan can change here, in Quick look or in another tab: the figures, the split and the targets are drawn again from it, and the list of players isn't. */
  function paint(){
-  const d=has?desk():null;keepPlace(stand,null,()=>stand.replaceChildren(Standing({snapshot,season,d,when})));
+  const d=has?desk():null;keepPlace(stand,null,()=>stand.replaceChildren(Standing({snapshot,id,season,d,when})));
   if(d)keepPlace(build,null,()=>build.replaceChildren(...[SectionHead(ownOr(id,'Build your auction','Try an auction plan'),'a plan, not bids'),WhosePlan(d),Notices(d),AuctionPlan(d,{bar:true})].flat(4).filter(Boolean)));
   if(d)keepPlace(tryIt,null,()=>tryIt.replaceChildren(TryPrice(d)));
   keepPlace(ways,null,()=>ways.replaceChildren(...[d?Strategies(d):null].flat(3).filter(Boolean)));

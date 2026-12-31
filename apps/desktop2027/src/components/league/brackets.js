@@ -12,7 +12,7 @@ import {RANK} from '../../data/playoffs_rules.js';
 import {sectionHref} from '../kit/kit.js';
 import {Mark,Ruled,pairs,go,Callout} from './parts.js';
 import {savedLabel,weeksKnown} from './forecast_history.js';
-import {Unofficial,unofficialLine} from './result_label.js';
+import {Unofficial,isUnofficial,unofficialLine} from './result_label.js';
 import {ruleHref} from '../rules/official.js';
 import {Clinching} from '../standings/clinching.js';
 import {heldRead} from '../kit/act.js';
@@ -26,7 +26,8 @@ export function BracketGame(game,viewingId,held=new Set()){
  return h('div',{class:'bk-game'+(mine?' bk-mine':owned?' bk-held':'')},
   h('small',null,game.title,owned?' · '+fname(owned.franchiseId)+'’s first-round pick is yours':'',mine?h('span',{class:'sr-only'},' · your game'):null),h('div',{class:'bk-box'},game.slots.map(s=>line(s,game.side,['g3','g4'].includes(game.id)&&s.seed<=2&&s.points==null))));
 }
-const status=(snapshot,week)=>isFinal(snapshot,week)?'final':weekState(snapshot,week)==='on'?'in progress':week===currentWeek(snapshot)?'this week':'not set';
+/** 'final' only when the week is confirmed; the Unofficial mark stands beside 'over'. */
+const status=(snapshot,week)=>isFinal(snapshot,week)?isUnofficial(snapshot,week)?'over':'final':weekState(snapshot,week)==='on'?'in progress':week===currentWeek(snapshot)?'this week':'not set';
 /** A placement game on one line: who plays (or which losers will), what the winner's own first-round pick becomes, and when. */
 function PlacementRow(snapshot,side,g,viewingId){
  const known=g.slots.every(s=>s.franchiseId),pick=picksDecided(side,g),of={placement:'Losers of games 1 and 2',third:'Losers of games 3 and 4'}[g.id],mine=g.slots.some(s=>s.franchiseId===viewingId);
@@ -91,8 +92,8 @@ function ForecastRail(snapshot,forecasts){
 /** League › Standings › Playoff picture: where the race stands, both brackets, the picks they decide and what is known about the forecast. */
 export function PlayoffPicture(snapshot,viewingId,forecasts=null){
  const sides=bothSides(snapshot),settled=Clinching(snapshot,viewingId,{league:heldRead('league')?.data??null});if(!sides.length)return h('div',{class:'bk'},settled,none());
- const week=currentWeek(snapshot),round=ROUNDS[week-snapshot.throughWeek-1]??'Playoffs',last=forecasts?.saved.at(-1),state=isFinal(snapshot,week)?'final':weekState(snapshot,week)==='on'?'in progress':'not started';
- return h('div',{class:'bk'},h('div',{class:'lg-stats bk-stats'},[['Playoff field',['Set ',Mark('official')],'All 12 places from MFL’s bracket; the regular season ended in Week '+snapshot.throughWeek],[round,'Week '+week+' · '+state,state==='final'?unofficialLine(snapshot)??'Results are official':'Nothing is final until MFL closes the week'],
+ const week=currentWeek(snapshot),round=ROUNDS[week-snapshot.throughWeek-1]??'Playoffs',last=forecasts?.saved.at(-1),over=isFinal(snapshot,week),state=over?isUnofficial(snapshot,week)?'over, unofficial':'final':weekState(snapshot,week)==='on'?'in progress':'not started';
+ return h('div',{class:'bk'},h('div',{class:'lg-stats bk-stats'},[['Playoff field',['Set ',Mark('official')],'All 12 places from MFL’s bracket; the regular season ended in Week '+snapshot.throughWeek],[round,'Week '+week+' · '+state,over?unofficialLine(snapshot)??'Results are official':'Nothing is final until MFL closes the week'],
    ['Championship chances','Not current',last?'The '+savedLabel(last)+' forecast ('+dateTimeLabel(Date.parse(last.madeAt))+') is kept as history. None is shown until a current one has been checked':'No forecast is saved'],['What-if scenarios','Later','Available once the forecast is current; they never change official records']].map(([k,v,sub])=>h('div',null,h('small',null,k),h('strong',null,v),h('span',{class:'muted cap'},sub)))),
   YourPath(snapshot,viewingId),Sides(snapshot,sides,viewingId),h('div',{class:'lg-cols bk-low'},DraftImplications(snapshot,viewingId),ForecastRail(snapshot,forecasts)),outlines(),settled);
 }

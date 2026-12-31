@@ -24,6 +24,7 @@ import { sha256, digestOf, isStamped, isAllowed, parseManifest, CLICKABLE_LINKS 
 import { headersFileText, ROBOTS_TXT } from './lib/dist_config.mjs';
 import { assembleCss } from './lib/app_css.mjs';
 import { parseLog, formatLine, dropsOnDay, hasDeployedFull, MAX_DROPS_PER_UTC_DAY } from './lib/private_log.mjs';
+import { totalText } from './lib/test_count.mjs';
 
 export { PROJECT };
 export const BRANCH = 'main';                    // the project's production branch: its address is the one URL behind Access
@@ -192,8 +193,8 @@ export function evaluate(argv, ctx = {}) {
   // 6. regression record (full builds): the suite passed at this exact commit, offline and browser
   if (kind === 'full') {
     const t = stamp.tests;
-    const ok = !!t && t.commit === stamp.commit && t.fail === 0 && t.pass > 0 && t.browser === true && (t.artwork || 'none') === stamp.artwork && (!review || t.skipped === 0);
-    add('tests', ok, ok ? `${t.pass} passed, 0 failed (offline and browser)` : 'The build has no passing regression record at this exact commit (run scripts/test_all.mjs on the clean commit, then rebuild). The browser suite must have run.');
+    const ok = !!t && t.commit === stamp.commit && t.fail === 0 && t.pass > 0 && t.browser === true && (t.artwork || 'none') === stamp.artwork && (!review || t.skipped === 0) && Array.isArray(t.known);
+    add('tests', ok, ok ? `${totalText(t)} (offline and browser)` : 'The build has no passing regression record at this exact commit (run scripts/test_all.mjs on the clean commit, then rebuild). The browser suite must have run.');
   }
 
   // 7. the content policy, the headers, the network allowlist

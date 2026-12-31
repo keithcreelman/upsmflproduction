@@ -38,6 +38,7 @@ import { PointsButton } from './points_earned.js';
 import { PLAYER_NEWS_ON } from '../../data/news_switch.js';
 import { cutState, oldPrices } from '../front_office/price_state.js';
 import { playerStories } from '../standings/center_mentions.js';
+import { pendingScores } from '../standings/as_of.js';
 import { issueHref } from '../standings/center_reader.js';
 import { issueTitle } from '../standings/center_verified.js';
 import { changeText, halfUpText } from '../../data/half_up.js';
@@ -133,7 +134,7 @@ function topTwelve(x) {
 function there(x) {
   const { p, index } = x, weeks = rosterWeeks(statisticsBook(), index, p.id); if (weeks === undefined) return null; const a = availability(p, index, weeks), left = a && leftOutWords(a);
   return Section('Availability', weeksText(1, index.regularThrough), [a ? h('p', { class: 'pp-p' }, a.share === null ? 'No game applies' : [h('b', null, `${Math.round(a.share)}%`), `, ${a.played} of ${a.of} ${a.of === 1 ? 'game' : 'games'} he could have played`], left ? `. Weeks left out: ${left}` : '', '.', a.small && a.of ? ` ${SMALL_WORDS}` : '') : h('p', { class: 'pp-p' }, 'No NFL roster has him this season.'), a?.missed.length ? h('p', { class: 'pp-p' }, `Missed: ${missedWords(a)}.`) : null,
-    how('What counts', ['Games he was active with no UPS score, inactive, suspended, exempt or on a reserve list count against him. A few snaps can leave no score, so a game he was barely in can be missed. Weeks on a practice squad or with no NFL team are left out. A bye is neither.', 'It comes from the NFL’s weekly rosters, which give no reason for a listing. A game he played always counts, whatever they called him. It doesn’t change his PPG or any rank.'])]);
+    how('What counts', ['Games he was active with no UPS score, inactive, suspended, exempt or on a reserve list count against him. A game he played without an MFL score can be counted as missed. Weeks on a practice squad or with no NFL team are left out. A bye is neither.', 'It comes from the NFL’s weekly rosters, which give no reason for a listing. A game with an MFL score counts as played, whatever they called him. It doesn’t change his PPG or any rank.'])]);
 }
 /** What a cut costs today. With no price it says which kind of "no": loading, under review or not available, as Front Office does. */
 export const cutWords = (row, me) => { const state = row?.cut ? cutState(me, row) : 'Not available'; return state ? (row?.cut?.either ? `Cut penalty: free or ${exact(row.cut.either)}` : `Cut penalty ${state.toLowerCase()}`) : row.cut.cost === 0 ? 'No penalty to cut him today' : `${exact(row.cut.cost)} penalty to cut him today${row.chargeSeason ? `, on the ${row.chargeSeason} cap` : ''}`; };
@@ -297,6 +298,7 @@ function gameLog(x) {
   const views = VIEWS.filter((v) => v === 'Fantasy' || (!past && viewColumns(v, p.pos))), view = views.includes(x.view.log) ? x.view.log : views[0], columns = view === 'Fantasy' ? [] : viewColumns(view, p.pos), sort = SORTS[x.view.sort?.key] ? x.view.sort : { key: 'week', dir: 'desc' };
   const every = past ? logRows(p, null, null) : rowsOf(x), value = SORTS[sort.key], sign = sort.dir === 'desc' ? -1 : 1, rows = every.filter((r) => keep(r.week)).sort((a, b) => { const v = value(a), w = value(b); return v === null || w === null ? (v === w ? b.week - a.week : v === null ? 1 : -1) : (v - w) * sign || b.week - a.week; });
   const later = past || period(x) === PERIODS[0] || sort.key !== 'week' ? [] : [...p.later].reverse(), sum = sumWeeks(rows), fantasy = view === 'Fantasy';
+  const unsure = past ? [] : pendingScores(x.snapshot, period(x) === PERIODS[0] ? index.regularThrough : index.through);   // the newest week shown, when its scores can still change
   const foe = (r) => (past?.foes ? past.foes[r.week - 1] : undefined);   // null: that team's bye; undefined: not known
   const team = (r) => (past ? [h('span', { class: 'pp-mu' }, 'Not available')] : [r.franchiseId ? [teamName(r.franchiseId), r.started ? null : h('small', null, ' not in lineup')] : DASH]);
   const by = (key, label, left) => [h('button', { type: 'button', class: 'sortbtn', 'data-fk': `pp-sort-${key}`, on: { click: () => { x.view.sort = { key, dir: sort.key === key ? (sort.dir === 'desc' ? 'asc' : 'desc') : key === 'place' ? 'asc' : 'desc' }; x.redraw(); } } }, label, h('span', { class: 'arr', 'aria-hidden': 'true' }, sort.key === key ? (sort.dir === 'desc' ? ' ▾' : ' ▴') : '')), left, { 'aria-sort': sort.key === key ? (sort.dir === 'desc' ? 'descending' : 'ascending') : 'none' }];
@@ -310,6 +312,7 @@ function gameLog(x) {
       ...rows.flatMap((r) => [cells([[week(r)], [r.bye || foe(r) === null ? 'Bye' : foe(r) ? foe(r) : [r.game ? opponentText(r.game) : DASH, r.result ? h('small', null, ` ${r.result}`) : null]], earned(r), r.place ? h('span', null, String(r.place), h('span', { class: 'pp-of' }, ` of ${r.of}`)) : DASH, ...(fantasy ? [away(r)] : []), ...columns.map(([, value_]) => (r.box ? value_(r.box)?.toLocaleString('en-US') ?? DASH : DASH)), team(r)], { class: r.week > regular ? 'is-late' : null }),
         x.view.openWeek === r.week ? h('tr', { class: 'pp-detail', id }, h('td', { colspan: String(wide), class: 'l' }, weekDetail(x, p, r, past))) : null].filter(Boolean))], 'pp-log'),
     index.missing && !past ? h('p', { class: 'pp-mu' }, `${weeksText(index.missing.from, index.missing.to)} ${index.missing.from === index.missing.to ? 'isn’t' : 'aren’t'} ranked yet: not every player’s score is in.`) : null,
+    unsure.length ? h('p', { class: 'pp-mu' }, `${unsure.join('. ')}.`) : null,
     past ? h('p', { class: 'pp-mu' }, `Points and finishes are as they were scored that season.${past.foes ? ` Opponents are those of ${p.team}, the NFL team he is recorded with that season.` : ''} Game scores, weekly NFL statistics and UPS lineups aren’t available here.`) : view === 'Usage' || view === 'Red zone' ? h('p', { class: 'pp-mu' }, 'From NFL box scores. A dash is a week with no figure, not a zero. Snap counts aren’t shown: no source is cleared for use.') : null], { tools: pickers(PeriodPick(x, 'log'), SeasonPick(x, 'log')) });
 }
 /** One week in full: his game, the NFL team he was on, who had him, and every statistic he has for it. */

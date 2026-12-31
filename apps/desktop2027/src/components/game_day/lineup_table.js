@@ -63,7 +63,7 @@ export function Lineup({model,mine,theirs=null,edit=null,pos='All',size='wide',o
   const nums=[before?null:col(k+'p','Points',r=>get(r)?Points(get(r)):null),rest?col(k+'l','Projected remaining',r=>get(r)?Left(get(r)):null):null,final?null:col(k+'f',before?'Projection':'Projected finish',r=>get(r)?done(get(r)):null)].filter(Boolean);
   return own?[...name,...nums]:[...nums.reverse(),...name];};
  const allows=col('allows','Opponent allows',r=>r.a?Strength(r.a,allowed,adjusted):null),ppg=col('avg','PPG',r=>r.a?Num(r.a.who?.ppg):null);
- const form=!solo&&before&&wide&&edit?[ppg,allows]:solo&&!final?[ppg,col('last','Last 4',r=>r.a?Num(r.a.who?.lastFour):null),...(wide?[col('rank','Position rank',r=>r.a?r.a.who?.pointsRank?r.a.pos+' '+r.a.who.pointsRank.rank:none('Not ranked'):null),
+ const form=!solo&&before&&wide&&edit?[ppg,allows]:solo&&!final?[ppg,col('last','Last 4 weeks',r=>r.a?Num(r.a.who?.recentPPG):null),...(wide?[col('rank','Position rank',r=>r.a?r.a.who?.pointsRank?r.a.pos+' '+r.a.who.pointsRank.rank:none('Not ranked'):null),
   allows]:[])]:[];
  const columns=[col('slot','Spot',null,left),...side('a',true),...form,...(theirs?side('b',false):[])],lead=columns.findIndex(c=>!c.left);
  const caption='Week '+model.week+' starters'+(theirs?', '+fname(mine.id)+' and '+fname(theirs.id):''),part=c=>c.key.length===2&&'ab'.includes(c.key[0])?[c.key[0],c.key[1]]:[null,null];

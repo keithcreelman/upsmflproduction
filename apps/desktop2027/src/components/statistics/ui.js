@@ -3,6 +3,8 @@
 import {h} from '../../lib/dom.js';
 import {STATE,snapshotDateLabel} from '../../format/index.js';
 import {sectionHref} from '../kit/kit.js';
+import {LEAGUE} from '../../data/league_now.js';
+import {pendingScores} from '../standings/as_of.js';
 import {POSITION_FILTERS} from './state.js';
 
 const press=(value,options,change,cls)=>options.map(([v,t,off])=>h('button',{type:'button',class:'ubtn sm '+cls,'aria-pressed':String(v===value),disabled:Boolean(off),title:off||null,dataset:{value:v},on:{click:()=>change(v)}},t));
@@ -42,10 +44,10 @@ export const stateWord=(kind,text)=>h('span',{class:'state '+STATES[kind][0]},te
 /** A column we have a place for and no figures: a dash with the reason said aloud. */
 export const noFigure=(why='Not available')=>h('span',{class:'muted'},h('span',{'aria-hidden':'true'},'—'),h('span',{class:'sr-only'},why));
 const day=at=>snapshotDateLabel(at.slice(0,10));
-/** How fresh each source is, and who it comes from. */
-export function freshness(index,book){
- const reads=index.everyoneReads,last=reads?.at(-1),dot=()=>h('i',{class:'st-dot-ok','aria-hidden':'true'});
- return h('div',{class:'st-fresh'},h('span',null,dot(),(last?'As of '+snapshotDateLabel(last.day)+' · ':'')+'MFL weekly scores through Week '+(index.everyoneThrough??index.through)+(index.missing?'':' (final)')),
+/** How fresh each source is, and who it comes from. The scores are called final only when every week of them was read after its corrections closed. */
+export function freshness(index,book,s=LEAGUE){
+ const reads=index.everyoneReads,last=reads?.at(-1),through=index.everyoneThrough??index.through,open=index.past||s?.season!==index.season?[]:pendingScores(s,through),dot=()=>h('i',{class:'st-dot-ok','aria-hidden':'true'});
+ return h('div',{class:'st-fresh'},h('span',null,open.length?null:dot(),(last?'As of '+snapshotDateLabel(last.day)+' · ':'')+'MFL weekly scores through Week '+through+(open.length?' · '+open.join(' · '):index.missing?'':' (final)')),
   book?h('span',null,dot(),'As of '+day(book.read.box)+' · nflverse NFL box scores through Week '+book.seasons[book.season].through):null,
   h('span',{class:'st-credit'},book?'Data: nflverse (CC BY 4.0) · UPS scoring from MFL':'UPS scoring from MFL'));
 }

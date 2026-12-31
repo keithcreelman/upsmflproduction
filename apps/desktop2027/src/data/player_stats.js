@@ -145,13 +145,13 @@ export function viewColumns(view, pos) { const list = view === 'Statistics' ? LO
 export function logRows(player, box, games) {
   const weeks = new Map((box?.weeks ?? []).map((w) => [w.week, w.box])), columns = LOG_COLUMNS[player.pos] ?? [];
   const teams = (box?.weeks ?? []).filter((w) => w.box?.team).map((w) => [w.week, nflTeam(w.box.team)]).sort((x, y) => x[0] - y[0]);
-  // Which NFL team he was on in a week he didn't play: the one he played for before and after it. When those differ, nobody here knows.
-  const teamIn = (week) => { const b = weeks.get(week); if (b) return b.team ? nflTeam(b.team) : null; const before = teams.filter(([w]) => w < week).at(-1)?.[1] ?? null, after = teams.find(([w]) => w > week)?.[1] ?? player.team; return before && before !== after ? null : after; };
+  // Which NFL team he was on in a week he didn't play: the one that listed him, for a player who changed teams; else the one he played for before and after it. When those differ, nobody here knows.
+  const teamIn = (week) => { const b = weeks.get(week); if (b) return b.team ? nflTeam(b.team) : null; if (box?.clubs && week <= box.clubs.length) return box.clubs[week - 1] ? nflTeam(box.clubs[week - 1]) : null; const before = teams.filter(([w]) => w < week).at(-1)?.[1] ?? null, after = teams.find(([w]) => w > week)?.[1] ?? player.team; return before && before !== after ? null : after; };
   return player.finishes.map((f, i) => {
     const b = weeks.get(f.week) ?? null, team = teamIn(f.week), game = team && games ? games.byTeam[team]?.find((g) => g.week === f.week) ?? null : null, line = player.lineups[i];
     // a bye is the one his team of that week had, not today's team's; between two teams nobody here knows
     const bye = f.points === null && !game && (games ? Boolean(team && games.byTeam[team]) : f.bye);
-    return Object.freeze({ week: f.week, points: f.points, place: f.place, of: f.of, bye, game, result: game ? resultOf(game) : null, franchiseId: line?.franchiseId ?? null, started: line ? line.started : null, nflTeam: team, box: b,
+    return Object.freeze({ week: f.week, points: f.points, place: f.place, of: f.of, bye, game, teamUnknown: !team, result: game ? resultOf(game) : null, franchiseId: line?.franchiseId ?? null, started: line ? line.started : null, nflTeam: team, box: b,
       line: b && columns.length ? columns.map(([, key]) => (typeof key === 'function' ? key(b) : n(b, key))) : null });
   });
 }

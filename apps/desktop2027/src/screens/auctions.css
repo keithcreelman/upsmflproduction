@@ -282,6 +282,7 @@ table.dt.tx-table { width:100%; }
 .ar-card-facts { font-size:var(--ups-size-small); color:var(--ups-color-text-secondary); }
 
 @media (width >= 1000px) {
+ .ar-public .ar-band:not(.is-era) { grid-template-columns:1.6fr repeat(3,minmax(0,1fr)); }
  .ar-room .lr-layout { grid-template-columns:minmax(0,1fr) minmax(0,calc(var(--ups-space-11) * 6 + var(--ups-space-3))); }
  .ar-room .lr-rail { border-inline-start:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); padding-inline-start:var(--ups-space-7); }
 }

@@ -236,8 +236,8 @@ test('One definition of a game on every page: the same targets a game in the tab
  seen.table=[await cell(names[0],'u:tgt')];assert.equal(await cell(names[0],'nfl'),'4');assert.equal(await cell(names[0],'games'),'9');await row(names[0]).getByRole('checkbox').check();await page.locator('input[type=search]').first().fill('Mumpfield');seen.table.push(await cell(names[1],'u:tgt'));await row(names[1]).getByRole('checkbox').check();
  await page.getByRole('link',{name:'Compare (2)'}).click();await page.locator('.cp-table').waitFor();seen.comparison=(await page.locator('.cp-table tr').filter({has:page.getByRole('rowheader',{name:'Targets per game',exact:true})}).locator('td').allInnerTexts()).map(t=>t.split(/\s/)[0]);
  await page.evaluate(()=>{location.hash='#/front-office/roster';});await page.locator('#fo-view').click();await page.locator('.fo-view .pl-menu-list').getByRole('button',{name:'Performance',exact:true}).click();
- const roster=page.locator('.fo-results, main').first();await roster.getByRole('button',{name:'WR',exact:true}).first().click().catch(()=>{});
- seen.roster=await Promise.all(names.map(n=>page.locator('main tbody tr').filter({hasText:n}).first().locator('[data-column="tgt"]').innerText()));
+ await page.locator('[data-fk="rp-pos-WR"]').click();await page.locator('.rp-view-seg').getByText('Opportunity',{exact:true}).click();
+ seen.roster=(await Promise.all(names.map(n=>page.locator('.rp-results tbody tr').filter({hasText:n}).first().locator('[data-column="tgt"]').innerText()))).map(t=>t.trim().split(/\s/)[0]);
  for(const [where,got] of Object.entries(seen))assert.deepEqual(got.map(t=>t.trim()),['1.8','3.3'],where);await done();
 }));
 test('Player stats: DL and DB can be narrowed to the spot MFL lists, which hides rows and never ranks anyone again',{skip:!tools},()=>site(async open=>{

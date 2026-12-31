@@ -20,8 +20,8 @@ export const UNPRICED = 0.5;
 let parsed = null;
 /** The saved copy, read the first time it is asked for. null when this build has none. */
 export const expectedBook = () => (EXPECTED_POINTS_TEXT === null ? null : parsed ??= JSON.parse(EXPECTED_POINTS_TEXT));
-/** One tenth, the one way these figures are rounded: a half goes up, so −0.25 is −0.2. */
-export const tenth = (v) => { const r = Math.round(v * 10); return r === 0 ? 0 : r / 10; };
+/** One tenth, the one way these figures are rounded: a half goes up, so −0.25 is −0.2. A computer can hold an exact half a hair under itself; the hair is added back, as in half_up.js, so every page rounds a figure alike. */
+export const tenth = (v) => { const r = Math.round(v * 10 + 1e-8); return r === 0 ? 0 : r / 10; };
 /** 'validated', 'provisional' or 'suspended'. No status, or one nobody knows, is suspended. */
 export const xfpStatus = (pos, book = expectedBook()) => { const s = book?.status?.[pos]; return s === 'validated' || s === 'provisional' ? s : 'suspended'; };
 

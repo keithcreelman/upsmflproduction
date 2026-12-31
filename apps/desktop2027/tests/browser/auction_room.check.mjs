@@ -1,7 +1,7 @@
 // The approved auction room in a real browser: the band that stays in view, one maximum for the selected player, the bid panel's states, and the nomination page.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {loadTools,runAxe} from './harness.mjs';
+import {loadTools,runAxe,signInAsShown} from './harness.mjs';
 import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {season} from './sample_league.mjs';
 const tools=loadTools();
@@ -10,7 +10,7 @@ test('The auction room: clock and maximum stay in reach, and every state of the 
  const open=async(w,team,theme,when,h=812)=>{
   const p=await browser.newPage({viewport:{width:w,height:h}});p.asked=[];p.on('pageerror',e=>found.push(w+' '+e.message));p.on('request',r=>p.asked.push(r.method()+' '+r.url()+' '+(r.postData()??'')));
   await p.addInitScript(([t,f])=>{localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme:t,pos:'vibrant',density:'comfortable',motion:'system'}));localStorage.setItem('ups2.f0.viewingAs',JSON.stringify(f));},[theme,team]);
-  await p.goto(base+'/#/auctions/room');await p.waitForFunction(()=>window.__upsReady===true&&document.querySelector('.lr-replay'));await go(p,when);return p;
+  await p.goto(base+'/#/auctions/room');await p.waitForFunction(()=>window.__upsReady===true&&document.querySelector('.lr-replay'));await signInAsShown(p);await go(p,when);return p;
  };
  /** Moves the replay to one moment, the way "Go to" does. */
  const go=(p,when)=>p.evaluate(at=>{const s=document.querySelector('#lr-day'),o=new Option('test',String(at));s.append(o);s.value=o.value;s.dispatchEvent(new Event('change',{bubbles:true}));},Date.parse(when));
@@ -70,7 +70,10 @@ test('The auction room: clock and maximum stay in reach, and every state of the 
   const own=await look();assert.equal(own.activity.match(/This was over your maximum of \$37,000\./g).length,4);assert.match(own.activity,/Jonathan Taylor · price pushed to \$40,000/);assert.match(own.activity,/Your bid didn’t take the lead\. [^.]+ still led\. MFL records only the price your bid led to: your own bid was \$\d+,000 or \$\d+,000\./);assert.doesNotMatch(own.open+own.results,over);await axe(hers,'over the maximum then');
   assert.match((await as('0005','0005')).activity,over,'signed in as that team');
   for(const who of ['0008',''])assert.doesNotMatch(Object.values(await as(who,'0005')).join(' '),/over your maximum|maximum of \$3[79],000/,'someone else, looking at that team');
-  for(let i=1;i<=12;i++){const team=String(i).padStart(4,'0');if(team!=='0005')assert.doesNotMatch(Object.values(await as(null,team)).join(' '),over,team);}await hers.close();
+  // Nobody signed in, another owner, and a copy with no sign-in: every view of every team is the same public board, and what this owner practiced and planned isn't in it.
+  await as('0005','0005');await hers.check('#lr-practice');assert.equal(await hers.locator('[data-fk="lr-clear"]').count(),1);let same=null;
+  for(const who of ['','0008',null])for(let i=1;i<=12;i++){const team=String(i).padStart(4,'0');if(team===who)continue;const t=Object.values(await as(who,team)).map(x=>x.slice(x.indexOf('Bidding closes next'))).join('\n');same??=t;assert.equal(t,same,who+' looking at '+team);}
+  assert.doesNotMatch(same,/\byour?\b|\bmy\b|practice|outbid|At most \$/i);await axe(hers,'the public board 1280');await as('0005','0005');assert.equal(await hers.locator('[data-fk="lr-clear"]').count(),0,'practice left with the owner');await hers.close();
   // Why a bid can't start is on the row before anything is pressed, at every width, and the button is off. Nothing sticks out sideways and the button stays big enough.
   const rows=async p=>(await p.locator(p.viewportSize().width<700?'.lr-cards > li':'.lr-board tbody tr').evaluateAll(l=>l.filter(n=>n.getClientRects().length).map(n=>{const b=n.querySelector('.ar-act'),w=n.querySelector('.ar-why');return b?{name:b.getAttribute('aria-label').replace(/^.*?(?:on|max:) /,''),off:b.disabled,why:w?.textContent??null,tall:b.getBoundingClientRect().height,fits:[...n.querySelectorAll('.ar-why,.ar-act')].every(x=>{const a=x.getBoundingClientRect(),r=n.getBoundingClientRect();return a.left>=r.left-1&&a.right<=r.right+1&&x.scrollWidth<=x.clientWidth+1;})}:null;}).filter(Boolean))),
    CASES=[['0001','2026-07-31T14:20:00Z',/^Your roster is full at 35\. Release someone first\.$/,true],['0006','2026-07-31T21:00:00Z',/^If you won him and everyone you lead or have a bid waiting on, you’d have \d+ players\. The most is 35\.$/,true],['0005','2026-07-29T03:00:00Z',/^The lowest bid is \$[\d,]+\. The most you can bid on him is \$[\d,]+\.$/,true],['0009','2026-08-02T12:00:00Z',/^Can’t confirm now: Joe Burrow’s salary isn’t certain at this moment\.$/,false]];
@@ -79,7 +82,7 @@ test('The auction room: clock and maximum stay in reach, and every state of the 
     assert.ok(all.every(r=>r.fits&&(w>700||r.tall>=44)),team+' '+w+' fits');assert.equal(await q.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0,team+' '+w);await axe(q,'why not '+team+' '+w);
     if(!off){await q.locator('.ar-act:visible',{hasText:'Bid'}).first().click();assert.match(await sheet(q).innerText(),/Not certain at this moment/);assert.equal(await sheet(q).locator('.udlg-f .pri').isDisabled(),true);}
     // Someone signed in as another team can look, and never reads what this one could bid beside a player.
-    if(team==='0005'&&w===375){await q.evaluate(async()=>{(await import('/js/core/whose.js')).setWhose(()=>'0008');});await go(q,when);const seen=await rows(q);assert.ok(seen.some(r=>r.off&&r.why==='No bid can be made on him now.'));assert.ok(seen.every(r=>!/\$/.test(r.why??'')));}
+    if(team==='0005'&&w===375){await q.evaluate(async()=>{(await import('/js/core/whose.js')).setWhose(()=>'0008');});await go(q,when);assert.equal(await q.locator('.lr-public').count(),1);assert.equal(await q.locator('.ar-act,.ar-why,.lr-rail,.ar-alerts').count(),0);await axe(q,'the public board '+w);assert.equal(await q.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);}
     await q.close();}
   }
   // A spot freed while the page is open: the same rows can be bid on, with no reload.

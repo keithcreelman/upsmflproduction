@@ -55,10 +55,10 @@ export function MarketTrades(snapshot, me) {
     draft = keepDraft(me, { ...held.draft, left }); gone = held.gone; show('builder', '#trade-partner');
   }
   /** After a send: an offer that is now on the league's list is finished here, so it can't be sent twice by mistake. */
-  async function onDone() {
+  async function onDone(reason) {
     const sent = draft, three = sent.teams.length === 3, r = await liveRead(three ? 'threeTeam' : 'myOffers', {}, { force: true }); if (r?.state !== 'ready') return;
     const on = three ? isThreeOnList(r.data.trades, sent) : isOnList(r.data.offers.map((o) => readOffer(o, index.season)), { partner: sent.teams[1], mine: sideFrom(sent, me), theirs: sideFrom(sent, sent.teams[1]) }); if (!on) return;
-    keepDraft(me, blank(me, sent.teams[1])); location.hash = `${SECTION}/offers`;   // by address: the page may have been redrawn since the send
+    keepDraft(me, blank(me, sent.teams[1])); if (reason !== 'left') location.hash = `${SECTION}/offers`;   // by address: the page may have been redrawn since the send
   }
   draw();
   return [h('div', { class: 'mk-subrow' }, views.node, aside), host];

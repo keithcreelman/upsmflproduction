@@ -28,7 +28,7 @@ function assemble({event,records,team,now,holds,mine,touched=new Set(),past=new 
   // Two a day are required only while the roster can't field a legal lineup. A day in progress is never called a miss.
   return {team:f,used,left:window.most===Infinity?Infinity:Math.max(0,window.most-used),required:t&&window.least?(t.now.total>0?Math.max(0,window.least-used):0):0,won,wonFor:won.reduce((n,p)=>n+p.amount,0),leading,leadingFor:leading.reduce((n,p)=>n+p.price,0),stand:t,past:won.filter(p=>past.has(p.playerId))};
  });
- return {event,rules,now,live,board,window,teams,me:teams.find(t=>t.team===team)??null,mine,touched,records,status:p=>past.has(p.playerId)&&p.wonBy===team?'Not valid':statusFor(p,team),full,past,salaryOf};
+ return {team,event,rules,now,live,board,window,teams,me:teams.find(t=>t.team===team)??null,mine,touched,records:records.map(r=>r[5]&&r[5]!==team?r.slice(0,5):r),status:p=>past.has(p.playerId)&&p.wonBy===team?'Not valid':statusFor(p,team),past,salaryOf};
 }
 /**
  * What the 2026 record can't time to the minute at `now`: a salary or a team's adjustments that changed somewhere between two reads. Until the later one that figure is
@@ -88,6 +88,17 @@ export function auctionFrom({board,own=null,team,now,who,holds=[],ahead=[],newer
  for(const x of ahead)if((x.kind==='bid'||x.kind==='nominate')&&!early.has(x.target)){const p=room.board.byPlayer.get(x.target);if(noRow(p)||p.wonAt===null&&p.leader!==team)early.set(x.target,{kind:x.kind,status:sure?'Outbid':null});}
  return {...room,early,status:p=>p.wonAt!==null?onBoard(p):early.get(p.playerId)?.status??(lost(p)?'Outbid':onBoard(p)),practiced:{players:new Set(),teams:new Set()}};
 }
+/**
+ * What may be handed to a page that isn't the team's own: the public board and the public tallies, and nothing else. Made field by field, so something added to the room later
+ * isn't in it until somebody puts it here. stand: only whether a team's roster is known, never its money or its spots.
+ */
+export function publicModel(room){
+ if(room.team!==null)throw new Error('A public board is worked out for nobody.');
+ const {event,rules,now,live,window,past}=room;
+ return Object.freeze({event,rules,now,live,window,past,board:room.board,records:room.records.map(r=>r.slice(0,5)),teams:room.teams.map(({team,used,left,required,won,wonFor,leading,leadingFor,past:over,stand})=>({team,used,left,required,won,wonFor,leading,leadingFor,past:over,stand:Boolean(stand)})),me:null,status:()=>null});
+}
+/** A team's own room as its page gets it: of every other team it holds only what is public. */
+export const ownModel=room=>Object.create(room,{teams:{enumerable:true,value:room.teams.map(t=>t===room.me?t:{...t,stand:Boolean(t.stand)})}});
 /** A salary that isn't on record is never counted as nothing: there is no maximum until it is, and the page says whose it is. */
 const missingSalary=(room,who)=>{const names=(room.unpriced??[]).map(id=>who.get(id)?.name??'a player whose name isn’t listed');return (names.length?'No salary on record for '+names.join(', '):'A salary on your roster isn’t on record')+', so your maximum can’t be worked out.';};
 /** The most this team can bid on this player. The expired rookie auction has no cap ceiling, roster limit or money kept back, so there is no figure for it.

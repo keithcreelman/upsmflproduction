@@ -6,6 +6,7 @@ import { openDialog } from '../dialog/dialog.js';
 import { announce, releaseAnnouncement } from '../../core/announcer.js';
 import { isAmount, moneyExact, updatedStamp } from '../../format/index.js';
 import { tellOutcome } from './outcome_news.js';
+import { hereNow, movedOn, notHere } from '../../core/here.js';
 
 /** PageHead({ title, stamp?, right? }): the title and one line saying how fresh the page is. No explanation paragraphs above the content. */
 export const PageHead = ({ title, stamp, right }) => h('div', { class: 'pg-title kit-head' },
@@ -74,19 +75,23 @@ export const LiveNotice = (sending = true) => h('div', { class: 'kit-live', role
 /**
  * openAction({ title, review, confirm, run, opener }): the only way to start a league action.
  * Step 1 reviews what will change. Step 2 sends once: a second click does nothing. Step 3 is a receipt that stays open until closed.
- *   review: Node[]      run(): Promise<{ outcome, message?, lines? }>      outcome: one of OUTCOMES; anything else reads as not confirmed
+ *   review: Node[]      run(why): Promise<{ outcome, message?, lines? }>      outcome: one of OUTCOMES; anything else reads as not confirmed
+ * It belongs to what was on the screen when it opened. After that has changed, the confirming button refuses, whether the window is still open or not.
+ * why(): the same question for the last moment before a send: the reason in words, or null.
  */
-export function openAction({ title, review, confirm, run, opener }) {
+export function openAction({ title, review, confirm, run, opener, from = hereNow() }) {
   let sent = false;
   const body = h('div', { class: 'kit-action' }, review);
-  const dlg = openDialog({ title, returnFocus: opener, body, actions: [{ label: 'Cancel', reason: 'cancel' }, { label: confirm, variant: 'pri', keepOpen: true, onClick: async () => {
+  const why = () => notHere(from);
+  const dlg = openDialog({ title, returnFocus: opener, body, from, actions: [{ label: 'Cancel', reason: 'cancel' }, { label: confirm, variant: 'pri', keepOpen: true, onClick: async () => {
     if (sent) return; sent = true;
-    const buttons = [...dlg.dialog.querySelectorAll('.udlg-f button')];
+    const buttons = [...dlg.dialog.querySelectorAll('.udlg-f button')], late = why();
     buttons.forEach((b) => { b.disabled = true; });
-    dlg.setBusy(true); body.replaceChildren(StatePanel({ kind: 'loading', title: 'Sending…', body: 'Keep this open.' }));
-    let r; try { r = await run(); } catch { r = { outcome: 'not_confirmed' }; }
+    if (!late) { dlg.setBusy(true); body.replaceChildren(StatePanel({ kind: 'loading', title: 'Sending…', body: 'Keep this open.' })); }
+    let r; if (late) r = { outcome: 'refused', message: late }; else try { r = await run(why); } catch { r = { outcome: 'not_confirmed' }; }
+    if (!late && ['page', 'team'].includes(movedOn(from))) dlg.kept = true;   // the reader went on while it was out: its answer stays until they close it
     const known = OUTCOMES[r && r.outcome] || OUTCOMES.not_confirmed, o = r && r.title ? { kind: known.kind, title: r.title } : known;   // title: a practice step says so
-    if (!r?.title && OUTCOMES[r?.outcome] !== OUTCOMES.sending_off) tellOutcome({ title, outcome: OUTCOMES[r?.outcome] ? r.outcome : 'not_confirmed', message: r?.message ?? null, lines: r?.lines ?? [], sendId: r?.sendId ?? null, at: Date.now() });   // a practice step and a send that is off sent nothing
+    if (!late && !r?.title && OUTCOMES[r?.outcome] !== OUTCOMES.sending_off) tellOutcome({ title, outcome: OUTCOMES[r?.outcome] ? r.outcome : 'not_confirmed', message: r?.message ?? null, lines: r?.lines ?? [], sendId: r?.sendId ?? null, at: Date.now() });   // a practice step and a send that is off sent nothing
     dlg.setBusy(false);
     body.replaceChildren(StatePanel({ kind: o.kind, title: o.title, body: (r && r.message) || null }), ...((r && r.lines) || []).map((t) => h('p', null, t)), ...(r?.more ? [r.more] : []));
     buttons.forEach((b, i) => { if (i === 0) { b.disabled = false; b.textContent = 'Close'; b.focus(); } else b.remove(); });

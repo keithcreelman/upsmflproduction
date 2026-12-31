@@ -3,16 +3,23 @@
 import { store } from '../core/store.js';
 import { personal, whose } from '../core/whose.js';
 import { MERGED } from './football_stats.js';
+import { PLACES, REPORTS } from './report_views.js';
 
 const mine = personal(store), isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v), at = (kind) => `office.sets.${kind}`;
 /** Columns as they are named now: some had several keys for one statistic, and the injury listing now stands beside the name. */
 export const columnsNow = (list) => [...new Set((Array.isArray(list) ? list : []).filter((c) => typeof c === 'string' && c !== 'name' && c !== 'av').map((c) => (/^st\d$/.test(c) ? '*' : MERGED[c] ?? c)))];
 const HOW = ['plays', 'split', 'one'], WHERE = ['OFF', 'IDP', 'QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB', 'PK', 'PN'];
+/**
+ * A view saved from one of the five reports (since December 31, 2026): the report, its view and everything that was set on it. columns are that report's own names. A field that doesn't make sense is left out,
+ * so an odd entry opens as the report's own view and never breaks the page.
+ */
+const readReport = (v) => { const text = (x) => (typeof x === 'string' ? x : null), s = v.sort, per = v.period, columns = [...new Set((Array.isArray(v.columns) ? v.columns : []).filter((c) => typeof c === 'string'))]; return columns.length ? { report: v.report, view: text(v.view), columns, sort: isObject(s) && typeof s.key === 'string' ? { key: s.key, dir: s.dir === 'asc' ? 'asc' : 'desc' } : null, pos: PLACES.includes(v.pos) ? v.pos : 'All',
+  period: isObject(per) && typeof per.key === 'string' ? { key: per.key, ...(Number.isInteger(per.from) ? { from: per.from } : {}), ...(Number.isInteger(per.to) ? { to: per.to } : {}) } : { key: 'reg' }, amounts: v.amounts === 'total' ? 'total' : 'game', ranked: ['yes', 'no'].includes(v.ranked) ? v.ranked : 'all', show: text(v.show) ?? 'all', saves: Number.isFinite(v.saves) ? v.saves : 0, filters: (Array.isArray(v.filters) ? v.filters : []).filter((f) => isObject(f) && typeof f.k === 'string' && ['min', 'max'].includes(f.o) && Number.isFinite(f.v)).map(({ k, o, v: n }) => ({ k, o, v: n })) } : null; };
 /** One saved view: { columns, sort: { key, dir } or null, pos: a position or null, how: which of a position's statistics '*' stands for, or null for what he does }. Before December 30, 2026 a saved view was only its columns. */
-const read = (v) => { const from = Array.isArray(v) ? { columns: v } : isObject(v) ? v : {}, columns = columnsNow(from.columns), s = from.sort; return columns.length ? { columns, sort: isObject(s) && typeof s.key === 'string' ? { key: MERGED[s.key] ?? s.key, dir: s.dir === 'asc' ? 'asc' : 'desc' } : null, pos: WHERE.includes(from.pos) ? from.pos : null, how: HOW.includes(from.how) ? from.how : null } : null; };
+const read = (v) => { if (isObject(v) && Object.hasOwn(REPORTS, v.report)) return readReport(v); const from = Array.isArray(v) ? { columns: v } : isObject(v) ? v : {}, columns = columnsNow(from.columns), s = from.sort; return columns.length ? { columns, sort: isObject(s) && typeof s.key === 'string' ? { key: MERGED[s.key] ?? s.key, dir: s.dir === 'asc' ? 'asc' : 'desc' } : null, pos: WHERE.includes(from.pos) ? from.pos : null, how: HOW.includes(from.how) ? from.how : null } : null; };
 /** { name: { columns, sort, pos, how } }, in the order they were saved. */
 export const ownViews = (kind) => { const v = mine.get(at(kind), {}); return Object.fromEntries(Object.entries(isObject(v) ? v : {}).map(([name, x]) => [name, read(x)]).filter(([name, x]) => x && !(name in {}))); };
-const put = (kind, name, view) => { const v = mine.get(at(kind), {}); mine.set(at(kind), { ...(isObject(v) ? v : {}), [name]: { v: 2, columns: view.columns, sort: view.sort ?? null, pos: view.pos && view.pos !== 'all' ? view.pos : null, how: view.columns.includes('*') && HOW.includes(view.how) ? view.how : null } }); };
+const put = (kind, name, view) => { const v = mine.get(at(kind), {}); if (view.report) { mine.set(at(kind), { ...(isObject(v) ? v : {}), [name]: { v: 3, ...view } }); return; } mine.set(at(kind), { ...(isObject(v) ? v : {}), [name]: { v: 2, columns: view.columns, sort: view.sort ?? null, pos: view.pos && view.pos !== 'all' ? view.pos : null, how: view.columns.includes('*') && HOW.includes(view.how) ? view.how : null } }); };
 export const NAME_MOST = 24;
 /** Why a new view can't have this name, or ''. taken: the names of the UPS views. */
 export function newNameTrouble(kind, text, taken) { const name = text.trim(); return !name ? 'Type a name for the view.' : name.length > NAME_MOST ? `Use ${NAME_MOST} letters or fewer.` : taken.some((t) => t.toLowerCase() === name.toLowerCase()) ? 'That is a UPS view’s name. Choose another.' : name in {} ? 'That name can’t be used. Choose another.' : Object.keys(ownViews(kind)).some((t) => t.toLowerCase() === name.toLowerCase()) ? 'You already have a view with that name.' : ''; }

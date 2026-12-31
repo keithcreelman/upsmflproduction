@@ -37,10 +37,10 @@ test('a finished week without every player’s scores is never ranked or average
   for (const q of index.players) { const was = before.byId.get(q.id); assert.deepEqual([q.weeks, q.finishes, q.lastFour, q.recentPPG, q.recentGames, q.pointsRank, q.ppgRank], [was.weeks, was.finishes, was.lastFour, was.recentPPG, was.recentGames, was.pointsRank, was.ppgRank]); }
   assert.ok(index.players.every((q) => q.finishes.every((f) => f.place === null || f.of === 13 || f.of === 12)));
   assert.deepEqual(p.later, [{ week: 16, points: pts(16, 11, 0), later: true, lineup: { franchiseId: '0012', started: true } }]); assert.deepEqual(index.byId.get('900').later, []);
-  const words = 'Week 16 is final, but not every player’s scores loaded, so it isn’t counted yet';
+  const words = 'Week 16 is over, but not every player’s scores loaded, so it isn’t counted yet';
   assert.equal(missingLine(index), words); for (const text of [scoresLine(index), freeAgentScores(index), playersStamp(league({ scored: 15 })), statisticsStamp(league({ scored: 15 })), dataSources(league({ scored: 15 })).map((r) => r.asOf).join()]) assert.ok(text.includes(words), text);
   const whole = playerIndex(league()); assert.equal(whole.missing, null); assert.equal(missingLine(whole), null); assert.equal(whole.through, 16); assert.deepEqual(whole.byId.get(pid(0, 0)).later, []);
-  assert.deepEqual(playerIndex(league({ finished: 17, scored: 15 })).missing, { from: 16, to: 17 }); assert.match(missingLine(playerIndex(league({ finished: 17, scored: 15 }))), /^Weeks 16–17 are final/);
+  assert.deepEqual(playerIndex(league({ finished: 17, scored: 15 })).missing, { from: 16, to: 17 }); assert.match(missingLine(playerIndex(league({ finished: 17, scored: 15 }))), /^Weeks 16–17 are over/);
   // the week's own results didn't load either: the player pages say so too
   assert.deepEqual(playerIndex(league({ finished: 15, scored: 15, notUpdated: { weeks: 'week 16 teams' } })).missing, { from: 16, to: 16 });
   // everyone's scores that stop short of the regular season rank nobody
@@ -68,7 +68,7 @@ test('the date line follows the newest week loaded', () => {
   assert.equal(gamesLine(league()), 'Updated Dec 23, 2026');
   assert.match(gamesLine(league({ live: { weeks: LATER }, resultReads: [{ week: 16, readAt: LATER }] })), /^Results through Week 16 as of .* ET · Weeks 1–15 read Dec 23, 2026; Week 16 read Dec 29, 2026 · Week 16 is unofficial, (?:corrections close|read before corrections closed) Thu, Dec 31$/);
   assert.match(gamesLine(league({ live: { week: LATER }, liveWeek: { week: 17, readAt: LATER, teams: [] } })), /^Week 17 scores as of/);
-  const lost = gamesLine(league({ finished: 15, scored: 15, live: {}, notUpdated: { weeks: 'week 16 not read' } })); assert.equal(lost, 'Results through Week 15 · read Dec 23, 2026 · Week 15 is unofficial, read before corrections closed Thu, Dec 24 · Week 16 is final but didn’t load');
+  const lost = gamesLine(league({ finished: 15, scored: 15, live: {}, notUpdated: { weeks: 'week 16 not read' } })); assert.equal(lost, 'Results through Week 15 · read Dec 23, 2026 · Week 15 is unofficial, read before corrections closed Thu, Dec 24 · Week 16 is over but didn’t load');
   assert.match(standingsLine(league({ live: {} })), /as of Dec 23, 2026$/);
 });
 test('each period is named beside its figures', () => {
