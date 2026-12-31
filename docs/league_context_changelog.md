@@ -46,6 +46,17 @@ Each entry follows this structure:
      point. New entries push older ones further down so reverse-chronological
      order is preserved. -->
 
+## 2026-12-31 — No cuts from the end of the season until contracts roll over (COMMISSIONER RULING)
+
+**Ruling:** Keith, 2026-12-25 and 2026-12-31 · **Sections affected:** `D1` (penalty timing) · Section 3 `B` (January) and `C` (penalty timing table and worked examples) · Section 6 (eligible-weeks table) · Rulebook topics
+
+- **Cuts close** when the last game of UPS Championship Week is final. **They reopen** only when the commissioner confirms that contract rollover is complete and reopens them. A date doesn't reopen them, and neither does MFL opening the new league.
+- **Every way a player is cut is covered:** a cut on its own, and a drop in a trade, a waiver claim or a free-agent add. No exceptions. Owners can still plan cuts.
+- **What was wrong:** the January entry already said no drops in the offseason, but an example priced a cut on January 5, 2027, and the timing table counted cuts from the end of the season. The example is now "not allowed", and the table starts when cuts reopen.
+- No penalty amount changes, and neither does the season a permitted cut is charged to. No contract already administered is changed by this.
+
+---
+
 ## 2026-12-28 — Tags: contracts and tag limits are separate, and the tag rules by season (COMMISSIONER RULING)
 
 **Ruling:** Keith, 2026-12-28 · **Sections affected:** the summary at the top (tagged player block) · `A6` (tagged players in a trade) · `C8 Tags` (what clears the limits, contract continuity, tag rules by season, tags not carried out) · the note on bidding for your own cut tag · `T3.5` · validation rule 12 · the two open questions about the tag auction before 2022 · the owners' "Tagging a Player" topic · regenerated `site/m/data/rules.json`
