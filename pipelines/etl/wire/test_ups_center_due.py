@@ -191,5 +191,46 @@ for other in ("ups_center_auto.py", "ups_center_check.py"):
     check("%s reads duplicates through recent_announcements (both channels)" % other,
           "recent_announcements(" in t and "% DUE.ANNOUNCE_CHANNEL)" not in t)
 
+print("6. a special issue of the week (announce_weekly.py --article-id) gets the same channel and duplicate guards")
+SPECIAL = "2026-wk17-championship-preview"
+
+
+def special_index(**over):
+    a = dict({"id": SPECIAL, "familyId": "weekly", "season": 2026, "week": 17, "status": "live",
+              "path": "articles/2026/%s.html" % SPECIAL, "title": "UPS Center: Championship preview \u00b7 A Headline."}, **over)
+    return {"families": [{"id": "weekly"}], "articles": [a]}
+
+
+def special_error(week=17, aid=SPECIAL, **over):
+    try:
+        return "accepted: %s" % (U.special_issue(2026, week, aid, special_index(**over)),)
+    except ValueError as e:
+        return e
+
+
+T = "UPS Center: Championship preview"
+check("id and title come from the live index", U.special_issue(2026, 17, SPECIAL, special_index()) == (SPECIAL, T))
+check("the weekly id still means the weekly issue", U.special_issue(2026, 17, "2026-wk17-ups-center", {}) == ("2026-wk17-ups-center", "UPS Center: Week 17"))
+for name, kw in {"an id that is not in the index": dict(aid="2026-wk17-nope"), "the wrong week": dict(week=16), "a draft": dict(status="draft"),
+                 "an article outside the weekly family": dict(familyId="season-review"), "a page at another path": dict(path="articles/2026/x.html"),
+                 "a title that is the weekly issue's": dict(title="UPS Center: Week 17 \u00b7 X"), "a title without UPS Center": dict(title="Preview")}.items():
+    e = special_error(**kw)
+    check("refuses " + name, isinstance(e, ValueError), e)
+si = special_index()
+args = dict(stage="announce", aid=SPECIAL, title=T)
+f = U.preflight_findings(2026, 17, si, si, 200, ["2026-wk16-ups-center"], [{"id": "1", "content": "UPS Center: Week 16"}], channel=UPS_WIRE, **args)
+check("live and not announced -> safe (Week 16's post does not count)", f == [], f)
+f = U.preflight_findings(2026, 17, si, si, 200, [], [], channel=LEAGUE_ANN, **args)
+check("#league-announcements -> blocked as the wrong channel", len(f) == 1 and "WRONG CHANNEL" in f[0], f)
+f = U.preflight_findings(2026, 17, si, si, 200, [SPECIAL], [], channel=UPS_WIRE, **args)
+check("already has a ups_wire_threads row -> blocked", len(f) == 1, f)
+post = {"id": "5", "content": "Read it: https://x/wire/articles/2026/%s.html" % SPECIAL, "embeds": [{"title": T, "url": ""}], "_channel": UPS_WIRE}
+f = U.preflight_findings(2026, 17, si, si, 200, [], [post], channel=UPS_WIRE, **args)
+check("already posted -> blocked", len(f) == 1 and "#ups-wire" in f[0], f)
+both = special_index()
+both["articles"].append({"id": "2026-wk17-ups-center", "path": "articles/2026/2026-wk17-ups-center.html", "status": "live"})
+f = U.preflight_findings(2026, 17, both, both, 200, [SPECIAL], [post], stage="announce", channel=UPS_WIRE)
+check("the special issue's post does not block the Week 17 recap later", f == [], f)
+
 print("\n" + ("ALL PASS" if not fails else "%d FAILURE(S)" % fails))
 sys.exit(1 if fails else 0)

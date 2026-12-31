@@ -14,6 +14,10 @@ The wording is Keith's to approve: put the approved text in a file, with {url} w
     python3 pipelines/etl/wire/announce_weekly.py --week 13 --text-file approved.txt          # dry run, posts nothing
     python3 pipelines/etl/wire/announce_weekly.py --week 13 --text-file approved.txt --send   # posts once
 
+A special issue of the week (a playoff preview, say) goes the same way, to the same channel, with its own id:
+
+    python3 pipelines/etl/wire/announce_weekly.py --week 17 --article-id 2026-wk17-championship-preview --text-file approved.txt
+
 Order (stops at the first failure):
   1. the live Pages page is the merged article (byte-identical to origin/main) with status: live, and the live
      index lists it as live;
@@ -59,9 +63,10 @@ def get(url):
         return r.status, r.read().decode("utf-8", "replace")
 
 
-def preflight(season, week):
+def preflight(season, week, special=None):
     p = subprocess.run([sys.executable, os.path.join(HERE, "ups_center_due.py"), "preflight", "--season", str(season),
-                        "--week", str(week), "--stage", "announce", "--channel", CHANNEL],
+                        "--week", str(week), "--stage", "announce", "--channel", CHANNEL]
+                       + (["--article-id", special] if special else []),
                        cwd=REPO, capture_output=True, text=True)
     return p.returncode, (p.stdout + p.stderr).strip()
 
@@ -74,13 +79,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--season", type=int, default=2026)
     ap.add_argument("--week", type=int, required=True)
+    ap.add_argument("--article-id", help="a special issue of that week, by its id in the live index (default: the weekly issue)")
     ap.add_argument("--text-file", required=True, help="Keith's approved wording; {url} marks the link")
     ap.add_argument("--image", default=os.path.basename(HERO), help="file name in site/wire/images for the embed (default: the UPS Center hero)")
     ap.add_argument("--send", action="store_true", help="post for real (default: dry run)")
     a = ap.parse_args()
 
-    aid = DUE.article_id(a.season, a.week)
-    title = DUE.article_title(a.week)
+    aid, title = DUE.article_id(a.season, a.week), DUE.article_title(a.week)
+    if a.article_id:
+        aid, title = DUE.special_issue(a.season, a.week, a.article_id, json.loads(get(PAGES + "index.json")[1]))
     url = PAGES + "articles/%d/%s.html" % (a.season, aid)
     raw = open(a.text_file, encoding="utf-8").read().strip()
     assert "{url}" in raw, "the approved text must contain {url} where the link goes"
@@ -107,7 +114,7 @@ def main():
     say("   embed image is live: %s" % image)
 
     # 2. guard: right channel, live, never announced
-    rc, out = preflight(a.season, a.week)
+    rc, out = preflight(a.season, a.week, a.article_id)
     say("2. preflight --stage announce --channel #ups-wire (exit %d): %s" % (rc, out.splitlines()[-1] if out else ""))
     assert rc == 0, out
 
@@ -161,7 +168,7 @@ def main():
     assert any(r["wire_message_id"] == mid and r["channel_id"] == UPS_WIRE for r in row)
 
     # 6. a second announcement is now blocked
-    rc, out = preflight(a.season, a.week)
+    rc, out = preflight(a.season, a.week, a.article_id)
     say("6. preflight again (exit %d): %s" % (rc, " | ".join(out.splitlines()[-2:])))
     assert rc != 0, "duplicate guard did not block a second announcement"
     say("DONE: announced once in #ups-wire, message %s" % mid)
