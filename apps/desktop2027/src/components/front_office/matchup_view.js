@@ -119,7 +119,7 @@ function LastScores(f, r) {
 }
 /** One game in a run of weeks: over, this week's or still to come. Each says which in words for a screen reader and by its shape for everyone else. */
 function Pill(w, scored = null) {
-  const text = w.game ? opponentText(w.game) : w.bye ? 'Bye' : 'Not known', a = w.allows, below = w.state === 'done' ? (w.points === null ? (w.bye ? '' : 'no score') : `${one(w.points)} pts`) : w.phase === 'over' || w.phase === 'playing' ? (scored === null ? (w.phase === 'over' ? 'final' : 'under way') : scored === 0 ? (w.phase === 'playing' ? 'no points yet' : 'no points') : `${one(scored)} pts${w.phase === 'playing' ? ' so far' : ''}`) : a ? givesUp(a) : w.game ? 'rank not here' : '';
+  const text = w.game ? opponentText(w.game) : w.bye ? 'Bye' : 'Not known', a = w.allows, below = w.state === 'done' ? (w.points === null ? (w.bye ? '' : 'no score') : `${one(w.points)} pts`) : w.phase === 'over' || w.phase === 'playing' ? (scored === null ? (w.phase === 'over' ? 'game over' : 'under way') : scored === 0 ? (w.phase === 'playing' ? 'no points yet' : 'no points') : `${one(scored)} pts${w.phase === 'playing' ? ' so far' : ''}`) : a ? givesUp(a) : w.game ? 'rank not here' : '';
   return h('span', { class: `mx-pill is-${w.state}` }, h('small', null, `Wk ${w.week}`, h('span', { class: 'sr-only' }, w.state === 'done' ? ', finished: ' : w.state === 'now' ? ', this week: ' : ', to come: ')), ' ', h('b', null, text), ' ', h('small', null, below));
 }
 const run = (f, r, test) => { const list = f.of(r).filter(test); return list.length ? h('span', { class: 'mx-run' }, list.map((w) => Pill(w, w.state === 'now' ? f.result(r, w.week).points : null))) : none('No games left'); };

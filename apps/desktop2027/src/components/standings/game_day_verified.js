@@ -15,6 +15,7 @@ import {projectedNote} from '../player/parts.js';
 import {bioOf} from '../../data/player_stats.js';
 import {openScoringRules} from '../player/points_earned.js';
 import {currentWeek,lastWeek,isFinal,lineupsOf,fname} from '../league/season_model.js';
+import {lineupsTitle} from '../league/result_label.js';
 import {Playoffs} from '../game_day/playoffs/playoffs.js';
 import {teamWeek} from '../game_day/matchup.js';
 import {PlayoffStrip} from '../game_day/playoff_strip.js';
@@ -144,7 +145,7 @@ export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
    :seg('gd-pos',label,['All',...POSITIONS].map(p=>[p,p]),pos,v=>set({pos:v},'gd-pos:'+v)))('Position');
   // a draft with no lineup to show it on is kept, and said
   const waiting=()=>{const n=edit?0:changesFor(id,week);return n?h('p',{class:'gd-callout is-warn',role:'status'},h('b',null,plural(n,'unsaved change')+' kept.'),' The lineup didn’t load, so they can’t be shown or checked until it does.'):null;};
-  const lineupTitle=final?opponent?'Final lineups':'Final lineup':ownOr(id,'My lineup','Lineup');
+  const lineupTitle=final?lineupsTitle(snapshot,week,opponent?2:1):ownOr(id,'My lineup','Lineup');
   const lineup=()=>{
    if(!me.known&&!both)return [waiting(),missing()];
    const unprojected=!final&&edit?edit.ids.map(x=>edit.line(x)).filter(p=>p&&p.game&&p.proj===null&&p.finish===null&&p.state==='notStarted'&&!p.injury):[];

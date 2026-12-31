@@ -12,6 +12,7 @@ import {store} from '../../core/store.js';
 import {personal} from '../../core/whose.js';
 import {nflTeam} from '../../format/index.js';
 import {fname} from '../league/season_model.js';
+import {GAME_OVER,overWord} from '../league/result_label.js';
 import {kickoffText} from './week_model.js';
 import {overProjection} from '../../data/pregame.js';
 import {halfUpText} from '../../data/half_up.js';
@@ -46,10 +47,10 @@ export const Listing=status=>h('span',{class:'pp-code'+(/^(IR|Out|Suspend|PUP|Do
 export const Marks=p=>[p.injury??p.today?Listing(p.injury??p.today):null,p.state==='noGame'&&!p.noTeam?h('span',{class:'pp-code is-out'},'Bye'):null];
 export const minutesLeft=s=>Math.ceil(s/60)+' min left';
 const against=p=>p.game?(p.game.isHome?'vs ':'at ')+nflTeam(p.game.opp):null;
-/** His NFL game in one line: who, and where it stands. A clock at zero is only called final once the game is surely over. */
+/** His NFL game in one line: who, and where it stands. A clock at zero is only called over once the game surely is. */
 export function gameText(p){
  if(p.noTeam)return 'No NFL team';if(p.state==='noGame')return 'No game';
- const at=p.clock??{playing:p.secondsLeft<3600?minutesLeft(p.secondsLeft):'Started',over:'Clock at 0:00',final:p.points===null?'No score':'Final',ended:'Final',notStarted:p.kickoff===null?(p.game?'time not set':p.later?'Game not known':'Not started'):kickoffText(p.kickoff),unknown:p.started?'Started':p.game?'Not known':'Game not known'}[p.state];
+ const at=/^Final/.test(p.clock??'')?GAME_OVER:p.clock??{playing:p.secondsLeft<3600?minutesLeft(p.secondsLeft):'Started',over:'Clock at 0:00',final:p.points===null?'No score':GAME_OVER,ended:GAME_OVER,notStarted:p.kickoff===null?(p.game?'time not set':p.later?'Game not known':'Not started'):kickoffText(p.kickoff),unknown:p.started?'Started':p.game?'Not known':'Game not known'}[p.state];
  return [against(p),at,p.ball].filter(Boolean).join(' · ');
 }
 export const GameLine=p=>h('span',{class:'gd-game'+(p.state==='playing'?' is-on':'')},gameText(p).split(' · ').flatMap((part,i,all)=>i?[h('span',{class:i===1&&/^(vs|at) /.test(all[0])?'gd-where':null},' · '),h('span',null,part)]:[h('span',{class:/^(vs|at) /.test(part)&&all.length>1?'gd-where':null},part)]));
@@ -83,9 +84,9 @@ export function Score(model,t,className=''){
  if(n!=null)return h('span',{class:('gd-points '+className).trim()},one(n));
  return h('span',{class:('gd-waiting '+className).trim()},model.final?'No score':t?.started||model.scores.state==='none'?'Not available':!t?.asked&&!t?.known?'Not played yet':'Not started');
 }
-/** "7 playing · 7 to play" */
+/** "7 playing · 7 to play", then "Final" or "Unofficial" by the shared rule once the week is over. */
 export function counts(model,t){
- if(!t)return '';if(model.final)return t.points===null?'':'Final';
+ if(!t)return '';if(model.final)return t.points===null?'':overWord(model.snapshot,model.week);
  const out=[t.playing?t.playing+' playing':null,t.toPlay?t.toPlay+' to play':null].filter(Boolean).join(' · ');
  return out||(t.started&&t.playing===0&&t.toPlay===0?'All starters done':'');
 }

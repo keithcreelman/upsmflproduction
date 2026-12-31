@@ -41,6 +41,6 @@ export function Games({world,ui,id,set,onPoints,onBox=null}){
 }
 /** What our count and MFL's still disagree on, for the commissioner. Owners never see this list. */
 export function ScoringChecks({world,onPoints}){
- const list=world.exceptions(),WORDS={late:e=>'MFL hasn’t shown '+one(Math.abs(e.by))+' of his points',different:e=>'MFL has '+one(e.official)+' and our count is '+one(e.ours),review:e=>e.official===null?'Final: MFL shows no score and our count is '+one(e.ours):'Final: MFL has '+one(e.official)+' and our count is '+one(e.ours)};
+ const list=world.exceptions(),WORDS={late:e=>'MFL hasn’t shown '+one(Math.abs(e.by))+' of his points',different:e=>'MFL has '+one(e.official)+' and our count is '+one(e.ours),review:e=>e.official===null?'Game over: MFL shows no score and our count is '+one(e.ours):'Game over: MFL has '+one(e.official)+' and our count is '+one(e.ours)};
  return h('section',{class:'pt-checks','aria-labelledby':'pt-h-checks'},h('h3',{id:'pt-h-checks'},'Scoring checks'),list.length?h('ul',null,list.map(e=>h('li',null,h('span',null,NameButton(world,e.id),h('small',null,WORDS[e.kind](e))),h('button',{type:'button',class:'gd-link','data-fk':'pt-chk:'+e.id,on:{click:ev=>onPoints(e.id,ev.currentTarget)}},'Compare')))):h('p',{class:'gd-soft'},'Our count and MFL’s agree for every player. A difference that lasts shows up here.'),h('a',{class:'gd-link',href:'#/commissioner/system-health/scoring'},'Scoring accuracy, all season'));
 }

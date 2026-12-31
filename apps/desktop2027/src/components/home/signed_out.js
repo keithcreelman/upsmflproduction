@@ -1,6 +1,6 @@
 // Home with nobody signed in (approved Home board f08): the league's own page. It never guesses whose team this is, so nothing on it is called "my" or
 // "your", and it names what is never shown without a sign-in. Everything here is what the whole league can see.
-import {Unofficial,isUnofficial} from '../league/result_label.js';
+import {Unofficial,isUnofficial,openScores} from '../league/result_label.js';
 import {h} from '../../lib/dom.js';
 import {Button} from '../controls/controls.js';
 import {DataTable} from '../table/table.js';
@@ -46,9 +46,9 @@ export const byRecord=rows=>[...rows].sort((a,b)=>share(b)-share(a)||b.wins-a.wi
 const share=({wins,losses,ties})=>wins+losses+ties?(wins+ties/2)/(wins+losses+ties):0;
 /** Every team's record, by record. */
 export function Records(s){
- const rows=byRecord(seasonRows(s)),done=Boolean(s.seeds&&s.postseason);
- return h('div',{class:'hsub is-first'},h('div',{class:'hsec-h'},h('h3',{id:'home-records-h'},done?'Final regular-season records':'Records through Week '+s.throughWeek),link(done?'Seeds and standings':'Standings','league/standings')),
-  DataTable({caption:done?'Final regular-season records':'Records through Week '+s.throughWeek,tableClass:'dt-text h-records',rows,columns:[{key:'franchiseId',label:'Team',id0:true,render:r=>team(r.franchiseId)},{key:'wins',label:'W–L',num:true,render:r=>record(r.wins,r.losses,r.ties)},{key:'pointsFor',label:'PF',num:true,render:r=>r.pointsFor==null?'Not available':r.pointsFor.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})}]}));
+ const rows=byRecord(seasonRows(s)),done=Boolean(s.seeds&&s.postseason),name=(done&&!openScores(s,s.throughWeek)?'Final r':'R')+'egular-season records';
+ return h('div',{class:'hsub is-first'},h('div',{class:'hsec-h'},h('h3',{id:'home-records-h'},done?name:'Records through Week '+s.throughWeek),link(done?'Seeds and standings':'Standings','league/standings')),
+  DataTable({caption:done?name:'Records through Week '+s.throughWeek,tableClass:'dt-text h-records',rows,columns:[{key:'franchiseId',label:'Team',id0:true,render:r=>team(r.franchiseId)},{key:'wins',label:'W–L',num:true,render:r=>record(r.wins,r.losses,r.ties)},{key:'pointsFor',label:'PF',num:true,render:r=>r.pointsFor==null?'Not available':r.pointsFor.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})}]}));
 }
 export function SignedOutHome(snapshot,{onSignIn,onChoose=null,checking=false,connected=true}){
  const phase=phaseOf(snapshot,homeNow(snapshot)),said=stripOf(snapshot,phase),playing=PLAYING.includes(phase.id),after=playing?nextDay(snapshot,phase):null,next=after?dayLine(after):null;

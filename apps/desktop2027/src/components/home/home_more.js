@@ -13,7 +13,7 @@ import {searchIssues} from '../standings/center_front.js';
 import {latestIssue} from '../standings/center_verified.js';
 import {hasArticle,issueHref} from '../standings/center_reader.js';
 import {bothSides,bracketGames,lineupsOf,isFinal,liveTeam,pointsOf,weekState} from '../league/season_model.js';
-import {Unofficial} from '../league/result_label.js';
+import {GAME_OVER,Unofficial} from '../league/result_label.js';
 import {weekBegun,weekFor,whenRead} from './season_view.js';
 import {lineupGap} from './home_league.js';
 import {espnStory} from '../../data/league_links.js';
@@ -67,7 +67,7 @@ export function weekTotal(s,id,week){
  return slot?.points??(s.matchups??[]).filter(g=>g.week===week&&[g.franchiseA,g.franchiseB].includes(id)).map(g=>pointsOf(g,id))[0]??null;
 }
 /** Your starters. This week's are an open list. A week that is over is one line that opens: its points and its best player (approved Dec 29, 2026). */
-const STATE={playing:'Playing',over:'Clock at 0:00',final:'Final',bye:'Bye',noGame:'Bye',notStarted:'Not started'};
+const STATE={playing:'Playing',over:'Clock at 0:00',final:GAME_OVER,bye:'Bye',noGame:'Bye',notStarted:'Not started'};
 export function MyPlayers(snapshot,id,week,{own=true}={}){
  const index=playerIndex(snapshot);if(!index||!myStarters(snapshot,id,week))return null;
  const title=h('h2',{id:'home-players-h'}),host=h('div'),go=()=>h('a',{class:'ulink',href:'#/game-day/my-matchup'},'Lineup ',icon('arrow-right')),section=h('section',{class:'hsec',id:'home-starters','aria-labelledby':'home-players-h'});

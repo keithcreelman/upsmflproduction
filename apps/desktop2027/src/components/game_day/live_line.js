@@ -2,7 +2,8 @@
 import {h} from '../../lib/dom.js';
 import {etClock} from '../../live/when.js';
 import {halfUpText} from '../../data/half_up.js';
-const ON={playing:p=>p.secondsLeft<3600?Math.ceil(p.secondsLeft/60)+' min left':'Playing',over:()=>'Clock at 0:00',final:()=>'Final'};
+import {GAME_OVER} from '../league/result_label.js';
+const ON={playing:p=>p.secondsLeft<3600?Math.ceil(p.secondsLeft/60)+' min left':'Playing',over:()=>'Clock at 0:00',final:()=>GAME_OVER};
 export function LiveLine(snapshot,playerId){
  const live=snapshot?.liveWeek,p=live?.teams?.flatMap(t=>[...(t.players??[]),...(t.bench??[])]).find(x=>x.playerId===String(playerId));
  if(!p||!ON[p.state]||p.points===null)return null;

@@ -30,6 +30,18 @@ export const closesAt=(s,week)=>resultStanding(s,week).closes;
 export function closesText(s,week){const r=resultStanding(s,week);return leagueNow()/1000<r.closes?'corrections close '+day(r.closes):r.readAt!==null&&r.readAt>=r.closes?'MFL has changed a score since':'read before corrections closed '+day(r.closes);}
 /** The word for a finished week: 'Final' only when it is confirmed. */
 export const overWord=(s,week)=>isUnofficial(s,week)?'Unofficial':'Final';
+/** The heading over a finished week's lineups. Who started is settled; what they scored is final only when overWord says so. */
+export const lineupsTitle=(s,week,teams=1)=>{const many=teams===1?'ineup':'ineups';return isUnofficial(s,week)?'L'+many+' · unofficial scores':'Final l'+many;};
+/** A player's NFL game being over says nothing about whether his UPS score is confirmed, so beside a UPS score it never reads "Final". */
+export const GAME_OVER='Game over';
+/** What a set of scores saved apart from the league's own may be called: {playerId: points} for one week. They are final only when the league's scores for that week are, and every
+ *  one of these still matches them. A saved file can't vouch for itself. */
+export function savedScoresText(s,{season,week},saved){
+ const said=new Map((s.everyone?.rows??[]).map(r=>[String(r.playerId),r.weeks?.[week-1]??null]));if(resultStanding(s,week).changed)for(const c of s.everyone.changed)if(c.week===week)said.set(String(c.playerId),c.now);
+ const list=Object.entries(saved),same=season===s.season,moved=same?list.filter(([id,v])=>Number.isFinite(said.get(id))&&said.get(id)!==v).length:0,all=same&&list.length>0&&list.every(([id,v])=>said.get(id)===v),stand=same?scoresStand(s,week,{players:true}).state:'open';
+ if(stand==='final'&&all)return 'These scores are final.';
+ return 'These scores are unofficial'+(stand==='pending'?': '+closesText(s,week):'')+'.'+(moved?' MFL has since changed '+(moved===1?'one':moved)+' of them.':'');
+}
 /** The mark beside a result that can still change. null when it is confirmed, or there is no result yet. */
 export const Unofficial=(s,week)=>isUnofficial(s,week)?h('span',{class:'u-unoff',title:'Not official: '+closesText(s,week)},'Unofficial'):null;
 /** A playoff game still to be played whose two teams come from results that aren't confirmed. Round 1 comes from the seeds, so it never is one. */

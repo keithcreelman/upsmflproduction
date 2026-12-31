@@ -68,6 +68,8 @@ th[aria-sort] .sortbtn { color: var(--ups-color-text-primary); }
   table.dt.is-list [data-phone="lead1"] { grid-area: 2 / 1; justify-self: center; }
   table.dt.is-list [data-phone="name"] { grid-area: 1 / 2; }
   table.dt.is-list.is-list.is-list tbody [data-phone="name"] :is(.player-name, .player-sub) { flex-wrap: wrap; white-space: normal; }
+  /* A long name takes a second line; it never runs under the figure beside it. */
+  table.dt.is-list.is-list.is-list tbody [data-phone="name"] :is(.player-name, .fo-player.ubtn) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
   table.dt.is-list [data-phone="figure"] { grid-row: 1; text-align: end; font-weight: var(--ups-weight-semibold); }
   table.dt.is-list [data-phone="figure"][data-label]::before { content: attr(data-label); display: block; color: var(--ups-color-text-secondary); font-size: var(--ups-size-caption); font-weight: var(--ups-weight-regular); }
   table.dt.is-list [data-phone^="under"] { grid-row: 2; color: var(--ups-color-text-secondary); font-size: var(--ups-size-caption); }

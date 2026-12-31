@@ -3,6 +3,7 @@
 import {leagueNow} from '../../live/league_clock.js';
 import {dateTimeLabel,nflTeam} from '../../format/index.js';
 import {arrangeStarters} from '../league/season_model.js';
+import {GAME_OVER} from '../league/result_label.js';
 import {confirmedFinal} from '../../live/live_points.js';
 const GROUP={DE:'DL',DT:'DL',CB:'DB',S:'DB'};
 const HAS_BYE='Bye this week';
@@ -13,7 +14,7 @@ export function gameOf(p,games,week,now=leagueNow()){
  if(p.bye!=null&&p.bye===week)return {open:true,text:HAS_BYE};
  if(!g)return {open:false,text:'Game not known'};
  const who=(g.isHome?'vs ':'at ')+nflTeam(g.opp),at=Number.isFinite(g.kickoff)&&g.kickoff>0?g.kickoff*1000:null;
- if(g.status==='final')return {open:false,text:who+(confirmedFinal(g,now)?' · Final':' · Clock at 0:00')};   // the clock alone doesn't say it's over: overtime looks the same
+ if(g.status==='final')return {open:false,text:who+(confirmedFinal(g,now)?' · '+GAME_OVER:' · Clock at 0:00')};   // the clock alone doesn't say it's over: overtime looks the same
  if(g.status!=='scheduled'||(at!==null&&at<=now))return {open:false,text:who+' · Started'};
  if(at===null)return {open:false,text:who+' · time not set'};   // no kickoff time: it can't be confirmed that he hasn't started
  return {open:true,text:who+' · '+(dateTimeLabel(at).replace(/^(\w{3}) \w{3} \d+, /,(_,day)=>day+' '))};

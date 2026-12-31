@@ -5,6 +5,7 @@ import {createReplay,replayBook} from '../../../plays/replay.js';
 import {openPointsEarned} from '../../player/points_earned.js';
 import {bioOf} from '../../../data/player_stats.js';
 import {connected,heldRead,liveRead} from '../../kit/act.js';
+import {savedScoresText} from '../../league/result_label.js';
 import {PrimePage,freshUi} from './page.js';
 import {pairsOf} from './live.js';
 import {gameName,heading} from './moment.js';
@@ -35,8 +36,8 @@ export function ReplayPage({id,snapshot,back}){
   const skip=h('button',{type:'button',class:'ubtn',id:'pt-skip',on:{click:()=>go(kept.at+3600,null,true)}},'Skip an hour');
   const jump=h('select',{id:'pt-jump','aria-label':'Go to',on:{change:e=>{const [t,key]=e.target.value.split('|');if(t)go(Number(t),key);e.target.value='';}}},h('option',{value:''},'Go to…'),h('optgroup',{label:'Kickoffs'},places.windows.map(p=>h('option',{value:p.t},p.label))),h('optgroup',{label:'Big moments'},places.big.map(p=>h('option',{value:p.t+'|'+p.key},p.label))));
   const speed=h('select',{id:'pt-speed','aria-label':'Speed',on:{change:e=>{kept.speed=Number(e.target.value);}}},SPEEDS.map(([v,t])=>h('option',{value:v,selected:v===kept.speed},t)));
-  host.replaceChildren(h('div',{class:'pt-deck'},h('p',{class:'pt-demo'},h('strong',null,'Demonstration'),' Week '+book.week+', played back. These scores are already final.'),back,h('div',{class:'pt-controls'},play,next,skip,label,range,speed,jump)),page.node,
-   h('details',{class:'gd-about',id:'pt-about'},h('summary',null,'About this demonstration'),h('p',null,'The plays are nflverse’s play-by-play for Week '+book.week+' (CC BY 4.0), which comes out the day after a game. Points are worked out from MFL’s scoring rules and compared with MFL’s own scores.'),h('p',null,'Each play shows here '+r.delay+' seconds after it happened. For '+gameName(r.go(kept.at),r.recorded)+' MFL’s scores were recorded every half minute that night, so its numbers arrive when they really did. For the other games only MFL’s final scores are compared.'),h('p',null,'One correction is shown the way it happened that night: Jahmyr Gibbs’s run late in the third quarter. The first version and both times come from the play feed our test recorded during the game.')));
+  host.replaceChildren(h('div',{class:'pt-deck'},h('p',{class:'pt-demo'},h('strong',null,'Demonstration'),' Week '+book.week+', played back. '+savedScoresText(snapshot,book,Object.assign({},...Object.values(book.games).map(g=>g.finals)))),back,h('div',{class:'pt-controls'},play,next,skip,label,range,speed,jump)),page.node,
+   h('details',{class:'gd-about',id:'pt-about'},h('summary',null,'About this demonstration'),h('p',null,'The plays are nflverse’s play-by-play for Week '+book.week+' (CC BY 4.0), which comes out the day after a game. Points are worked out from MFL’s scoring rules and compared with MFL’s own scores.'),h('p',null,'Each play shows here '+r.delay+' seconds after it happened. For '+gameName(r.go(kept.at),r.recorded)+' MFL’s scores were recorded every half minute that night, so its numbers arrive when they really did. For the other games only MFL’s scores after the game are compared.'),h('p',null,'One correction is shown the way it happened that night: Jahmyr Gibbs’s run late in the third quarter. The first version and both times come from the play feed our test recorded during the game.')));
   show();const beat=setInterval(()=>{if(!host.isConnected){clearInterval(beat);return;}if(!kept.on||document.visibilityState!=='visible')return;kept.at=Math.min(r.to,kept.at+kept.speed);if(kept.at>=r.to)kept.on=false;show();},1000);
  })().catch(()=>host.replaceChildren(back,h('p',{class:'gd-soft',role:'status'},'The saved week couldn’t be opened.')));
  return host;
