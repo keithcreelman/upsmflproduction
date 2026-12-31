@@ -27,6 +27,9 @@ This module does not generate or publish anything. It makes the gap visible:
              #ups-wire (the only weekly channel) and the page IS live, or
              when an announcement already exists (ups_wire_threads row or a
              post in either channel). Announce only with announce_weekly.py.
+             --article-id: a special issue of that week (for example
+             2026-wk17-championship-preview) instead of <season>-wk<NN>-ups-center.
+             Same checks, under the special issue's own id and title.
              --candidate: run on the catch-up branch once the draft exists.
              `wire.py index` lists drafts in site/wire/index.json, so the
              branch's own draft entry is the issue being published, not a
@@ -76,6 +79,28 @@ def article_id(season, week):
 
 def article_title(week):
     return "UPS Center: Week %d" % int(week)
+
+
+def special_issue(season, week, aid, index):
+    """(id, title) of a special issue: any other live article of that week in the weekly family. The title is the
+    index title up to " \u00b7 " ("UPS Center: Championship preview"). Raises ValueError unless it is that week's own
+    article, so a mistyped id or week cannot announce something else."""
+    if aid == article_id(season, week):
+        return aid, article_title(week)
+    mine = [a for a in index_articles(index) if a.get("id") == aid]
+    if len(mine) != 1:
+        raise ValueError("%s is in the index %d times, not once" % (aid, len(mine)))
+    a = mine[0]
+    if (not aid.startswith("%d-wk%02d-" % (int(season), int(week))) or a.get("familyId") != "weekly"
+            or a.get("season") != int(season) or a.get("week") != int(week)
+            or a.get("path") != "articles/%d/%s.html" % (int(season), aid)):
+        raise ValueError("%s is not a %d Week %d weekly article" % (aid, int(season), int(week)))
+    if str(a.get("status", "")).lower() != "live":
+        raise ValueError("%s is not live (status %s)" % (aid, a.get("status")))
+    title = str(a.get("title") or "").split(" \u00b7 ")[0].strip()
+    if not title.startswith("UPS Center: ") or title == article_title(week) or len(title) > 100:
+        raise ValueError("%s needs its own title starting 'UPS Center: ' (100 characters at most), not %r" % (aid, title))
+    return aid, title
 
 
 def index_articles(index):
@@ -234,7 +259,10 @@ def cmd_due(args):
 
 
 def cmd_preflight(args):
-    aid = article_id(args.season, args.week)
+    aid, title = args.article_id or article_id(args.season, args.week), article_title(args.week)
+    if args.article_id and args.stage != "announce":
+        print("STOP: --article-id is for --stage announce only")
+        return 1
     if args.stage == "announce" and not args.channel:
         print("STOP: --channel is required for --stage announce (weekly announcements go to #ups-wire, %s). "
               "Use pipelines/etl/wire/announce_weekly.py." % ANNOUNCE_CHANNEL)
@@ -245,6 +273,13 @@ def cmd_preflight(args):
     except Exception as e:                              # noqa: BLE001
         print("cannot read the live Pages index (%s) -- refusing to call this safe" % e)
         return 2
+    if args.article_id:
+        try:
+            aid, title = special_issue(args.season, args.week, args.article_id, live_index)
+        except ValueError as e:
+            print("STOP: %s" % e)
+            print("%s: do NOT announce." % aid)
+            return 1
     page = _status(PAGES + "articles/%d/%s.html?v=%d" % (args.season, aid, int(datetime.now().timestamp())))
     threads, messages = [], []
     if not args.no_d1:
@@ -257,7 +292,8 @@ def cmd_preflight(args):
         I.TOKEN = I.keychain_token()
         messages = recent_announcements(I.api)
     found = preflight_findings(args.season, args.week, repo_index(), live_index, page, threads, messages,
-                               stage=args.stage, candidate=args.candidate, channel=args.channel or ANNOUNCE_CHANNEL)
+                               stage=args.stage, candidate=args.candidate, aid=aid, title=title,
+                               channel=args.channel or ANNOUNCE_CHANNEL)
     skipped = [n for n, off in (("ups_wire_threads", args.no_d1), ("#ups-wire and #league-announcements", args.no_discord)) if off]
     for f in found:
         print("STOP: " + f)
@@ -283,6 +319,7 @@ def main():
     p.add_argument("--stage", choices=("publish", "announce"), default="publish")
     p.add_argument("--channel", help="announce stage only, REQUIRED: the channel you will post to; anything but #ups-wire "
                                     "(%s) is refused" % ANNOUNCE_CHANNEL)
+    p.add_argument("--article-id", help="announce stage only: a special issue of that week, by its id in the live index")
     p.add_argument("--no-d1", action="store_true")
     p.add_argument("--no-discord", action="store_true")
     p.add_argument("--candidate", action="store_true",
