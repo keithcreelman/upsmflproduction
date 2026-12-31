@@ -90,7 +90,7 @@ import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, mark
 import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, READBACK_WAITS_MS, classifyImportAnswer, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
 import { OWNER_USAGE_PATH, ownerUsage } from "./owner_usage.js";
-import { cutRefusal, cutWindow, readReopening, reopenCuts } from "./cut_window.js";
+import { cutRefusal, cutWindow, readCutHistory, setCuts } from "./cut_window.js";
 import { isReadPath, readOnlyEnv, readResponse, handleDesktopRead } from "./desktop_reads.js";
 import { runReadOnly, inReadOnlyRequest } from "./read_only_request.js";
 import { threeYearOnRoster } from "./three_year_limit.js";
@@ -58809,22 +58809,25 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         return jsonOut(ci.http, ci.body);
       }
 
-      // GET  /admin/cuts/reopen   whether cuts are open, and who confirmed the last rollover (the Commissioner Dashboard)
-      // POST /admin/cuts/reopen { season, rollover_complete: true, resume_cuts: true, note? }: the commissioner confirms contract rollover
-      // and lets cuts resume (cut_window.js). This deployment's own league. One record, written once. It sends MFL nothing.
-      if (path === "/admin/cuts/reopen" && (request.method === "GET" || request.method === "POST")) {
+      // GET  /admin/cuts/reopen   whether cuts are open, and every reopening and closing with who, when and why (the Commissioner Dashboard)
+      // POST /admin/cuts/reopen { season, seen, rollover_complete: true, resume_cuts: true }: he confirms contract rollover and lets cuts resume
+      // POST /admin/cuts/close  { season, seen, close_cuts: true, reason }: he closes them again
+      // (cut_window.js). This deployment's own league. Each one is a new record; none is changed. Neither sends MFL anything.
+      const crReopening = path === "/admin/cuts/reopen" && (request.method === "GET" || request.method === "POST");
+      const crClosing = path === "/admin/cuts/close" && request.method === "POST";
+      if (crReopening || crClosing) {
         const crWho = await provenCommish();   // asked once: whoever is let in is whoever goes on the record
         if (!String(crWho.reason).startsWith("ok_")) return jsonOut(403, { ok: false, error: "commish_only", reason: crWho.reason, message: "Commissioner only. Open this from the Commissioner Dashboard while signed in to MFL." });
         const crLeague = homeLeagueId(env), crActive = await homeSeason();
         if (request.method === "POST") {
           const crBody = await request.json().catch(() => null);
-          const r = await reopenCuts({ db: env.UPS_MFL_DB, leagueId: crLeague, body: crBody, active: crActive, by: crWho, nowMs: Date.now() });
+          const r = await setCuts({ db: env.UPS_MFL_DB, leagueId: crLeague, body: crBody, active: crActive, by: crWho, nowMs: Date.now(), action: crClosing ? "closed" : "reopened" });
           return jsonOut(r.http, r.body);
         }
+        // The record is read first, so a change in between is refused as "changed since" rather than shown as current.
+        const history = crActive.ok ? await readCutHistory(env.UPS_MFL_DB, crLeague, Number(crActive.season)).catch(() => null) : null;
         const crNow = await cutWindowNow(env, { season: crActive.ok ? crActive.season : "", leagueId: crLeague });
-        let record = null;
-        if (crNow.state === "open" && crNow.reopened_at) record = await readReopening(env.UPS_MFL_DB, crLeague, crNow.season).catch(() => null);
-        return jsonOut(200, { ok: true, cut_window: crNow, can_reopen: crNow.reason === "rollover_not_confirmed", record });
+        return jsonOut(200, { ok: true, cut_window: crNow, history, can_reopen: !!history && ["rollover_not_confirmed", "closed_again"].includes(crNow.reason), can_close: !!history && history.length % 2 === 1 && crNow.state === "open" });
       }
 
       // GET/POST /admin/commish-settings — read/write commish-configurable

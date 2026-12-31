@@ -69,6 +69,7 @@
   .ci-go:disabled, .ci-picks button:disabled { opacity: 0.5; cursor: default; }
   .ci-why { display: block; width: 100%; min-height: 44px; margin: 4px 0 8px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--fg); font-size: 16px; }
   .cw-box { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 13px; } .cw-box input { width: 20px; height: 20px; flex: none; }
+  .cw-log { list-style: none; margin: 12px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); } .cw-log li { padding: 3px 0; }
   .ci-links a { display: inline-flex; align-items: center; min-height: 44px; margin-right: 18px; color: var(--accent); font-weight: 600; font-size: 13px; }
 
   /* Kill Switches — domain cards; escalation chains indent with ↳ */
@@ -2878,28 +2879,40 @@
       .then(function (d) { delete CI.pick[id]; delete CI.why[id]; toast(d.message, "ok"); }, function (e) { toast(e.message || "Not saved.", "err"); }).then(ciLoad);
   }
 
-  // Offseason cuts (worker cut_window.js): the outstanding rollover, and the only control that lets cuts resume. Both boxes, then the button.
-  var CW = { at: "", busy: false, error: "", data: null, done: false, resume: false };
+  // Offseason cuts (worker cut_window.js): the outstanding rollover, and the only controls that let cuts resume or close them again.
+  var CW = { at: "", busy: false, error: "", data: null, done: false, resume: false, closing: false, close: false, why: "" };
+  function cwLine(x) { return (x.action === "closed" ? "Closed again " : "Rollover confirmed and cuts reopened ") + ciWhen(x.at_utc) + ", " + (x.by === "apikey" ? "with " : "signed in as ") + cwBy(x.by) + "." + (x.reason ? " Reason: " + x.reason : ""); }
+  function cwBoxHtml(k, label, off) { return '<label class="cw-box"><input type="checkbox" data-cw="' + k + '"' + (CW[k] ? " checked" : "") + off + '><span>' + esc(label) + '</span></label>'; }
   function cwPaint() {
     var box = document.getElementById("cs-cuts"); if (!box) return;
-    var d = CW.data, w = d && d.cut_window, waiting = !!w && w.state === "closed", next = w && w.season_opens, off = CW.busy ? " disabled" : "";
+    var d = CW.data, w = d && d.cut_window, waiting = !!w && w.state === "closed", again = waiting && w.reason === "closed_again", next = w && w.season_opens, off = CW.busy ? " disabled" : "", h = d && d.history;
     var pill = CW.error || (w && w.state === "unknown") ? csPill("down", "NOT READ") : !w ? "" : waiting ? csPill("down", d.can_reopen ? "WAITING ON YOU" : "CUTS CLOSED") : csPill("prod", "OPEN");
     var head = '<h3 class="ci-head"><span>✂️ Contract rollover and cuts ' + pill + '</span><button type="button" class="btn small" data-cw-check' + off + '>Check now</button></h3>', body = "";
     if (CW.error) body = '<div class="ci-flag">⚠ ' + esc(CW.error) + '</div>';
     else if (!w) body = '<div class="hv-note">Checking…</div>';
     else if (w.state === "unknown") body = '<div class="ci-flag">⚠ ' + esc(w.title + ". " + w.message) + '</div>';
-    else if (!waiting) body = '<div class="hv-note">Cuts are open for ' + esc(w.season) + '.' + (d.record ? ' You confirmed rollover ' + esc(ciWhen(d.record.at_utc)) + ' (signed in as ' + esc(cwBy(d.record.by)) + ').' : '') + '</div>';
-    else body = '<div class="ci-flag">' + esc("Contract rollover to " + next + " isn't confirmed.") + '</div><div class="hv-note">' + esc("The " + w.season_ended + " season is over, so nobody can cut a player, including through a trade, a claim or an add. Owners can still plan cuts.") + '</div>' +
+    else if (!waiting) body = '<div class="hv-note">Cuts are open for ' + esc(w.season) + '.</div>' + (!d.can_close ? "" : !CW.closing
+      ? '<button type="button" class="ci-go" data-cw-open' + off + '>Close cuts again…</button>'
+      : '<div class="hv-note">' + esc("If something is wrong with rollover, close cuts until it is fixed. Nobody can then cut a player, including through a trade, a claim or an add. A claim MFL already holds with a cut in it isn't withdrawn: check those on MFL.") + '</div>' +
+        '<label class="hv-note">Why<input class="ci-why" data-cw-why maxlength="500" value="' + esc(CW.why) + '"' + off + '></label>' + cwBoxHtml("close", "Close cuts for " + w.season + " now.", off) +
+        '<button type="button" class="ci-go" data-cw-close' + (cwCanClose() ? "" : " disabled") + '>' + esc("Close cuts for " + w.season) + '</button> <button type="button" class="ci-go" data-cw-keep' + off + '>Keep them open</button><div class="hv-note">This goes on the record with your sign-in, the time and the reason. Owners see that cuts are closed, not why.</div>');
+    else body = '<div class="ci-flag">' + esc(again ? "You closed cuts again. Contract rollover to " + next + " needs a new confirmation." : "Contract rollover to " + next + " isn't confirmed.") + '</div><div class="hv-note">' + esc((again ? "Nobody" : "The " + w.season_ended + " season is over, so nobody") + " can cut a player, including through a trade, a claim or an add. Owners can still plan cuts." + (again ? " A claim MFL already held with a cut in it isn't withdrawn: check those on MFL." : "")) + '</div>' +
       (d.can_reopen
-        ? '<label class="cw-box"><input type="checkbox" data-cw="done"' + (CW.done ? " checked" : "") + off + '><span>' + esc("Contract rollover to " + next + " is complete.") + '</span></label>' +
-          '<label class="cw-box"><input type="checkbox" data-cw="resume"' + (CW.resume ? " checked" : "") + off + '><span>' + esc("Cuts may resume for " + next + ".") + '</span></label>' +
-          '<button type="button" class="ci-go" data-cw-go' + (CW.done && CW.resume && !CW.busy ? "" : " disabled") + '>' + esc("Reopen cuts for " + next) + '</button><div class="hv-note">This goes on the record with your sign-in and the time. It can\'t be undone here.</div>'
+        ? cwBoxHtml("done", "Contract rollover to " + next + " is complete.", off) + cwBoxHtml("resume", "Cuts may resume for " + next + ".", off) +
+          '<button type="button" class="ci-go" data-cw-go' + (CW.done && CW.resume && !CW.busy ? "" : " disabled") + '>' + esc("Reopen cuts for " + next) + '</button><div class="hv-note">This goes on the record with your sign-in and the time. If a problem turns up, you can close cuts again here.</div>'
         : '<div class="hv-note">' + esc("The button to reopen cuts appears here once MFL's " + next + " league is open.") + '</div>');
+    if (w && !CW.error && h && h.length) body += '<ol class="cw-log hv-note" aria-label="Record of cuts, newest first">' + h.slice().reverse().map(function (x) { return "<li>" + esc(cwLine(x)) + "</li>"; }).join("") + "</ol>";
     box.innerHTML = '<div class="hv-tile wide' + (waiting || CW.error || (w && w.state === "unknown") ? " bad" : "") + '" style="margin-bottom:12px;">' + head + body + (CW.at && !CW.error ? '<div class="hv-note">Checked ' + esc(ciWhen(CW.at)) + '.</div>' : "") + '</div>';
-    $$("[data-cw-check]", box).forEach(function (el) { el.addEventListener("click", cwLoad); });
-    $$("[data-cw]", box).forEach(function (el) { el.addEventListener("change", function () { CW[el.getAttribute("data-cw")] = !!el.checked; cwPaint(); }); });
-    $$("[data-cw-go]", box).forEach(function (el) { el.addEventListener("click", cwReopen); });
+    var all = function (sel, on, fn) { $$(sel, box).forEach(function (el) { el.addEventListener(on, function () { fn(el); }); }); };
+    all("[data-cw-check]", "click", cwLoad);
+    all("[data-cw]", "change", function (el) { var k = el.getAttribute("data-cw"); CW[k] = !!el.checked; cwPaint(); var b = $$('[data-cw="' + k + '"]', box)[0]; if (b) b.focus(); });
+    all("[data-cw-go]", "click", cwReopen);
+    all("[data-cw-open]", "click", function () { CW.closing = true; cwPaint(); var y = $$("[data-cw-why]", box)[0]; if (y) y.focus(); });
+    all("[data-cw-keep]", "click", function () { CW.closing = CW.close = false; CW.why = ""; cwPaint(); });
+    all("[data-cw-why]", "input", function (el) { CW.why = el.value; $$("[data-cw-close]", box).forEach(function (b) { b.disabled = !cwCanClose(); }); });
+    all("[data-cw-close]", "click", cwClose);
   }
+  function cwCanClose() { return !!(CW.close && !CW.busy && s(CW.why).length >= 5); }
   function cwBy(by) { return by === "apikey" ? "the commissioner key" : /^\d{4}$/.test(String(by)) ? "team " + by : "the commissioner"; }
   function cwLoad() {
     CW.busy = true; cwPaint();
@@ -2908,13 +2921,24 @@
       CW.data = d; CW.error = "";
     }).catch(function () { CW.data = null; CW.error = "This couldn't be read, so a rollover may be waiting. Check again in a moment."; }).then(function () { CW.at = new Date().toISOString(); CW.busy = false; cwPaint(); });
   }
-  function cwReopen() {
-    var w = CW.data && CW.data.cut_window, next = w && w.season_opens;
-    if (!next || CW.busy || !CW.done || !CW.resume) return;
-    if (!window.confirm("Reopen cuts for " + next + "?\n\nEvery owner can cut players again right away.")) return;
+  // What this page last saw goes with the answer: the server refuses one given to an older state.
+  function cwSend(path, body) {
     CW.busy = true; cwPaint();
-    postJSON(apiUrl("/admin/cuts/reopen") + "?L=" + encodeURIComponent(L), { season: next, rollover_complete: CW.done, resume_cuts: CW.resume })
-      .then(function (d) { CW.done = CW.resume = false; toast(d.message, "ok"); }, function (e) { toast((e && e.data && e.data.message) || (e && e.message) || "Not saved.", "err"); }).then(cwLoad);
+    body.seen = CW.data.history.length;
+    postJSON(apiUrl("/admin/cuts/" + path) + "?L=" + encodeURIComponent(L), body)
+      .then(function (d) { CW.done = CW.resume = CW.closing = CW.close = false; CW.why = ""; toast(d.message, "ok"); }, function (e) { CW.done = CW.resume = CW.close = false; toast((e && e.data && e.data.message) || (e && e.message) || "Not confirmed. Look at the page again.", "err"); }).then(cwLoad);
+  }
+  function cwReopen() {
+    var d = CW.data, next = d && d.cut_window.season_opens;
+    if (!next || CW.busy || !d.can_reopen || !CW.done || !CW.resume) return;
+    if (!window.confirm("Reopen cuts for " + next + "?\n\nEvery owner can cut players again right away.")) return;
+    cwSend("reopen", { season: next, rollover_complete: CW.done, resume_cuts: CW.resume });
+  }
+  function cwClose() {
+    var d = CW.data, season = d && d.cut_window.season;
+    if (!season || !d.can_close || !cwCanClose()) return;
+    if (!window.confirm("Close cuts for " + season + "?\n\nNo owner can cut a player until you confirm rollover again.")) return;
+    cwSend("close", { season: season, close_cuts: CW.close, reason: s(CW.why) });
   }
 
   function renderHealth() {

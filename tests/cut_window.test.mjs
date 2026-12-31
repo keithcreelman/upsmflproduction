@@ -6,7 +6,7 @@
 import { t, test, run } from "./fixtures/mini_test.mjs";
 import { makeWorkerEnv, makeMfl, callWorker, bindSelf, quiet, ADMIN_KEY } from "./fixtures/worker_harness.mjs";
 import { THREE_WAY_MIGRATIONS } from "./fixtures/d1_sqlite.mjs";
-import { cutWindow, cutRefusal, reopenCuts, readReopening } from "../worker/src/cut_window.js";
+import { cutWindow, cutRefusal, setCuts, readCutHistory } from "../worker/src/cut_window.js";
 import { WRITE_ROUTES } from "../worker/src/write_door.js";
 const { createStaged2WayTrade, accept2WayTrade, select2WayLoadedContractDrops, executeDropFirstDeal } = await import("../worker/src/trade_2way.js");
 const restoreConsole = quiet();
@@ -44,8 +44,13 @@ function mflAt(clock, o = {}) {
 }
 const freshDb = () => makeWorkerEnv({}).UPS_MFL_DB;
 const ask = (season, now, o = {}) => cutWindow({ season, leagueId: LEAGUE, nowMs: now, db: o.db || freshDb(), fetchImpl: mflAt(() => now, o) });
-const YES = (season) => ({ season, rollover_complete: true, resume_cuts: true });
-const reopen = (db, season, over = {}) => reopenCuts({ db, leagueId: LEAGUE, body: YES(season), active: { ok: true, season: String(season), source: "test" }, by: { fid: "0008", reason: "ok_mfl_session" }, nowMs: ms("2027-02-20T12:00:00-05:00"), ...over });
+const YES = (season, seen = 0) => ({ season, seen, rollover_complete: true, resume_cuts: true });
+const NO = (season, seen = 1, reason = "Two salaries didn't roll over") => ({ season, seen, close_cuts: true, reason });
+const reopen = (db, season, over = {}) => setCuts({ action: "reopened", db, leagueId: LEAGUE, body: YES(season), active: { ok: true, season: String(season), source: "test" }, by: { fid: "0008", reason: "ok_mfl_session" }, nowMs: ms("2027-02-20T12:00:00-05:00"), ...over });
+
+const close = (db, season, over = {}) => reopen(db, season, { action: "closed", body: NO(season), nowMs: ms("2027-02-21T12:00:00-05:00"), ...over });
+const cutRows = (db) => { try { return db.raw.prepare("SELECT key, value FROM ups_settings WHERE key LIKE 'cuts_window:%' ORDER BY key").all(); } catch (_) { return []; } };
+const FEB27 = ms("2027-02-22T12:00:00-05:00");
 
 test("the season's end: open until the last game is final, closed from then on", async () => {
   const say = async (now) => (await ask(2026, now)).state;
@@ -92,7 +97,7 @@ test("what can't be read is refused, never let through", async () => {
   t.equal((await ask(2027, ms("2027-06-01T12:00:00-04:00"), { db: broken })).state, "unknown", "an unreadable confirmation isn't a missing one, and isn't a yes");
   const garbled = freshDb();
   garbled.raw.exec("CREATE TABLE IF NOT EXISTS ups_settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)");
-  garbled.raw.prepare("INSERT INTO ups_settings (key, value) VALUES (?, ?)").run("cuts_reopened:74598:2027", "{}");
+  garbled.raw.prepare("INSERT INTO ups_settings (key, value) VALUES (?, ?)").run("cuts_window:74598:2027:0001", "{}");
   t.equal((await ask(2027, ms("2027-06-01T12:00:00-04:00"), { db: garbled })).state, "unknown");
 });
 
@@ -121,20 +126,95 @@ test("every year needs its own confirmation, with no year written into the code"
 });
 
 test("the confirmation: both statements, the right season, one record that is never rewritten", async () => {
-  const db = freshDb(), rows = () => { try { return db.raw.prepare("SELECT * FROM ups_settings WHERE key LIKE 'cuts_reopened:%'").all(); } catch (_) { return []; } };
+  const db = freshDb(), rows = () => cutRows(db);
   t.equal((await reopen(db, 2027, { active: { ok: true, season: "2026" } })).body.error, "rollover_not_due", "MFL still runs 2026");
   t.equal((await reopen(db, 2027, { active: { ok: false } })).http, 503);
   t.equal((await reopen(db, 2027, { body: YES(2026) })).body.error, "season_changed");
-  for (const body of [null, {}, { season: 2027 }, { season: 2027, rollover_complete: true }, { season: 2027, resume_cuts: true }, { season: 2027, rollover_complete: "true", resume_cuts: 1 }])
+  for (const body of [null, {}, { season: 2027 }, { season: 2027, seen: 0, rollover_complete: true }, { season: 2027, seen: 0, resume_cuts: true }, { season: 2027, seen: 0, rollover_complete: "true", resume_cuts: 1 }, { ...YES(2027), seen: undefined }, YES(2027, "0"), YES(2027, 1)])
     t.equal((await reopen(db, 2027, { body })).body.ok, false, JSON.stringify(body));
   t.equal(rows().length, 0, "nothing written by any of those");
   const first = await reopen(db, 2027);
   t.equal(first.body.ok, true); t.equal(first.body.already, false);
-  t.deepEqual(first.body.record, { season_ended: 2026, season_opened: 2027, at_utc: "2027-02-20T17:00:00.000Z", by: "0008", proven_by: "ok_mfl_session",
-    confirmed: ["Contract rollover to 2027 is complete.", "Cuts may resume for 2027."], active_season_source: "test", note: "" });
+  t.deepEqual(first.body.record, { n: 1, action: "reopened", season_ended: 2026, season_opened: 2027, at_utc: "2027-02-20T17:00:00.000Z", by: "0008", proven_by: "ok_mfl_session",
+    confirmed: ["Contract rollover to 2027 is complete.", "Cuts may resume for 2027."], reason: "", active_season_source: "test" });
   const again = await reopen(db, 2027, { by: { fid: "0000", reason: "ok_mfl_session" }, nowMs: ms("2027-05-01T12:00:00-04:00") });
   t.equal(again.body.already, true); t.equal(again.body.record.by, "0008"); t.equal(rows().length, 1);
-  t.equal((await readReopening(db, LEAGUE, 2027)).at_utc, "2027-02-20T17:00:00.000Z");
+  t.equal((await readCutHistory(db, LEAGUE, 2027))[0].at_utc, "2027-02-20T17:00:00.000Z");
+});
+
+// ── closing them again (Keith 2026-12-31) ──
+test("closing cuts again: his own confirmation and a reason, or nothing changes", async () => {
+  const db = freshDb();
+  t.equal((await close(db, 2027)).body.error, "not_open", "nothing to close before a reopening");
+  t.equal((await close(db, 2027, { active: { ok: true, season: "2026" } })).body.error, "nothing_to_close", "an ordinary season isn't closed here");
+  await reopen(db, 2027);
+  for (const [body, error] of [[null, "season_changed"], [NO(2028), "season_changed"], [{ ...NO(2027), close_cuts: "true" }, "not_confirmed"], [{ ...NO(2027), close_cuts: undefined }, "not_confirmed"], [NO(2027, 1, ""), "reason_needed"],
+    [NO(2027, 1, " \t\n   \u00a0 "), "reason_needed"], [NO(2027, 1, "\u200b\u200b\u200b\u200b\u200b\u200b"), "reason_needed"], [NO(2027, 1, "bad"), "reason_needed"], [NO(2027, 1, { length: 9 }), "reason_needed"], [NO(2027, 1, "x".repeat(501)), "reason_too_long"], [NO(2027, null), "page_out_of_date"], [NO(2027, 0), "changed_since"], [NO(2027, 2), "changed_since"]]) {
+    const r = await close(db, 2027, { body }); t.equal(r.body.error, error, JSON.stringify(body)); t.match(r.body.message, /^Nothing was changed\./);
+  }
+  t.equal(cutRows(db).length, 1); t.equal((await ask(2027, FEB27, { db })).state, "open");
+  const r = await close(db, 2027, { body: NO(2027, 1, "  Two salaries \n didn't roll over ") });
+  t.equal(r.http, 200); t.equal(r.body.message, "Cuts are closed for 2027.");
+  t.deepEqual(r.body.record, { n: 2, action: "closed", season_ended: 2026, season_opened: 2027, at_utc: "2027-02-21T17:00:00.000Z", by: "0008", proven_by: "ok_mfl_session",
+    confirmed: ["Close cuts for 2027 now."], reason: "Two salaries didn't roll over", active_season_source: "test" });
+  const w = await ask(2027, FEB27, { db });
+  t.equal(w.state, "closed"); t.equal(w.reason, "closed_again"); t.equal(w.season_opens, 2027); t.equal(cutRefusal(w).code, "CUTS_CLOSED");
+  t.equal(w.message, "The commissioner has closed cuts again while contract rollover to 2027 is checked. They reopen when the commissioner confirms that it is complete. You can still plan cuts.");
+  t.ok(!/salaries/.test(JSON.stringify(w)), "the reason isn't in what owners get");
+  t.equal((await ask(2026, FEB27, { db })).reason, "closed_again", "a page still on 2026 isn't told cuts are open for 2027");
+});
+
+test("open, closed, open again: every one is kept, and an old page can't undo a newer one", async () => {
+  const db = freshDb(), state = async () => (await ask(2027, FEB27, { db })).state;
+  await reopen(db, 2027); const one = cutRows(db)[0].value;
+  await close(db, 2027); t.equal(await state(), "closed");
+  const stale = await reopen(db, 2027);   // a page loaded before the first reopening
+  t.equal(stale.body.error, "changed_since"); t.equal(await state(), "closed");
+  t.equal((await close(db, 2027)).body.already, true, "closing twice is one closing"); t.equal(cutRows(db).length, 2);
+  t.equal((await reopen(db, 2027, { body: { season: 2027, seen: 2 } })).body.error, "not_confirmed", "reopening needs its own confirmation");
+  t.equal((await reopen(db, 2027, { body: YES(2027, 2), nowMs: ms("2027-02-22T09:00:00-05:00") })).http, 200); t.equal(await state(), "open");
+  t.equal((await close(db, 2027)).body.error, "changed_since", "a closing meant for the first reopening"); t.equal(await state(), "open");
+  t.equal(cutRows(db)[0].value, one, "the first record is as it was written");
+  t.deepEqual((await readCutHistory(db, LEAGUE, 2027)).map((x) => [x.n, x.action, x.by, x.reason]), [[1, "reopened", "0008", ""], [2, "closed", "0008", "Two salaries didn't roll over"], [3, "reopened", "0008", ""]]);
+  t.equal((await ask(2027, after(2027, 5), { db })).state, "closed", "the season's end still closes them");
+  t.equal((await ask(2028, ms("2028-02-22T12:00:00-05:00"), { db })).reason, "rollover_not_confirmed", "and the next year starts its own record");
+});
+
+test("two presses, two tabs, or a closing against a reopening: one record for each number, and the answer matches what stands", async () => {
+  const db = freshDb();
+  // Holds every write until both requests have read the record, so both really are answering the same moment.
+  const together = (n) => { let waiting = []; return { prepare: (sql) => { const p = db.prepare(sql); return !/^INSERT/.test(sql) ? p : { bind: (...a) => ({ run: () => new Promise((ok, no) => { waiting.push(() => p.bind(...a).run().then(ok, no)); if (waiting.length === n) { const w = waiting; waiting = []; w.reduce((q, f) => q.then(f), Promise.resolve()); } }) }) }; } }; };
+  let r = await Promise.all([reopen(together(1), 2027), reopen(together(1), 2027, { by: { fid: "0000", reason: "ok_x" } })]);
+  t.equal(cutRows(db).length, 1); t.equal(r.filter((x) => x.body.ok).length, 2);
+  const two = together(2); r = await Promise.all([close(two, 2027), close(two, 2027, { by: { fid: "0000", reason: "ok_x" }, body: NO(2027, 1, "Another tab's reason") })]);
+  t.equal(cutRows(db).length, 2); t.deepEqual(r.map((x) => x.body.already).sort(), [false, true]);
+  t.equal(r[0].body.record.reason, r[1].body.record.reason, "both are told which one stands");
+  // A reopening lands, and someone closes cuts before its answer is read back: it must not say they are open.
+  const raced = { prepare: (sql) => { const p = db.prepare(sql); return !/^INSERT/.test(sql) ? p : { bind: (...a) => ({ run: async () => { await p.bind(...a).run(); await close(db, 2027, { body: NO(2027, 3, "Closed a moment later") }); } }) }; } };
+  const late = await reopen(raced, 2027, { body: YES(2027, 2) });
+  t.equal(late.body.ok, false); t.equal(late.body.error, "changed_since"); t.match(late.body.message, /Cuts for 2027 are closed now/); t.equal((await ask(2027, FEB27, { db })).state, "closed"); t.equal(cutRows(db).length, 4);
+});
+
+test("a record that can't be read, or only partly, is refused; a closing that can't be read back never says it worked", async () => {
+  const make = async () => { const db = freshDb(); await reopen(db, 2027); await close(db, 2027); await reopen(db, 2027, { body: YES(2027, 2) }); return db; };
+  const spoil = { "a missing row": "DELETE FROM ups_settings WHERE key = 'cuts_window:74598:2027:0002'", "the first row missing": "DELETE FROM ups_settings WHERE key = 'cuts_window:74598:2027:0001'", "a garbled older row": "UPDATE ups_settings SET value = '{' WHERE key = 'cuts_window:74598:2027:0001'",
+    "a row out of turn": "UPDATE ups_settings SET value = json_set(value, '$.action', 'reopened') WHERE key = 'cuts_window:74598:2027:0002'", "another season's row": "UPDATE ups_settings SET value = json_set(value, '$.season_opened', 2028) WHERE key = 'cuts_window:74598:2027:0003'", "no time": "UPDATE ups_settings SET value = json_remove(value, '$.at_utc') WHERE key = 'cuts_window:74598:2027:0003'", "a null row": "UPDATE ups_settings SET value = 'null' WHERE key = 'cuts_window:74598:2027:0003'" };
+  t.equal((await ask(2027, FEB27, { db: await make() })).state, "open");
+  for (const [name, sql] of Object.entries(spoil)) {
+    const db = await make(); db.raw.exec(sql); const n = cutRows(db).length;
+    t.equal((await ask(2027, FEB27, { db })).state, "unknown", name);
+    for (const r of [await close(db, 2027, { body: NO(2027, 3) }), await reopen(db, 2027, { body: YES(2027, 2) })]) { t.equal(r.http, 503, name); t.equal(r.body.error, "record_unreadable"); }
+    t.equal(cutRows(db).length, n);
+  }
+  const db = freshDb(); await reopen(db, 2027);
+  const wrap = (over) => ({ prepare: (sql) => over(sql) || db.prepare(sql) });
+  for (const [name, bad] of [["the write is lost", wrap((q) => /^INSERT/.test(q) && { bind: () => ({ run: async () => ({}) }) })], ["the write fails", wrap((q) => /^INSERT/.test(q) && { bind: () => ({ run: async () => { throw new Error("D1"); } }) })]]) {
+    const r = await close(bad, 2027); t.equal(r.http, 503, name); t.equal(r.body.error, "not_saved"); t.match(r.body.message, /treat cuts as still open/); t.equal((await ask(2027, FEB27, { db })).state, "open");
+  }
+  let reads = 0; const blind = wrap((q) => /^SELECT/.test(q) && ++reads > 1 && { bind: () => ({ all: async () => { throw new Error("D1"); } }) });
+  t.equal((await close(blind, 2027)).body.error, "not_saved", "written but not read back");
+  t.equal((await ask(2027, FEB27, { db })).state, "closed", "it did land, and the next look says so");
+  for (const odd of [{}, { success: false, results: [] }, null]) t.equal((await ask(2027, FEB27, { db: { prepare: () => ({ bind: () => ({ all: async () => odd }) }) } })).state, "unknown");
 });
 
 // ── through the real worker ──
@@ -269,20 +349,47 @@ test("the status every app shows, and the commissioner's control, for 2027 befor
   r = await status();
   t.equal(r.json.state, "open"); t.ok(!/by|0008|apikey/.test(JSON.stringify(Object.keys(r.json))), "who confirmed isn't public");
   const p = (await panel(KEY)).json;
-  t.equal(p.can_reopen, false); t.equal(p.record.season_opened, 2027); t.equal(p.record.by, "apikey");
+  t.equal(p.can_reopen, false); t.equal(p.can_close, true); t.equal(p.history[0].season_opened, 2027); t.equal(p.history[0].by, "apikey");
   t.equal((await at(FEB, () => act(env, { action: "drop_player", dry_run: 1 }, undefined, 2027))).status, 200, "an owner can cut again");
+});
+
+test("closing cuts again through the real worker: the commissioner only, every path refused, then reopened", async () => {
+  const { env, mfl } = setup({ YEAR: "2027", WAIVERS_INAPP_ENABLED: "1" }), FEB = ms("2027-02-20T12:00:00-05:00"), KEY = `&APIKEY=${ADMIN_KEY}`;
+  const post = (what, body, who = KEY) => at(FEB, () => callWorker(env, "POST", `/admin/cuts/${what}?L=${LEAGUE}${who}`, { body })), get = (path) => at(FEB, () => callWorker(env, "GET", path));
+  const four = async () => [await at(FEB, () => act(env, { action: "drop_player", dry_run: 1 }, undefined, 2027)), await at(FEB, () => act(env, { action: "unload_player", trade_drop: 1, dry_run: 1 }, KEY, 2027)),
+    await at(FEB, () => callWorker(env, "POST", `/api/waivers/bbid-plan${Q(2027)}`, { body: { dry_run: true, rounds: [{ round: 1, picks: [{ add_pid: "17000", bid_dollars: 1000, drop_pid: "15000" }] }] } })),
+    await at(FEB, () => callWorker(env, "POST", `/api/waivers/fcfs${Q(2027)}`, { body: { dry_run: true, add_pid: "17000", drop_pids: ["15000"] } }))];
+  t.equal((await post("reopen", YES(2027))).status, 200);
+  for (const r of await four()) t.ok(!/CUTS_/.test(r.text), `open: ${r.status} ${r.text.slice(0, 160)}`);
+  for (const who of ["", "&MFL_USER_ID=tok-O", "&MFL_USER_ID=made-up", "&APIKEY=wrong"]) { const r = await post("close", NO(2027), who); t.ok(r.status === 401 || r.status === 403, `${who || "nobody"}: ${r.status}`); }
+  t.equal((await post("close", NO(2027, 1, "   "))).json.error, "reason_needed");
+  t.equal((await get("/api/cut-window")).json.state, "open", "nobody else closed them");
+  t.ok([404, 405].includes((await get(`/admin/cuts/close?L=${LEAGUE}${KEY}`)).status), "closing is never a plain link");
+  const done = await post("close", NO(2027), "&MFL_USER_ID=tok-commish"); t.equal(done.status, 200, done.text);
+  for (const r of await four()) { t.equal(r.status, 409, r.text.slice(0, 160)); t.match(r.text, /CUTS_CLOSED/); t.match(r.text, /has closed cuts again/); }
+  const shown = await get("/api/cut-window"), before = ["ok", "state", "reason", "season", "title", "message", "planning_open", "season_ended", "season_opens"];
+  t.equal(shown.json.state, "closed"); t.deepEqual(Object.keys(shown.json), before, "the same fields as any closed answer"); t.ok(!/salaries/.test(shown.text), "the reason isn't public");
+  let p = (await get(`/admin/cuts/reopen?L=${LEAGUE}${KEY}`)).json;
+  t.equal(p.can_reopen, true); t.equal(p.can_close, false); t.deepEqual(p.history.map((x) => x.action), ["reopened", "closed"]); t.equal(p.history[1].reason, "Two salaries didn't roll over");
+  t.equal((await post("reopen", YES(2027))).json.error, "changed_since", "a page from before");
+  t.equal((await post("reopen", YES(2027, p.history.length))).status, 200);
+  for (const r of await four()) t.ok(!/CUTS_/.test(r.text));
+  env.UPS_MFL_DB.raw.exec("DELETE FROM ups_settings WHERE key LIKE 'cuts_window:%:0002'");
+  p = (await get(`/admin/cuts/reopen?L=${LEAGUE}${KEY}`)).json; t.equal(p.cut_window.state, "unknown"); t.equal(p.history, null); t.equal(p.can_reopen || p.can_close, false);
+  for (const r of await four()) t.match(r.text, /CUTS_NOT_KNOWN/);
+  t.equal(mfl.st.imports.length, 0, "none of this sent MFL anything");
 });
 
 test("reopening needs the commissioner himself, proven once, and a store that answers", async () => {
   const FEB = ms("2027-02-20T12:00:00-05:00"), post = (env, who) => at(FEB, () => callWorker(env, "POST", `/admin/cuts/reopen?L=${LEAGUE}${who}`, { body: YES(2027) }));
-  const rows = (env) => { try { return env.UPS_MFL_DB.raw.prepare("SELECT value FROM ups_settings WHERE key LIKE 'cuts_reopened:%'").all(); } catch (_) { return []; } };
+  const rows = (env) => cutRows(env.UPS_MFL_DB);
   const s = setup({ YEAR: "2027", MFL_APIKEY: "mfl-key", TEST_SYNC_API_KEY: "sync-key" });
   for (const k of ["mfl-key", "sync-key"]) for (const who of [`&APIKEY=${k}`, `&MFL_APIKEY=${k}`]) { const r = await post(s.env, who); t.ok(r.status === 401 || r.status === 403, `${k}: ${r.status}`); }
   t.equal(rows(s.env).length, 0);
   const mine = await post(s.env, "&MFL_USER_ID=tok-commish"); t.equal(mine.status, 200, mine.text.slice(0, 200));
   t.match(mine.json.record.proven_by, /^ok_/, "whoever was let in is on the record"); t.ok(mine.json.record.by && mine.json.record.by !== "unknown");
   t.equal((await reopen(null, 2027)).body.error, "store_unavailable");
-  const lost = { prepare: () => ({ run: async () => ({}), bind: () => ({ first: async () => null, run: async () => ({}) }) }) };
+  const lost = { prepare: () => ({ run: async () => ({}), bind: () => ({ all: async () => ({ results: [] }), run: async () => ({}) }) }) };
   t.equal((await reopen(lost, 2027)).body.error, "not_saved", "a write that can't be read back is not a yes");
   t.equal((await cutWindow({ season: 2026, leagueId: LEAGUE, nowMs: CLOSED, db: freshDb(), fetchImpl: () => { throw new Error("no network"); } })).state, "unknown");
 });
@@ -300,10 +407,11 @@ test("the live pages show the server's own words, and only the commissioner's pa
   const gate = fo.slice(fo.indexOf("function gateCutWindowFO("), fo.indexOf("// ERA forced retention"));
   t.ok(gate.includes("/api/cut-window") && gate.includes('w.title + ". " + w.message') && !/season is over/.test(gate), "no copy of the sentence in the page");
   t.ok(/gateEraRetentionDropFO\(body, p\);\s*gateCutWindowFO\(body\);/.test(fo), "asked whenever his moves are drawn");
-  const go = cs.slice(cs.indexOf("function cwReopen("), cs.indexOf("function renderHealth("));
-  t.ok(/!CW\.done \|\| !CW\.resume/.test(go) && go.indexOf("window.confirm") > 0 && go.indexOf("window.confirm") < go.indexOf("postJSON"), "both statements, then a question, then the request");
+  const go = cs.slice(cs.indexOf("function cwReopen("), cs.indexOf("function cwClose(")), shut = cs.slice(cs.indexOf("function cwClose("), cs.indexOf("function renderHealth("));
+  t.ok(/!CW\.done \|\| !CW\.resume/.test(go) && go.indexOf("window.confirm") > 0 && go.indexOf("window.confirm") < go.indexOf("cwSend("), "both statements, then a question, then the request");
+  t.ok(/!cwCanClose\(\)/.test(shut) && shut.indexOf("window.confirm") > 0 && shut.indexOf("window.confirm") < shut.indexOf("cwSend("), "a reason and a confirmation, then a question, then the request");
   t.ok(cs.includes("cwPaint(); cwLoad(); ciPaint();"), "on the first tab, first");
-  t.ok(!fo.includes("/admin/cuts/reopen"));
+  t.ok(!fo.includes("/admin/cuts/"));
 });
 
 test("no other route can cut a player", async () => {
