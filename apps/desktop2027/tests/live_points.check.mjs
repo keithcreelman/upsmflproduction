@@ -47,8 +47,8 @@ test('this week’s NFL games are the ones a clock is read against, even just af
   const T = server({ done: 5, line: () => ({ points: 0, secondsLeft: 0 }), teams: { SEA: club('live', 1) } }); T.change.games = (d, w) => { if (w === 5) d.teams = rest; };
   const g = createFinished({ built: league(4), load: T.load }), off = overlay(league(4), await g.read(true)); assert.deepEqual([livePlayer(off, 6, '0001', pid(0, 0)).state, livePlayer(off, 6, '0001', pid(0, 1)).state], ['over', 'noGame']);
 });
-test('a lineup never says Final on the clock alone', () => {
-  const p = { nflTeam: 'SEA', bye: 9 }; assert.match(gameOf(p, { SEA: club('final', 3) }, 5, AT).text, /Clock at 0:00$/); assert.match(gameOf(p, { SEA: club('final', 5.5) }, 5, AT).text, /Final$/); assert.equal(gameOf(p, { SEA: club('final', 3) }, 5, AT).open, false);
+test('a lineup never says a game is over on the clock alone', () => {
+  const p = { nflTeam: 'SEA', bye: 9 }; assert.match(gameOf(p, { SEA: club('final', 3) }, 5, AT).text, /Clock at 0:00$/); assert.match(gameOf(p, { SEA: club('final', 5.5) }, 5, AT).text, /Game over$/); assert.equal(gameOf(p, { SEA: club('final', 3) }, 5, AT).open, false);
 });
 
 // ---- how often ----
