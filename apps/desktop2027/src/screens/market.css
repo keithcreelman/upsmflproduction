@@ -560,6 +560,7 @@ html.ups-theme-hc :is(.mk-camp,.market-trade-side,.mk-col,.mk-now) { --team:var(
   table.dt.market-ledger.is-list.is-list.is-list tbody tr:hover :is(td,th) { background:transparent; }
   table.dt.market-ledger.is-list.is-list.is-list tbody [data-phone="lead0"] { grid-area:1 / 1; justify-self:start; align-self:center; position:relative; z-index:var(--ups-z-inline-popover); max-inline-size:var(--ups-space-9); padding-inline:0; background:transparent; } table.dt.market-ledger.is-list.is-list.is-list tbody [data-phone="lead1"] { display:none; }
   table.dt.market-ledger.is-list.is-list.is-list tbody :is([data-phone="figure"],[data-phone^="under"]):not([data-column="action"]) { grid-row:auto; grid-column:auto / span 1; text-align:start; color:var(--ups-color-text-primary); font-size:var(--ups-size-small); white-space:normal; }
+  table.dt.market-ledger.is-list.is-list.is-list tbody [data-column="ef"][data-phone^="under"]:not([data-column="action"]) { grid-column:1 / -1; }
   table.dt.market-ledger.is-list.is-list.is-list tbody :is([data-phone="figure"],[data-phone^="under"]):not([data-column="action"])::before { content:attr(data-label); display:block; color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); font-weight:var(--ups-weight-regular); }
   table.market-ledger.is-list .mk-act { justify-content:flex-end; } table.market-ledger.is-list .mk-act .mk-run { display:none; } table.market-ledger.is-list :is(.mx-proj,.mx-does) { justify-items:start; } table.market-ledger.is-list .mx-does { flex-wrap:wrap; }
 }

@@ -51,6 +51,15 @@ test('player page: PPG and the three, each season, on a computer and a phone', {
     assert.match(said, /PPG, his official figure .*Comparable PPG, .*xFP.*\+0\.5 \+\/-/); assert.equal(/Provisional/.test(said), pos === 'QB'); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true); await axe(page); await shut(page);
   }));
 });
+test('on a phone nothing runs off: a quarterback’s seasons keep +/- on the screen, and Market’s rates have their own line', { skip: !tools }, async () => {
+  await Promise.all([...[375, 320].map(async (width) => {
+    const page = await open(`player/${starter('QB').id}/performance`, { width }), box = page.locator('.pp-scroll', { has: page.locator('table.pp-xfp') }); await box.waitFor(); assert.match(await box.innerText(), /Provisional/);
+    assert.equal(await box.evaluate((n) => n.scrollWidth - n.clientWidth), 0, `${width}`); await shut(page);
+  }), (async () => {
+    const page = await open('market', { width: 375 }); await page.locator('select').filter({ hasText: 'Highest recent PPG' }).first().selectOption({ label: 'Efficiency' }); const cell = page.locator('.market-ledger tbody [data-column="ef"]').first(); await cell.waitFor();
+    assert.equal(await cell.evaluate((n) => { const at = n.getBoundingClientRect(); return [...n.parentElement.children].filter((c) => c !== n && c.getClientRects().length).some((c) => { const b = c.getBoundingClientRect(); return b.top < at.bottom - 1 && b.bottom > at.top + 1; }); }), false); await shut(page);
+  })()]);
+});
 test('Players, Compare, Market and Statistics: the three come together, and Compare marks none of them highest', { skip: !tools }, async () => {
   await Promise.all([(async () => {
     const page = await open('players'); await page.getByRole('button', { name: /^Columns/ }).first().click(); await page.getByText('NFL statistics for the position').first().click(); assert.deepEqual(await showing(page, '.fo-results, #ups-main'), [...XFP_KEYS]);
