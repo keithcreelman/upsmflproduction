@@ -59,6 +59,8 @@ export const WRITE_ROUTES = Object.freeze({
   "/roster-workbench/action": rule("owner", { needsTeam: true }),
   "/api/contracts/extension": rule("owner", { needsTeam: true }),   // owner_extension.js: the handler also proves the owner and checks its league switch
   "/api/contracts/mym": rule("owner", { needsTeam: true }),         // owner_mym.js: the same, for an owner's own Mid-Year Multi
+  "/api/saved/save": rule("handler"),                               // owner_store.js: the handler takes the team from the sign-in and accepts no key
+  "/api/saved/remove": rule("handler"),
   // Open on purpose: the report widget sends no sign-in, so that no account identifier travels with a report.
   "/bug-report": rule("public"),
 

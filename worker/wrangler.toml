@@ -33,6 +33,13 @@ OWNER_EXTENSION_LEAGUES = "74598"
 # Owner Mid-Year Multis (worker/src/owner_mym.js, #1607): the same for an owner's own MYM (canon §C3). Activation: Keith's
 # go ("Release MYM", 2026-12-04). Rollback: remove 74598 here (does not undo MYMs already applied in MFL).
 OWNER_MYM_LEAGUES = "74598"
+# An owner's own saved plans, scenarios, watch list, column sets and settings (worker/src/owner_store.js), and their alert
+# choices (stored only: nothing sends an alert from them). A list of team ids, or "all". Empty or absent = off. Needs migration
+# 0184, which isn't applied. Activation: Keith's go. Rollback: empty it; what is saved stays and is unreachable until it is on again.
+OWNER_STORE_TEAMS = ""
+ALERT_CHOICES_TEAMS = ""
+# "0003:2" = franchise 0003 has had a second owner since this began: they start empty. Raise it when a franchise changes hands.
+OWNER_STORE_TERMS = ""
 # Rule Proposals v2 (2026-07-15). LIVE ships OFF — dark-launch: publishes DM
 # only the commish + run in the test channel until he flips it in Kill Switches.
 RULE_PROPOSALS_ENABLED = "1"
