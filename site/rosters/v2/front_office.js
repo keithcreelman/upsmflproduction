@@ -5584,11 +5584,12 @@
     fetch(apiUrl("/api/cut-window"), { credentials: "omit", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (w) {
       if (!w || w.ok !== true || (w.state !== "closed" && w.state !== "unknown") || !w.message) return;
       $$("[data-action='drop']", body).forEach(function (live) {
-        var note = document.createElement("span");
+        var note = document.createElement("div"), row = live.closest(".fo-action-row") || live;   // its own line: the reason is too long to sit beside buttons
         note.className = "fo-era-lock fo-cuts-closed";
-        note.setAttribute("style", "display:inline-block;padding:5px 9px;border-radius:6px;background:rgba(255,184,107,0.14);border:1px solid rgba(255,184,107,0.34);color:#e6a85e;font-size:12px;line-height:1.4;");
+        note.setAttribute("style", "margin:8px 0;padding:8px 10px;border-radius:6px;background:rgba(255,184,107,0.14);border:1px solid rgba(255,184,107,0.34);color:#e6a85e;font-size:12px;line-height:1.4;");
         note.textContent = "🔒 " + w.title + ". " + w.message;
-        live.parentNode.replaceChild(note, live);
+        row.parentNode.insertBefore(note, row.nextSibling);
+        live.parentNode.removeChild(live);
       });
     }).catch(function () { /* the server still refuses it */ });
   }

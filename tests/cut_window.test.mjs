@@ -256,6 +256,17 @@ test("the reopen control can't be used while the ending season is still MFL's ac
   t.equal(g.json.cut_window.state, "closed"); t.equal(g.json.can_reopen, false);
 });
 
+test("the live pages show the server's own words, and only the commissioner's page can reopen", async () => {
+  const fs = await import("node:fs"), page = (f) => fs.readFileSync(new URL(`../site/${f}`, import.meta.url), "utf8"), fo = page("rosters/v2/front_office.js"), cs = page("commish/commish_settings.html");
+  const gate = fo.slice(fo.indexOf("function gateCutWindowFO("), fo.indexOf("// ERA forced retention"));
+  t.ok(gate.includes("/api/cut-window") && gate.includes('w.title + ". " + w.message') && !/season is over/.test(gate), "no copy of the sentence in the page");
+  t.ok(/gateEraRetentionDropFO\(body, p\);\s*gateCutWindowFO\(body\);/.test(fo), "asked whenever his moves are drawn");
+  const go = cs.slice(cs.indexOf("function cwReopen("), cs.indexOf("function renderHealth("));
+  t.ok(/!CW\.done \|\| !CW\.resume/.test(go) && go.indexOf("window.confirm") > 0 && go.indexOf("window.confirm") < go.indexOf("postJSON"), "both statements, then a question, then the request");
+  t.ok(cs.includes("cwPaint(); cwLoad(); ciPaint();"), "on the first tab, first");
+  t.ok(!fo.includes("/admin/cuts/reopen"));
+});
+
 test("no other route can cut a player", async () => {
   t.ok(WRITE_ROUTES["/roster-workbench/action"] && WRITE_ROUTES["/api/waivers/bbid-plan"] && WRITE_ROUTES["/api/waivers/fcfs"]);
   const fs = await import("node:fs"), src = fs.readFileSync(new URL("../worker/src/index.js", import.meta.url), "utf8");
