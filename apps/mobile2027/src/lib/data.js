@@ -748,11 +748,9 @@
       var j = r && r.state === "ok" ? r.data : null;
       return j && j.ok === true && (j.state === "closed" || j.state === "unknown") && typeof j.title === "string" && typeof j.message === "string" ? { short: j.title, why: j.title + ". " + j.message } : null;
     }
+    // On its own, so the cut prices never wait for it. A copy that can't read it asks nothing.
+    function loadCuts() { return cfg.projections === "mfl" ? settle(get(urls.cuts, "whether cuts are open")).then(cutsClosed) : Promise.resolve(null); }
     function loadPenalty() {
-      var cuts = cfg.projections === "mfl" ? settle(get(urls.cuts, "whether cuts are open")) : Promise.resolve(null);
-      return Promise.all([cutPrices(), cuts]).then(function (x) { x[0].cuts = cutsClosed(x[1]); return x[0]; });
-    }
-    function cutPrices() {
       return settle(get(urls.penalty, "contract calculations")).then(function (r) {
         if (r.state !== "ok") return r;
         var j = r.data;
@@ -772,7 +770,7 @@
       return by;
     }
 
-    return self = { clock: null, urls: urls, log: log, get: get, loadWeekNow: loadWeekNow, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadBrackets: loadBrackets, loadOffenseIdp: loadOffenseIdp, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadContractLog: loadContractLog, loadFuturePicks: loadFuturePicks, loadNflBoard: loadNflBoard, loadNflGame: loadNflGame, loadScoringRules: loadScoringRules, loadContractCalendar: loadContractCalendar, loadLeagueDates: loadLeagueDates, loadNflNews: loadNflNews, loadNflDepth: loadNflDepth, loadNflReported: loadNflReported, loadWeeklyBox: loadWeeklyBox, loadSeasons: loadSeasons, loadBio: loadBio, projections: projections, weekProjections: weekProjections, forgetProjections: forgetProjections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
+    return self = { clock: null, urls: urls, log: log, get: get, loadWeekNow: loadWeekNow, loadCore: loadCore, loadPenalty: loadPenalty, loadCuts: loadCuts, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadBrackets: loadBrackets, loadOffenseIdp: loadOffenseIdp, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadContractLog: loadContractLog, loadFuturePicks: loadFuturePicks, loadNflBoard: loadNflBoard, loadNflGame: loadNflGame, loadScoringRules: loadScoringRules, loadContractCalendar: loadContractCalendar, loadLeagueDates: loadLeagueDates, loadNflNews: loadNflNews, loadNflDepth: loadNflDepth, loadNflReported: loadNflReported, loadWeeklyBox: loadWeeklyBox, loadSeasons: loadSeasons, loadBio: loadBio, projections: projections, weekProjections: weekProjections, forgetProjections: forgetProjections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
   }
 
   return { RULES: RULES, rulesFor: rulesFor, check: check, createLoader: createLoader, PROJECTION_IDS: PROJECTION_IDS, POSITION_GROUPS: POSITION_GROUPS, normIds: normIds };

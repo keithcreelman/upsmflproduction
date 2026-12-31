@@ -878,7 +878,7 @@
   }
   // Keith 2026-12-04 ruling (#1503, one screen): build every bid here and finish here. Submit to MFL sends every changed group in ONE request;
   // + Add another player searches free agents in place. Leaving with unsent changes asks first (app.js). Nothing unsent is listed anywhere else.
-  function cutsLine(S) { var c = S.penalty && S.penalty.cuts; return c ? '<div class="mu sm warn mkcuts">' + esc(c.why) + "</div>" : ""; }   // offseason cuts: said once on the sheet
+  function cutsLine(S) { var c = S.cuts && S.cuts.closed; return c ? '<div class="mu sm warn mkcuts">' + esc(c.why) + "</div>" : ""; }   // offseason cuts: said once on the sheet
   function nameBid(S, p) { var y = info(S, p.add_pid); return (y ? y.name : p.add_pid) + " " + k$(p.bid_dollars); }
   function bidSheet(S) {
     var m = S.mk, bs = m.bs, x = bs && bs.pid ? info(S, bs.pid) : null, snap = cartSnapshot(S), n = Object.keys(snap).length;

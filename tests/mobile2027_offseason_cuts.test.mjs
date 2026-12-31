@@ -15,16 +15,16 @@ const PRICES = { ok: true, players: { "1": { penalty: 0 } }, charge: { ok: true,
 async function load(cuts, cfg = LIVE, prices = PRICES) {
   const asked = [], answer = (b) => (b === "down" ? Promise.reject(new Error("down")) : Promise.resolve(b === 404 ? { ok: false, status: 404, text: async () => "" } : { ok: true, status: 200, text: async () => JSON.stringify(b) }));
   const L = D.createLoader(cfg, (u) => { asked.push(new URL(u).pathname); return answer(/cut-window/.test(u) ? cuts : prices); });
-  return { r: await L.loadPenalty(), asked };
+  const cutsNow = await L.loadCuts(), r = await L.loadPenalty(); return { r, cutsNow, asked };
 }
 
 test("closed or unknown is kept in the worker's own words; open, or no answer, holds nothing back (the worker still refuses the cut)", async () => {
-  t.deepEqual((await load(CLOSED)).r.cuts, { short: "Cuts are closed", why: `Cuts are closed. ${CLOSED.message}` });
-  t.equal((await load({ ...CLOSED, state: "unknown", title: "Cuts are on hold" })).r.cuts.short, "Cuts are on hold");
+  t.deepEqual((await load(CLOSED)).cutsNow, { short: "Cuts are closed", why: `Cuts are closed. ${CLOSED.message}` });
+  t.equal((await load({ ...CLOSED, state: "unknown", title: "Cuts are on hold" })).cutsNow.short, "Cuts are on hold");
   for (const x of [{ ok: true, state: "open", title: "Cuts are open", message: "" }, 404, "down", {}, { ok: false, state: "closed" }, { ok: true, state: "closed" }]) {
-    const { r } = await load(x); t.equal(r.cuts, null, JSON.stringify(x)); t.equal(r.state, "ok"); t.deepEqual(r.meta.charge, { ok: true, season: 2027 });
+    const { r, cutsNow } = await load(x); t.equal(cutsNow, null, JSON.stringify(x)); t.equal(r.state, "ok"); t.deepEqual(r.meta.charge, { ok: true, season: 2027 });
   }
-  t.deepEqual((await load(CLOSED, LIVE, "down")).r.cuts.short, "Cuts are closed", "said even when the prices can't be read");
+  t.deepEqual((await load(CLOSED, LIVE, "down")).cutsNow.short, "Cuts are closed", "said even when the prices can't be read");
 });
 test("the recorded preview never asks", async () => {
   const { asked } = await load(CLOSED, { ...LIVE, projections: "worker" }); t.deepEqual(asked, ["/api/cap-penalty/preview"]);
@@ -32,10 +32,18 @@ test("the recorded preview never asks", async () => {
 test("Drop, the bid sheet and the add sheet all show it; planning doesn't ask", () => {
   const src = (f) => fs.readFileSync(path.join(SRC, "lib", f), "utf8");
   const V = src("views.js"), check = V.slice(V.indexOf("function dropCheck("), V.indexOf("function movesFor("));
-  t.ok(check.indexOf("pen.cuts") > 0 && check.indexOf("pen.cuts") < check.indexOf('pen.state !== "ok"'), "before any other reason");
+  t.ok(check.indexOf("S.cuts") > 0 && check.indexOf("S.cuts") < check.indexOf('pen.state !== "ok"'), "before any other reason");
   const fn = new Function("PL", "ROSTER_MIN", `${check}; return dropCheck;`)({}, 27);
-  t.deepEqual(fn({ penalty: { state: "error", cuts: { short: "a", why: "b" } } }, { id: "1" }, true), { ok: false, why: "b", short: "a" });
+  t.deepEqual(fn({ cuts: { closed: { short: "a", why: "b" } }, penalty: { state: "error" } }, { id: "1" }, true), { ok: false, why: "b", short: "a" });
   t.equal((src("market.js").match(/\+= cutsLine\(S\)|\+ cutsLine\(S\)/g) || []).length, 2);
   for (const f of ["planner.js", "contracts_hub.js", "contract.js"]) t.ok(!/cutsLine|\.cuts\b|dropCheck/.test(src(f)), f);
+});
+test("the status has its own short life: prices don't wait for it, and it is asked again after a minute", async () => {
+  const app = fs.readFileSync(path.join(SRC, "app.js"), "utf8"), body = app.slice(app.indexOf("  function loadCuts()"), app.indexOf("  function loadPenalty("));
+  const said = [CLOSED, { ...CLOSED, state: "open" }], S = { sample: { on: false } }; let now = 1e6, asks = 0, draws = 0;
+  const loadCuts = new Function("S", "loader", "renderSoon", "Date", `${body}; return loadCuts;`)(S, { loadCuts: async () => { const x = said[asks++]; return x.state === "open" ? null : { short: x.title, why: "w" }; } }, () => { draws++; }, { now: () => now });
+  loadCuts(); loadCuts(); await null; await null; t.equal(asks, 1); t.equal(S.cuts.closed.short, "Cuts are closed"); t.equal(draws, 1);
+  now += 59e3; loadCuts(); t.equal(asks, 1); now += 2e3; loadCuts(); await null; await null; t.equal(asks, 2, "a reopening shows without a reload"); t.equal(S.cuts.closed, null); t.equal(draws, 2);
+  t.equal((app.match(/^\s+loadCuts\(\);/gm) || []).length, 2, "with the cut prices and with every read of the league, the quiet ones included");
 });
 await run("mobile2027_offseason_cuts");

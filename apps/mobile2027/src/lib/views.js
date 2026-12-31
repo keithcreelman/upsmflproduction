@@ -1082,7 +1082,7 @@
   function dropCheck(S, p, swap) {
     var pen = S.penalty || {}, row = pen.state === "ok" && pen.data ? pen.data[p.id] : null, ch = pen.meta && pen.meta.charge;
     // Offseason cuts (Keith 2026-12-31): none from the end of the season until the commissioner confirms rollover. Planning a cut is not held.
-    if (pen.cuts) return { ok: false, why: pen.cuts.why, short: pen.cuts.short };
+    if (S.cuts && S.cuts.closed) return { ok: false, why: S.cuts.closed.why, short: S.cuts.closed.short };
     // Keith 2026-11-26: "WAYYYYY too much additional verbiage" (standing rule: one short line on screen); never the worker's review text
     if (pen.state !== "ok") return { ok: false, why: pen.state === "loading" ? "Loading cut price…" : "Cut price not loaded." };
     if (!row) return { ok: false, why: "No cut price yet." };
