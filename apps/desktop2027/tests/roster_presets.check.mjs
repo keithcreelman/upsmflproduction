@@ -12,6 +12,7 @@ import { NextSeasonSummary, depthOf } from '../src/components/front_office/next_
 import { officeTeam, cutEffect } from '../src/data/cap_team.js';
 import { openDesk } from '../src/components/front_office/desk.js';
 import { playerIndex, indexForWeeks } from '../src/data/player_index.js';
+import { XFP_KEYS } from '../src/data/expected_points.js';
 
 const S = readPinnedProjection(APP), ME = '0008', team = officeTeam(S, ME), mine = S.contracts.rows.filter((r) => r.franchiseId === ME), near = (a, b, why) => assert.ok(Math.abs(a - b) < 1e-9, `${why ?? ''} ${a} is not ${b}`);
 const POS = ['all', 'OFF', 'IDP', 'QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB', 'PK', 'PN'];
@@ -21,8 +22,8 @@ test('five views in the approved order, each with its own first question, and no
   assert.deepEqual([...VIEWS], ['Overview', 'Contracts & Cuts', 'Performance', 'Next Season', 'Matchups & Projections']);
   const names = Object.keys(PRESETS); assert.deepEqual(names.filter((n) => !VIEWS.includes(n)), ['Upcoming Schedule'], 'the coming weeks are the second half of Matchups & Projections, with columns of their own');
   const keys = (n) => PRESETS[n].columns.map(([k]) => k); assert.equal(new Set(names.map((n) => PRESETS[n].about)).size, 6);
-  for (const n of names) { const p = PRESETS[n], grouped = p.groups(2026, 'Week 16', { regular: 'Weeks 1–14', latest: 'through Week 15', amounts: 'a game' }).flatMap((g) => g[3]); assert.equal(new Set(keys(n)).size, keys(n).length); for (const k of keys(n)) assert.ok(RUN.includes(k) || (k === '*' ? POS.every((pos) => ['game', 'plays', 'split'].every((how) => doesKeys(pos, how).every((x) => grouped.includes(x)))) : grouped.includes(k)), `${n}: ${k} has no heading`); assert.ok(!keys(n).includes('av'), 'the injury listing is beside the name'); for (const k of p.phone.compact) assert.ok(p.phone.full.includes(k)); for (const k of [p.phone.figure, ...p.phone.full]) assert.ok(keys(n).includes(k), `${n}: ${k}`); assert.ok(p.columns.some(([, gives]) => gives === 0)); }
-  assert.ok(!keys('Performance').some((k) => /^y\d|cut|n\d|cnet|cend|win|type|len|aav|tcv|gtd|srk|eff/.test(k)), 'Performance has no contract in it'); assert.ok(!names.some((n) => keys(n).some((k) => /xfp|expected/i.test(k))), 'xFP is on hold');
+  for (const n of names) { const p = PRESETS[n], grouped = p.groups(2026, 'Week 16', { regular: 'Weeks 1–14', latest: 'through Week 15', amounts: 'a game' }).flatMap((g) => g[3]); assert.equal(new Set(keys(n)).size, keys(n).length); for (const k of keys(n)) assert.ok(RUN.includes(k) || (k === '*' ? POS.every((pos) => ['game', 'plays', 'split'].every((how) => doesKeys(pos, how).every((x) => grouped.includes(x)))) : grouped.includes(k)), `${n}: ${k} has no heading`); assert.ok(!keys(n).includes('av'), 'the injury listing is beside the name'); for (const k of p.phone.compact) assert.ok(p.phone.full.includes(k)); for (const k of [p.phone.figure, ...p.phone.full]) assert.ok(keys(n).includes(k) || (n === 'Performance' && XFP_KEYS.includes(k)), `${n}: ${k}`); assert.ok(p.columns.some(([, gives]) => gives === 0)); }
+  assert.ok(!keys('Performance').some((k) => /^y\d|cut|n\d|cnet|cend|win|type|len|aav|tcv|gtd|srk|eff/.test(k)), 'Performance has no contract in it'); assert.ok(!names.some((n) => keys(n).some((k) => k === 'cppg' || k === 'xpm')), 'expected points come in as one, with xFP');
   assert.ok(!keys('Contracts & Cuts').includes('aav'), 'AAV is there to add, and never stands in for the salary by year'); assert.ok(EVERY.includes('aav')); assert.ok(!keys('Matchups & Projections').some((k) => NEXT_ONLY.includes(k))); assert.ok(!keys('Overview').some((k) => WEEK_ONLY.includes(k)));
   for (const to of Object.values(RENAMED)) assert.ok(names.includes(to));
 });

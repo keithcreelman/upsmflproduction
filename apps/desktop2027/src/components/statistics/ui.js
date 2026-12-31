@@ -36,7 +36,7 @@ export const help=(label,rows,more='Methods')=>{const m=menu(label,h('dl',{class
 /** Who is counted. Facts on one line, the help at the end. */
 export const about=(...items)=>h('div',{class:'st-about'},items.filter(Boolean).map(x=>x instanceof Node&&x.classList.contains('st-helper')?x:h('span',null,x)));
 export const box=(title,...content)=>h('section',{class:'st-box'},h('h2',null,title),content);
-const STATES={na:['not-available',STATE.NOT_AVAILABLE],review:['estimate st-review','Source review'],held:['provisional','Held'],stored:['not-available','Not stored'],verify:['not-verified','Not verified'],dev:['provisional','In development'],withheld:['error st-withheld-word','Withheld'],shown:['actual','Shown'],partly:['provisional','Incomplete']};
+const STATES={na:['not-available',STATE.NOT_AVAILABLE],review:['estimate st-review','Source review'],held:['provisional','Held'],stored:['not-available','Not stored'],verify:['not-verified','Not verified'],dev:['provisional','In development'],prov:['provisional','Provisional'],susp:['not-verified','Suspended'],withheld:['error st-withheld-word','Withheld'],shown:['actual','Shown'],partly:['provisional','Incomplete']};
 /** A state in words: never a zero and never an empty cell. */
 export const stateWord=(kind,text)=>h('span',{class:'state '+STATES[kind][0]},text??STATES[kind][1]);
 /** A column we have a place for and no figures: a dash with the reason said aloud. */

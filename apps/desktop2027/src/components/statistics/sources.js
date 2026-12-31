@@ -8,7 +8,7 @@ const OFF=['QB','RB','WR','TE'],DEF=['DL','LB','DB'];
 const COVER=[['Share of the team’s chances',['RB','WR','TE']],['Near the goal line',OFF],['Opportunity trend',[...OFF,'PK','PN']],['Points given up by opponents',FULL_POSITIONS]];
 const HELD=[['Snap counts and snap share','The source and its terms are still being checked. Defenders have no opportunity trend for the same reason.'],['Betting lines','The source is still being checked.'],
  ['Drops, broken tackles, missed tackles, pressures and coverage','They are compiled by a site whose terms are still being checked.'],['Speed, separation and time to throw','The source’s terms are still being checked.'],
- ['Net punting average','It is waiting for a check against the official figure.'],['Expected points, points above a replacement player and scoring tiers','The league hasn’t approved a method.'],['Draft prices from other sites','Only MFL’s own drafts are cleared for use so far.']];
+ ['Net punting average','It is waiting for a check against the official figure.'],['Points above a replacement player and scoring tiers','The league hasn’t approved a method.'],['Draft prices from other sites','Only MFL’s own drafts are cleared for use so far.']];
 export function Sources(book){
  if(!book)return [];
  const c=book.coverage,box=c.attributed[book.season],worst=Object.entries(c.withoutBox).sort((a,b)=>b[1]-a[1])[0];

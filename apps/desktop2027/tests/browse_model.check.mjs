@@ -69,7 +69,7 @@ test('Bid and Add come only from the league’s answer; a roster spot never read
 });
 test('Production names only statistics the player page has, and a list of free agents shows acquisition instead of UPS money',()=>{
  for(const [pos,list] of Object.entries(m.PRODUCTION))if(pos!=='all'){const has=statRows(pos,null,null,1).map(r=>r.label);for(const [label] of list)assert.ok(has.includes(label),pos+' '+label);assert.equal(new Set(list.map(x=>x[1])).size,list.length);}
- assert.deepEqual(m.setColumns('production'),['age','games','nflGames','points','ppg','@stats','acquisition']);
+ assert.deepEqual(m.setColumns('production'),['age','games','nflGames','points','ppg','@xfp','@stats','acquisition']);
  const free=m.setColumns('balanced',{free:true});assert.ok(free.includes('acquisition')&&!free.includes('salary')&&!free.includes('franchiseId'));assert.deepEqual(m.setColumns('custom',{custom:['salary'],free:true}),['salary'],'the owner’s own columns are left alone');
 });
 test('a search nobody matches offers close names and never guesses at a short one',()=>{

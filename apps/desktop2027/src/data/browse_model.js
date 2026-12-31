@@ -117,7 +117,7 @@ export function acquisitionOf(p,{season,read=null,signedIn=false,left=null}={}){
 export const COLUMN_SETS=Object.freeze([['balanced','Balanced'],['production','Production'],['contract','Contract'],['recent','Recent Form'],['schedule','Schedule'],['custom','Custom']]);
 const SETS=Object.freeze({
  balanced:['franchiseId','age','games','nflGames','points','ppg','lastFour','salary','contract','weeks'],
- production:['age','games','nflGames','points','ppg','@stats','acquisition'],
+ production:['age','games','nflGames','points','ppg','@xfp','@stats','acquisition'],
  contract:['franchiseId','age','salary','salaryNext','salaryLater','years','contractType','tcv','guarantee','signed','acquisition'],
  recent:['franchiseId','games','points','ppg','lastFour','lastWeeks','change','weeks'],
  schedule:['franchiseId','points','ppg','bye','@next'],

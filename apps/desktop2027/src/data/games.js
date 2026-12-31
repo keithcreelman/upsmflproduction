@@ -19,6 +19,8 @@ export const GAME_NOTE = 'A game is a week MFL has a score for him, 0.0 included
 export const weekState = (score, line, known = true) => (typeof score !== 'number' ? (line ? 'unscored' : 'out') : line ? 'played' : score === 0 && known ? 'zero' : 'missing');
 /** His MFL scores, a place a week. */
 export const scoresOf = (p) => p?.allWeeks ?? p?.weeks ?? [];
+/** The weeks PPG is divided by, over what an index covers: [[week, points]]. An index of each player's latest games lists his own weeks. */
+export const scoredWeeks = (p, index) => { const all = scoresOf(p), weeks = p.recentWeeks ?? all.map((_, i) => i + 1).slice((index.from ?? 1) - 1, index.to ?? index.regularThrough); return weeks.filter((w) => typeof all[w - 1] === 'number').map((w) => [w, all[w - 1]]); };
 const COUNTS = ['played', 'zero', 'missing', 'unscored', 'out'];
 /** { played: [week], zero: [week], missing: [...], unscored: [...], out: [...] } over some weeks. lines: the weeks he has a box score for. anyLine: he has one somewhere this season. onFile(week): is the box score here that would have named him? */
 export function sortWeeks(scores, lines, weeks, anyLine = lines.size > 0, onFile = () => false) {

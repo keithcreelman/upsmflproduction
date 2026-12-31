@@ -5,8 +5,10 @@ import { coverWords } from '../../data/games.js';
 import { NO_SHARE } from '../../data/shares.js';
 
 /** The dot for one entry of boxTotals(), or null when every game he played is in the figure. */
-export function CoverDot(entry) {
-  const words = coverWords(entry); if (!words) return null;
+export const CoverDot = (entry) => GapDot(coverWords(entry));
+/** The same dot for any figure that is short of something. words: what tapping it says, or null for no dot. */
+export function GapDot(words) {
+  if (!words) return null;
   return h('button', { type: 'button', class: 'kit-cover', title: words, 'aria-label': words, on: { click: (e) => { e.stopPropagation(); toast({ title: words }); } } }, h('span', { 'aria-hidden': 'true' }, '•'));
 }
 /** A figure with its dot, when it needs one. */

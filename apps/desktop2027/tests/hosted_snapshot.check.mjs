@@ -1,4 +1,5 @@
 import {readRooms,roomsModule} from '../scripts/lib/live_rooms_snapshot.mjs';
+import {madeUpBook} from './fixtures/expected_points_made_up.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -120,6 +121,12 @@ test('the contract history is a file of its own, and what only the commissioner 
  assert.deepEqual(fit(madeUpHistory(),2026,facts,log),[]);assert.deepEqual(fit(next,2027,facts27,log27),[]);assert.match(fit(madeUpHistory(),2027,facts27,log27).join(),/^The 2026 season hasn’t/);assert.match(fit(madeUpHistory(),2028,facts,log).join(),/^The 2026 to 2027 seasons haven’t/);
  for(const [f,l] of [[facts,log27],[facts27,log],[facts27,null]])assert.match(fit(next,2027,f,l).join(),/2027 contract log yet/);assert.match(historyFit(next,2026,facts,log).refuse,/claims the 2026 season/);
  inTemp(d=>{const plain=buildCandidate(APP,d,sample(),options);assert.ok(!('contractHistorySha256' in plain.stamp));assert.match(fs.readFileSync(path.join(d,'js/data/contract_history_book.js'),'utf8'),/CONTRACT_HISTORY_TEXT = null;\s*$/);assert.match(fs.readFileSync(path.join(d,'_worker.js'),'utf8'),/CONTRACT_REVIEW = null;/);});
+}));
+test('expected points: they reach one file only, the stamp pins them, and a copy without them says null',()=>inTemp(dir=>{
+ const expectedPoints=madeUpBook({2026:{through:14,players:[['987654321','RB',[[1,10,9]]]]}}),r=buildCandidate(APP,dir,sample(),{...options,expectedPoints}),files=fs.readdirSync(dir,{recursive:true}).map(String).filter(f=>fs.statSync(path.join(dir,f)).isFile());
+ assert.match(r.stamp.expectedPointsSha256,/^[0-9a-f]{64}$/);assert.deepEqual(files.filter(f=>fs.readFileSync(path.join(dir,f)).includes('987654321')),['js/data/expected_points_book.js']);
+ assert.deepEqual(verifyCandidate(APP,dir,sample(),{...options,expectedPoints}),r);assert.throws(()=>verifyCandidate(APP,dir,sample(),options),/differ/);
+ inTemp(d=>{const plain=buildCandidate(APP,d,sample(),options);assert.ok(!('expectedPointsSha256' in plain.stamp));assert.match(fs.readFileSync(path.join(d,'js/data/expected_points_book.js'),'utf8'),/EXPECTED_POINTS_TEXT = null;\s*$/);});
 }));
 test('the Prime Time replay: the saved week reaches one file only, and the stamp pins it',()=>inTemp(dir=>{
  const primeReplay={schema:1,week:16,games:{'AAA-BBB':{plays:[]}},people:{1:['Sample Runner','RB','AAA','0001',1]}},r=buildCandidate(APP,dir,sample(),{...options,primeReplay});assert.match(r.stamp.primeReplaySha256,/^[0-9a-f]{64}$/);

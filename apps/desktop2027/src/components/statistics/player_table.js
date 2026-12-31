@@ -32,6 +32,8 @@ import {SavedMenu,ExportMenu,exportRows,csvText,download} from './saved.js';
 import {statLine,sortLines,percentiles} from './lines.js';
 import {CATEGORIES,scoringSplit,usualSplit} from '../../data/starter_level.js';
 import {PercentileBar} from './percentile.js';
+import {ExpectedCell,XFP_GROUP,expectedColumns} from '../kit/expected.js';
+import {XFP_KEYS,XFP_MEANS,XFP_POSITIONS,expectedNotes,expectedReader} from '../../data/expected_points.js';
 
 const PAGE_SIZE=25;
 const GROUPS={all:'players','Flex-O':'running backs, receivers and tight ends','Flex-IDP':'defensive linemen, linebackers and defensive backs'};
@@ -61,11 +63,13 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
  const football=book&&positions.length?statColumns(positions,book):[],families=[...new Set(football.map(c=>c.group))],ties=tieReader(index);
  // Rushing near the goal line is saved apart from the box scores, for the same games. With each player's own latest games, a stretch that holds another game of his isn't those games, so it is left unknown.
  const zoned=Boolean(box&&hasZone(pos)&&book.red_zone),zoneOf=p=>{const w=recent?p.recentWeeks:[index.from,index.to],r=zoned&&w.length?redZoneSums(book,index.season,w[0],Math.min(w.at(-1),box.through))?.get(p.id):null;return r&&r.lines===box.byId.get(p.id)?.lines?r:!r&&w.length&&zoned&&box.byId.get(p.id)?.lines===0?NO_RUSHES:null;};
+ const xfp=expectedReader(index),expected=expectedColumns(index,r=>r.p),hasXfp=xfp.here&&positions.length>0&&positions.every(p=>XFP_POSITIONS.includes(p));
  const use=positions.length?USE[pos]:[],changes=past?new Map():changesFor(index);
  const lines=index.players.filter(p=>inPosition(p.pos,pos)).map(p=>{const b=box?.byId.get(p.id);
   const four=past?null:scoringSplit(full.byId.get(p.id),full);
   const counts=zoneOf(p),red=counts?{...counts,part:b?.chances?.rush_in20??null,share:b?.chances?.rush_in20?.share??null}:null;
-  return {...statLine(p),four,red,...Object.fromEntries(ZONE_COLUMNS.map(c=>[c.key,red?red[c.field]:null])),...Object.fromEntries(CATEGORIES.map(([k])=>['cat:'+k,four&&!four.few?four.share[k]:null])),perWeek:p.points===null?null:p.points/weeks,nfl:b?.lines??null,box:b??null,use:Object.fromEntries(use.map(c=>[c.key,b?c.value(b):null])),stat:key=>reader?.value(p.id,key)??null};});
+  return {...statLine(p),four,red,...Object.fromEntries(ZONE_COLUMNS.map(c=>[c.key,red?red[c.field]:null])),...Object.fromEntries(CATEGORIES.map(([k])=>['cat:'+k,four&&!four.few?four.share[k]:null])),perWeek:p.points===null?null:p.points/weeks,nfl:b?.lines??null,box:b??null,use:Object.fromEntries(use.map(c=>[c.key,b?c.value(b):null])),stat:key=>reader?.value(p.id,key)??null,
+   ...Object.fromEntries(XFP_KEYS.map(k=>[k,xfp.value(p,k)])),expected:{enough:xfp.enough(p),...Object.fromEntries(XFP_KEYS.map(k=>[k,xfp.rank(p,k)]))}};});
  const any=lines.filter(r=>r.games),enough=any.filter(r=>r.games>=index.ppgMinimum),mine=r=>r.p.franchiseId===franchiseId,unmatched=box?any.filter(r=>box.missing.has(r.p.id)).length:0;
  const kept=viewState('statistics:players',{shown:PAGE_SIZE});let {shown}=kept.now,matching=[];
  // ---- where each one stands: the share of the position at or below that figure, among those who meet the minimum
@@ -112,15 +116,15 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
   range:()=>[numeric('high','High',r=>one(r.high),{csv:r=>tenths(r.high)}),numeric('low','Low',r=>one(r.low),{csv:r=>tenths(r.low)})],
   use:()=>[...(isDefense(pos)?[]:[numeric('nfl','Stat wks',r=>count(r.nfl),{sub:'NFL box score',csv:r=>r.nfl,csvName:'Weeks with an NFL statistic'})]),...use.map(c=>numeric(c.key,c.label,useText(c),{sub:c.sub,csv:r=>{const v=r.use[c.key];return v===null?null:halfUp(v,2);}})),...(isDefense(pos)||isKicking(pos)?[]:[waiting('snap')])],
   redzone:()=>ZONE_COLUMNS.map(zoneColumn),
-  waiting:()=>['pressure','missed','safety','block','snap'].map(waiting),
-  xfp:()=>[waiting('xfp')],
+  waiting:()=>isDefense(pos)?['pressure','missed','safety','block','snap'].map(waiting):[],
+  xfp:()=>XFP_KEYS.map(k=>{const c=expected[k];return {...numeric(k,c.label,r=>r.expected.enough?ranked(ExpectedCell(k,r.p,index),r.expected[k]):ExpectedCell(k,r.p,index),{sub:c.sub}),csvColumns:c.csv.map(([name,read])=>[name,r=>read(r)]).concat([[c.label+' rank',r=>r.expected[k]?.rank??null]])};}),
   weekly:()=>[strip,...tops],
   percentile:()=>measured.map(([k,label])=>numeric('pct:'+k,label,r=>r['pct:'+k]===undefined||r['pct:'+k]===null?noFigure(r.games<index.ppgMinimum?'Under the minimum':'No figure'):PercentileBar(r['pct:'+k]),{csv:r=>tenths(r['pct:'+k]),csvName:label+' percentile'})),
   steady:()=>[...tops,numeric('median','Median',r=>r.median===null?none('Not ranked'):(r.p.pos??'')+Math.round(r.median),{csv:r=>r.median}),numeric('under10','Under 10 pts',r=>count(r.under10),{csv:r=>r.under10}),numeric('low','Low · high',r=>r.low===null?none('–'):r.low.toFixed(1)+' · '+r.high.toFixed(1),{csvColumns:[['Low',r=>tenths(r.low)],['High',r=>tenths(r.high)]]}),numeric('spread','SD',r=>one(r.spread),{csv:r=>tenths(r.spread)})],
  };
- const bandOf=g=>({ups:'UPS scoring · MFL score weeks',range:'High and low week',use:isDefense(pos)||isKicking(pos)?'NFL box score':'Usage · NFL box score · '+GAME_WORDS,redzone:'Red-zone rushing · play-by-play · kneel-downs left out',waiting:'Not shown yet',xfp:'Expected points',weekly:'Weekly finish',steady:'Weekly finish (descriptive) · MFL score weeks',percentile:'Percentile at the position'})[g]??plain(g.slice(4))+' · NFL box score · '+(filters.each==='game'?GAME_WORDS:'totals');
+ const bandOf=g=>({ups:'UPS scoring · MFL score weeks',range:'High and low week',use:isDefense(pos)||isKicking(pos)?'NFL box score':'Usage · NFL box score · '+GAME_WORDS,redzone:'Red-zone rushing · play-by-play · kneel-downs left out',waiting:'Not shown yet',xfp:'Expected points · a game, over the games that have them',weekly:'Weekly finish',steady:'Weekly finish (descriptive) · MFL score weeks',percentile:'Percentile at the position'})[g]??plain(g.slice(4))+' · NFL box score · '+(filters.each==='game'?GAME_WORDS:'totals');
  function allColumns(){
-  const groups=cfg.groups.filter(g=>g.startsWith('box:')?families.includes(g.slice(4)):g==='use'?use.length:g==='redzone'?hasZone(pos)&&Boolean(book?.red_zone):true),made=groups.flatMap(g=>{
+  const groups=cfg.groups.filter(g=>g.startsWith('box:')?families.includes(g.slice(4)):g==='use'?use.length:g==='redzone'?hasZone(pos)&&Boolean(book?.red_zone):g==='xfp'?hasXfp:true),made=groups.flatMap(g=>{
    const list=(g.startsWith('box:')?football.filter(c=>c.group===g.slice(4)&&!(groups.includes('redzone')&&SAME_AS_ZONE.includes(c.key))).map(statColumn):BUILD[g]()).map(c=>({...c,group:g,band:bandOf(g),bandExtra:g==='weekly'?flip():null}));
    // the four categories cover the whole regular season so far, whatever weeks the rest of the table is set to; an earlier season has none, because its 0.0 weeks haven't been checked
    if(g==='steady')list.push(...CATEGORIES.map(([k,name])=>({key:'cat:'+k,label:name,sub:oneSpot&&!past&&usualSplit(pos,full)?'UPS starters '+Math.round(usualSplit(pos,full).share[k])+'%':null,num:true,sortable:!past,group:g,band:past?'Boom to bust · not checked for '+index.season:'Boom to bust · '+weeksText(1,full.regularThrough),csv:r=>r.four?halfUp(r.four.share[k]):null,
@@ -131,7 +135,7 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
   return [{key:'compare',label:h('span',{class:'sr-only'},'Compare'),hold:true,band:'',render:pick},...held,{key:'name',label:'Player',band:'',id0:true,sortable:true,csvColumns:[['Player',r=>playerName(r.p)],['Pos',r=>positionText(r.p)],['NFL team',r=>r.p.team??(r.p.noTeam?'No NFL team':null)]],render:nameCell},
    {key:'team',label:past?'UPS now':'UPS team',band:rest[0]?.band??'',sortable:true,csv:r=>r.p.franchiseId?franchiseById(r.p.franchiseId).name:r.p.known===false?null:'Free agent',render:r=>r.p.known===false?none('–'):r.p.franchiseId?TeamMark(r.p):none('none')},...rest];
  }
- const visible=()=>allColumns().filter(c=>!cfg.hidden.has(c.key)&&(!c.waits||cfg.groups.includes('waiting')||cfg.groups.includes('xfp')));
+ const visible=()=>allColumns().filter(c=>!cfg.hidden.has(c.key)&&(!c.waits||cfg.groups.includes('waiting')));
  const sortLabel=key=>{const c=allColumns().find(x=>x.key===key);return c?(c.key.startsWith('pct:')?c.label+' percentile':c.label):null;};
  // ---- the table
  const out=h('div',{class:'fo-results'}),count_=h('p',{role:'status',class:'st-foot',tabindex:'-1'}),more=h('div',{class:'player-more'}),legend=h('div'),marks=h('div',{class:'st-foot'});
@@ -151,7 +155,7 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
    leftOut(any,index)?h('span',null,leftOut(any,index)):null,
    shared.length?h('span',null,'Exact ties share a rank ('+shared.slice(0,3).join(', ')+(shared.length>3?' and '+(shared.length-3)+' more':'')+'); equal-looking values don’t'):null].filter(Boolean));
   more.replaceChildren(...[list.length>rows.length?h('button',{type:'button',class:'ubtn sm',on:{click:()=>{const from=shown;shown+=PAGE_SIZE;draw();out.querySelectorAll('tbody tr')[from]?.querySelector('.fo-player')?.focus();}}},'Show '+Math.min(PAGE_SIZE,list.length-rows.length)+' more'):null,list.length<any.length?showAll:null].filter(Boolean));
-  legend.replaceChildren(...(columns.some(c=>c.key==='strip')?[FinishLegend(filters.numbers)]:[]),...(columns.some(c=>c.group==='redzone')?[note(RED_ZONE_NOTE+' The share is of the rushes his team started inside the 20. '+SHARE_NOTE+' Under '+TEAM_LEAST+' it is two counts with no percent.')]:[]));
+  legend.replaceChildren(...(columns.some(c=>c.key==='strip')?[FinishLegend(filters.numbers)]:[]),...(columns.some(c=>c.group==='redzone')?[note(RED_ZONE_NOTE+' The share is of the rushes his team started inside the 20. '+SHARE_NOTE+' Under '+TEAM_LEAST+' it is two counts with no percent.')]:[]),...(columns.some(c=>c.group==='xfp')?[note([...XFP_MEANS.map(([k,t])=>k+': '+t),...expectedNotes(positions)].join(' '))]:[]));
   const flagged=columns.some(c=>c.key==='ppg')?rows.filter(r=>changes.has(r.p.id)):[];
   marks.replaceChildren(...[h('span',null,'Highlighted rows: '+franchiseById(franchiseId).name),h('span',{class:'st-wide'},'Checkbox, ranks and player stay put when the table scrolls sideways'),flagged.length?h('span',null,h('span',{class:'st-changed is-key','aria-hidden':'true'},'c'),' MFL changed this score after it was first published · ',h('a',{class:'ulink',href:sectionHref('statistics','Stat corrections')},'Stat corrections')):null].filter(Boolean));
   // the least a rate needs, only while a column has one
@@ -175,7 +179,7 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
    ...withheldFilters(pos).map(t=>h('span',{class:'st-withheld'},h('s',null,t),stateWord('review'))));
  }
  // ---- the column menu
- const wordOf=g=>({ups:'Production',use:isDefense(pos)?'Defense':isKicking(pos)?'Kicking':'Usage',weekly:'Weekly',steady:'Consistency',range:'High and low',percentile:'Percentile',redzone:'Red zone'})[g]??(g.startsWith('box:')?plain(g.slice(4)):null);
+ const wordOf=g=>({ups:'Production',use:isDefense(pos)?'Defense':isKicking(pos)?'Kicking':'Usage',weekly:'Weekly',steady:'Consistency',range:'High and low',percentile:'Percentile',redzone:'Red zone',xfp:'Expected points'})[g]??(g.startsWith('box:')?plain(g.slice(4)):null);
  const columnsLabel=()=>{const words=cfg.groups.map(wordOf).filter(Boolean),list=words.includes('Defense')&&words.length===2||words.includes('Consistency')&&words.length===2?words.slice(1):words;return (list.length>3?list.slice(0,3).join(' · ')+' · +'+(list.length-3):list.join(' · ')||'Names only')+(cfg.hidden.size&&cfg.name!=='Consistency'?' · '+cfg.hidden.size+' hidden':'');};
  const spot={all:'Every position',QB:'Quarterbacks',RB:'Running backs',WR:'Receivers',TE:'Tight ends',PK:'Kickers',PN:'Punters',DL:'Defensive line',LB:'Linebackers',DB:'Defensive backs','Flex-O':'Flex·O','Flex-IDP':'Flex·IDP'}[pos];
  const cols=menu(labeled('Columns',columnsLabel())),panel=cols.querySelector('.fo-menu-box');cols.querySelector('summary').id='stats-columns';cols.classList.add('st-columns');
@@ -193,17 +197,17 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
  }
  const off=(title,sub,state)=>h('div',{class:'st-item'},h('label',null,h('input',{type:'checkbox',disabled:true}),h('span',null,title,h('small',null,sub))),stateWord(state));
  function fill(){
-  const singles=allColumns().filter(c=>!['compare','name'].includes(c.key)&&!c.waits),opened=panel.querySelector('.st-singles')?.open??false;
+  const singles=allColumns().filter(c=>!['compare','name',...XFP_KEYS].includes(c.key)&&!c.waits),opened=panel.querySelector('.st-singles')?.open??false;
   const usePlain=use.map(c=>c.name.toLowerCase().replace(/\/g\b/,'/G').replace(/\btd\b/g,'TD').replace(/\btfl\b/,'TFL').replace(/\bint\b/,'INT').replace(/\bqb\b/,'QB').replace(/\bpd\b/,'PD').replace(/\bff\b/,'FF').replace(/\bfg\b/,'FG').replace(/\bxp\b/,'XP')).join(', ');
   panel.replaceChildren(...[h('p',{class:'st-menu-h'},h('b',null,'Columns'),h('small',null,spot+' · drag, or use the arrows, to reorder')),
    segment('Start from',[['Standard','Standard'],['Consistency','Consistency']],cfg.name,v=>{setConfig(pos,v==='Standard'?standard(pos):steady());redraw('stats-columns');}),
-   h('p',{class:'st-menu-g'},'UPS scoring'),item('ups','Ranks, G, points, PPG, points per week'),item('weekly','Weekly finish, top-12 and top-24 weeks'),item('range','High and low week'),item('steady','Consistency','Median finish, weeks under 10 points, spread'),item('percentile','Percentile at the position','The share of players who meet the minimum with this figure or less'),
+   h('p',{class:'st-menu-g'},'UPS scoring'),item('ups','Ranks, G, points, PPG, points per week'),item('weekly','Weekly finish, top-12 and top-24 weeks'),item('range','High and low week'),...(hasXfp?[item('xfp','Expected points','Comparable PPG, xFP and +/-, always together')]:[]),item('steady','Consistency','Median finish, weeks under 10 points, spread'),item('percentile','Percentile at the position','The share of players who meet the minimum with this figure or less'),
    ...(use.length&&book?[h('p',{class:'st-menu-g'},'NFL box score (nflverse)'),box?item('use',usePlain[0].toUpperCase()+usePlain.slice(1)):h('p',{class:'muted cap'},'Football stats for '+index.season+' cover its whole regular season only. Choose Regular season to see them.'),
      ...(zoned?[item('redzone','Red-zone rushing','Rush in 20, 10 and 5, touchdowns, and his share of the team’s')]:[]),
      ...(box?[...families.map(g=>item('box:'+g,plain(g),'Every figure, each with its rank at the position')),segment('Show those as',[['total','Totals'],['game','Per NFL game']],filters.each,v=>{filters.each=v;redraw('stats-columns');})]:[])]:[]),
    ...(pos==='all'?[h('p',{class:'muted cap'},'Pick a position to see its football stats: targets, rush attempts, tackles and more.')]:
-    [h('p',{class:'st-menu-g'},'Held or not stored'),...(isDefense(pos)?[off('Pressures, missed tackles',WAITING.pressure.why,'held'),off('Safeties, blocked kicks',WAITING.safety.why,'stored'),off('Defensive snap share',WAITING.snap.why,'review')]:isKicking(pos)?[]:[off('Snap share',WAITING.snap.why,'review')]),off('Expected points (xFP)',WAITING.xfp.why,'na'),
-     isKicking(pos)?null:item(isDefense(pos)?'waiting':'xfp','Show them as empty columns','Until their figures are available','na')]),
+    [h('p',{class:'st-menu-g'},'Held or not stored'),...(isDefense(pos)?[off('Pressures, missed tackles',WAITING.pressure.why,'held'),off('Safeties, blocked kicks',WAITING.safety.why,'stored'),off('Defensive snap share',WAITING.snap.why,'review')]:isKicking(pos)?[]:[off('Snap share',WAITING.snap.why,'review')]),
+     isKicking(pos)?null:item('waiting','Show them as empty columns','Until their figures are available','na')]),
    h('details',{class:'st-singles',open:opened},h('summary',null,'Single columns'),h('div',{class:'st-checks',role:'group','aria-label':'Columns to show'},singles.map(c=>h('label',{class:'fo-display-option'},h('input',{type:'checkbox','data-one':c.key,checked:!cfg.hidden.has(c.key),on:{change:e=>{if(e.target.checked)cfg.hidden.delete(c.key);else cfg.hidden.add(c.key);changed('[data-one="'+CSS.escape(c.key)+'"]');}}}),c.label+(c.sub&&typeof c.sub==='string'?' ('+c.sub+')':''))))),
    h('p',{class:'st-menu-g'},'Order'),h('p',{class:'muted cap'},'Select a column heading to sort by it. Equal values then follow a second column.'),
    choice('stats-then','Then by',[['','Name'],...visible().filter(c=>c.sortable&&c.key!==cfg.sort.key&&c.key!=='name').map(c=>[c.key,sortLabel(c.key)])],cfg.sort.then?.key??'',v=>{cfg.sort={key:cfg.sort.key,dir:cfg.sort.dir,...(v?{then:{key:v,dir:/Rank$/.test(v)||v==='team'?'asc':'desc'}}:{})};changed('#stats-then');}),

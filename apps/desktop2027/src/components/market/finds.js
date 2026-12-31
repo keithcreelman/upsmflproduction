@@ -12,6 +12,7 @@ import { depthPlaces, depthRows } from '../../live/player_reads.js';
 import { formColumns } from '../front_office/performance_view.js';
 import { SPLITS } from '../front_office/roster_presets.js';
 import { SHOWS } from '../../data/efficiency.js';
+import { XFP_CREDIT, XFP_KEYS, expectedBook, XFP_MEANS } from '../../data/expected_points.js';
 import { CHANCES, PRODUCTION, STATS, ZONE } from '../../data/football_stats.js';
 import { tagLimit } from '../../data/tag_limits.js';
 import { Opponent, matchColumns, weekFacts } from '../front_office/matchup_view.js';
@@ -28,7 +29,7 @@ export const YOUNG = Object.freeze({ age: 24, from: 21, to: 30, games: 6 });
 export const PROPOSED = Object.freeze(['now', 'increase', 'out', 'front', 'young']);
 export const QUESTIONS = Object.freeze([['now', 'Help my lineup'], ['increase', 'Growing role'], ['out', 'Next man up'], ['front', 'Starting defenders'], ['young', 'Young and playing'], ['mym', 'Low-cost MYM']]);
 export const LISTS = Object.freeze([['perf', 'Performance'], ['eff', 'Efficiency'], ['recent', 'Highest recent PPG'], ['linebackers', 'Linebackers'], ['kickers', 'Kickers and punters'], ['released', 'Recently released'], ['every', 'Every free agent']]);
-/** positions, columns, first order, and phone: the figure beside the name, then the facts under it. about: one line above the list. why: the rest, behind "About this list". defense: the columns when only defenders are on show. */
+/** positions, columns, first order, and phone: the figure beside the name, then the facts under it. about: one line above the list. why: the rest, behind "About this list". defense: the columns when only defenders are on show. alone: the columns when one position is, where they differ. */
 export const FINDS = Object.freeze({
   now: { positions: OFFENSE, cols: ['projected', 'nx', 'mu', 'mine', 'recentPPG', 'stw'], sort: 'projected', figure: 'projected', about: 'Highest MFL projection first' },
   increase: { positions: TOUCHES, cols: ['change', 'share', 'recentPPG', 'ppg', 'stw', 'depth'], defense: ['change', 'hits', 'passes', 'recentPPG', 'stw', 'depth'], sort: 'change', figure: 'change', about: `At least ${RISE.least} more a game in his last four weeks than before them, biggest rise first.` },
@@ -37,7 +38,7 @@ export const FINDS = Object.freeze({
   young: { positions: FIELD, cols: ['age', 'exp', 'draft', 'change', 'now', 'ppg', 'stw'], sort: 'ppg', figure: 'ppg', about: `At least ${YOUNG.games} games this season, highest PPG first.`, why: 'Age is a filter here, not a grade: positions age differently.' },
   mym: { positions: FIELD, cols: ['stw', 'ppg', 'recentPPG', 'now', 'gms', 'age'], sort: 'stw', figure: 'stw', about: `At least ${STARTABLE_LEAST} games, most startable at his own position first.` },
   perf: { positions: OFFENSE, cols: ['ppg', 'rank', 'recentPPG', 'tr', 'stw', 't12', 'gms'], sort: 'ppg', figure: 'ppg', about: `Players with at least ${STARTABLE_LEAST} games.` },
-  eff: { positions: OFFENSE, cols: ['now', 'ef', ...new Set(OFFENSE.flatMap((p) => CHANCES[p])), 'ppg', 'stw'], sort: 'now', figure: 'ppg', about: 'Busiest lately first. Every rate shows its count and ±.' },
+  eff: { positions: OFFENSE, cols: ['now', 'ef', ...new Set(OFFENSE.flatMap((p) => CHANCES[p])), 'ppg', 'stw'], alone: ['now', 'ppg', 'xfp', 'ef', ...new Set(OFFENSE.flatMap((p) => CHANCES[p])), 'stw'], sort: 'now', figure: 'ppg', about: `Busiest lately first. Every rate shows its count and ±.${expectedBook() ? ' Pick one position to see expected points (xFP).' : ''}`, ...(expectedBook() ? { why: `${XFP_MEANS.map(([k, t]) => `${k}: ${t}`).join(' ')} ${XFP_CREDIT}` } : {}) },
 });
 /** The lists that also work for defenders, one tap from the offense. */
 export const BOTH_SIDES = Object.freeze({ increase: 'Growing role', out: 'Next man up' });
@@ -78,7 +79,7 @@ export function findFacts({ snapshot, index, franchiseId, roles, onNews, when = 
   /** An amount rather than a rate or a share: here it is always a game's worth, and says so. */
   const perGame = (k) => Boolean(STATS[k]?.amount) || (Object.hasOwn(ZONE, k) && k !== 'rzshare');
   const fromForm = (k, pos) => { const [show, order] = form(pos), c = show[k]; return c && { label: c.label, phoneLabel: c.phoneLabel, menuLabel: c.menuLabel, sub: perGame(k) ? (c.sub ? `${c.sub}, a game` : 'a game') : c.sub, num: c.num, render: (p) => c.render(row(p)), value: c.sortable === false || !order[k].sortValue ? undefined : (p) => order[k].sortValue(row(p)), csv: [[`${c.menuLabel ?? c.label}${perGame(k) ? ', a game' : ''}`, (p) => { const v = show[k].sortValue?.(row(p)); return typeof v === 'number' ? halfUp(v, 2) : null; }]] }; };
-  const FORM = ['stw', 'gms', 'tr', 'con', ...SPLITS];
+  const FORM = ['stw', 'gms', 'tr', 'con', ...SPLITS, ...(expectedBook() ? XFP_KEYS : [])];
   /** pos: the one position on show, or 'all'. */
   function columns(pos) {
     const plays = Object.hasOwn(PRODUCTION, pos) ? [...new Set([...(pos === 'QB' ? ['t12'] : []), ...(CHANCES[pos] ?? []), ...PRODUCTION[pos]])] : ['ef', 'main'], out = new Map(Object.entries(own())); for (const k of [...FORM, ...plays]) { const c = fromForm(k, pos); if (c) out.set(k, c); }

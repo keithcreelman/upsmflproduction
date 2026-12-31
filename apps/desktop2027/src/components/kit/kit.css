@@ -116,5 +116,5 @@ a.sx-fig:hover b { text-decoration:underline; text-underline-offset:var(--ups-sp
 /* ---- a figure that some of his games aren't in: the dot says how many are ---- */
 .kit-covered { display:inline-flex; align-items:center; } .kit-cover { min-inline-size:var(--ups-space-8); min-block-size:var(--ups-space-8); margin:0; padding:0; border:0; background:none; color:var(--ups-color-text-secondary); font:inherit; cursor:pointer; }
 /* a row for one player has one dot, on the first of his statistics, not one on each */
-table:not(.cp-table) :is(td,th):has(.kit-cover) ~ :is(td,th) .kit-covered > .kit-cover { display:none; }
+table:not(.cp-table) :is(td,th):has(.kit-covered:not(.xp-covered) > .kit-cover) ~ :is(td,th) .kit-covered:not(.xp-covered) > .kit-cover { display:none; }
 .kit-noshare { min-block-size:var(--ups-space-8); padding:0; border:0; background:none; color:var(--ups-color-text-secondary); font:inherit; font-size:var(--ups-size-caption); text-decoration:underline dotted; cursor:pointer; }

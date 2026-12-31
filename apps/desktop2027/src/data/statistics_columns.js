@@ -50,7 +50,6 @@ export const WAITING=Object.freeze({
  missed:Object.freeze({label:'Missed tkl',state:'held',why:'Being repaired, and the source is under review.'}),
  safety:Object.freeze({label:'Safeties',state:'stored',why:'Not in the saved weekly table yet.'}),
  block:Object.freeze({label:'Blocked kicks',state:'stored',why:'Not in the saved weekly table yet.'}),
- xfp:Object.freeze({label:'xFP PPG',state:'na',why:'Expected points wait for approval to publish.'}),
 });
 /** The column groups a position opens with, in order. A column with no figures yet appears only when an owner asks for it in the column menu. */
 export const standardGroups=pos=>pos==='all'?['ups','range','weekly']:isDefense(pos)?['ups','use']:['ups','use','weekly'];

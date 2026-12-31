@@ -26,6 +26,8 @@ import {openPlayerProfile} from './profile.js';
 import {scoresLine,weeksText} from '../standings/as_of.js';
 import {tablePhotos} from './portrait.js';
 import {icon} from '../icons.js';
+import {XFP_GROUP,expectedColumns} from '../kit/expected.js';
+import {XFP_MEANS,XFP_POSITIONS,expectedNotes,expectedReader} from '../../data/expected_points.js';
 import {Menu} from './menu.js';
 import {Leaders} from './leaders.js';
 import {ageOf,askAges,agesFailed,canAskAges} from './ages.js';
@@ -76,7 +78,7 @@ export const AcquisitionLegend=team=>h('div',{class:'pl-aq-legend cap'},h('stron
  h('p',null,'Bid and Add appear only when Market answers for '+team+'; until then a row reads Not verified. On a UPS roster says who has him, not whether a trade is possible.'));
 export const ReviewTag=why=>h('span',{class:'player-tag pl-review',title:why},'Contract under review');
 const PRESET_WORDS={free:'not on any UPS roster, with an NFL team',expiring:'final contract year (not the same as reaching the auction)',recent:'scored in at least '+model.RECENT_MINIMUM+' of the last 4 weeks, best last 4 games first',injured:'on MFL’s injury list',mine:'on your active roster, injured reserve or taxi squad',watch:'the players you starred'};
-const CHOOSE=[['franchiseId','UPS team'],['acquisition','Acquisition'],['age','Age'],['bye','Bye'],['games','G'],['nflGames','Stat wks'],['points','Pts'],['ppg','PPG'],['lastFour','Last 4 G'],['lastWeeks','Last 4 NFL weeks'],['change','Last 4 G against his season'],['salary','Salary'],['salaryNext','Next season’s salary'],['salaryLater','Salary in two seasons'],['contract','Contract'],['years','Years left'],['contractType','Contract type'],['tcv','Contract total'],['guarantee','Guarantee'],['signed','Signed through'],['weeks','Weekly finishes'],['@stats','The position’s statistics'],['@next','Next games']];
+const CHOOSE=[['franchiseId','UPS team'],['acquisition','Acquisition'],['age','Age'],['bye','Bye'],['games','G'],['nflGames','Stat wks'],['points','Pts'],['ppg','PPG'],['lastFour','Last 4 G'],['lastWeeks','Last 4 NFL weeks'],['change','Last 4 G against his season'],['salary','Salary'],['salaryNext','Next season’s salary'],['salaryLater','Salary in two seasons'],['contract','Contract'],['years','Years left'],['contractType','Contract type'],['tcv','Contract total'],['guarantee','Guarantee'],['signed','Signed through'],['weeks','Weekly finishes'],['@xfp',XFP_GROUP],['@stats','The position’s statistics'],['@next','Next games']];
 const remembered=followState('players',new Map());   // what each team's owner last chose, kept for this visit, so a player's page or another tab and back changes nothing
 const places=()=>{const own=ownThings(store),list=name=>{const v=own.get(name,[]);return Array.isArray(v)?v.filter(x=>x&&typeof x.name==='string'&&x.name):[];};return {own,presets:()=>list('players.presets'),views:()=>list('players.views')};};
 
@@ -137,6 +139,8 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
     for(const [label,head,sub] of model.PRODUCTION[v.filters.pos])out.push({key:'s:'+label,label:head,sub,num:true,sortable:true,name:label,render:p=>{const r=lineOf(p)?.get(label);return r?.text??none(r?'None':'No NFL box score');},value:p=>lineOf(p)?.get(label)?.value??null});continue;}
    if(key==='@next'){if(!ahead||past()){missing.push('the weeks ahead');continue;}
     for(const w of weeksLeft())out.push({key:'n:'+w,label:'Week '+w,sub:w>now.regularThrough?'UPS playoffs':'points allowed per game',num:true,sortable:true,render:p=>{const g=nextOf(p,w);return !p.team?none('No NFL team'):!g?h('span',{class:'muted'},p.bye===w?'Bye':'No game'):h('span',{class:'pl-next'},opponentText(g.game),g.allows?h('small',null,halfUpText(g.allows.perGame)+' · '+g.allows.rank+' of '+g.allows.of):null);},value:p=>nextOf(p,w)?.allows?.perGame??null,csv:p=>{const g=nextOf(p,w);return g?opponentText(g.game):null;}});continue;}
+   if(key==='@xfp'){if(v.filters.pos!=='all'&&!XFP_POSITIONS.includes(v.filters.pos))continue;if(!expectedReader(index).here){missing.push('expected points');continue;}
+    for(const [k,c] of Object.entries(expectedColumns(index)))out.push({key:k,label:c.label,sub:c.sub,num:true,sortable:true,name:c.label,render:c.render,value:c.sortValue,csv:c.csv[0][1]});continue;}
    const d=DEF[key];if(!d||past()&&(key==='bye'||key==='acquisition'))continue;
    if(key==='age'&&!canAskAges()){missing.push('Age');continue;}if(key==='nflGames'&&!box){missing.push('Stat wks');continue;}if(/^salary|contract|tcv|guarantee|signed|years/.test(key)&&!snapshot.contracts){missing.push('contracts');continue;}
    if(key==='salaryLater'&&!now.players.some(p=>year(p,2)))continue;
@@ -177,7 +181,7 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
   result.replaceChildren(rows.length?DataTable({caption:'Player list',tableClass:'research-ledger players-ledger is-'+v.set,columns:shown,rows,sort:shown.some(x=>x.key===v.sort.key)?v.sort:undefined,onSort:s=>{v.sort=s;v.shown=PAGE_SIZE;refresh();const heading=result.querySelector('.sortbtn[data-k="'+s.key+'"]');(heading?.offsetWidth?heading:result.querySelector('.dt-order select'))?.focus();},mineKey:p=>p.franchiseId===franchiseId,
    expand:p=>p===split?h('p',{class:'pl-split'},'Listed with no MFL score ('+(list.length-scored).toLocaleString('en-US')+' in all). Shown, not counted as 0.'):null}):nobody(waiting));
   more.replaceChildren(...(list.length>rows.length?[Button({label:'Show '+Math.min(PAGE_SIZE,list.length-rows.length)+' more',onClick:()=>{const from=v.shown;v.shown+=PAGE_SIZE;refresh();result.querySelectorAll('tbody tr:not(.dt-more)')[from]?.querySelector('.fo-player')?.focus();}})]:[]));
-  below.replaceChildren(...[c.list.some(x=>x.key==='weeks')?WeekLegend():null,c.list.some(x=>x.key==='acquisition')?AcquisitionLegend(team):null,
+  below.replaceChildren(...[c.list.some(x=>x.key==='weeks')?WeekLegend():null,c.list.some(x=>x.key==='acquisition')?AcquisitionLegend(team):null,c.list.some(x=>x.key==='xfp')?h('p',{class:'muted cap'},XFP_MEANS.map(([k,t])=>[h('b',null,k+': '),t,' ']),expectedNotes().join(' ')):null,
    c.missing.length?h('p',{class:'muted cap'},sentence(c.missing)+(c.missing.length===1&&!/s$/.test(c.missing[0])?' isn’t':' aren’t')+' in this copy.'):null].filter(Boolean));
   drawLeaders();drawContext(list,scored);drawChips();drawRules();mark();syncPicks();requestAnimationFrame(showCue);
  }

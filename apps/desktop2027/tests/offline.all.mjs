@@ -64,6 +64,7 @@ import './contract_history.check.mjs';
 import './salary_sources.check.mjs';
 import './contract_identity.check.mjs';
 import './contract_history_apart.check.mjs';
+import './expected_points.check.mjs';
 import './contracts_snapshot.check.mjs';
 import './contract_canon.check.mjs';
 import './market_snapshot.check.mjs';

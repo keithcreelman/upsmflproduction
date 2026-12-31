@@ -26,6 +26,7 @@ import {readTrackedArticles,validateArticles} from './center_articles.mjs';
 import {BOOK_PATH,bookModule} from './draft_book_snapshot.mjs';
 import {CALLUPS_PATH,callupModule} from './taxi_callups.mjs';
 import {CONTRACT_HISTORY_PATH,contractHistoryModule,historyFit,withReview,reviewMarks} from './contract_history_snapshot.mjs';
+import {EXPECTED_POINTS_PATH,expectedPointsModule} from './expected_points_snapshot.mjs';
 import {withOwnerNames,filesNaming} from './owner_names_snapshot.mjs';
 import {STATISTICS_PATH,statisticsModule} from './statistics_snapshot.mjs';
 import {PRIME_REPLAY_PATH,primeReplayModule} from './prime_replay_snapshot.mjs';
@@ -205,7 +206,7 @@ export function validTestRecord(record,commit,artwork){
 }
 /** The text of that season's contract log, or null when there isn't one. */
 const logOf=(root,season)=>{const f=path.join(root,'src/data/contract_log_'+season+'.js');return fs.existsSync(f)?fs.readFileSync(f,'utf8'):null;};
-export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,articles=null,history=null,draftBook=null,statistics=null,primeReplay=null,leagueHistory=null,rooms=null,callups=null,contractHistory=null,ownerNames=null}){
+export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,articles=null,history=null,draftBook=null,statistics=null,primeReplay=null,leagueHistory=null,rooms=null,callups=null,contractHistory=null,ownerNames=null,expectedPoints=null}){
  const artwork=reviewZip?'review':'none';
  if(!/^[0-9a-f]{40}$/.test(commit)||!validTestRecord(tests,commit,artwork))refuse('passing complete Mac test record for exact commit and artwork required');
  validateProjection(snapshot);if(articles)validateArticles(articles);
@@ -224,6 +225,7 @@ export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,ar
  // a history that claims the season being played is refused; a finished season nobody has reviewed yet only marks the page as incomplete
  const fit=contractHistory?historyFit(contractHistory.book,snapshot.season,fs.readFileSync(path.join(root,'src/data/contract_facts.js'),'utf8'),logOf(root,snapshot.season)):null;if(fit?.refuse)refuse(fit.refuse);for(const n of fit?.notes??[])console.warn('Contract history: '+n);
  if(contractHistory)write(dir,CONTRACT_HISTORY_PATH,contractHistoryModule(contractHistory));
+ if(expectedPoints)write(dir,EXPECTED_POINTS_PATH,expectedPointsModule(expectedPoints));
  const server=relayFile(...[RELAY_SOURCE,SIGN_IN_SOURCE].map(p=>fs.readFileSync(path.join(root,p),'utf8')));const reviewed=contractHistory?withReview(server,contractHistory):server;write(dir,RELAY_PATH,ownerNames?withOwnerNames(reviewed,ownerNames):reviewed);write(dir,ROUTES_PATH,ROUTES_TEXT);
  write(dir,'_headers',candidateHeaders());write(dir,'robots.txt',ROBOTS_TXT);
  const core=filesAt(dir),read=p=>core.get(p);
@@ -242,7 +244,7 @@ export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,ar
  const digest=digestOf(hashes(core));
  const stamp={kind:'snapshot-candidate',tier:TIER,buildId:'t1c-'+commit.slice(0,8)+'-'+digest.slice(0,8),commit,digest,
   builtAt:tests.at,builtDate:tests.at.slice(0,10),validatedAt:tests.at,sourceDate:SOURCE.snapshotDate,network:'read-only',artwork,
-  snapshotSha256:sha256(read(DATA_PATH)),articlesSha256:articles?sha256(read(ARTICLES_PATH)):null,historySha256:history?sha256(read(HISTORY_PATH)):null,draftBookSha256:draftBook?sha256(read(BOOK_PATH)):null,statisticsSha256:statistics?sha256(read(STATISTICS_PATH)):null,leagueHistorySha256:leagueHistory?sha256(read(LEAGUE_HISTORY_PATH)):null,roomsSha256:rooms?sha256(read(ROOMS_PATH)):null,...(primeReplay?{primeReplaySha256:sha256(read(PRIME_REPLAY_PATH))}:{}),...(callups?{callupsSha256:sha256(read(CALLUPS_PATH))}:{}),...(contractHistory?{contractHistorySha256:sha256(read(CONTRACT_HISTORY_PATH))}:{}),files:core.size,tests:{pass:tests.pass,fail:0,skipped:0,browser:true}};
+  snapshotSha256:sha256(read(DATA_PATH)),articlesSha256:articles?sha256(read(ARTICLES_PATH)):null,historySha256:history?sha256(read(HISTORY_PATH)):null,draftBookSha256:draftBook?sha256(read(BOOK_PATH)):null,statisticsSha256:statistics?sha256(read(STATISTICS_PATH)):null,leagueHistorySha256:leagueHistory?sha256(read(LEAGUE_HISTORY_PATH)):null,roomsSha256:rooms?sha256(read(ROOMS_PATH)):null,...(primeReplay?{primeReplaySha256:sha256(read(PRIME_REPLAY_PATH))}:{}),...(callups?{callupsSha256:sha256(read(CALLUPS_PATH))}:{}),...(contractHistory?{contractHistorySha256:sha256(read(CONTRACT_HISTORY_PATH))}:{}),...(expectedPoints?{expectedPointsSha256:sha256(read(EXPECTED_POINTS_PATH))}:{}),files:core.size,tests:{pass:tests.pass,fail:0,skipped:0,browser:true}};
  write(dir,'build.json',JSON.stringify(stamp,null,2)+'\n');
  write(dir,'build-info.js','window.__UPS_BUILD__ = Object.freeze('+JSON.stringify(stamp)+');\n');
  write(dir,'MANIFEST.sha256',manifest(filesAt(dir)));

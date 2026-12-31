@@ -16,6 +16,7 @@ import { ROOMS_PATH,roomsModule,readRooms } from './lib/live_rooms_snapshot.mjs'
 import { HISTORY_PATH,historyModule,readPlayoffHistory } from './lib/playoffs_history_snapshot.mjs';
 import { BOOK_PATH,bookModule,readDraftBook } from './lib/draft_book_snapshot.mjs';
 import { STATISTICS_PATH,statisticsModule,readStatistics } from './lib/statistics_snapshot.mjs';
+import {EXPECTED_POINTS_PATH,expectedPointsModule,readExpectedPoints} from './lib/expected_points_snapshot.mjs';
 import { PRIME_REPLAY_PATH,primeReplayModule,readPrimeReplay } from './lib/prime_replay_snapshot.mjs';
 import { LEAGUE_HISTORY_PATH,leagueHistoryModule,readLeagueHistory } from './lib/league_history_snapshot.mjs';
 
@@ -42,6 +43,7 @@ export function createLocalPreview(snapshot,{commit='unknown',reviewZip=null,obs
   files.set('/'+PRIME_REPLAY_PATH,Buffer.from(primeReplayModule(readPrimeReplay())));
   files.set('/'+LEAGUE_HISTORY_PATH,Buffer.from(leagueHistoryModule(readLeagueHistory(ROOT))));
   files.set('/'+ROOMS_PATH,rooms??=Buffer.from(roomsModule(readRooms(ROOT))));
+  if(process.env.UPS_EXPECTED_POINTS)files.set('/'+EXPECTED_POINTS_PATH,Buffer.from(expectedPointsModule(readExpectedPoints(process.env.UPS_EXPECTED_POINTS))));
   if(articles)files.set('/js/data/center_articles.js',Buffer.from('export const CENTER_ARTICLES = '+JSON.stringify(articles)+';\n'));
   if(statistics)files.set('/'+STATISTICS_PATH,Buffer.from(statisticsModule(statistics)));
   const digest=digestOf([...files].map(([path,b])=>({path:path.slice(1),sha256:sha256(b)})));

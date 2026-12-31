@@ -1,5 +1,5 @@
 // How a player has scored: how much, lately, how steadily, and doing what. The columns of the roster's Performance view. Everything here is already on record: UPS
-// scores by week, and NFL box scores and play-by-play saved with this version. There is no forecast, no expected fantasy points and no rating made up for the page.
+// scores by week, and NFL box scores and play-by-play saved with this version. There is no forecast and no rating made up for the page. Expected points come from the saved record (expected_points.js).
 import { h } from '../../lib/dom.js';
 import { recentForm } from '../../data/player_stats.js';
 import { boxTotals, statisticsBook, teamWeeks } from '../../data/statistics_model.js';
@@ -8,6 +8,7 @@ import { FIGURES, SHOWS, efficiencySums, figureOf, margin, middleOf } from '../.
 import { CHANCES, PRODUCTION, STATS, ZONE, ZONE_POS } from '../../data/football_stats.js';
 import { NO_RUSHES, redZoneSums, zoneTo } from '../../data/red_zone.js';
 import { NoShare, covered } from '../kit/cover.js';
+import { expectedColumns } from '../kit/expected.js';
 import { rateLeast } from '../../data/minimums.js';
 import { TEAM_LEAST } from '../../data/shares.js';
 import { CATEGORIES, STARTABLE_LEAST, availability, playedWeeks, scoreLadder, scoringSplit, startersAWeek, startableWeeks, topTwelveWeeks, usualSplit } from '../../data/starter_level.js';
@@ -108,6 +109,7 @@ export function formColumns(d, pos, early = false, headed = false, whole = false
     stw: { label: 'Startable weeks', phoneLabel: 'Startable wks', sub: startersAWeek(index)?.[pos] ? `boom + startable only, top ${startersAWeek(index)[pos]} at ${pos}` : 'boom + startable only', num: true, sortValue: (r) => { const t = startableWeeks(r.player, index); return t && (!t.few || early) ? t.share : null; }, render: (r) => { const t = startableWeeks(r.player, index), four = t && scoringSplit(r.player, index); return t ? h('span', { class: 'split-cell', title: `${plural(t.top, 'week')} in the top ${t.line} at ${r.pos}, about how many UPS teams start, of the ${plural(t.games, 'game')} he played. Games he missed aren’t in it.${four ? ` ${splitWords(four)}.` : ''}${t.few ? ` Under ${STARTABLE_LEAST} games, so he isn’t put in order.` : ''}` }, h('span', null, t.few ? h('span', { class: 'mx-early' }, `${Math.round(t.share)}%`) : h('b', null, `${Math.round(t.share)}%`), small(` ${t.top} of ${t.games}${t.few ? ', few' : ''}`, h('span', { class: 'mx-long' }, t.few ? ' games' : ' played'))), four ? [SplitBar(four), h('span', { class: 'sr-only' }, ` ${splitWords(four)}`)] : null) : none('No games'); } },
     ...splitColumns(index, pos, early, headed),
     ...efficiencyColumns(d, pos, early),
+    ...expectedColumns(index, (r) => r.player),
     ...statColumns(index, whole),
     t12: { label: 'Top-12 Weeks', phoneLabel: 'Top-12 wks', sub: 'of his games, QB only', num: true, sortValue: (r) => { const t = topTwelveWeeks(r.player, index); return t && (!t.few || early) ? t.share : null; }, render: (r) => { if (r.pos !== 'QB') return none('For quarterbacks only'); const t = topTwelveWeeks(r.player, index); return t ? h('span', { title: `He finished among the week’s top 12 NFL quarterbacks in ${t.top} of the ${plural(t.games, 'game')} he played, in UPS points, whether or not a UPS team started him.${t.few ? ` Under ${STARTABLE_LEAST} games, so he isn’t put in order.` : ''}` }, t.few ? h('span', { class: 'mx-early' }, `${Math.round(t.share)}%`) : h('b', null, `${Math.round(t.share)}%`), small(` ${t.top} of ${t.games}${t.few ? ', few' : ''}`)) : small('No games'); } },
   };

@@ -9,6 +9,7 @@ import {HISTORY_PATH} from './lib/playoffs_history_snapshot.mjs';
 import {BOOK_PATH} from './lib/draft_book_snapshot.mjs';
 import {CALLUPS_PATH} from './lib/taxi_callups.mjs';
 import {CONTRACT_HISTORY_PATH} from './lib/contract_history_snapshot.mjs';
+import {EXPECTED_POINTS_PATH} from './lib/expected_points_snapshot.mjs';
 import {STATISTICS_PATH} from './lib/statistics_snapshot.mjs';
 import {PRIME_REPLAY_PATH} from './lib/prime_replay_snapshot.mjs';
 import {LEAGUE_HISTORY_PATH} from './lib/league_history_snapshot.mjs';
@@ -102,6 +103,7 @@ export function inspect(dir,pin=pinFor(dir),marks=heldMarks(ROOT)){
  if(pin.roomsSha256?sha256(read(ROOMS_PATH))!==pin.roomsSha256:files.has(ROOMS_PATH)&&!/ROOMS_REPLAY = null;\s*$/.test(read(ROOMS_PATH).toString()))refuse('the 2026 replay differs from the approved one');
  if(pin.callupsSha256?sha256(read(CALLUPS_PATH))!==pin.callupsSha256:files.has(CALLUPS_PATH)&&!/CALLUP_HISTORY = null;\s*$/.test(read(CALLUPS_PATH).toString()))refuse('last season’s call-ups differ from the approved ones');
  if(pin.contractHistorySha256?sha256(read(CONTRACT_HISTORY_PATH))!==pin.contractHistorySha256:files.has(CONTRACT_HISTORY_PATH)&&!/CONTRACT_HISTORY_TEXT = null;\s*$/.test(read(CONTRACT_HISTORY_PATH).toString()))refuse('the contract history differs from the approved one');
+ if(pin.expectedPointsSha256?sha256(read(EXPECTED_POINTS_PATH))!==pin.expectedPointsSha256:files.has(EXPECTED_POINTS_PATH)&&!/EXPECTED_POINTS_TEXT = null;\s*$/.test(read(EXPECTED_POINTS_PATH).toString()))refuse('expected points differ from the approved ones');
  if(read('_headers').toString()!==candidateHeaders())refuse('security headers differ');
  if(read(ROUTES_PATH).toString()!==ROUTES_TEXT)refuse('the relay must answer /live/ only');
  const stamp=JSON.parse(read('build.json').toString());

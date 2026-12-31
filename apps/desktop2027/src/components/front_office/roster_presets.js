@@ -1,6 +1,7 @@
 // The roster's five ready-made views: the one job each has, its columns in order, how early a column gives way on a narrower screen (0 stays), the headings over them,
 // and where each figure goes on a phone. Approved December 30, 2026. A change is for now until an owner saves it under a name of their own, and never alters these.
 import { STATS, ZONE } from '../../data/football_stats.js';
+import { XFP_KEYS } from '../../data/expected_points.js';
 /** The weeks Upcoming Schedule can show at once, counted from the first one it is looking at. */
 export const RUN = Object.freeze(['w0', 'w1', 'w2', 'w3', 'w4', 'w5']);
 /** The rates from play-by-play, and the four parts his games fall in. '*' in a view stands for the statistics of the position on show (performance_view.js doesKeys). */
@@ -23,8 +24,8 @@ export const PRESETS = Object.freeze({
   Performance: {
     about: 'How he has scored: how much, how lately, how steadily, and doing what. No contracts here.',
     columns: [['ppg', 0], ['pr', 0], ['apr', 3], ['l4', 1], ['tr', 4], ['gms', 2], ['stw', 1], ['con', 5], ['*', 1]],
-    groups: (season, week, span) => [['play', `UPS points, ${span.regular}`, 'Season', ['ppg', 'pr', 'apr']], ['late', `Last 4, ${span.latest}`, 'Last 4 games', ['l4', 'tr']], ['even', `When he plays, and how often, ${span.regular}`, 'When he plays', ['gms', 'stw', 't12', 'con']], ['does', `NFL statistics, ${span.amounts}, ${span.regular}`, `NFL, ${span.amounts}`, [...NFL, 'main', ...PLAYS]], ['four', `Every game he played, in four parts, ${span.regular}`, 'Boom to bust', SPLITS]],
-    phone: { figure: 'ppg', full: ['stw', 'gms', 'con', 'pr', 'apr', 'l4', 'tr', '*'], compact: ['stw', 'gms', 'pr', 'l4', '*'], two: true },
+    groups: (season, week, span) => [['play', `UPS points, ${span.regular}`, 'Season', ['ppg', 'pr', 'apr', ...XFP_KEYS]], ['late', `Last 4, ${span.latest}`, 'Last 4 games', ['l4', 'tr']], ['even', `When he plays, and how often, ${span.regular}`, 'When he plays', ['gms', 'stw', 't12', 'con']], ['does', `NFL statistics, ${span.amounts}, ${span.regular}`, `NFL, ${span.amounts}`, [...NFL, 'main', ...PLAYS]], ['four', `Every game he played, in four parts, ${span.regular}`, 'Boom to bust', SPLITS]],
+    phone: { figure: 'ppg', full: [...XFP_KEYS, 'stw', 'gms', 'con', 'pr', 'apr', 'l4', 'tr', '*'], compact: [...XFP_KEYS, 'stw', 'gms', 'pr', 'l4', '*'], two: true },
   },
   'Next Season': {
     about: 'Who is signed, who isn’t, and what is still to be decided.',
@@ -53,7 +54,7 @@ export const LEAGUE_VIEWS = Object.freeze({
   Usual: { columns: null, phone: { figure: 'y0', full: ['own', 'y1', 'y2', 'len', 'ppg', 'pr', 'cut', 'win'] } },
   Contracts: { columns: [['own', 0], ['type', 4], ['y0', 0], ['y1', 0], ['y2', 1], ['len', 2], ['cut', 1], ['cnet', 3], ['cend', 5], ['gtd', 6], ['tcv', 7], ['aav', 8], ['srk', 9], ['stat', 10]], phone: { figure: 'y0', full: ['own', 'y1', 'y2', 'len', 'cut', 'cnet', 'type', 'cend', 'gtd', 'tcv', 'aav', 'srk', 'stat'] } },
   Performance: { columns: [['own', 0], ['y0', 0], ['ppg', 0], ['pr', 1], ['stw', 1], ['gms', 3], ['l4', 2], ['pts', 4], ['eff', 5], ['age', 6]], phone: { figure: 'ppg', full: ['own', 'y0', 'pr', 'stw', 'gms', 'l4', 'pts', 'eff', 'age'], two: true } },
-  Efficiency: { columns: [['own', 0], ['y0', 0], ['*', 0], ['stw', 2], ['ppg', 3], ['l4', 5], ['y1', 4], ['len', 6]], phone: { figure: 'y0', full: ['own', 'stw', 'ppg', '*', 'l4', 'y1', 'len'], two: true } },
+  Efficiency: { columns: [['own', 0], ['y0', 0], ['*', 0], ['stw', 2], ['ppg', 3], ['xfp', 3], ['l4', 5], ['y1', 4], ['len', 6]], phone: { figure: 'y0', full: ['own', 'stw', 'ppg', ...XFP_KEYS, '*', 'l4', 'y1', 'len'], two: true } },
   'Off-season': { columns: [['own', 0], ['y1', 0], ['len', 1], ['ppg', 2], ['x1', 1], ['tagv', 2], ['cend', 4], ['y2', 3], ['age', 6]], phone: { figure: 'y1', full: ['own', 'len', 'ppg', 'x1', 'tagv', 'cend', 'y2', 'age'] } },
 });
 /** The five an owner picks from, in order (approved December 29, 2026). Several weeks side by side is the other half of Matchups & Projections, with columns of its own. */
@@ -67,7 +68,7 @@ export const UPS_NAMES = Object.freeze({ roster: names(PRESETS), league: names(L
 /** Every column an owner can add to a view, in the categories approved December 30, 2026. A column stands in one of them only, so searching finds it once. */
 export const CATEGORIES = Object.freeze([
   ['Performance', ['ppg', 'pr', 'apr', 'pts', 'l4', 'l4s', 'tr', 'gms', 'con', 'stw', ...SPLITS, 't12', 'fin']],
-  ['Opportunity and usage', ['ef', 'passatt', 'rush', 'rshare', 'tgt', 'tshare', 'air', 'rz20', 'rz10', 'rz5', 'rztd', 'rzshare', 'kneel', 'tgt20']],
+  ['Opportunity and usage', ['xfp', 'ef', 'passatt', 'rush', 'rshare', 'tgt', 'tshare', 'air', 'rz20', 'rz10', 'rz5', 'rztd', 'rzshare', 'kneel', 'tgt20']],
   ['Matchups and projections', ['nx', 'tw', 'gm', 'act', 'pj', 'lv', 'mu', 'adj', 'ga', 'foe', 'ah', 'po', ...RUN, 'savg']],
   ['Contracts and salary', ['type', 'y0', 'y1', 'y2', 'len', 'win', 'cut', 'n0', 'cnet', 'n2', 'cend', 'x1', 'tagv', 'aav', 'tcv', 'gtd', 'ern', 'epw', 'pcap', 'srk', 'eff']],
   ['Roster and player information', ['own', 'st27', 'stat', 'calls', 'age', 'bye']],

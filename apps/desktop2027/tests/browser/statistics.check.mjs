@@ -59,7 +59,7 @@ test('Player stats: the approved columns are there without a button, ranks and c
  assert.match(await main.innerText(),/158 running backs with an MFL score · 109 meet the minimum of 7 MFL score weeks/);assert.match(await main.innerText(),/Rows 1–25 of 109 shown[\s\S]*49 below the 7-week minimum hidden/);
  assert.deepEqual([await cell('Jahmyr Gibbs','pointsRank'),await cell('Jahmyr Gibbs','points'),await cell('Jahmyr Gibbs','ppg'),await cell('Jahmyr Gibbs','u:car'),await cell('Jahmyr Gibbs','u:tgt'),await cell('Jahmyr Gibbs','u:yds')],['1','375.5','31.3','21.7','5.7','1,879']);
  assert.equal(await row('Bijan Robinson').evaluate(n=>n.classList.contains('mine')),true);assert.equal(await row('Jahmyr Gibbs').evaluate(n=>n.classList.contains('mine')),false);
- assert.doesNotMatch(await head(),/Snap %|xFP/,'a column with no figures isn’t there until it is asked for');
+ assert.doesNotMatch(await head(),/Snap %|xFP/,'xFP is a choice in the column menu, and this copy has none');
  // names and ranks stay while the rest slides
  const at=n=>row('Jahmyr Gibbs').locator('[data-column="'+n+'"]').evaluate(x=>Math.round(x.getBoundingClientRect().left)),was=[await at('name'),await at('pointsRank')];await page.locator('.dt-scroll').first().evaluate(n=>{n.scrollLeft=400;});assert.deepEqual([await at('name'),await at('pointsRank')],was);await page.locator('.dt-scroll').first().evaluate(n=>{n.scrollLeft=0;});
  // hiding rows never changes a rank
@@ -186,7 +186,7 @@ test('Value: names on the players that matter, every dot readable by mouse, touc
  for(const name of ['Puka Nacua','CeeDee Lamb','Jaxon Smith-Njigba','Justin Jefferson','Median salary $5,000','Median 9.8 PPG'])assert.ok(names.includes(name),name+' is named on the chart');
  assert.match(said,/Population: 97 receivers on a UPS roster with 7\+ MFL score weeks/);assert.match(said,/Free agents have no salary, so they are left out/);
  for(const title of ['Highest PPG in this population','Highest 2026 salary in this population'])assert.equal(await page.getByRole('region',{name:title}).locator('tbody tr').count(),6,title);
- assert.deepEqual(await page.locator('.st-facts .state').allInnerTexts(),['Not available','Not available','Not available'],'nothing that isn’t approved has a figure');
+ assert.deepEqual(await page.locator('.st-facts .state').allInnerTexts(),['Not available','Not available'],'nothing that isn’t approved has a figure');
  // mouse: point at a dot, then leave it
  await page.locator('.st-dot[aria-label^="Puka Nacua"] .spot').hover();assert.match(await tip.innerText(),/Puka Nacua · WR\s+UPS team: [^\n]+\s+2026 salary \$22,000 · 27\.1 PPG\s+7 MFL score weeks · UPS roster status: Injured reserve/);
  await page.mouse.move(5,5);assert.equal(await tip.count(),0);

@@ -41,6 +41,8 @@ import { issueHref } from '../standings/center_reader.js';
 import { issueTitle } from '../standings/center_verified.js';
 import { changeText, halfUpText } from '../../data/half_up.js';
 import { columnName } from '../../data/statistics_columns.js';
+import { XFP_CREDIT, XFP_MEANS, XFP_POSITIONS, expectedBook, expectedReader, gapWords, overText, shownOf, statusWords, unpricedWords, xfpStatus, xfpText } from '../../data/expected_points.js';
+import { isCommissioner } from '../commissioner/access.js';
 
 export const TABS = Object.freeze(['Overview', 'Performance', 'Game log', 'Contract', 'Schedule', ...(PLAYER_NEWS_ON ? ['News'] : []), 'History']);
 const DASH = '—', one = (v) => (v == null ? DASH : halfUpText(v)), money = (v) => Money({ value: v }), exact = (v) => (v < 0 ? '−' : '') + moneyExact(Math.abs(v));
@@ -222,6 +224,23 @@ function statistics(x, all) {
 function statBlocks(list, all, zone = null, ranks = true) {
   const rows = zone?.known ? list.filter((r) => !COVERED.includes(r.label)) : list, groups = [...new Set(rows.map((r) => r.group))], shown = all ? groups : groups.slice(0, 3);
   return h('div', { class: 'pp-groups' }, shown.map((g) => h('div', null, h(`h${level + 1}`, null, g), rows.filter((r) => r.group === g).slice(0, all ? undefined : groups.length > 2 ? 3 : 5).map((r) => h('div', { class: 'pp-stat' }, h('span', null, columnName(r.group, r.label)), h('b', null, r.text ?? DASH), r.rank?.above == null ? h('span') : Meter(r.rank.above), h('span', { class: 'pp-rk' }, r.rank ? `${ordinal(r.rank.rank)} of ${r.rank.of}` : ranks && r.value !== null && r.sample && r.sample.had < r.sample.least ? `needs ${r.sample.least}` : ''))))), zone?.node);
+}
+// ---------- expected points ----------
+/** Comparable PPG, xFP and +/- for the season the page shows, then every season on record. Only for the four positions it is made for, and only when this copy has it. */
+function expected(x) {
+  const { p, index } = x, book = expectedBook(); if (!book || !XFP_POSITIONS.includes(p.pos)) return null;
+  const y = chosen(x), line = y ? seasonLine(x.facts.book, index, p, y) : { index, p }; if (!line) return null;
+  const seasons = [index.season, ...seasonsOf(x)].map((s) => { const l = s === index.season ? { index, p } : seasonLine(x.facts.book, index, p, s), r = l ? expectedReader(l.index) : null; return l && l.p.games && r.here && r.of(l.p) ? { season: s, l, r, of: r.of(l.p) } : null; }).filter(Boolean);
+  const now = seasons.find((s) => s.season === line.index.season); if (!now) return null;
+  const status = xfpStatus(line.p.pos), where = `${line.index.season}, ${weeksText(1, line.index.regularThrough)}, a game`;
+  if (status === 'suspended' && !isCommissioner()) return Section('Expected points', where, Text(statusWords(line.p.pos, status)));
+  const fig = (key, name) => { const v = shownOf(now.of, key), at = now.r.rank(line.p, key); return h('div', null, h('b', null, v === null ? DASH : key === 'xpm' ? overText(v) : xfpText(v)), h('small', null, name, at ? h('span', null, `, ${line.p.pos}${at.rank} of ${at.of}`) : null)); };
+  const few = !now.r.enough(line.p) && status !== 'suspended' ? `Not ranked: ${now.of.used} of the ${line.index.ppgMinimum} games it takes.` : null, notes = [statusWords(line.p.pos, status), few, unpricedWords(now.of), gapWords(now.of)].filter(Boolean);
+  const cell = (s, key) => { const v = shownOf(s.of, key); return v === null ? DASH : key === 'xpm' ? overText(v) : xfpText(v); };
+  return Section('Expected points', where, [h('div', { class: 'pp-figs' }, h('div', null, h('b', null, one(line.p.ppg)), h('small', null, 'PPG, his official figure')), fig('cppg', 'Comparable PPG'), fig('xfp', status === 'validated' ? 'xFP' : `xFP, ${status === 'suspended' ? 'Suspended' : 'Provisional'}`), fig('xpm', '+/-')),
+    notes.map((t) => h('p', { class: 'pp-mu' }, t)),
+    seasons.length > 1 ? table(`${playerName(p)}, expected points by season`, [['Season', 1], ['Games'], ['PPG'], ['Comparable PPG'], ['xFP'], ['+/-']], seasons.map((s) => cells([[String(s.season)], String(s.of.used), one(s.l.p.ppg), cell(s, 'cppg'), cell(s, 'xfp'), cell(s, 'xpm')], { class: s === now ? 'is-me' : null })), 'pp-seasons') : null,
+    how('What these mean', [...XFP_MEANS.map(([k, t]) => `${k}: ${t}`), XFP_CREDIT])]);
 }
 /** An earlier season: the whole UPS regular season, which is all that is kept of its NFL statistics. */
 function pastStatistics(x, y) {
@@ -438,7 +457,7 @@ export const careerOnly = (x) => { level = 2; return pastContracts(x); };
 export function body(x, tab) {
   level = x.full ? 2 : 3;
   const two = (a, b, cls = '') => (x.full ? [h('div', { class: `pp-two ${cls}`.trim() }, h('div', null, a), h('div', null, b))] : [...a, ...b]);
-  if (tab === 'Performance') return [fourParts(x), topTwelve(x), statistics(x, true), ...two([career(x)], [peers(x)])].filter(Boolean);
+  if (tab === 'Performance') return [fourParts(x), topTwelve(x), expected(x), statistics(x, true), ...two([career(x)], [peers(x)])].filter(Boolean);
   if (tab === 'Game log') return [chart(x), gameLog(x)];
   if (tab === 'Contract') return two([...(x.full || x.p.franchiseId !== x.me ? [contract(x, 'Remaining salary schedule'), ProfileDecision(x)] : [ProfileDecision(x), contract(x, 'Remaining salary schedule')]), x.p.franchiseId === x.me ? null : choices(x), guarantee(x)], [terms(x), original(x), pastContracts(x), trail(x)], 'is-roomy');
   if (tab === 'Schedule') { const parts = schedule(x); return parts.length > 1 ? two([parts[0], standing(x)], [parts[1]], 'is-even') : [...parts, standing(x)]; }

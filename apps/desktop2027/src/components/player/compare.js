@@ -1,5 +1,7 @@
 // Compare: up to four players side by side, or two of them in seasons of their own. Any positions. Scores use everyone's finished weeks and never change
 // with a page's filters. What may be called highest, and what is hidden when seasons or positions differ, is in src/data/compare_model.js.
+import { ExpectedCell } from '../kit/expected.js';
+import { XFP_KEYS, XFP_POSITIONS, expectedReader } from '../../data/expected_points.js';
 import {followState} from '../../core/view_state.js';
 import { weeksText } from '../standings/as_of.js';
 import { h, uid } from '../../lib/dom.js';
@@ -110,8 +112,12 @@ export function PlayerCompare({ snapshot, franchiseId }) {
     const part = (name, under) => (mixed ? h('tr', { role: 'row', class: 'pp-part' }, h('th', { scope: 'colgroup', role: 'columnheader', colspan: String(cols.length + 1 + (differs ? 1 : 0)) }, name, h('small', null, under))) : null);
     const his = (name, field) => (mixed ? free(name, (c) => (c.p[field] ? h('b', null, rankText(c, field)) : quiet('Not ranked')), 'at his position') : null);
     const against = () => (current ? row('Against rostered players at his position', (c) => pay.get(c.id).betterThan, (x) => (x === 100 ? 'Better than all of them' : `Better than ${x}%`), { highlight: !kind.onePlayer, bar: true }) : null);
+    /** Comparable PPG, xFP and +/-, all three or none, and never marked highest: a big plus isn't a better player. None when nobody here plays a position it is made for. */
+    const expectedRows = () => (cols.some((c) => XFP_POSITIONS.includes(c.pos) && expectedReader(c.index).here) ? XFP_KEYS.map((k) => { const [name, under] = { cppg: ['Comparable PPG', 'the scoring xFP covers'], xfp: ['xFP', 'expected points, a game'], xpm: ['+/-', 'Comparable PPG less xFP'] }[k];
+      return free(name, (c) => { if (!c.p.games) return h('b', null, DASH); const at = expectedReader(c.index).rank(c.p, k); return [ExpectedCell(k, c.p, c.index, { strong: true }), at ? h('small', null, `${c.pos}${at.rank} of ${at.of}`) : null]; }, under); }) : []);
     const production = () => [part('Against his own position', 'The fair comparison across positions.'), his('Points rank', 'pointsRank'), his('PPG rank', 'ppgRank'), mixed ? against() : null,
       part('Raw points', 'Positions score differently, so a bigger number isn’t a better player.'), row(weeksWords ? `Points, ${weeksWords}` : 'UPS points', (c) => (c.p.games ? c.p.points : null), one, { diff: true, under: (c) => (mixed ? null : rankText(c, 'pointsRank')) }), row('PPG', (c) => (c.p.games ? c.p.ppg : null), one, { diff: true, under: (c) => (c.p.games && !mixed ? rankText(c, 'ppgRank') ?? 'Too few games to rank' : null) }),
+      ...expectedRows(),
       free('Games', (c) => { const lines = boxOf(c)?.lines ?? null; return [h('b', null, `${c.p.games} · ${lines ?? DASH}`), lines === null ? h('span', { class: 'sr-only' }, 'NFL statistics not available') : null]; }, `${GAME_COUNT} · ${LINE_COUNT}`),
       mixed ? null : against(),
       row('Last 4 games', form, one, { diff: true, under: (c) => { if (!c.p.games || form(c) === null || c.p.ppg === null) return null; const by = one(Math.abs(form(c) - c.p.ppg)); return by === '0.0' ? 'Same as his average' : `${form(c) > c.p.ppg ? '+' : '−'}${by} from his average`; } }),
@@ -133,7 +139,7 @@ export function PlayerCompare({ snapshot, franchiseId }) {
     const about = (what) => { const r = (c) => ask('playerBio', { playerId: c.id }, news).state; return (c) => { const x = what(bio.get(c.id)); return x ? h('b', null, String(x)) : quiet(bio.get(c.id) ? 'MFL doesn’t say' : r(c) === 'loading' ? 'Loading…' : 'Needs the league connection'); }; };
     const dynasty = () => [free('Age', about((b) => b?.age), 'today'), free('NFL draft', about((b) => b?.draft)), free('Position and bye', (c) => quiet(`${positionText(c.now)}${c.now.bye ? `, bye Week ${c.now.bye}` : ''}`))];
     const mode = () => { // two columns that aren't one season at one position: only what means the same in both
-      const rows = [group('production', kind.onePlayer ? 'each season’s UPS regular season' : null, () => [row('UPS points', (c) => (c.p.games ? c.p.points : null), one, { diff: true }), row('Games', (c) => c.p.games || null, String, { diff: true, of: 'MFL score weeks' }), row('PPG', (c) => (c.p.games ? c.p.ppg : null), one, { diff: true }),
+      const rows = [group('production', kind.onePlayer ? 'each season’s UPS regular season' : null, () => [row('UPS points', (c) => (c.p.games ? c.p.points : null), one, { diff: true }), row('Games', (c) => c.p.games || null, String, { diff: true, of: 'MFL score weeks' }), row('PPG', (c) => (c.p.games ? c.p.ppg : null), one, { diff: true }), ...expectedRows(),
         free('Points rank', (c) => (c.p.pointsRank ? h('b', null, `${kind.samePosition ? '' : `${c.pos} `}${rankLabel(c.index, c.p, 'pointsRank')} of ${c.p.pointsRank.of}`) : quiet('Not ranked')), 'at his position that season'), free('PPG rank', (c) => (c.p.ppgRank ? h('b', null, `${kind.samePosition ? '' : `${c.pos} `}${rankLabel(c.index, c.p, 'ppgRank')} of ${c.p.ppgRank.of}`) : quiet('Not ranked')), 'half the weeks or more'),
         kind.sameSeason ? null : free('UPS team', (c) => { const t = teamsThen(c); return t.length ? h('b', null, t.map(teamName).join(' → ')) : quiet('Not available'); }),
         kind.sameSeason ? null : free('Scoring rules', (c) => [h('b', null, formatText(c.season)), h('small', null, scoringText(c.season))])])];
