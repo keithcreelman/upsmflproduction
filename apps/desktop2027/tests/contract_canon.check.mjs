@@ -104,9 +104,9 @@ test('a franchise’s 2027 room and its rookies, from the salary list up',()=>{
   const cap=capRoom({snapshot:pinned,franchiseId:id,season:2027});assert.deepEqual([cap.used,cap.beforePenalties,cap.room],[128000,172000,161684]);
   // Slots 1.01 to 1.04 pay 15, 14, 13 and 12 (A1), and Round 1 can't go on the taxi squad. Round 6 pays 1, and counts only on the active roster.
   assert.deepEqual([1,2,3,4,11,12].map(pick=>rookieSalary({round:1,pick})),[15000,14000,13000,12000,5000,5000]);assert.deepEqual([2,3,5,6].map(round=>rookieSalary({round,pick:1})),[5000,2000,2000,1000]);
-  assert.deepEqual(rookieCap(pinned,id),{min:12000,max:16000},'12 with Round 6 on the taxi squad, 15 + 1 without');
-  assert.deepEqual([cap.room-16000,cap.room-12000],[145684,149684]);
-  const D=plannerInputs(pinned,{franchiseId:id,now:Math.round(team.asOf*1000)});assert.deepEqual(make(D).evaluate({moves:[]},{f:id}).after[1],[145684,149684],'Cap Plan');
+  assert.deepEqual(rookieCap(pinned,id),{min:12000,max:14000},'his Round 1 pick came from a team that plays for 1.03 or 1.04: 12 with Round 6 on the taxi squad, 13 + 1 without');
+  assert.deepEqual([cap.room-14000,cap.room-12000],[147684,149684]);
+  const D=plannerInputs(pinned,{franchiseId:id,now:Math.round(team.asOf*1000)});assert.deepEqual(make(D).evaluate({moves:[]},{f:id}).after[1],[147684,149684],'Cap Plan');
   assert.equal(effects(pinned,newDraft([id,'0001']),{ahead:1,money:0})[id].years[1].roomBefore,161684,'Trade war room');
  }finally{setLeagueAnswers(null);}
 });

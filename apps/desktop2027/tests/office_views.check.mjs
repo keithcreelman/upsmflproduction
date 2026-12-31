@@ -16,7 +16,7 @@ import { store } from '../src/core/store.js';
 import { nameTrouble } from '../src/data/saved_views.js';
 import { setWhose, keepApart } from '../src/core/whose.js';
 import { playerIndex } from '../src/data/player_index.js';
-import { FIGURES } from '../src/data/efficiency.js';
+import { COUNTS, FIGURES } from '../src/data/efficiency.js';
 import { CHANCES, MERGED, PRODUCTION, STATS, ZONE, ZONE_POS } from '../src/data/football_stats.js';
 import { adjustedBefore, allowedBefore } from '../src/data/matchups.js';
 import { CATEGORIES as FOUR, TOP_TWELVE, scoringSplit, topTwelveWeeks } from '../src/data/starter_level.js';
@@ -26,7 +26,7 @@ import { formColumns } from '../src/components/front_office/performance_view.js'
 import { Chip, givesUp, givesWords } from '../src/components/front_office/matchup_view.js';
 
 const S = readPinnedProjection(APP), index = playerIndex(S), book = readStatistics(APP), near = (a, b, by, why = '') => assert.ok(Math.abs(a - b) <= by, `${why} ${a} is not ${b}`), twice = (list) => list.filter((x, i) => list.indexOf(x) !== i);
-const POS = ['QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB', 'PK', 'PN'], posOf = (k) => STATS[k]?.pos ?? ZONE_POS[k] ?? FIGURES[k]?.pos;
+const POS = ['QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB', 'PK', 'PN'], posOf = (k) => STATS[k]?.pos ?? ZONE_POS[k] ?? FIGURES[k]?.pos ?? COUNTS[k]?.pos;
 
 // ---------- one statistic, one meaning ----------
 test('one label, one name and one source for each football statistic, whatever the position', () => {
@@ -44,7 +44,7 @@ test('a position is only offered statistics its saved box scores have', () => {
   for (const list of [PRODUCTION, CHANCES]) for (const [pos, keys] of Object.entries(list)) { assert.deepEqual(twice(keys), [], pos); for (const k of keys) for (const p of pos === 'IDP' ? ['DL', 'LB', 'DB'] : [pos]) assert.ok(posOf(k)?.includes(p), `${k} at ${p}`); }
 });
 test('the list of columns has each one once, in one category, and an old key leads to the one that took its place', () => {
-  assert.deepEqual(twice(EVERY), []); assert.equal(CATEGORIES.length, 6); for (const k of [...Object.keys(STATS), ...Object.keys(ZONE), ...Object.keys(FIGURES), ...PLAYS, ...SPLITS, 't12', 'main']) assert.ok(EVERY.includes(k), k);
+  assert.deepEqual(twice(EVERY), []); assert.equal(CATEGORIES.length, 6); for (const k of [...Object.keys(STATS), ...Object.keys(ZONE), ...Object.keys(COUNTS), 'vol', 'volt', ...Object.keys(FIGURES), ...PLAYS, ...SPLITS, 't12', 'main']) assert.ok(EVERY.includes(k), k);
   for (const [old, now] of Object.entries(MERGED)) { assert.ok(EVERY.includes(now), `${old} to ${now}`); assert.ok(!EVERY.includes(old), old); }
   for (const views of [PRESETS, LEAGUE_VIEWS]) for (const [name, p] of Object.entries(views)) for (const [k] of p.columns ?? []) assert.ok(EVERY.includes(k), `${name}: ${k} can be taken out and never put back`);
 });
@@ -62,9 +62,10 @@ const draw = (id, whole) => { const p = who(id), r = { id, pos: p.pos, name: p.n
 onPage(() => { for (const pos of ${JSON.stringify(POS)}) out.idle[pos] = draw(idle(pos)); for (const id of ['10700', '13589', '16161', '14832', '16212', '16680', '14985', '14225']) { out.busy[id] = { pos: who(id).pos, cells: draw(id) }; out.whole[id] = draw(id, true); } out.amounts = Object.keys(out.busy['10700'].cells).filter(isAmount); });
 console.log(JSON.stringify(out));`], { encoding: 'utf8', maxBuffer: 1 << 26 });
   assert.equal(run.status, 0, run.stderr); return (out = JSON.parse(run.stdout)); }; })();
-const FOOTBALL = [...Object.keys(STATS), ...Object.keys(ZONE), ...Object.keys(FIGURES)];
+const FOOTBALL = [...Object.keys(STATS), ...Object.keys(ZONE), ...Object.keys(COUNTS), ...Object.keys(FIGURES)];
 test('a player with no games: every column says so in words, none shows a figure and none can be put in order', () => {
   for (const [pos, row] of Object.entries(cells().idle)) for (const [k, [text, order]] of Object.entries(row)) {
+    if (k === 'avl') { assert.match(text, /^0% 0 of \d+|^–No (NFL roster|game applies)/, `${pos}: none of the games he could have played is a real 0%`); continue; }
     assert.equal(order, null, `${pos} ${k} is put in order as ${order}`); assert.doesNotMatch(text, /\d%|\b0\b/, `${pos} ${k}: ${text}`); assert.match(text, /[a-z]{2}/i, `${pos} ${k} says nothing`);
     if (FOOTBALL.includes(k) && k !== 'ef' && !FIGURES[k]) assert.match(text, posOf(k).includes(pos) ? /^No games$/ : /^–Not a statistic for his position$/, `${pos} ${k}`);
   }
@@ -89,7 +90,7 @@ test('a copy without the statistics says so, and still puts nobody in order by t
 // ---------- Top-12 Weeks ----------
 test('Top-12 Weeks: quarterbacks only, a share of the games he played, ties at 12th in, and no game before a missed week or after the regular season', () => {
   const f = (list) => list.map((x, i) => ({ week: i + 1, points: x === null ? null : x === 0 ? 0 : 50 - x, place: x === null || x === 0 ? null : x })), qb = (list, more = {}) => ({ id: 'x', pos: 'QB', finishes: f(list), ...more }), ix = { season: 2026, regularThrough: 8 };
-  assert.deepEqual(topTwelveWeeks(qb([1, 12, 12, 13, null, 0, 30, null, 1]), ix), { top: 3, games: 6, share: 50, few: true }, 'Week 9 is past the end, a missed week isn’t a game, and a 0.0 is one'); assert.equal(topTwelveWeeks(qb([1, 1, 1, 1, 1, 1, 13]), ix).few, false);
+  assert.deepEqual(topTwelveWeeks(qb([1, 12, 12, 13, null, 0, 30, null, 1]), ix), { top: 3, games: 6, share: 50, few: false, small: true }, 'Week 9 is past the end, a missed week isn’t a game, and a 0.0 is one'); assert.equal(topTwelveWeeks(qb([1, 1, 1, 1, 1, 1, 13]), ix).few, false);
   assert.equal(topTwelveWeeks(qb([null, null]), ix), null, 'no game is no share, not 0%'); assert.equal(topTwelveWeeks(undefined, ix), null); for (const pos of POS.slice(1)) assert.equal(topTwelveWeeks(qb([1, 1], { pos }), ix), null, pos); assert.equal(TOP_TWELVE, 12);
 });
 test('Top-12 Weeks in 2026, against figures worked out apart', () => {
@@ -100,7 +101,7 @@ test('Top-12 Weeks in 2026, against figures worked out apart', () => {
 test('Top-12 Weeks is a figure beside Boom to bust: still four categories, no fifth, and never called QB1', () => onPage(() => {
   assert.deepEqual(FOUR.map(([, name]) => name), ['Boom', 'Startable only', 'Below starter level', 'Bust']); assert.equal(SPLITS.length, 4); assert.ok(!SPLITS.includes('t12'));
   const cols = formColumns({ index }, 'QB'), p = index.byId.get('10700'), r = (x) => ({ id: x.id, pos: x.pos, player: x }), text = (x) => drawn(cols.t12.render(r(x))).textContent; assert.equal(Object.values(scoringSplit(p, index).count).reduce((a, b) => a + b, 0), 14, 'the four are still every game');
-  assert.match(text(p), /^50% 7 of 14$/); assert.match(text(index.byId.get('16161')), /^–For quarterbacks only$/); assert.equal(cols.t12.sortValue(r(index.byId.get('16161'))), null); assert.equal(cols.t12.label, 'Top-12 Weeks');
+  assert.match(text(p), /^50% 7 of 14$/); assert.match(text(index.byId.get('16161')), /^–For quarterbacks only$/); assert.equal(cols.t12.sortValue(r(index.byId.get('16161'))), null); assert.equal(cols.t12.label, 'Top-12 %'); assert.equal(cols.nt12.label, 'Top-12 weeks', 'a total is weeks and a share has its sign'); assert.equal(drawn(cols.nt12.render(r(p))).textContent, '7 of 14'); assert.equal(cols.nt12.sortValue(r(p)), 7);
   const four = PRESETS.Performance.groups(2026, 'Week 16', { regular: '', latest: '', amounts: '' }).find(([k]) => k === 'four'); assert.deepEqual(four[3], SPLITS, 'and it doesn’t stand under their heading');
   for (const f of ['performance_view.js', 'contracts_table.js', 'roster_presets.js']) assert.doesNotMatch(readFile(`${APP}/src/components/front_office/${f}`), /\bQB1\b/, f);
 }));
@@ -193,7 +194,7 @@ describe('an owner’s own views', () => {   // a group of its own, so its hooks
     saveNew('roster', 'Cut list', view(['cut', 'y0']), TAKEN); useView('roster', 'Cut list'); store.set('office.columns.roster', ['age']); carryOver('roster', 'Overview'); assert.deepEqual(ownViews('roster')['Cut list'].columns, ['cut', 'y0']);
   });
   test('a view made from Performance keeps which statistics it was showing, and a name or a position that can’t be right is turned away', () => {
-    saveNew('roster', 'Bust watch', view(['stw', '*', 'con'], { how: 'split' }), TAKEN); saveNew('roster', 'Plain', view(['ppg', 'y0'], { how: 'split' }), TAKEN); assert.deepEqual([ownViews('roster')['Bust watch'].how, ownViews('roster').Plain.how], ['split', null], 'only where * stands for something');
+    saveNew('roster', 'Bust watch', view(['stw', '*', 'con'], { how: 'split' }), TAKEN); saveNew('roster', 'Passers', view(['ppg', 'vol', '*'], { how: 'one', pos: 'QB' }), TAKEN); assert.equal(ownViews('roster').Passers.how, 'one', 'the table on show today'); saveNew('roster', 'Plain', view(['ppg', 'y0'], { how: 'split' }), TAKEN); assert.deepEqual([ownViews('roster')['Bust watch'].how, ownViews('roster').Plain.how], ['split', null], 'only where * stands for something');
     updateOwn('roster', 'Bust watch', view(['*'], { how: 'plays' })); assert.equal(ownViews('roster')['Bust watch'].how, 'plays');
     for (const name of ['performance', 'BUST WATCH', 'constructor', 'toString', '__proto__']) assert.notEqual(saveNew('roster', name, view(['y0']), TAKEN), '', name);
     store.set(`office.sets.roster.by.${A}`, JSON.parse('{"constructor":["y0"],"Fine":{"columns":["y0"],"pos":"ZZ","how":"x"}}')); assert.deepEqual(ownViews('roster'), { Fine: { columns: ['y0'], sort: null, pos: null, how: null } });

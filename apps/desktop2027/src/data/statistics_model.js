@@ -100,8 +100,6 @@ export function boxesFromSums(players,index,to){
  for(const p of players){const id=String(p.mfl_id),lines=p.games??null,totals=Object.fromEntries(Object.entries(p.s??{}).filter(([k])=>!isTeamTotal(k))),sorted=lines===null?null:sortSums(scoresOf(index.byId.get(id)).slice(0,to),lines);byId.set(id,entry(lines,sorted?.games??null,sorted?.zero??null,0,0,null,totals,sorted?totals:null));}
  return {through:to,weeks:to,byId,missing:new Map()};
 }
-/** The team each player was on, by week, from the weeks he has a line in: Map(id -> [[week, team]]), or null when this copy hasn't got the season. */
-export function teamWeeks(book,season){const s=seasonOf(book,season);return !s||season!==book.season?null:new Map(s.players.map(([number,weeks])=>[String(number),weeks.map(w=>[w[0],w[1]])]));}
 const perGame=box=>Object.fromEntries(Object.keys(box.totals).map(k=>[k,isShare(k)?box.totals[k]:aGame(box,t=>t[k])]));
 /** The statistics a set of positions has, in order: [{group, label, key}]. A statistic nobody has a figure for is left out. */
 export function statColumns(positions,book){

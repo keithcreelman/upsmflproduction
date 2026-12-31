@@ -16,8 +16,8 @@ export function statLine(p){
 const VALUE={pointsRank:r=>r.p.pointsRank?.rank??null,ppgRank:r=>r.p.ppgRank?.rank??null,name:r=>r.p.name,team:r=>r.p.franchiseId?franchiseById(r.p.franchiseId).name:null,position:r=>r.p.pos,games:r=>r.games||null,points:r=>r.p.points,ppg:r=>r.p.ppg};
 const valueOf=key=>VALUE[key]??(key.startsWith('u:')?r=>r.use?.[key]??null:key.startsWith('s:')?r=>r.stat?.(key)??null:/^w\d+$/.test(key)?r=>r.p.finishes.find(f=>f.week===Number(key.slice(1)))?.points??null:r=>r[key]??null);
 /** Unknown values go last either way. then: a second column for equal values; after that the name, then the player number. */
-export function sortLines(lines,{key,dir,then=null}){
- const by=[{key,dir},then].filter(Boolean).map(s=>({v:valueOf(s.key),sign:s.dir==='desc'?-1:1}));
+export function sortLines(lines,{key,dir,then=null,ties=[]}){
+ const by=[{key,dir},then,...ties].filter(Boolean).map(s=>({v:valueOf(s.key),sign:s.dir==='desc'?-1:1}));
  return lines.slice().sort((a,b)=>{
   for(const {v,sign} of by){const x=v(a),y=v(b);if(x===null||y===null){if(x!==y)return x===null?1:-1;}else if(x!==y)return (typeof x==='string'?x.localeCompare(y):x-y)*sign;}
   return (a.p.name??'').localeCompare(b.p.name??'')||a.p.id.localeCompare(b.p.id,'en',{numeric:true});});

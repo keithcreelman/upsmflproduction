@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {reconcileArticle,reconcilePreview,validateArticles,nodeText,parse} from '../scripts/lib/center_articles.mjs';
 import {PINS} from '../scripts/lib/source_pins.mjs';
+import {readPinnedArticles,readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
+import {APP} from './lib/files.mjs';
 const entry={id:'2026-wk01-ups-center',sections:[{id:'one'}]};
 const page=(body,{head='The Big Story',id='one'}={})=>'<html><body><div class="wire-page"><div class="uc"><header class="mast"><div class="wire-eyebrow">Week 1</div><h1 class="wire-hl">Title</h1><p class="show">At the desk</p><p class="wire-dek">Sample Owner &amp; co</p></header><section class="wire-sec" id="'+id+'" data-title="x"><h2 class="label">'+head+' <small>a note</small></h2>'+body+'</section></div></div><script data-wire-runtime></script></body></html>';
 const body=(b,o)=>reconcileArticle(page(b,o),entry).sections[0].body;
@@ -70,4 +72,9 @@ test('the build check refuses unknown tags, styles, addresses, emails and extra 
  const ok=()=>({snapshotDate:PINS.snapshotDate,issues:[reconcileArticle(page('<p>Fine.</p>'),entry)]});assert.ok(validateArticles(ok()));assert.equal(text('<p>Fine.</p>'),'Fine.');
  const put=n=>a=>a.issues[0].sections[0].body.push(n);
  for(const m of [put(['script',0,'x']),put(['p','evil','x']),put(['p',0,'https://example.com']),put(['p',0,'someone@example.com']),put(['crest','0013']),put(['graph',[[0,140,'up']],[]]),put(['graph',[[0,10,'purple']],[]]),a=>a.issues[0].owner='x',a=>a.snapshotDate='2020-01-01',a=>a.issues=[]]){const a=ok();m(a);assert.throws(()=>validateArticles(a),/refused/);}
+});
+test('every published issue is in the build with its words, an issue in a new layout included',()=>{
+ const snapshot=readPinnedProjection(APP),all=readPinnedArticles(APP,snapshot);assert.equal(all.issues.length,snapshot.center.issues.length);
+ for(const i of all.issues){assert.ok(i.sections.length>=2,i.id);for(const s of i.sections)assert.ok(s.title&&s.body.map(nodeText).join('').trim().length>20,i.id+' '+s.title);}
+ for(const i of snapshot.center.issues.filter(i=>i.kind==='weekly'))assert.equal(all.issues.find(a=>a.id===i.id).sections.length,i.sections.length+(i.sectionsWithheld??0),i.id+': as many sections as the league’s own list says');
 });

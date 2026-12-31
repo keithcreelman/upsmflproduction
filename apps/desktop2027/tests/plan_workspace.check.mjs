@@ -95,7 +95,7 @@ test('all 12 teams: a position’s strength is the same on Home, the Roster and 
   let named = 0; for (const id of TEAMS) {
     const d = openDesk(S, officeTeam(S, id)); d.book.edit((b) => { b.list = [{ id: 'a', n: 'My plan', moves: [], buys: [], pk: {}, cap: {} }]; b.cur = 'a'; }); const x = openDesk(S, officeTeam(S, id)), home = offDesk(S, id), roster = read(NextSeasonSummary(x)), plan = read(Board(x, { decide: '', byDeadline }).node);
     for (const [i, r] of depthOf(x).entries()) { const words = read(Strength(x, r)).trim(), h = depthOf(home)[i]; assert.deepEqual(h.signed.map((p) => p.id), r.signed.map((p) => p.id)); assert.deepEqual(strengthOf(h, home.index)?.share, strengthOf(r, x.index)?.share); if (words.length > 3) { named++; assert.ok(roster.includes(words), `${id} ${r.pos}, Roster: ${words}`); assert.ok(plan.includes(words), `${id} ${r.pos}, Cap Plan`); } }
-    const best = strengthOf(depthOf(x).find((r) => r.pos === 'QB'), x.index)?.looked[0]?.row; if (best?.player) { const t = topTwelveWeeks(best.player, x.index); if (t) assert.match(roster, new RegExp(`top-12 weeks ${Math.round((100 * t.top) / t.games)}%`, 'i')); }
+    const best = strengthOf(depthOf(x).find((r) => r.pos === 'QB'), x.index)?.looked[0]?.row; if (best?.player) { const t = topTwelveWeeks(best.player, x.index); if (t) assert.match(roster, new RegExp(`top-12 ${Math.round((100 * t.top) / t.games)}%`, 'i')); }
   } assert.ok(named > 60, `${named} compared`);
 }));
 

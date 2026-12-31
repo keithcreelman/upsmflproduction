@@ -5,15 +5,16 @@ Reads files already on this computer. It asks the network, the league server and
   --weekly DIR...  the same nflverse weekly box files capture_statistics.py read: sp_<season>.csv, or one parquet with every season (the first that has a season wins)
   --pbp DIR        nflverse play_by_play files: pbp_<season>.parquet
   --ids FILE...    player number maps with mfl_id and gsis_id. The first file that has a player wins. Never matched by name.
-  --rosters FILE...  nflverse weekly rosters, roster_weekly_<season>. Optional, and used only once the source is approved: they name his NFL team in every game with no line.
+  --rosters FILE...  nflverse weekly rosters, roster_weekly_<season> (approved December 31, 2026): they name his NFL team in every game with no line.
   --report FILE    where to write what was settled and what wasn't. Optional.
   --write          put the section in. Without it everything is worked out and checked, and nothing is saved.
 
 The rules are the reporting register's (SPEC_SHARES, December 30, 2026). A share is the sum of his chances over the sum of his team's, in the games he played. Regular season.
   weeks  {team: a place a week}. Each is the team's own total over everybody in the box scores: targets, catches, air yards, rushes; and its rushes inside the 20 from the plays, kneel-downs
          left out. null when that team has no box score on file for the week. A team's total never comes from a player's line.
-  on     his games this season with an MFL 0.0 and no line, and the NFL team he was on: [[week, team]]. It is there only when the lines either side of the week name one team, or his last line and
-         the team MFL has him on since. Otherwise the week isn't listed, and he has no share: nobody guesses a team.
+  on     his games this season with an MFL 0.0 and no line, and the NFL team he was on: [[week, team]], from the weekly roster. Without one it is there only when the lines either side of the
+         week name one team, or his last line and the team MFL has him on since. Otherwise the week isn't listed, and he has no share: nobody guesses a team.
+Every roster is held against the box scores first: it has to name the same team as every line of that season, or nothing is saved.
   past   an earlier season is kept as sums, so a player whose games aren't exactly his lines gets sums of his own over his games: [id, games, his five, his team's five].
          [id] alone: he had such a game and his team that week isn't settled. A player who isn't listed needs no change: the sums already saved are over his games.
 """
@@ -58,8 +59,10 @@ def main():
     def rosters(files, season):
         out = {}
         for f in files:
-            d = pd.read_csv(f, usecols=["season", "game_type", "week", "gsis_id", "team"], low_memory=False); d = d[(d.season == season) & (d.game_type == "REG")].dropna(subset=["gsis_id"])
-            out.update({(g, int(w)): team(t) for g, w, t in zip(d.gsis_id, d.week, d.team)})
+            use = ["season", "game_type", "week", "gsis_id", "team"]; d = pd.read_parquet(f, columns=use) if f.endswith(".parquet") else pd.read_csv(f, usecols=use, low_memory=False)
+            d = d[(d.season == season) & (d.game_type == "REG")].dropna(subset=["gsis_id"])
+            for g, w, t in zip(d.gsis_id, d.week, d.team):
+                assert out.setdefault((g, int(w)), team(t)) == team(t), (season, "a roster has one player on two teams in one week", g, int(w))
         return out
     every = {f: pd.read_parquet(f, columns=["season", "season_type", "week", "player_id", "team", *BOX.values()]) for f in a.weekly if f.endswith(".parquet")}
     weeks_now, on, past, report = {}, {}, {}, []
@@ -77,7 +80,8 @@ def main():
         if current: weeks_now = {t: [chances.get((w, t)) for w in range(1, last + 1)] for t in sorted({t for _, t in chances})}
         lines = collections.defaultdict(dict)
         for r in box.itertuples(): lines[r.player_id][r.week] = [r.team, *[whole(getattr(r, v)) for v in BOX.values()], mine20.get((r.week, r.player_id), {}).get("in20", 0)]
-        named, known = rosters(a.rosters, season), rosters(a.check, season); found = collections.Counter(); unsettled, rows, gap20 = [], [], 0
+        named, known = rosters(a.rosters, season), rosters(a.check, season); off = [(g, w) for g, ws in lines.items() if isinstance(g, str) for w, v in ws.items() if a.rosters and named.get((g, w)) != v[0]]; assert not off, (season, "the roster and the box score name different teams", off[:5])
+        found = collections.Counter(); unsettled, rows, gap20 = [], [], 0
         league_rows = [(int(p), place.get(int(p)), v) for p, v in league["scores"].items()] if current else [(p, book["groups"][g], pts) for p, g, _, pts, *_ in s["players"]]
         for p, pos, scores in league_rows:
             who = ids.get(p); own = lines.get(who, {})

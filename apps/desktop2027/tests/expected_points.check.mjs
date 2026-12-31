@@ -64,3 +64,20 @@ test('the three columns go together: in every list they are added and taken away
  for(const list of [EVERY,...Object.values(PRESETS).map(p=>p.columns.map(([k])=>k)),...Object.values(LEAGUE_VIEWS).filter(p=>p.columns).map(p=>p.columns.map(([k])=>k))])assert.ok(!list.includes('cppg')&&!list.includes('xpm'),'only the bundle can be chosen');assert.ok(EVERY.includes('xfp'));
  assert.ok(setColumns('production').includes('@xfp'));
 });
+test('how current the figures are: said in words, and out of date only when a finished week is missing from them',()=>{
+ const book={...bookOf([]),checkedOn:'2026-12-31'},week=index.everyoneThrough;assert.ok(week>=16);
+ assert.equal(X.expectedWhen(index,{...book,through:week}),`Expected points through Week ${week}, 2026, checked Dec 31, 2026.`);
+ assert.equal(X.expectedWhen(index,book),`Expected points through Week 14, 2026, checked Dec 31, 2026. Out of date: scores are in through Week ${week}.`);
+ assert.doesNotMatch(X.expectedWhen(index,{...book,checkedOn:null}),/checked/,'a day nobody wrote down isn’t made up');assert.equal(X.expectedWhen(index,null),null);
+ // the UPS regular season ends at Week 14, so a season table with figures through Week 14 covers the same weeks as its PPG
+ assert.equal(X.expectedLate(index,book),null);assert.deepEqual(X.expectedLate(indexForWeeks(index,1,14),{...book,through:12}),{through:12,to:14});assert.deepEqual(X.expectedLate({...index,games:4},book),{through:14,to:index.through},'each player’s latest games run past it');
+ const words=(from,to,more={})=>X.lateWords({...indexForWeeks(index,from,to),...more},{...book,through:14});assert.deepEqual([words(1,14),words(13,16),words(14,16),words(15,16),words(1,16),words(1,16,{games:4})],[null,'Weeks 13–14','Week 14','none of these weeks yet','Weeks 1–14','games through Week 14'],'the weeks named are the ones the figures cover');
+ assert.equal(X.expectedLate({...index,past:true},{...book,through:3}),null,'a finished season is whole');
+ assert.ok(X.expectedNotes(['QB'],index,book).some(t=>/Out of date/.test(t))&&X.expectedNotes(['QB'],index,book).some(t=>/^Provisional: /.test(t)));
+});
+test('Provisional is said once for a table of one position, and on each row when positions are mixed',async()=>{
+ const {expectedColumns}=await import('../src/components/kit/expected.js'),heads=pos=>Object.values(expectedColumns(index,undefined,{pos})).map(c=>[c.label,c.sub]);
+ // this copy has no figures, so every position reads as suspended and nothing is called provisional
+ assert.deepEqual(heads('QB'),[['Comparable PPG','same scoring as xFP'],['xFP/G','expected, a game'],['vs. xFP','Comparable less xFP/G']]);assert.deepEqual(heads('QB'),heads(null));
+ inFolder([file()],{},d=>{const b=readExpectedPoints(d);assert.match(b.checkedOn,/^2026-\d\d-\d\d$/,'the day of the check goes with the figures');});
+});

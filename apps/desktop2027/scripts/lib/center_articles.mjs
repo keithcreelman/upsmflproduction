@@ -3,7 +3,8 @@
 import {PINS} from './source_pins.mjs';
 import {readPinnedFile} from './league_calendar_snapshot.mjs';
 import {CENTER_SOURCE} from './center_snapshot.mjs';
-import {reconcileArticle,reconcilePreview,validateArticles as valid} from '../../src/data/center_words.js';
+import {reconcileArticle,reconcilePreview,readPublished,validateArticles as valid} from '../../src/data/center_words.js';
+import {crestOf} from '../../src/data/center_now.js';
 export {parse,NODE_TAGS,NODE_CLASSES,GRAPH_TONES,nodeText,reconcileArticle,reconcilePreview,ISSUE_ID} from '../../src/data/center_words.js';
 const refuse=why=>{throw Error('UPS Center article refused: '+why);};
 export const articlePath=id=>'site/wire/articles/'+id.slice(0,4)+'/'+id+'.html';
@@ -15,6 +16,8 @@ export function readTrackedArticles(cwd,center,pins=PINS){
  if(JSON.stringify(issues.map(i=>i.id).sort())!==JSON.stringify([...listed].sort()))refuse('pinned issues differ from the published list');
  return validateArticles({snapshotDate:pins.snapshotDate,issues:issues.map(i=>{
   const entry=byId.get(i.id);if(entry?.status!=='live')refuse('issue is not published');
-  return (i.kind==='weekly'?reconcileArticle:reconcilePreview)(readPinnedFile(cwd,pins,articlePath(i.id),pins.articles[i.id]),entry);
+  const html=readPinnedFile(cwd,pins,articlePath(i.id),pins.articles[i.id]);
+  // An issue laid out in a new way is read the way the page reads one on the day it comes out: all its words, its charts as their labels, its pictures counted as left out.
+  try{return (i.kind==='weekly'?reconcileArticle:reconcilePreview)(html,entry);}catch{const a=readPublished(html,entry,{crest:crestOf});return {...a,headline:i.kind==='weekly'?null:a.headline,left:{links:a.left.links,pictures:a.left.pictures,notes:a.left.notes}};}
  })});
 }

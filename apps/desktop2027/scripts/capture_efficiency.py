@@ -7,8 +7,9 @@ Reads files already on this computer. It asks the network, the league server and
 
 What is counted (regular season, two-point tries left out). A week is kept as sums, so any run of weeks can be added up:
   QB      dropbacks: every pass attempt, sack and scramble; not spikes or kneel-downs. Their EPA. Throws with an expected completion rate, and completions over it.
-  RB      carries, not kneel-downs, and the ones that left the offense better placed than before (EPA above zero).
-  WR, TE  targets, and the EPA of those plays.
+  RB      carries, not kneel-downs, the ones that left the offense better placed than before (EPA above zero), and their EPA. Targets, and the EPA of those plays.
+  WR, TE  targets, and the EPA of those plays. For them and backs, end-zone targets: thrown to the goal line or past it, from anywhere on the field.
+  PK      field goals tried and made from under 45 yards, 45 to 59, and 60 or more, which are the league's own scoring steps. A blocked kick is a try.
 Earlier seasons are left out on purpose: the league's own figures for 2023 to 2025 were made another way, so nothing here is ever added across seasons.
 Every line is checked against the player's box score in the same file. One that doesn't match stops the run, so a wrong number map can't get through.
 """
@@ -17,7 +18,8 @@ from pathlib import Path
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-FIELDS = {"QB": ["dropbacks", "dropback_epa", "rated_throws", "over_expected"], "RB": ["runs", "good_runs"], "WR": ["looks", "look_epa"], "TE": ["looks", "look_epa"]}
+FIELDS = {"QB": ["dropbacks", "dropback_epa", "rated_throws", "over_expected"], "RB": ["runs", "good_runs", "run_epa", "looks", "look_epa", "end_zone"], "WR": ["looks", "look_epa", "end_zone"], "TE": ["looks", "look_epa", "end_zone"],
+          "PK": ["near_tries", "near_made", "mid_tries", "mid_made", "far_tries", "far_made"]}
 
 
 def kept(v): v = round(float(v), 3); return int(v) if v == int(v) else v
@@ -32,7 +34,7 @@ def main():
     ids = {}
     for r in csv.DictReader(open(a.ids, encoding="utf-8")):
         if r["mfl_id"].isdigit() and r["gsis_id"].startswith("00-"): ids.setdefault(int(r["mfl_id"]), r["gsis_id"])
-    d = pd.read_parquet(a.pbp, columns=["season", "season_type", "week", "play_type", "two_point_attempt", "sack", "qb_scramble", "passer_player_id", "rusher_player_id", "receiver_player_id", "epa", "qb_epa", "cpoe", "success"])
+    d = pd.read_parquet(a.pbp, columns=["season", "season_type", "week", "play_type", "two_point_attempt", "sack", "qb_scramble", "passer_player_id", "rusher_player_id", "receiver_player_id", "epa", "qb_epa", "cpoe", "success", "air_yards", "yardline_100", "kicker_player_id", "kick_distance", "field_goal_result"])
     assert set(d.season) == {season}, "another season's plays"
     d = d[(d.season_type == "REG") & (d.week <= now["through"]) & (d.two_point_attempt != 1)]; assert int(d.week.max()) == now["through"]
     throw, run, scramble = d[d.play_type == "pass"], d[d.play_type == "run"], d[(d.play_type == "run") & (d.qb_scramble == 1)]
@@ -43,9 +45,11 @@ def main():
     for rows, who in ((throw, "passer_player_id"), (scramble, "rusher_player_id")): add(rows, who, "dropbacks"); add(rows, who, "dropback_epa", "qb_epa")
     rated = throw[throw.cpoe.notna()]; add(rated, "passer_player_id", "rated_throws"); add(rated, "passer_player_id", "over_expected", "cpoe")
     add(run, "rusher_player_id", "runs"); add(run[run.success == 1], "rusher_player_id", "good_runs"); add(throw, "receiver_player_id", "looks"); add(throw, "receiver_player_id", "look_epa", "epa")
+    add(run, "rusher_player_id", "run_epa", "epa"); add(throw[throw.air_yards >= throw.yardline_100], "receiver_player_id", "end_zone"); kicks = d[d.play_type == "field_goal"]; assert kicks.kick_distance.notna().all(), "a field goal with no distance"
+    for part, least, most in (("near", 0, 45), ("mid", 45, 60), ("far", 60, 100)): b = kicks[(kicks.kick_distance >= least) & (kicks.kick_distance < most)]; add(b, "kicker_player_id", part + "_tries"); add(b[b.field_goal_result == "made"], "kicker_player_id", part + "_made")
     # the check: what the box score says he did that week. Spikes are attempts in a box score, and a run on a fumble or a lateral can be nobody's carry, so those few may differ by a play or two.
     add(d[d.play_type == "qb_spike"], "passer_player_id", "spikes"); add(d[(d.play_type == "qb_kneel")], "rusher_player_id", "kneels"); add(scramble, "rusher_player_id", "scrambles")
-    group = {"QB": "QB", "RB": "RB", "FB": "RB", "WR": "WR", "TE": "TE"}; players, off, weeks_checked = [], [], 0
+    group = {"QB": "QB", "RB": "RB", "FB": "RB", "WR": "WR", "TE": "TE", "PK": "PK"}; players, off, weeks_checked = [], [], 0
     for number, weeks in now["players"]:
         pos = group.get(position.get(str(number))); who = ids.get(number)
         if not pos: continue
@@ -53,8 +57,10 @@ def main():
         for w in weeks:
             box = lambda k: w[names.index(k) + 2] if names.index(k) + 2 < len(w) else 0
             s = sums.get((who, w[0]), {}); get = lambda k: s.get(k, 0); weeks_checked += 1
-            want = box("pass_att") + box("pass_sacks") - get("spikes") + get("scrambles") if pos == "QB" else box("rush_att") - get("kneels") if pos == "RB" else box("targets")
+            want = box("pass_att") + box("pass_sacks") - get("spikes") + get("scrambles") if pos == "QB" else box("rush_att") - get("kneels") if pos == "RB" else box("fg_att") if pos == "PK" else box("targets")
             mine = get(FIELDS[pos][0])
+            if pos == "PK": mine = sum(get(k + "_tries") for k in ("near", "mid", "far")); assert sum(get(k + "_made") for k in ("near", "mid", "far")) == box("fg_made"), "field goals made"
+            if pos == "RB" and get("looks") != box("targets"): off.append((number, "RB targets", w[0], box("targets"), get("looks")))
             if mine != want: off.append((number, pos, w[0], want, mine))
             line = [kept(get(k)) for k in FIELDS[pos]]
             if any(line): rows.append([w[0], *line])

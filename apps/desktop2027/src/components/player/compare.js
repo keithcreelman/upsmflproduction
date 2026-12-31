@@ -1,7 +1,7 @@
 // Compare: up to four players side by side, or two of them in seasons of their own. Any positions. Scores use everyone's finished weeks and never change
 // with a page's filters. What may be called highest, and what is hidden when seasons or positions differ, is in src/data/compare_model.js.
 import { ExpectedCell } from '../kit/expected.js';
-import { XFP_KEYS, XFP_POSITIONS, expectedReader } from '../../data/expected_points.js';
+import { XFP_KEYS, XFP_POSITIONS, expectedReader, xfpStatus } from '../../data/expected_points.js';
 import {followState} from '../../core/view_state.js';
 import { weeksText } from '../standings/as_of.js';
 import { h, uid } from '../../lib/dom.js';
@@ -22,7 +22,7 @@ import { periodChoices, periodIndex, rankLabel, recentWeeks } from '../../data/b
 import { GROUPS, LAYOUTS, readOpen, layoutOf, leaders, kindOf, firstFocus, difference, LEADS } from '../../data/compare_model.js';
 import { scoringText, formatText } from '../../data/scoring_seasons.js';
 import { recordedAav } from '../../data/contract_text.js';
-import { TOP_TWELVE, playedWeeks, topTwelveWeeks } from '../../data/starter_level.js';
+import { TOP_TWELVE, availability, leftOutWords, playedWeeks, rosterWeeks, topTwelveWeeks } from '../../data/starter_level.js';
 import { dateLabel, moneyExact, snapshotDateLabel } from '../../format/index.js';
 import { Note } from '../../screens/shared.js';
 import { ask, dataOf } from './facts.js';
@@ -112,9 +112,9 @@ export function PlayerCompare({ snapshot, franchiseId }) {
     const part = (name, under) => (mixed ? h('tr', { role: 'row', class: 'pp-part' }, h('th', { scope: 'colgroup', role: 'columnheader', colspan: String(cols.length + 1 + (differs ? 1 : 0)) }, name, h('small', null, under))) : null);
     const his = (name, field) => (mixed ? free(name, (c) => (c.p[field] ? h('b', null, rankText(c, field)) : quiet('Not ranked')), 'at his position') : null);
     const against = () => (current ? row('Against rostered players at his position', (c) => pay.get(c.id).betterThan, (x) => (x === 100 ? 'Better than all of them' : `Better than ${x}%`), { highlight: !kind.onePlayer, bar: true }) : null);
-    /** Comparable PPG, xFP and +/-, all three or none, and never marked highest: a big plus isn't a better player. None when nobody here plays a position it is made for. */
-    const expectedRows = () => (cols.some((c) => XFP_POSITIONS.includes(c.pos) && expectedReader(c.index).here) ? XFP_KEYS.map((k) => { const [name, under] = { cppg: ['Comparable PPG', 'the scoring xFP covers'], xfp: ['xFP', 'expected points, a game'], xpm: ['+/-', 'Comparable PPG less xFP'] }[k];
-      return free(name, (c) => { if (!c.p.games) return h('b', null, DASH); const at = expectedReader(c.index).rank(c.p, k); return [ExpectedCell(k, c.p, c.index, { strong: true }), at ? h('small', null, `${c.pos}${at.rank} of ${at.of}`) : null]; }, under); }) : []);
+    /** Comparable PPG, xFP/G and vs. xFP, all three or none, and never marked highest: a big plus isn't a better player. None when nobody here plays a position it is made for. */
+    const expectedRows = () => (cols.some((c) => XFP_POSITIONS.includes(c.pos) && expectedReader(c.index).here) ? XFP_KEYS.map((k) => { const [name, under] = { cppg: ['Comparable PPG', 'the scoring xFP covers'], xfp: ['xFP/G', kind.samePosition && XFP_POSITIONS.includes(cols[0]?.pos) && xfpStatus(cols[0].pos) === 'provisional' ? 'expected points, a game · Provisional' : 'expected points, a game'], xpm: ['vs. xFP', 'Comparable PPG less xFP/G'] }[k];
+      return free(name, (c) => { if (!c.p.games) return h('b', null, DASH); const at = expectedReader(c.index).rank(c.p, k); return [ExpectedCell(k, c.p, c.index, { strong: true, said: kind.samePosition }), at ? h('small', null, `${c.pos}${at.rank} of ${at.of}`) : null]; }, under); }) : []);
     const production = () => [part('Against his own position', 'The fair comparison across positions.'), his('Points rank', 'pointsRank'), his('PPG rank', 'ppgRank'), mixed ? against() : null,
       part('Raw points', 'Positions score differently, so a bigger number isn’t a better player.'), row(weeksWords ? `Points, ${weeksWords}` : 'UPS points', (c) => (c.p.games ? c.p.points : null), one, { diff: true, under: (c) => (mixed ? null : rankText(c, 'pointsRank')) }), row('PPG', (c) => (c.p.games ? c.p.ppg : null), one, { diff: true, under: (c) => (c.p.games && !mixed ? rankText(c, 'ppgRank') ?? 'Too few games to rank' : null) }),
       ...expectedRows(),
@@ -123,8 +123,10 @@ export function PlayerCompare({ snapshot, franchiseId }) {
       row('Last 4 games', form, one, { diff: true, under: (c) => { if (!c.p.games || form(c) === null || c.p.ppg === null) return null; const by = one(Math.abs(form(c) - c.p.ppg)); return by === '0.0' ? 'Same as his average' : `${form(c) > c.p.ppg ? '+' : '−'}${by} from his average`; } }),
       row('Last 4 NFL weeks', (c) => c.p.recentPPG ?? null, one, { diff: true, under: (c) => (c.p.recentGames ? `${c.p.recentGames} ${c.p.recentGames === 1 ? 'game' : 'games'}` : null), of: weeksWords ? weeksText(...recentWeeks(cols[0].index)) : null }),
       wide('Points by week', WeekLanes(cols.map(scored), { weeks: weeksWide, most }), 'One scale for everyone. The dotted line is his median'), kind.onePlayer ? null : wide('PPG by season', seasons(), 'UPS regular seasons, one scale. A dash is a season with no score')];
-    const passers = cols.length > 0 && cols.every((c) => c.pos === 'QB');   // Top-12 Weeks is a quarterback's figure; for anyone else it is said in words
-    const consistency = () => [wide('Every score', ScoreLanes(cols.map(scored), { most }), 'One dot a game, points along the bottom. The upright line is his median'), row(passers ? 'Top-12 Weeks' : 'Weeks in the top 12 at his position', share, (x) => `${Math.round(x * 100)}%`, { under: (c) => { const t = topWeeks(c.p, c.index); return t ? `${t.top} of ${t.games} games` : null; } }), row(passers ? 'Weeks in the top 24' : 'Weeks in the top 24 at his position', (c) => { const t = topWeeks(c.p, c.index, 24); return t ? t.top / t.games : null; }, (x) => `${Math.round(x * 100)}%`, { under: (c) => { const t = topWeeks(c.p, c.index, 24); return t ? `${t.top} of ${t.games} games` : null; } }),
+    const thereOf = (c) => { const weeks = rosterWeeks(book, c.index, c.p.id); return weeks ? availability(c.p, c.index, weeks) : null; }, notThere = (c) => { const a = thereOf(c), left = a && leftOutWords(a); return a?.of ? `${a.played} of ${a.of} games${left ? `. Weeks left out: ${left}` : ''}` : null; };
+    const passers = cols.length > 0 && cols.every((c) => c.pos === 'QB');   // Top-12 % is a quarterback's figure; for anyone else it is said in words
+    const consistency = () => [wide('Every score', ScoreLanes(cols.map(scored), { most }), 'One dot a game, points along the bottom. The upright line is his median'), row(passers ? 'Top-12 %' : 'Weeks in the top 12 at his position', share, (x) => `${Math.round(x * 100)}%`, { under: (c) => { const t = topWeeks(c.p, c.index); return t ? `${t.top} of ${t.games} games` : null; } }), row(passers ? 'Weeks in the top 24' : 'Weeks in the top 24 at his position', (c) => { const t = topWeeks(c.p, c.index, 24); return t ? t.top / t.games : null; }, (x) => `${Math.round(x * 100)}%`, { under: (c) => { const t = topWeeks(c.p, c.index, 24); return t ? `${t.top} of ${t.games} games` : null; } }),
+      row('Availability', (c) => { const a = thereOf(c); return a?.share == null ? null : a.share / 100; }, (x) => `${Math.round(x * 100)}%`, { under: notThere }),
       wide('Finish each week', h('div', { class: 'pp-lanes is-strips' }, cols.map((c) => h('div', { class: 'pp-lane' }, h('div', { class: 'pp-lane-n' }, tagOf(c)), hasScore(c.p) ? WeekStrip(c.p) : quiet('No scores')))), 'at his position')];
     const used = cols.length && kind.samePosition ? USED[cols[0].pos] ?? [] : [];
     const opportunity = () => [...used.map(([label, key]) => row(`${label} per game`, (c) => aGame(boxOf(c), (t) => t[key]), one, { diff: true })), free('Snap share', () => Label({ family: 'data', value: 'withheld' }), 'no source is cleared for use')];

@@ -31,9 +31,10 @@ test('a franchise’s recent moves keep its last three trades, newest first, wit
 });
 test('a playoff week names the placement games MFL has really paired, in both brackets, with their picks',()=>{
  const row=key=>S.calendar.rows.find(r=>r.key===key&&r.season===S.season),paired=bothSides(S).flatMap(bracketGames).filter(g=>g.id==='placement'&&g.recorded),note=placementNote(S,row('playoffs2'));
- assert.equal(paired.length,2,'each bracket has one in Week 16');
+ assert.equal(paired.filter(g=>g.week===16).length,2,'each bracket has one in Week 16');
  assert.match(note,/UPS Championship 5th-place game: .+ v .+, for picks 1\.07 and 1\.08\. Hawktuah Bowl 5th-place game: .+ v .+, for picks 1\.05 and 1\.06\./);
- assert.equal(placementNote(S,row('finals')),null,'a game MFL hasn’t paired is never named');assert.equal(placementNote(S,row('playoffs1')),null);assert.equal(placementNote({...S,postseason:null},row('playoffs2')),null);
+ assert.equal(placementNote(S,row('finals')),'UPS Championship 3rd-place game: Blake Bombers v C-Town Chivalry, for picks 1.09 and 1.10. Hawktuah Bowl 3rd-place game: Gride v Cleon Ca$h, for picks 1.03 and 1.04.','the four teams that lost in Week 16; picks from A1');
+ const eve={...S,postseason:{currentWeek:16,completed:S.postseason.completed.filter(g=>g.week<16),upcoming:S.postseason.completed.filter(g=>g.week===16).map(({week,franchiseA,franchiseB})=>({week,franchiseA,franchiseB}))}};assert.equal(placementNote(eve,row('finals')),null,'a game MFL hasn’t paired is never named');assert.equal(placementNote(S,row('playoffs1')),null);assert.equal(placementNote({...S,postseason:null},row('playoffs2')),null);
 });
 test('the month grid names Week 16 the way every other page does',()=>{
  const text=onPage(()=>read(LeagueCalendar({snapshot:S,me:'0008',view:'League Calendar'})));

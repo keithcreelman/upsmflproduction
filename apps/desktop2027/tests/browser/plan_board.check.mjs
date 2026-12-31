@@ -46,7 +46,7 @@ test('one page, one plan: a choice opens its own window, changes the seasons, ca
       const cut = box.locator('.dc-which'); await to('front-office/decisions-and-cap-plan/cut', '.dc-cuts'); let tried = false;
       for (const b of await main.locator('.dc-cuts [data-fk$="-cut"]').all()) { await b.click(); await box.waitFor(); if (await cut.count()) { await cut.locator('[data-fk$="-cutend"]').click(); assert.ok(await box.locator('[data-fk$="-cutend-go"]').isDisabled()); assert.equal(await box.locator('[data-fk$="-cut-go"]').count(), 0); assert.match(await box.innerText(), /To cut today, use Cut now/); assert.match(await box.innerText(), /PPG/); await fits('a cut after the season'); tried = true; } await shut(); if (tried) break; } assert.ok(tried);
       // one kind of choice, by its own address
-      await to('front-office/decisions-and-cap-plan/tags', '.pb'); assert.match(await main.locator('.dc-board').innerText(), /one tag for offense \(12 players could use it\), one tag for defense, a kicker or a punter \(6 players could use it\)/); await fits('tags');
+      await to('front-office/decisions-and-cap-plan/tags', '.pb'); assert.match(await main.locator('.dc-board').innerText(), /one tag for offense \(10 players could use it\), one tag for defense, a kicker or a punter \(6 players could use it\)/); await fits('tags');
       await page.close();
     }));
     assert.deepEqual(errors, []); assert.deepEqual(sent, []);
@@ -87,7 +87,7 @@ test('auction strategies: a second one starts as a copy, a planned player change
 
 test('no choice is given as advice: Howden and White show each choice at its own cost, and opening one picks nothing (reviewed Dec 27, 2026)', { skip: !tools, timeout: 60000 }, () => site(async ({ page, to, words }) => {
   await to('front-office/decisions-and-cap-plan', '.pb'); const main = page.locator('#ups-main'), row = (n) => main.locator('.pb-p', { hasText: n }), box = page.locator('.dc-window'); assert.doesNotMatch(await words(main), /Cheapest|Recommended|Best way|Lowest/i);
-  await page.getByRole('button', { name: 'By deadline' }).click(); assert.match(await words(main), /one tag for offense \(12 players could use it\), one tag for defense, a kicker or a punter \(6 players could use it\)/);
+  await page.getByRole('button', { name: 'By deadline' }).click(); assert.match(await words(main), /one tag for offense \(10 players could use it\), one tag for defense, a kicker or a punter \(6 players could use it\)/);
   // a $3,000 tag for one season against two seasons at $4,000: both are on the row, and neither is marked as better
   assert.match(await words(row('Jordan Howden')), /MYM.*Extend.*Tag/i);
   const before = await page.locator('.fo-yr').nth(0).innerText(); await row('Jordan Howden').locator('.fo-nm').click(); await box.waitFor(); assert.match(await words(box), /MYM, 2 years.*\$4,000.*Franchise tag.*\$3,000/i); assert.doesNotMatch(await words(box), /Cheapest|Recommended|Best way|Lowest/i); assert.equal(await page.locator('.fo-yr').nth(0).innerText(), before); assert.equal(await main.locator('.pb-p.is-planned').count(), 0); await box.getByRole('button', { name: 'Compare them side by side' }).click(); const cards = box.locator('.dc-card');

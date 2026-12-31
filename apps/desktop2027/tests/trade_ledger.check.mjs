@@ -14,8 +14,8 @@ const byHand = (s) => { const at = (k) => s.lines.findIndex((l) => l.key === k),
 
 test('two teams: the column on screen adds up to the room, this season and next', () => {
   const sums = tradeLedger(snap, board(), { ahead: 1, money: 0 }), [now, next] = sums['0008'].seasons;
-  assert.deepEqual([line(now, 'limit'), line(now, 'active'), line(now, 'ir'), line(now, 'taxi'), line(now, 'charges'), line(now, 'roomBefore')], [300000, -223000, -18000, 0, -44000, 15000]); assert.equal(now.taxi, 8000, 'what the taxi squad is paid is said, and none of it counts');
-  assert.deepEqual([line(now, 'sent'), line(now, 'received'), line(now, 'cash'), line(now, 'roomAfter')], [64000, -5000, -32000, 42000]); assert.deepEqual([line(next, 'roomBefore'), line(next, 'cash'), line(next, 'roomAfter')], [172000, 0, 172000], 'traded salary counts in one season');
+  assert.deepEqual([line(now, 'limit'), line(now, 'active'), line(now, 'ir'), line(now, 'taxi'), line(now, 'charges'), line(now, 'roomBefore')], [300000, -209000, -18000, 0, -44000, 29000]); assert.equal(now.taxi, 8000, 'what the taxi squad is paid is said, and none of it counts');
+  assert.deepEqual([line(now, 'sent'), line(now, 'received'), line(now, 'cash'), line(now, 'roomAfter')], [64000, -5000, -32000, 56000]); assert.deepEqual([line(next, 'roomBefore'), line(next, 'cash'), line(next, 'roomAfter')], [172000, 0, 172000], 'traded salary counts in one season');
   const other = sums['0010'].seasons; assert.equal(line(other[0], 'charges'), 27000, 'a credit adds room'); assert.deepEqual([line(other[0], 'cash'), line(other[0], 'roomAfter'), line(other[1], 'cash')], [32000, -27000, 0], 'the approved board’s $27,000 over');
   const next1 = tradeLedger(snap, board(), { ahead: 1, money: 1 })['0008'].seasons; assert.deepEqual([line(next1[0], 'cash'), line(next1[1], 'cash'), next1[1].adds], [0, -32000, true], 'or in the next one, if that is ruled');
   for (const t of ['0008', '0010']) for (const s of sums[t].seasons.slice(0, 2)) { const sum = byHand(s); assert.equal(sum.before, line(s, 'roomBefore')); assert.equal(sum.after, line(s, 'roomAfter')); assert.equal(s.adds, true); }

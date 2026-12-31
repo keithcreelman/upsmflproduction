@@ -2,7 +2,8 @@
 // It says what changed, never why. A stretch with too few scored weeks gives nothing, not a zero.
 import {opportunities,boxTotals} from './statistics_model.js';
 import {aGame} from './games.js';
-/** Weeks with an MFL score a player needs in each stretch: [recent, compared with]. A stretch of four weeks or fewer needs three. */
+import {PERCENT_LEAST,trendOf} from './trend.js';
+/** The waiver rule's own least: weeks with an MFL score a player needs in each stretch: [recent, compared with]. A stretch of four weeks or fewer needs three. The descriptive reports use trend.js. */
 export const least=(recent,before)=>[Math.min(3,recent),before>=5?4:Math.min(3,before)];
 /** The approved floor for each position: chances a week, in one stretch or the other, before a change in them is worth a row. */
 export const FLOORS=Object.freeze({QB:15,RB:6,WR:3,TE:3,PK:2,PN:2});
@@ -16,15 +17,15 @@ export function windows(last,size=4,against='season'){
  const from=last-size+1,start=against==='same'?Math.max(1,from-size):1;
  return from-start<3?null:{recent:[from,last],before:[start,from-1]};
 }
-/** Each player's line for both stretches: {p, before: {weeks, use, ppg}, recent: {...}, use, ppg, driver}. enough: both stretches have the weeks they need. */
+/** Each player's line for both stretches: {p, before: {weeks, use, ppg}, recent: {...}, use, ppg, driver, trend: {ppg, use}}. enough: both stretches have the weeks the waiver rule needs. trend: the standard change (trend.js), null when it can't be given. */
 export function changeLines({index,book,players,windows:{recent,before}}){
  const span=([a,b])=>Array.from({length:b-a+1},(_,i)=>a+i),through=book?.seasons[book.season].through,readable=book&&book.season===index.season&&through>=recent[1];
  const boxes=new Map(readable?[before,recent].map(w=>[w,boxTotals(book,index,w[0],w[1])]):[]),[needRecent,needBefore]=least(recent[1]-recent[0]+1,before[1]-before[0]+1);
- const part=(p,weeks)=>{const got=span(weeks).filter(w=>p.allWeeks[w-1]!=null);if(!got.length)return {weeks:0,use:null,ppg:null};
-  return {weeks:got.length,use:CHANCES[p.pos]?aGame(boxes.get(weeks)?.byId.get(p.id),t=>opportunities(p.pos,t)):null,ppg:mean(got.map(w=>p.allWeeks[w-1]))};};
+ const part=(p,weeks)=>{const got=span(weeks).filter(w=>p.allWeeks[w-1]!=null);if(!got.length)return {weeks:0,use:null,games:null,ppg:null};const box=boxes.get(weeks)?.byId.get(p.id);
+  return {weeks:got.length,games:box?.games??null,use:CHANCES[p.pos]?aGame(box,t=>opportunities(p.pos,t)):null,ppg:mean(got.map(w=>p.allWeeks[w-1]))};};
  return players.map(p=>{
   const a=part(p,before),b=part(p,recent),enough=a.weeks>=needBefore&&b.weeks>=needRecent,gap=k=>a[k]===null||b[k]===null?null:b[k]-a[k],use=gap('use'),ppg=gap('ppg');
-  return {p,before:a,recent:b,enough,use,ppg,driver:driverOf(a,b,use,ppg)};});
+  return {p,before:a,recent:b,enough,use,ppg,driver:driverOf(a,b,use,ppg),trend:{ppg:trendOf({now:b.ppg,before:a.ppg,games:[b.weeks,a.weeks],percentFrom:PERCENT_LEAST.points}),use:trendOf({now:b.use,before:a.use,games:[b.games,a.games],percentFrom:PERCENT_LEAST[p.pos]??null})}};});
 }
 /** Where a change in points came from: more chances at the old points for each, or more points for each chance. Named only when the average moved by a point or more. */
 function driverOf(a,b,use,ppg){

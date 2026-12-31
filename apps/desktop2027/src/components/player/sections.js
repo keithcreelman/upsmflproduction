@@ -25,7 +25,8 @@ import { returnOf, ROSTER_PLACE } from '../../data/injury_list.js';
 import { todayOr } from '../../data/today.js';
 import { KINDS } from '../../data/contract_log.js';
 import { openDialog } from '../dialog/dialog.js';
-import { STARTABLE_LEAST, scoreLadder, scoringSplit, startableWeeks, topTwelveWeeks, usualSplit } from '../../data/starter_level.js';
+import { statisticsBook } from '../../data/statistics_model.js';
+import { SMALL_WORDS, availability, leftOutWords, missedWords, rosterWeeks, scoreLadder, scoringSplit, startableWeeks, topTwelveWeeks, usualSplit } from '../../data/starter_level.js';
 import { SplitBar, SplitKey, SplitPanel, SplitSum } from './split.js';
 import { RedZone, COVERED, hasRedZone } from './red_zone.js';
 import { ReviewTag } from './browse.js';
@@ -41,7 +42,7 @@ import { issueHref } from '../standings/center_reader.js';
 import { issueTitle } from '../standings/center_verified.js';
 import { changeText, halfUpText } from '../../data/half_up.js';
 import { columnName } from '../../data/statistics_columns.js';
-import { XFP_CREDIT, XFP_MEANS, XFP_POSITIONS, expectedBook, expectedReader, gapWords, overText, shownOf, statusWords, unpricedWords, xfpStatus, xfpText } from '../../data/expected_points.js';
+import { XFP_CREDIT, XFP_MEANS, XFP_POSITIONS, expectedBook, expectedReader, expectedWhen, gapWords, overText, shownOf, statusWords, unpricedWords, xfpStatus, xfpText } from '../../data/expected_points.js';
 import { isCommissioner } from '../commissioner/access.js';
 
 export const TABS = Object.freeze(['Overview', 'Performance', 'Game log', 'Contract', 'Schedule', ...(PLAYER_NEWS_ON ? ['News'] : []), 'History']);
@@ -109,24 +110,30 @@ function season(x) {
   const fig = (value, small) => h('div', null, h('b', null, value), h('small', null, small));
   const against = (r) => (r ? `, ${rank(p.pos, r)} of ${r.of}` : ''), twelve = regular ? topTwelveWeeks(p, index) : null;   // a quarterback's: the same figure as Performance and Compare
   return Section(title, periodText(x), [sum ? h('div', { class: 'pp-figs' }, fig(one(sum.total), `points${regular ? against(p.pointsRank) : ''}`), fig(one(sum.average), `a game${regular ? (p.ppgRank ? against(p.ppgRank) : ', too few games to rank') : ''}`),
-    twelve ? fig(`${Math.round(twelve.share)}%`, `Top-12 Weeks, ${twelve.top} of ${twelve.games} ${twelve.games === 1 ? 'game' : 'games'}`) : fig([String(sum.top), h('span', null, ` of ${sum.games}`)], `weeks in the top 12 at ${p.pos ?? 'his position'}`), fig(one(sum.best), 'best week'), fig(one(sum.lowest), 'lowest week')) : Text('No score in these weeks.'), regular ? fourShort(x) : null, gaps(x)], { tools: PeriodPick(x, 'season') });
+    twelve ? fig(`${Math.round(twelve.share)}%`, `Top-12 weeks, ${twelve.top} of ${twelve.games} ${twelve.games === 1 ? 'game' : 'games'}`) : fig([String(sum.top), h('span', null, ` of ${sum.games}`)], `weeks in the top 12 at ${p.pos ?? 'his position'}`), fig(one(sum.best), 'best week'), fig(one(sum.lowest), 'lowest week')) : Text('No score in these weeks.'), regular ? fourShort(x) : null, gaps(x)], { tools: PeriodPick(x, 'season') });
 }
 /** The same four parts in two lines, under his season's figures. */
 function fourShort({ p, index }) {
   const t = scoringSplit(p, index), all = startableWeeks(p, index), usual = usualSplit(p.pos, index); if (!t || !all) return null;
-  return h('div', { class: 'split-short' }, h('p', null, SplitSum(t, all), '.', usual ? h('small', null, ` UPS ${p.pos} starters: ${Math.round(usual.share.boom + usual.share.start)}%.`) : null, t.few ? h('small', null, ' Few games.') : null), SplitBar(t), SplitKey(t));
+  return h('div', { class: 'split-short' }, h('p', null, SplitSum(t, all), '.', usual ? h('small', null, ` UPS ${p.pos} starters: ${Math.round(usual.share.boom + usual.share.start)}%.`) : null, t.small ? h('small', null, ` ${SMALL_WORDS}`) : null), SplitBar(t), SplitKey(t));
 }
 /** His regular-season games in four parts, beside UPS starters at his position. Nothing in a season whose 0.0 weeks haven't been checked. */
 function fourParts(x) {
   const { p, index } = x, t = scoringSplit(p, index), all = startableWeeks(p, index); if (!t || !all) return null; const usual = usualSplit(p.pos, index), line = scoreLadder(index)[p.pos], up = usual ? usual.share.boom + usual.share.start : null;
-  return Section('Boom to bust', `${weeksText(1, index.regularThrough)}, games he played`, [h('p', { class: 'pp-p' }, SplitSum(t, all), '. ', up === null ? null : `UPS ${p.pos} starters: ${Math.round(up)}%.`, t.few ? ` Under ${STARTABLE_LEAST} games, so it says little yet.` : ''),
+  return Section('Boom to bust', `${weeksText(1, index.regularThrough)}, games he played`, [h('p', { class: 'pp-p' }, SplitSum(t, all), '. ', up === null ? null : `UPS ${p.pos} starters: ${Math.round(up)}%.`, t.small ? ` ${SMALL_WORDS}` : ''),
     SplitPanel(t, usual, p.pos), how('How the four are set', [`Boom: a top-${line.boom} score at ${p.pos} that week. Startable only: the rest of the top ${line.line}, about how many ${p.pos}s UPS teams start in a week. Below starter level: under that line, with at least half the points of the last startable score. Bust: less than half.`, `${usual?.games ? `UPS starters are the ${usual.games} games UPS teams started a ${p.pos} in, over the same weeks. ` : ''}It describes what happened. It isn’t a grade or a forecast. A game he missed isn’t in it.`])]);
 }
-/** A quarterback's Top-12 Weeks, in a section of its own: a fixed place among NFL quarterbacks, which is neither one of the four parts nor the line UPS teams' lineups set. */
+/** A quarterback's Top-12, in a section of its own: a fixed place among NFL quarterbacks, which is neither one of the four parts nor the line UPS teams' lineups set. */
 function topTwelve(x) {
   const { p, index } = x, t = topTwelveWeeks(p, index); if (!t) return null;
-  return Section('Top-12 Weeks', `${weeksText(1, index.regularThrough)}, games he played`, [h('p', { class: 'pp-p' }, h('b', null, `${Math.round(t.share)}%`), `, ${t.top} of ${t.games} ${t.games === 1 ? 'game' : 'games'}`, t.few ? `. Under ${STARTABLE_LEAST} games, so it says little yet.` : ''),
+  return Section('Top-12', `${weeksText(1, index.regularThrough)}, games he played`, [h('p', { class: 'pp-p' }, h('b', null, `${Math.round(t.share)}%`), `, ${t.top} of ${t.games} ${t.games === 1 ? 'game' : 'games'}`, t.small ? `. ${SMALL_WORDS}` : ''),
     how('What counts', ['A game he finished among the week’s top 12 NFL quarterbacks in UPS points, whether or not a UPS team had him or started him. Ties at 12th all count, and a game he missed isn’t in it.', 'It isn’t part of Boom to bust, and it doesn’t use the startable line, which counts how many quarterbacks UPS teams start.'])]);
+}
+/** How often he was there to play, from the NFL's weekly rosters: every week left out is said. A game he played always counts, and a listing's reason isn't on record. */
+function there(x) {
+  const { p, index } = x, weeks = rosterWeeks(statisticsBook(), index, p.id); if (weeks === undefined) return null; const a = availability(p, index, weeks), left = a && leftOutWords(a);
+  return Section('Availability', weeksText(1, index.regularThrough), [a ? h('p', { class: 'pp-p' }, a.share === null ? 'No game applies' : [h('b', null, `${Math.round(a.share)}%`), `, ${a.played} of ${a.of} ${a.of === 1 ? 'game' : 'games'} he could have played`], left ? `. Weeks left out: ${left}` : '', '.', a.small && a.of ? ` ${SMALL_WORDS}` : '') : h('p', { class: 'pp-p' }, 'No NFL roster has him this season.'), a?.missed.length ? h('p', { class: 'pp-p' }, `Missed: ${missedWords(a)}.`) : null,
+    how('What counts', ['Games he was active and not used, inactive, suspended, exempt or on a reserve list count against him. Weeks on a practice squad or with no NFL team are left out. A bye is neither.', 'It comes from the NFL’s weekly rosters, which give no reason for a listing. A game he played always counts, whatever they called him. It doesn’t change his PPG or any rank.'])]);
 }
 /** What a cut costs today. With no price it says which kind of "no": loading, under review or not available, as Front Office does. */
 export const cutWords = (row, me) => { const state = row?.cut ? cutState(me, row) : 'Not available'; return state ? (row?.cut?.either ? `Cut penalty: free or ${exact(row.cut.either)}` : `Cut penalty ${state.toLowerCase()}`) : row.cut.cost === 0 ? 'No penalty to cut him today' : `${exact(row.cut.cost)} penalty to cut him today${row.chargeSeason ? `, on the ${row.chargeSeason} cap` : ''}`; };
@@ -226,21 +233,21 @@ function statBlocks(list, all, zone = null, ranks = true) {
   return h('div', { class: 'pp-groups' }, shown.map((g) => h('div', null, h(`h${level + 1}`, null, g), rows.filter((r) => r.group === g).slice(0, all ? undefined : groups.length > 2 ? 3 : 5).map((r) => h('div', { class: 'pp-stat' }, h('span', null, columnName(r.group, r.label)), h('b', null, r.text ?? DASH), r.rank?.above == null ? h('span') : Meter(r.rank.above), h('span', { class: 'pp-rk' }, r.rank ? `${ordinal(r.rank.rank)} of ${r.rank.of}` : ranks && r.value !== null && r.sample && r.sample.had < r.sample.least ? `needs ${r.sample.least}` : ''))))), zone?.node);
 }
 // ---------- expected points ----------
-/** Comparable PPG, xFP and +/- for the season the page shows, then every season on record. Only for the four positions it is made for, and only when this copy has it. */
+/** Comparable PPG, xFP/G and vs. xFP for the season the page shows, then every season on record. Only for the four positions it is made for, and only when this copy has it. */
 function expected(x) {
   const { p, index } = x, book = expectedBook(); if (!book || !XFP_POSITIONS.includes(p.pos)) return null;
   const y = chosen(x), line = y ? seasonLine(x.facts.book, index, p, y) : { index, p }; if (!line) return null;
   const seasons = [index.season, ...seasonsOf(x)].map((s) => { const l = s === index.season ? { index, p } : seasonLine(x.facts.book, index, p, s), r = l ? expectedReader(l.index) : null; return l && l.p.games && r.here && r.of(l.p) ? { season: s, l, r, of: r.of(l.p) } : null; }).filter(Boolean);
   const now = seasons.find((s) => s.season === line.index.season); if (!now) return null;
   const status = xfpStatus(line.p.pos), where = `${line.index.season}, ${weeksText(1, line.index.regularThrough)}, a game`;
-  // each season stands on the status of the position he played that season
-  const mark = (s) => xfpStatus(s.l.p.pos), hidden = (s) => mark(s) === 'suspended' && !isCommissioner(), row = (s) => cells([[`${s.season}${s.l.p.pos === line.p.pos ? '' : `, as a ${s.l.p.pos}`}`], String(s.of.used), one(s.l.p.ppg), ...(hidden(s) ? [h('span', { class: 'muted' }, 'Suspended'), DASH, DASH] : [cell(s, 'cppg'), mark(s) === 'validated' ? cell(s, 'xfp') : [cell(s, 'xfp'), h('small', null, ' ', mark(s) === 'suspended' ? 'Suspended' : 'Provisional')], cell(s, 'xpm')].map((c) => (Array.isArray(c) ? h('span', null, c) : c)))], { class: s === now ? 'is-me' : null });
+  // each season stands on the status of the position he played that season; the one the figures above already say isn't said again on every row
+  const mark = (s) => xfpStatus(s.l.p.pos), hidden = (s) => mark(s) === 'suspended' && !isCommissioner(), row = (s) => cells([[`${s.season}${s.l.p.pos === line.p.pos ? '' : `, as a ${s.l.p.pos}`}`], String(s.of.used), one(s.l.p.ppg), ...(hidden(s) ? [h('span', { class: 'muted' }, 'Suspended'), DASH, DASH] : [cell(s, 'cppg'), mark(s) === 'validated' || (mark(s) === status && status === 'provisional') ? cell(s, 'xfp') : [cell(s, 'xfp'), h('small', null, ' ', mark(s) === 'suspended' ? 'Suspended' : 'Provisional')], cell(s, 'xpm')].map((c) => (Array.isArray(c) ? h('span', null, c) : c)))], { class: s === now ? 'is-me' : null });
   const fig = (key, name) => { const v = shownOf(now.of, key), at = now.r.rank(line.p, key); return h('div', null, h('b', null, v === null ? DASH : key === 'xpm' ? overText(v) : xfpText(v)), h('small', null, name, at ? h('span', null, `, ${line.p.pos}${at.rank} of ${at.of}`) : null)); };
-  const few = !now.r.enough(line.p) && status !== 'suspended' ? `Not ranked: ${now.of.used} of the ${line.index.ppgMinimum} games it takes.` : null, notes = [...[...new Set([line.p.pos, ...seasons.map((s) => s.l.p.pos)])].map((pos) => statusWords(pos, xfpStatus(pos))), ...(hidden(now) ? [] : [few, unpricedWords(now.of), gapWords(now.of)])].filter(Boolean);
+  const few = !now.r.enough(line.p) && status !== 'suspended' ? `Not ranked: ${now.of.used} of the ${line.index.ppgMinimum} games it takes.` : null, notes = [...[...new Set([line.p.pos, ...seasons.map((s) => s.l.p.pos)])].map((pos) => statusWords(pos, xfpStatus(pos))), ...(hidden(now) ? [] : [few, unpricedWords(now.of), gapWords(now.of)]), line.index === index ? expectedWhen(index) : null].filter(Boolean);
   const cell = (s, key) => { const v = shownOf(s.of, key); return v === null ? DASH : key === 'xpm' ? overText(v) : xfpText(v); };
-  return Section('Expected points', where, [hidden(now) ? null : h('div', { class: 'pp-figs' }, h('div', null, h('b', null, one(line.p.ppg)), h('small', null, 'PPG, his official figure')), fig('cppg', 'Comparable PPG'), fig('xfp', status === 'validated' ? 'xFP' : `xFP, ${status === 'suspended' ? 'Suspended' : 'Provisional'}`), fig('xpm', '+/-')),
+  return Section('Expected points', where, [hidden(now) ? null : h('div', { class: 'pp-figs' }, h('div', null, h('b', null, one(line.p.ppg)), h('small', null, 'PPG, his official figure')), fig('cppg', 'Comparable PPG'), fig('xfp', status === 'validated' ? 'xFP/G' : `xFP/G, ${status === 'suspended' ? 'Suspended' : 'Provisional'}`), fig('xpm', 'vs. xFP')),
     notes.map((t) => h('p', { class: 'pp-mu' }, t)),
-    seasons.length > 1 && !seasons.every(hidden) ? table(`${playerName(p)}, expected points by season`, [['Season', 1], ['Games'], ['PPG'], ['Comparable PPG'], ['xFP'], ['+/-']], seasons.map(row), 'pp-seasons pp-xfp') : null,
+    seasons.length > 1 && !seasons.every(hidden) ? table(`${playerName(p)}, expected points by season`, [['Season', 1], ['Games'], ['PPG'], ['Comparable PPG'], ['xFP/G'], ['vs. xFP']], seasons.map(row), 'pp-seasons pp-xfp') : null,
     how('What these mean', [...XFP_MEANS.map(([k, t]) => `${k}: ${t}`), XFP_CREDIT])]);
 }
 /** An earlier season: the whole UPS regular season, which is all that is kept of its NFL statistics. */
@@ -458,7 +465,7 @@ export const careerOnly = (x) => { level = 2; return pastContracts(x); };
 export function body(x, tab) {
   level = x.full ? 2 : 3;
   const two = (a, b, cls = '') => (x.full ? [h('div', { class: `pp-two ${cls}`.trim() }, h('div', null, a), h('div', null, b))] : [...a, ...b]);
-  if (tab === 'Performance') return [fourParts(x), topTwelve(x), expected(x), statistics(x, true), ...two([career(x)], [peers(x)])].filter(Boolean);
+  if (tab === 'Performance') return [fourParts(x), topTwelve(x), there(x), expected(x), statistics(x, true), ...two([career(x)], [peers(x)])].filter(Boolean);
   if (tab === 'Game log') return [chart(x), gameLog(x)];
   if (tab === 'Contract') return two([...(x.full || x.p.franchiseId !== x.me ? [contract(x, 'Remaining salary schedule'), ProfileDecision(x)] : [ProfileDecision(x), contract(x, 'Remaining salary schedule')]), x.p.franchiseId === x.me ? null : choices(x), guarantee(x)], [terms(x), original(x), pastContracts(x), trail(x)], 'is-roomy');
   if (tab === 'Schedule') { const parts = schedule(x); return parts.length > 1 ? two([parts[0], standing(x)], [parts[1]], 'is-even') : [...parts, standing(x)]; }

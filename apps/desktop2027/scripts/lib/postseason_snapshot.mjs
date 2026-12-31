@@ -89,7 +89,7 @@ export function readTrackedPostseasonLineups(cwd,postseason,pins=PINS){
 const CHAMPION_FILES=Object.freeze({
  finishes:['tests/fixtures/final_finish_history_2010_2025.json','d44660a49e4e7d93262c3368f79f4448488ce7a322c07abe02c8eca7829c8842'],
  brackets:['tests/fixtures/playoff_brackets_recorded.json','1a058a1c580395804a5b7cb13b881920151f231ff073a4d5f4bb6776c296dec8'],
- seasons:['site/standings/allplay_history.json','25e6375a61ff98a962c018f9d526528094613b3f1cdf6f80dbbdb50f6512e24c']});
+ seasons:['site/standings/allplay_history.json','a435b8def9f5c961a31c54d60ef8da689d0462213e47e32d1c628055b3c06cf6']});
 const plainName=plainTeamName;
 // The league's ownership register must name the same champion, under the same team name, for every season.
 export function reconcileChampions(raw,season,ownership){

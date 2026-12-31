@@ -7,7 +7,7 @@ import { MERGED } from './football_stats.js';
 const mine = personal(store), isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v), at = (kind) => `office.sets.${kind}`;
 /** Columns as they are named now: some had several keys for one statistic, and the injury listing now stands beside the name. */
 export const columnsNow = (list) => [...new Set((Array.isArray(list) ? list : []).filter((c) => typeof c === 'string' && c !== 'name' && c !== 'av').map((c) => (/^st\d$/.test(c) ? '*' : MERGED[c] ?? c)))];
-const HOW = ['plays', 'split'], WHERE = ['OFF', 'IDP', 'QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB', 'PK', 'PN'];
+const HOW = ['plays', 'split', 'one'], WHERE = ['OFF', 'IDP', 'QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB', 'PK', 'PN'];
 /** One saved view: { columns, sort: { key, dir } or null, pos: a position or null, how: which of a position's statistics '*' stands for, or null for what he does }. Before December 30, 2026 a saved view was only its columns. */
 const read = (v) => { const from = Array.isArray(v) ? { columns: v } : isObject(v) ? v : {}, columns = columnsNow(from.columns), s = from.sort; return columns.length ? { columns, sort: isObject(s) && typeof s.key === 'string' ? { key: MERGED[s.key] ?? s.key, dir: s.dir === 'asc' ? 'asc' : 'desc' } : null, pos: WHERE.includes(from.pos) ? from.pos : null, how: HOW.includes(from.how) ? from.how : null } : null; };
 /** { name: { columns, sort, pos, how } }, in the order they were saved. */

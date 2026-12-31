@@ -9,8 +9,8 @@ import {changedSince,printedScores} from '../src/components/standings/center_cor
 import {draw} from '../src/components/standings/center_reader.js';
 import {archive,coverage,searchIssues,FrontPage,ArchiveStrip} from '../src/components/standings/center_front.js';
 const S=readPinnedProjection(APP),center=S.center,A=readPinnedArticles(APP,S);
-// Published weeks, typed in from the league's list. Week 15 came out December 24; a copy made before that must not have it.
-const OUT=[1,2,3,4,5,6,7,8,9,10,12,13,14,...(center.snapshotDate>='2026-12-24'?[15]:[])];
+// Published weeks, typed in from the league's list. Week 15 came out December 24 and Week 16 on December 29; a copy made before that must not have it.
+const OUT=[1,2,3,4,5,6,7,8,9,10,12,13,14,...(center.snapshotDate>='2026-12-24'?[15]:[]),...(center.snapshotDate>='2026-12-29'?[16]:[])];
 test('every week of the season has its issue or says why not',()=>{
  const [s,...older]=archive(center);assert.equal(older.length,0);assert.equal(s.season,2026);assert.equal(s.weeks.length,17);
  assert.deepEqual(s.weeks.filter(w=>w.state==='published').map(w=>w.week),OUT);

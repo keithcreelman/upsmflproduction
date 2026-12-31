@@ -11,7 +11,7 @@ import {TAG_HOLDS} from '../src/data/tag_holds.js';
 import {openDesk} from '../src/components/front_office/desk.js';
 import {LeagueContracts} from '../src/components/front_office/league_contracts.js';
 import {ActionTag} from '../src/components/front_office/action_tag.js';
-import {moneyAbout,moneyExact} from '../src/format/index.js';
+import {moneyAbout,moneyExact,snapshotDateLabel} from '../src/format/index.js';
 import {nextRoomText,nextRoomAbout} from '../src/data/cap_room.js';
 import {setLeagueAnswers} from '../src/data/league_answers.js';
 import {playerIndex,playerName} from '../src/data/player_index.js';
@@ -21,8 +21,8 @@ const S=readPinnedProjection(APP),TEAM='0008',index=playerIndex(S);
 const last=ref=>playerName(index.byId.get(ref.slice(1))).split(' ').slice(1).join(' ');
 
 test('League pulse: every award in a blind-bid run is there, with its price and who was released, and no bid that lost',()=>{
- const run=Math.max(...S.transactions.rows.filter(r=>r.kind==='blindBid').map(r=>r.at)),won=S.transactions.rows.filter(r=>r.kind==='blindBid'&&r.at===run);assert.equal(won.length,12);
- const box=onPage(()=>drawn(PulseRows(S.transactions))),list=box.all(n=>n.className==='hrun');assert.equal(list.length,1);
+ const run=Date.parse('2026-12-24T09:00:00-05:00')/1000,then={...S.transactions,rows:S.transactions.rows.filter(r=>r.at<=run)},won=then.rows.filter(r=>r.kind==='blindBid'&&r.at===run);assert.equal(won.length,12,'the Christmas Eve run, as the page showed it that morning');
+ const box=onPage(()=>drawn(PulseRows(then))),list=box.all(n=>n.className==='hrun');assert.equal(list.length,1);
  const lines=list[0].all(n=>n.tagName==='LI'&&!n.all(x=>x.tagName==='LI').length).map(n=>n.textContent);assert.equal(lines.length,won.length);
  for(const r of won){const line=lines.find(t=>t.includes(last(r.added[0]))&&t.startsWith('$'+r.amount/1000+'K'));assert.ok(line,r.added[0]);if(r.removed.length)assert.ok(line.includes('Released')&&line.includes(last(r.removed[0])));else assert.match(line,/Nobody released/);}
  assert.match(list[0].textContent,/Losing bids are private/);assert.doesNotMatch(box.textContent,/Largest/);
@@ -38,7 +38,7 @@ test('the league’s cap page: three-year contracts apart from rookies, another 
  const want=[...new Set(S.contracts.rows.map(r=>r.franchiseId))].map(id=>{const l=S.contracts.rows.filter(r=>r.franchiseId===id&&r.remainingYears===3),rookie=l.filter(r=>/^Rookie-(Draft|FAA|MYM)/.test(r.contractStatus)||r.contractStatus==='Rookie').length;return (l.length-rookie)+(l.length-rookie===6?', full':'')+rookie+' rookie';}).sort();
  const got=rows.map(r=>r.all(n=>/^\d+(, (full|over))?\d+ rookie$/.test(n.textContent)&&n.tagName!=='TR')[0]?.textContent).sort();assert.deepEqual(got,want);
  const others=rows.filter(r=>r.className!=='is-mine');assert.equal(others.length,11);for(const r of others)assert.match(r.textContent,/Owner only/);
- assert.doesNotMatch(box.textContent,/At most/);assert.match(box.textContent,/As of .*Dec 24/);
+ assert.doesNotMatch(box.textContent,/At most/);assert.ok(box.textContent.includes(snapshotDateLabel(S.contracts.snapshotDate).split(',')[0]),'the page gives the day of its own copy');
 });
 test('a contract action’s short name says what it stands for',()=>{onPage(()=>{const tag=drawn(ActionTag('mym'));assert.equal(tag.textContent,'MYM');assert.match(tag.all(n=>n.tagName==='ABBR')[0].attrs.title,/Mid-Year Multi/);});});
 

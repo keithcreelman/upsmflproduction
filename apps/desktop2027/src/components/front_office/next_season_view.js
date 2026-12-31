@@ -32,7 +32,7 @@ const LimitNotes = (d, now, lim) => h('details', { class: 'fo-how mx-read', 'dat
 export const strengthOf = (row, index) => positionStrength(row.pos, row.signed, row.need, index);
 const pct = (z) => `${Math.round(z.share)}%`, one = (v) => halfUpText(v);
 /** One quarterback, in his own figures: a second one is never averaged into the first. */
-const Passer = (d, p, label) => h('span', { class: 'nx-qb' }, small(`${label} `), h('b', null, d.nameOf(p.row.id)), small(p.ppg == null ? ' no games' : ` ${one(p.ppg)} PPG`), p.top12 ? small(`, top-12 weeks ${pct(p.top12)}${p.top12.few ? ` of ${p.top12.games}` : ''}`) : null, p.split ? small(`, boom ${Math.round(p.split.share.boom)}%, bust ${Math.round(p.split.share.bust)}%`) : null);
+const Passer = (d, p, label) => h('span', { class: 'nx-qb' }, small(`${label} `), h('b', null, d.nameOf(p.row.id)), small(p.ppg == null ? ' no games' : ` ${one(p.ppg)} PPG`), p.top12 ? small(`, top-12 ${pct(p.top12)}, ${p.top12.top} of ${p.top12.games}`) : null, p.split ? small(`, boom ${Math.round(p.split.share.boom)}%, bust ${Math.round(p.split.share.bust)}%`) : null);
 /** What a position's strength cell says. Quarterbacks: the best and the second best. Any other: how often the ones who would start were startable, beside UPS starters. */
 export function Strength(d, r) {
   const g = strengthOf(r, d.index); if (!g || !g.looked.some((p) => p.ppg != null)) return small(r.signed.length ? 'No games' : '–');
@@ -43,7 +43,7 @@ export function Strength(d, r) {
 /** Who could take the superflex. A quarterback, RB, WR or TE all can, so no second quarterback is ever called missing. */
 export function Superflex(d, rows, open) {
   const { choices } = superflexChoices(rows.flatMap((r) => r.signed), Object.fromEntries(rows.map((r) => [r.pos, r.need])), d.index); if (open) return h('span', null, 'Nobody signed is left for it. A QB, RB, WR or TE can fill it.'); if (!choices.length) return h('span', null, 'A player this plan adds fills it.');
-  return choices.map((p, i) => h('span', { class: 'nx-qb' }, i ? small('or ') : null, NameLink(d, p.row.id), small(` ${p.row.pos}${p.ppg == null ? ', no games' : `, ${one(p.ppg)} PPG`}${p.top12 ? `, top-12 weeks ${pct(p.top12)}` : p.weeks ? `, startable ${pct(p.weeks)}` : ''}`)));
+  return choices.map((p, i) => h('span', { class: 'nx-qb' }, i ? small('or ') : null, NameLink(d, p.row.id), small(` ${p.row.pos}${p.ppg == null ? ', no games' : `, ${one(p.ppg)} PPG`}${p.top12 ? `, top-12 ${pct(p.top12)}` : p.weeks ? `, startable ${pct(p.weeks)}` : ''}`)));
 }
 /** How many of a position's own starting spots are filled only by counting players on injured reserve now. Whether they will be healthy isn't known, so it is said, never assumed. */
 export const needsHurt = (r) => Math.max(0, Math.min(r.need, r.signed.length) - r.signed.filter((q) => q.status !== 'ir').length);

@@ -19,7 +19,7 @@ FIRST, NOW = 2011, 2026
 GROUP = {"QB": "QB", "RB": "RB", "FB": "RB", "WR": "WR", "TE": "TE", "PK": "PK", "PN": "PN", "DT": "DL", "DE": "DL", "LB": "LB", "CB": "DB", "S": "DB"}
 GROUPS = ["QB", "RB", "WR", "TE", "PK", "PN", "DL", "LB", "DB"]
 TEAM = {"LA": "LAR", "STL": "LAR", "RAM": "LAR", "SD": "LAC", "SDC": "LAC", "OAK": "LV", "LVR": "LV", "GBP": "GB", "KCC": "KC", "NEP": "NE", "NOS": "NO", "SFO": "SF", "TBB": "TB", "JAC": "JAX",
-        "WSH": "WAS", "ARZ": "ARI", "BLT": "BAL", "CLV": "CLE", "HST": "HOU"}
+        "WSH": "WAS", "ARZ": "ARI", "BLT": "BAL", "CLV": "CLE", "HST": "HOU", "SL": "LAR"}
 RUSH = ["rush_yds", "rush_att", "rush_tds"]
 CATCH = ["rec_yds", "targets", "receptions", "rec_tds", "receiving_air_yards"]
 WIDE = CATCH + ["rec_first_downs", "team_targets", "team_rec_air_yards", "team_receptions", "targets_i20", "targets_ez", "rec_i20"] + RUSH

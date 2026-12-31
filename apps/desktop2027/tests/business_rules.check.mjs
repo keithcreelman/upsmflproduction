@@ -17,27 +17,27 @@ import { trackerRows } from '../src/data/tag_tracker.js';
 const APP = fileURLToPath(new URL('../', import.meta.url)), snapshot = readPinnedProjection(APP), ids = SIM_FRANCHISES.map((f) => f.id), teams = allTeams(snapshot, ids), everyone = teams.flatMap((t) => t.rows), who = (id) => everyone.find((r) => r.id === id);
 const et = (text) => Date.parse(text) / 1000;
 
-test('tag prices (C8): every estimate equals a separate calculation, through Week 15', () => {
-  const { prices } = JSON.parse(readFileSync(new URL('./lib/tag_prices_worked_out_2027.json', import.meta.url))), mine = Object.fromEntries(everyone.filter((r) => r.tag?.ok && r.tag.price !== null && r.status !== 'taxi').map((r) => [r.id, r.tag.price]));
-  assert.ok(Object.keys(prices).length > 180);
+test('tag prices (C8): every estimate equals a separate calculation, through the last week scored', () => {
+  const { prices, through } = JSON.parse(readFileSync(new URL('./lib/tag_prices_worked_out_2027.json', import.meta.url))), mine = Object.fromEntries(everyone.filter((r) => r.tag?.ok && r.tag.price !== null && r.status !== 'taxi').map((r) => [r.id, r.tag.price]));
+  assert.ok(Object.keys(prices).length >= 180); assert.equal(through, snapshot.everyone.throughWeek, 'both use the same weeks');
   for (const [id, price] of Object.entries(prices)) assert.equal(mine[id], price, id);
   assert.deepEqual(Object.keys(mine).filter((id) => !(id in prices)), []);
 });
 test('who can be tagged (C8, ruled December 9, 2026): expiring contracts, rookies included; one tag a side; a tagged player never again', () => {
   const t = tagStatus(officeTeam(snapshot, '0008'));
-  assert.deepEqual([t.total, ...t.sides.map((s) => s.can.length), ...t.sides.map((s) => s.allowed), t.confirmed], [18, 12, 6, 1, 1, 0]); assert.equal(eligibleWords(t), '18 players can be tagged'); assert.equal(t.review, 0);
+  assert.deepEqual([t.total, ...t.sides.map((s) => s.can.length), ...t.sides.map((s) => s.allowed), t.confirmed], [16, 10, 6, 1, 1, 0], 'two were released on December 29'); assert.equal(eligibleWords(t), '16 players can be tagged'); assert.equal(t.review, 0);
   // the seven, worked out from MFL’s own contract text in tests/exceptions_and_league.check.mjs, are each in their own team’s total (ruled December 27, 2026)
   const apart = ['12626', '14832', '14836', '15708', '15757', '16184', '16188'], teamsTags = teams.map(tagStatus); assert.deepEqual(teamsTags.flatMap((x) => x.sides.flatMap((s) => s.can.map((r) => r.id))).filter((x) => apart.includes(x)).sort(), apart); assert.equal(teamsTags.reduce((a, x) => a + x.review, 0), 0); assert.equal(teamsTags.reduce((a, x) => a + x.total, 0), everyone.filter(canTag).length);
   const virgil = officeTeam(snapshot, '0008').rows.find((r) => /Virgil/.test(r.name)); assert.equal(canTag(virgil), true); assert.equal(virgil.tag.price, null, 'no price is estimated for a rookie'); assert.match(virgil.tag.why, /can be tagged, but an extension is almost always the better option/);
   for (const r of everyone) { if (canTag(r)) assert.ok(r.finalYear && r.kind !== 'Tag' && r.status !== 'taxi', r.id); if (r.kind === 'Tag') assert.equal(canTag(r), false, r.id); }
   const listed = trackerRows(teams).filter((r) => ['yes', 'review'].includes(r.state)).map((r) => r.playerId ?? r.row.id).sort(); assert.deepEqual(listed, everyone.filter(canTag).map((r) => r.id).sort(), 'the league tracker and each team’s list name the same players');
 });
-test('call-ups (B2): a week off uses none, three can still go back, and the fourth is permanent', () => {
-  // Weeks 13, 14 and 15 active: his NFL team was off in Week 13, so two are used, and a cut is free
-  const two = who('17120'); assert.deepEqual([two.taxi.weeks, two.taxi.eligible, two.cut.cost], [[14, 15], true, 0]);
-  // Weeks 13, 14 and 15, and his team played all three: free until Week 16 counts. After it: 75% of $15,000 = $11,250, less 15 of 17 weeks of $5,000 = $4,412
-  const three = who('17511'); assert.deepEqual([three.taxi.weeks, three.taxi.eligible, three.cut.cost, three.cut.either], [[13, 14, 15], true, null, 11250 - 4412]); assert.match(three.cut.why, /free until Week 16 counts/);
-  assert.deepEqual(everyone.filter((r) => r.contract && r.cut.cost === null).map((r) => r.id), ['17511'], 'every other cut has a price');
+test('call-ups (B2): a week off uses none, the fourth is permanent, and weeks on injured reserve that aren’t on record are never guessed', () => {
+  // Weeks 13, 14 and 15 active: his NFL team was off in Week 13, so two are used. He went on injured reserve in Week 16, and which of those weeks count isn't on record, so nothing is guessed
+  const two = who('17120'); assert.deepEqual([two.taxi.weeks, two.taxi.least, two.taxi.eligible, two.cut.cost], [[14, 15], 2, null, null]);
+  // Weeks 13 to 16, and his team played all four: the fourth was permanent. 75% of $15,000 = $11,250, less 16 of 17 weeks of $5,000 = $4,706
+  const four = who('17511'); assert.deepEqual([four.taxi.weeks, four.taxi.eligible, four.cut.cost], [[13, 14, 15, 16], false, 11250 - 4706]); assert.match(four.taxi.text, /permanently promoted/);
+  assert.deepEqual(everyone.filter((r) => r.contract && r.cut.cost === null).map((r) => r.id), ['17120'], 'every other cut has a price');
 });
 test('the NFL-team record is rebuilt from the saved statistics, and answers for its own season only', () => {
   assert.equal(weeksText(readWeeks()), readFileSync(OUTPUT, 'utf8')); assert.equal(runs([[1, 'PIT'], [2, 'PIT'], [4, 'PIT'], [5, 'NE']]), 'PIT 1-2 4 NE 5');

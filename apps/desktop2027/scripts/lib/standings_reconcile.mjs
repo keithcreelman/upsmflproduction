@@ -54,7 +54,8 @@ function derive(weeks,flagged){
   });
   return {rows,keys:[...matches].sort()};
 }
-// MFL's standings summary keeps the regular-season record but adds every completed postseason week to its points total.
+// MFL's standings summary keeps the regular-season record. Its points total held every completed postseason week until December 28, 2026, and only the regular season from
+// December 29. Either is exact, so either is taken, but one of the two has to fit all 12 franchises to the tenth. A mix is refused.
 // Bye teams are listed beside the matchups. A completed week must score all 12 franchises once, so the expected total stays exact.
 function laterPoints(weeks){
   const later=new Map(IDS.map(id=>[id,0]));
@@ -79,11 +80,12 @@ export function reconcileSnapshot(raw){
   const summary=raw.leagueStandings?.leagueStandings?.franchise;
   if(!Array.isArray(summary)||summary.length!==IDS.length||new Set(summary.map(f=>f.id)).size!==IDS.length)refuse('invalid standings summary coverage');
   const later=laterPoints(raw.weeklyResults.allWeeklyResults.weeklyResults);
+  const listed=r=>summary.find(f=>f.id===r.franchiseId),fits=extra=>candidate.rows.every(r=>tenths(listed(r).pf)===Math.round(r.pointsFor*10)+extra(r.franchiseId));
   for(const r of candidate.rows){
-    const s=summary.find(f=>f.id===r.franchiseId);
-    if(!s||count(s.h2hw)!==r.wins||count(s.h2hl)!==r.losses||count(s.h2ht??'0')!==r.ties||tenths(s.pf)!==Math.round(r.pointsFor*10)+later.get(r.franchiseId))
-      refuse('standings summary disagrees');
+    const s=listed(r);
+    if(!s||count(s.h2hw)!==r.wins||count(s.h2hl)!==r.losses||count(s.h2ht??'0')!==r.ties)refuse('standings summary disagrees');
   }
+  if(!fits(id=>later.get(id))&&!fits(()=>0))refuse('standings summary disagrees');
   // Emit only the already cross-checked normalized regular-season matchup values.
   const matchups=b.keys.map(key=>{
     const [week,[franchiseA,scoreA,resultA],[franchiseB,scoreB,resultB]]=JSON.parse(key);

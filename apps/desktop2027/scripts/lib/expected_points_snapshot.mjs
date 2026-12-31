@@ -20,7 +20,7 @@ function seasonFile(name,bytes){
  const seen=new Set();for(const [id,pos,weeks] of d.players){if(!/^\d+$/.test(String(id))||seen.has(String(id))||!POSITIONS.includes(pos)||!Array.isArray(weeks)||!weeks.every(week)||new Set(weeks.map(w=>w[0])).size!==weeks.length||weeks.some(w=>w[0]>d.through))refuse(name+': player '+id);seen.add(String(id));}
  return d;
 }
-/** dir: the private folder with expected_<season>.json and validation.json. -> {method, through, season, status: {QB: ...}, why: {QB: reason}, seasons: {2026: {through, players}}} */
+/** dir: the private folder with expected_<season>.json and validation.json. -> {method, through, checkedOn, season, status: {QB: ...}, why: {QB: reason}, seasons: {2026: {through, players}}} */
 export function readExpectedPoints(dir){
  if(!dir)refuse('the private folder is required; use UPS_EXPECTED_POINTS');
  let names;try{names=fs.readdirSync(dir).filter(n=>/^expected_\d{4}\.json$/.test(n)).sort();}catch{refuse('the private folder isn’t there');}
@@ -30,7 +30,7 @@ export function readExpectedPoints(dir){
  const listed=Object.keys(v?.files??{}).sort(),changed=names.filter(n=>v?.files?.[n]!==sha(bytes.get(n)));
  const all=!v||typeof v!=='object'?'there is no status file':v.method!==METHOD||[...files.values()].some(d=>d.method!==METHOD)?'the method isn’t the approved one':listed.join()!==names.join()||changed.length?'the figures aren’t the ones that were checked'+(changed.length?': '+changed.join(', '):''):v.through!==newest.through||!Array.isArray(v.seasons)||!v.seasons.includes(newest.season)?'the check was for another week':null;
  const status={},why={};for(const pos of POSITIONS){const s=v?.positions?.[pos]?.status;if(all){status[pos]='suspended';why[pos]=all;}else if(!KNOWN.includes(s)){status[pos]='suspended';why[pos]='no known status';}else if(s!=='suspended'&&!(Array.isArray(v.positions[pos].missed)&&!v.positions[pos].missed.length)){status[pos]='suspended';why[pos]='its status and its test results disagree';}else{status[pos]=s;if(s==='suspended')why[pos]='it failed its last check';}}
- return {method:newest.method,season:newest.season,through:newest.through,status,why,seasons:Object.fromEntries([...files.values()].map(d=>[d.season,{through:d.through,players:d.players}]))};
+ return {method:newest.method,season:newest.season,through:newest.through,checkedOn:/^\d{4}-\d\d-\d\dT/.test(v?.run??'')?v.run.slice(0,10):null,status,why,seasons:Object.fromEntries([...files.values()].map(d=>[d.season,{through:d.through,players:d.players}]))};
 }
 export const expectedPointsModule=book=>'export const EXPECTED_POINTS_TEXT = '+quoted(JSON.stringify(book))+';\n';
 /** One line for whoever makes the build: "QB provisional, RB validated, …". */

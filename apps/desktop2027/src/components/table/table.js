@@ -3,6 +3,7 @@
 // first?(row) -> number: groups that keep their order whatever the sort, lowest first.
 // DataTable({ caption, region, columns, rows, sort?, onSort?, mineKey?, foot?, definitions? })
 //   columns: [{ key, label, sub? (a second, smaller line in the header), num?, id?, id0?, sortable?, render?(row) -> Node|string, sortValue?(row) }]
+//            lowFirst: the first press of a number's heading puts the lowest first, for a figure where less is better. ties(a, b): the order of rows with the same value, whichever way the column runs
 //            fit: 1 or more lets Quick look hide the column when the page has no room for it, highest first. Without it the column always stays
 //            group: { key, label, short? } puts the column under a heading shared with its neighbors of the same key, with a line where one group ends and the next begins
 //            a missing value renders "Not available", never "0" and never an empty cell
@@ -40,7 +41,7 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
       if (va == null && vb == null) return 0;
       if (va == null) return 1;                 // unknown values sort last in either direction; they are never treated as 0
       if (vb == null) return -1;
-      return (va < vb ? -1 : va > vb ? 1 : 0) * dir;
+      return (va < vb ? -1 : va > vb ? 1 : 0) * dir || (c.ties ? c.ties(a, b) : 0);
     });
   };
   const listed = columns.some((c) => c.phone), role = (r) => (listed ? r : null);   // the roles stay when a phone lays the rows out as a list
@@ -49,15 +50,17 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
   // columns of one set go together: when one of them has a place or sets the order, all of them have one
   const inSet = (c) => Boolean(c.set) && columns.some((x) => x.set === c.set && (places.has(x.key) || state.sort?.key === x.key));
   const place = (c) => (listed ? places.get(c.key) ?? (inSet(c) ? 'under-set' : state.sort?.key === c.key ? 'figure' : 'off') : null), nameOf = (c) => c.phoneLabel ?? (typeof c.label === 'string' ? c.label : '');
-  const orders = listed ? columns.filter((c) => c.sortable && nameOf(c)) : [], pickSort = (key, dir) => { state.sort = { key, dir }; releaseAnnouncement('sort:' + caption); render(); announce('sort:' + caption, sortText()); told(); };
-  const sorter = orders.length ? h('select', { class: 'field', 'aria-label': 'Sort by', on: { change: (e) => { const c = columns.find((x) => x.key === e.target.value); if (c) pickSort(c.key, c.num ? 'desc' : 'asc'); } } }, state.sort ? null : h('option', { value: '' }, 'Usual order'), orders.map((c) => h('option', { value: c.key }, (c.menuLabel ?? nameOf(c)) + (c.sub ? ', ' + c.sub : '')))) : null;
+  // a phone has no column headings, so what a heading says once about its whole column (phoneNote) is said once above the list
+  const saidOnce = listed && columns.some((c) => c.phoneNote) ? h('p', { class: 'dt-said' }) : null, sayOnce = () => { if (!saidOnce) return; const t = columns.filter((c) => c.phoneNote && place(c) !== 'off').map((c) => c.phoneNote).join(' '); saidOnce.textContent = t; saidOnce.hidden = !t; };
+  const startsAt = (c) => (c.num && !c.lowFirst ? 'desc' : 'asc'), orders = listed ? columns.filter((c) => c.sortable && nameOf(c)) : [], pickSort = (key, dir) => { state.sort = { key, dir }; releaseAnnouncement('sort:' + caption); render(); announce('sort:' + caption, sortText()); told(); };
+  const sorter = orders.length ? h('select', { class: 'field', 'aria-label': 'Sort by', on: { change: (e) => { const c = columns.find((x) => x.key === e.target.value); if (c) pickSort(c.key, startsAt(c)); } } }, state.sort ? null : h('option', { value: '' }, 'Usual order'), orders.map((c) => h('option', { value: c.key }, (c.menuLabel ?? nameOf(c)) + (c.sub ? ', ' + c.sub : '')))) : null;
   const turn = h('button', { type: 'button', class: 'ubtn sm', title: 'Reverse the order', on: { click: () => { if (state.sort) pickSort(state.sort.key, state.sort.dir === 'asc' ? 'desc' : 'asc'); } } });
   const told = () => { kept?.put({ sort: state.sort }); onSort && onSort(state.sort); };
   const live = h('span', { class: 'sr-only dt-sorted' });
   const labelOf = (c) => (c.sub ? h('span', { class: 'dt-two' }, c.label, h('small', null, c.sub)) : c.label);
   const sortText = () => (state.sort ? `Sorted by ${columns.find((c) => c.key === state.sort.key).label} (${state.sort.dir === 'desc' ? 'high to low' : 'low to high'})` : 'Not sorted');
   function render() {
-    clear(table);
+    clear(table); sayOnce();
     table.append(h('caption', { class: 'sr-only' }, caption));
     table.append(h('thead', { role: role('rowgroup') }, runs ? h('tr', { class: 'grp', role: role('row') }, runs.map((r) => (r.label ? h('th', { scope: 'colgroup', colspan: r.of.length, class: `in-${r.key} gstart`, 'data-of': r.of.join(' ') }, r.short ? [h('span', { class: 'dt-long' }, r.label), h('span', { class: 'dt-short' }, r.short)] : r.label) : h('td', { colspan: r.of.length, 'data-of': r.of.join(' ') })))) : null, h('tr', { role: role('row') }, columns.map((c) => {
       const s = state.sort && state.sort.key === c.key ? state.sort : null;
@@ -101,7 +104,7 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
   }
   function toggle(c) {
     const same = state.sort && state.sort.key === c.key;
-    state.sort = { key: c.key, dir: same ? (state.sort.dir === 'asc' ? 'desc' : 'asc') : (c.num ? 'desc' : 'asc') };
+    state.sort = { key: c.key, dir: same ? (state.sort.dir === 'asc' ? 'desc' : 'asc') : startsAt(c) };
     releaseAnnouncement('sort:' + caption);
     render();
     const b = table.querySelector(`.sortbtn[data-k="${CSS.escape(c.key)}"]`); if (b) b.focus();
@@ -113,5 +116,5 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
   function hideLater(n) { [...table.querySelectorAll('tbody > tr')].forEach((tr, i) => tr.classList.toggle('dt-later', i >= phoneRows.shown)); moreBtn.hidden = n <= phoneRows.shown; moreBtn.textContent = `Show ${Math.min(phoneRows.step, n - phoneRows.shown)} more of ${n - phoneRows.shown}`; }
   render();
   const scroll = h('div', { class: 'dt-scroll', role: 'region', tabindex: '0', 'aria-label': region || caption }, table);
-  return h('div', { class: 'dt-wrap' }, sorter ? h('div', { class: 'dt-order' }, h('span', { 'aria-hidden': 'true' }, 'Sort'), sorter, turn) : null, scroll, moreBtn, live, definitions ? h('dl', { class: 'dt-defs' }, definitions.map(([t, d]) => [h('dt', null, t), h('dd', null, d)])) : null);
+  return h('div', { class: 'dt-wrap' }, sorter ? h('div', { class: 'dt-order' }, h('span', { 'aria-hidden': 'true' }, 'Sort'), sorter, turn) : null, saidOnce, scroll, moreBtn, live, definitions ? h('dl', { class: 'dt-defs' }, definitions.map(([t, d]) => [h('dt', null, t), h('dd', null, d)])) : null);
 }

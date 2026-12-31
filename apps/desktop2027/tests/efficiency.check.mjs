@@ -8,7 +8,7 @@ import { readStatistics } from '../scripts/lib/statistics_snapshot.mjs';
 import { onPage, drawn } from './lib/planner_page.mjs';
 import { FIGURES, FLOOR, SHOWS, efficiencySums, figureOf, margin, middleOf } from '../src/data/efficiency.js';
 import { CHANCES, STATS } from '../src/data/football_stats.js';
-import { CATEGORIES, LINEUPS, STARTABLE_LEAST, categoryOf, scoreLadder, scoringSplit, splitReady, usualSplit, availability, playedWeeks, startersAWeek, startableWeeks } from '../src/data/starter_level.js';
+import { CATEGORIES, LINEUPS, STARTABLE_LEAST, categoryOf, scoreLadder, scoringSplit, splitReady, usualSplit, playedWeeks, startersAWeek, startableWeeks } from '../src/data/starter_level.js';
 import { indexBefore, playerIndex } from '../src/data/player_index.js';
 import { officeTeam } from '../src/data/cap_team.js';
 import { openDesk } from '../src/components/front_office/desk.js';
@@ -40,18 +40,18 @@ test('small samples: shown only when asked for, from ten plays up, never called 
   near(margin('cepa', 25), 0.528, 1e-9, 'twice 1.32 over 5'); near(margin('rsucc', 100), 9.82); near(margin('qepa', 25), 0.5); assert.equal(margin('ypr', 25), null, 'never measured, so no figure is made up'); assert.equal(margin('cepa', 0), null);
   const boxes = new Map([['a', { totals: {} }], ['b', { totals: {} }]]); assert.deepEqual(middleOf('cepa', 'WR', new Map([['a', { looks: 50, look_epa: 5 }], ['b', few]]), boxes, () => 'WR', 49), { value: 0.1, players: 1 }, 'the NFL middle never counts a small sample');
 });
-test('the saved plays add up to the league server’s own totals, Weeks 1–15', () => {
+test('the saved plays add up to the league server’s own totals, Weeks 1–15, with one throw nflverse has rated since', () => {
   const s = efficiencySums(real, 2026, 1, 15, posOf), at = (id) => s.get(id);
-  near(at('10700').over_expected / at('10700').rated_throws, 1, 0.051); assert.equal(at('16161').runs, 258); near(100 * at('16161').good_runs / 258, 42.6, 0.051); assert.equal(at('16211').looks, 93); near(at('16211').look_epa / 93, 0.21, 0.00051); assert.equal(at('16212').looks, 69); near(at('16212').look_epa / 69, 0.119, 0.00051);
+  near(at('10700').over_expected / at('10700').rated_throws, 0.873, 0.0005, 'read again December 31 from the plays themselves: 516 rated throws, 0.873 over expected; it was 515 and 0.98'); assert.equal(at('16161').runs, 258); near(100 * at('16161').good_runs / 258, 42.6, 0.051); assert.equal(at('16211').looks, 93); near(at('16211').look_epa / 93, 0.21, 0.00051); assert.equal(at('16212').looks, 69); near(at('16212').look_epa / 69, 0.119, 0.00051);
   assert.equal(real.efficiency.season, 2026); assert.deepEqual(Object.keys(real.efficiency).sort(), ['fields', 'players', 'season', 'through'], 'one season, and no way to add another in');
 });
-test('efficiency is for its own position, is there to add, and is in no view’s usual columns', () => {
+test('efficiency is for its own position, is there to add, and is in no view where several positions are on show', () => {
   for (const pos of Object.keys(SHOWS)) { assert.deepEqual(doesKeys(pos, 'plays'), CHANCES[pos], pos); assert.deepEqual(CHANCES[pos].slice(0, 2), SHOWS[pos], `${pos}: his rates come first`); } assert.deepEqual(doesKeys('all', 'plays'), ['ef']); assert.deepEqual(doesKeys('LB', 'plays'), ['qbh', 'tfl'], 'a defender has chances and no rate'); assert.deepEqual([hasPlays('TE'), hasPlays('DB'), hasPlays('PK'), hasPlays('all')], [true, false, false, true]); assert.deepEqual([hasChances('TE'), hasChances('DB'), hasChances('PK'), hasChances('all')], [true, true, false, true]);
   assert.deepEqual(PLAYS.slice(1).sort(), Object.keys(FIGURES).sort()); for (const k of PLAYS) { assert.ok(EVERY.includes(k)); for (const [n, p] of Object.entries(PRESETS)) assert.ok(!p.columns.some(([c]) => c === k), `${n} has ${k}`); }
 });
 test('starters a week are counted from the lineups, and a week counts when he is among that many', () => {
   const by = {}; for (const p of index.players) for (let w = 0; w < 14; w++) if (p.lineups?.[w]?.started) by[p.pos] = (by[p.pos] ?? 0) + 1; const got = startersAWeek(index); for (const k of Object.keys(got)) assert.equal(got[k], Math.round(by[k] / 14), k); assert.equal(got.PK, 12); assert.equal(got.PN, 12); assert.ok(got.WR > 2.5 * 12, `${got.WR} receivers start`);
-  const p = { pos: 'WR', finishes: [{ week: 1, place: got.WR, points: 9 }, { week: 2, place: got.WR + 1, points: 8 }, { week: 3, place: 1, points: 40 }, { week: 4, place: null, points: null }, { week: 15, place: 1, points: 50 }] }; const { share, ...rest } = startableWeeks(p, index); assert.deepEqual(rest, { top: 2, games: 3, line: got.WR, few: true }, 'a week with no score isn’t a game, and Week 15 is the playoffs'); near(share, 200 / 3);
+  const p = { pos: 'WR', finishes: [{ week: 1, place: got.WR, points: 9 }, { week: 2, place: got.WR + 1, points: 8 }, { week: 3, place: 1, points: 40 }, { week: 4, place: null, points: null }, { week: 15, place: 1, points: 50 }] }; const { share, ...rest } = startableWeeks(p, index); assert.deepEqual(rest, { top: 2, games: 3, line: got.WR, few: true, small: true }, 'a week with no score isn’t a game, and Week 15 is the playoffs'); near(share, 200 / 3);
   assert.equal(startableWeeks({ pos: 'WR', finishes: [] }, index), null); assert.equal(startersAWeek({ season: 2026, regularThrough: 14, players: index.players.slice(0, 20) }), null, 'half the lineups is no count at all');
 });
 test('startable weeks, against counts made from MFL’s own weekly files by a separate program', () => {
@@ -64,18 +64,11 @@ test('startable weeks, against counts made from MFL’s own weekly files by a se
 test('the column gives the percentage and the count, and leaves a player with few games out of the order until asked', () => {
   onPage(() => {
     const d = openDesk(S, officeTeam(S, '0008')), row = (id) => ({ id, pos: index.byId.get(id).pos, player: index.byId.get(id) }), usual = formColumns(d, 'all').stw, early = formColumns(d, 'all', true).stw, text = (c, id) => drawn(c.render(row(id))).textContent.replace(/\s+/g, ' ');
-    assert.equal(usual.label, 'Startable weeks'); assert.match(text(usual, '10700'), /86%\s?12 of 14 played/); assert.match(text(usual, '14168'), /20%\s?1 of 5, few games/); near(usual.sortValue(row('10700')), 1200 / 14);
+    assert.equal(usual.label, 'Startable %'); assert.match(text(usual, '10700'), /86%\s?12 of 14 played/); assert.match(text(usual, '14168'), /20%\s?1 of 5, small sample/); near(usual.sortValue(row('10700')), 1200 / 14);
     assert.equal(usual.sortValue(row('14168')), null); assert.equal(early.sortValue(row('14168')), 20); assert.match(formColumns(d, 'WR').stw.sub, /top 39 at WR/);
   });
 });
-test('availability is its own figure: a missed game never lowers his startable share, and a bye is never a missed game', () => {
-  const f = (list) => list.map((points, i) => ({ week: i + 1, points, place: points === null ? null : 1 })), ix = { season: 2026, regularThrough: 8 }, p = (list, more = {}) => ({ id: 'x', pos: 'WR', team: 'DET', bye: 6, finishes: f(list), ...more });
-  assert.deepEqual(availability(p([9, null, 9, 0, 9, null, null, 9, 9]), ix), { played: 5, of: 7, missed: [2, 7], share: 500 / 7 }, 'DET is off in Week 6; Week 9 is past the end');
-  // he was with SEA (off in Week 11) or BUF (off in Week 7) when he missed Week 7: a bye of either isn't a game he missed
-  assert.deepEqual(availability(p([9, null, 9, 0, 9, null, null, 9]), ix, (w) => (w === 7 ? ['BUF', 'DET'] : ['DET'])).missed, [2]); assert.equal(availability(p([9, 9], { team: null }), ix), null, 'no team now, so no count of its games'); assert.equal(availability(p([null, null]), ix), null);
-  // from MFL's weekly files, counted apart: Cousins changed teams and missed the bye weeks of neither; White played 5 of 13
-  const white = availability(index.byId.get('14168'), index); assert.deepEqual([white.played, white.of], [5, 13]); assert.equal(startableWeeks(index.byId.get('14168'), index).games, 5, 'the share is of the games he played');
-});
+test('a missed game never lowers his startable share: White played 5 of 13', () => { assert.equal(startableWeeks(index.byId.get('14168'), index).games, 5); });
 test('a 0.0 for a game he never entered isn’t a game he played; every other 0.0 is', () => {
   const flacco = index.byId.get('9064'); assert.equal(flacco.finishes[0].points, 0); assert.deepEqual(playedWeeks(flacco, index).map((w) => w.week), [7, 10, 13]); assert.equal(startableWeeks(flacco, index).games, 3); assert.equal(flacco.games, 4, 'MFL’s own count and PPG aren’t changed');
   assert.ok(playedWeeks(index.byId.get('13163'), index).some((w) => w.week === 8 && w.points === 0));
@@ -89,9 +82,9 @@ test('an earlier week uses nothing from that week or later: lineups, scores, pla
   const other = indexBefore(playerIndex(bad), 9); assert.deepEqual(startersAWeek(other), startersAWeek(at)); for (const id of ['10700', '16161', '14832', '14168']) { assert.deepEqual(startableWeeks(other.byId.get(id), other), startableWeeks(at.byId.get(id), at)); assert.deepEqual([other.byId.get(id).ppg, other.byId.get(id).pointsRank], [at.byId.get(id).ppg, at.byId.get(id).pointsRank]); }
   assert.equal(startersAWeek(indexBefore(index, 1)), null); assert.equal(indexBefore(index, 9), at, 'made once');
 });
-test('a season whose lineup rules aren’t on record has no line, and seven games is the least at any point in a season', () => {
+test('a season whose lineup rules aren’t on record has no line, and a share is ranked at half the weeks at any point in a season', () => {
   assert.equal(startersAWeek({ ...index, season: 2009 }), null); assert.deepEqual(LINEUPS[2026], { spots: 18, teams: 12 }); assert.equal(STARTABLE_LEAST, 7);
-  const early = indexBefore(index, 8); assert.equal(startableWeeks(early.byId.get('10700'), early).few, startableWeeks(early.byId.get('10700'), early).games < 7);
+  const early = indexBefore(index, 8); assert.equal(startableWeeks(early.byId.get('10700'), early).few, startableWeeks(early.byId.get('10700'), early).games < 4, 'half of seven weeks, rounded up'); assert.equal(early.ppgMinimum, 4, 'the same number as PPG');
 });
 test('weeks side by side: six at most, none past Week 17, and a plain average that leaves out byes', () => {
   assert.deepEqual(runWeeks({ week: 9 }), [9, 10, 11, 12, 13, 14]); assert.deepEqual(runWeeks({ week: 16 }), [16, 17]); assert.deepEqual(runWeeks({ week: null }), []);
@@ -149,7 +142,7 @@ test('an earlier week’s four categories use nothing later, and a season whose 
 test('each category has a column with his share, his count and his position’s, and few games stay out of the order', () => {
   onPage(() => {
     const d = openDesk(S, officeTeam(S, '0008')), row = (id) => ({ id, pos: index.byId.get(id).pos, player: index.byId.get(id) }), c = formColumns(d, 'all'), text = (k, id, cols = c) => drawn(cols[k].render(row(id))).textContent.replace(/\s+/g, ' ');
-    assert.match(text('cboom', '14832'), /62%\s?8 of 13\s?WR starters 20%/); assert.match(text('cbust', '14832'), /8%\s?1 of 13\s?WR starters 17%/); near(c.cboom.sortValue(row('14832')), 800 / 13); assert.equal(c.cbust.sortValue(row('14168')), null); assert.match(text('cbust', '14168'), /of 5, few/);
+    assert.match(text('cboom', '14832'), /62%\s?8 of 13\s?WR starters 20%/); assert.match(text('cbust', '14832'), /8%\s?1 of 13\s?WR starters 17%/); near(c.cboom.sortValue(row('14832')), 800 / 13); assert.equal(c.cbust.sortValue(row('14168')), null); assert.match(text('cbust', '14168'), /of 5, small/);
     const headed = formColumns(d, 'all', false, true); assert.doesNotMatch(text('cboom', '14832', headed), /starters/, 'said once, in the heading'); assert.match(text('cboom', index.players.find((p) => p.pos === 'LB' && p.ppg > 8).id, headed), /LB starters \d+%/, 'defenders share a heading, so theirs stays'); assert.equal(usualFor([row('14832')], index, 'cboom'), 'UPS starters 20%'); assert.match(usualFor([row('14832')], index), /^UPS starters: boom 20%, startable only \d+%, below \d+%, bust 17%$/); assert.equal(usualFor([row('14832'), row('9064')], index), null);
     assert.match(text('stw', '14832'), /Boom 8, startable only 4, below starter level 0, bust 1/); assert.match(c.stw.sub, /boom \+ startable only/); assert.match(formColumns(d, 'WR').cboom.sub, /top 10 at WR/); for (const p of ['all', 'WR', 'LB', 'PK']) assert.deepEqual(doesKeys(p, 'split'), SPLITS); assert.deepEqual(doesKeys('QB', 'split'), ['t12', ...SPLITS], 'beside the four, and not one of them'); for (const k of SPLITS) assert.ok(EVERY.includes(k));
   });

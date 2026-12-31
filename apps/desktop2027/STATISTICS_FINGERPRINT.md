@@ -10,16 +10,22 @@ A fingerprint is changed only after the reason is known, and with a test that pr
 | December 27, 2026 | `d1df5d729be1a59d6625f1a51cb95f3337de57732ef582fe185d4a2d112068b8` | One section added, `efficiency`: weekly sums for the 2026 efficiency columns (dropbacks, throws, runs and targets, with their EPA). Nothing else. |
 | December 30, 2026, morning | `483668e65b5a4d7f38b80933516caf496ec590fa787b0a519d54ff232fa6089e` | One section added, `red_zone`: quarterbacks' and running backs' rushes inside the 20, 10 and 5, red-zone rushing touchdowns, their team's rushes inside the 20 and their kneel-downs. This season by week, 2011 to 2025 by regular season. Nothing else. |
 | December 30, 2026, evening | `7d723cfec0428f64c73c6c6a7fc355d3d3f11d60c987d2beb6187eb0b1c674a8` | One section added, `team_chances`: every NFL team's own targets, catches, air yards, rushes and rushes inside the 20 for each week of 2026; the team a player was on in a game he had no statistic in, where the records settle it; and season sums for earlier players whose games include one of those. Nothing else. |
+| December 31, 2026 | `8cfe37aa23bee439167dd9af52a9175a72250d6c6f4ad4474c5e60c1b973ed1f` | The first weekly refresh (`scripts/refresh_statistics.py`): 2026 through Week 16, with the source's own corrections to Weeks 1 to 15, and the NFL team each player was on in a game with no statistic now from nflverse's weekly rosters, in every season. No finished season's score, box score, record or draft position changed. One section added, `availability`: the regular-season weeks each player was on an NFL roster and how he was listed. `efficiency` has the extra weekly counts the Performance table shows. Checked by running the refresh again from the same downloads: it gives this file with no difference. |
 
-## No approved statistic changed
+## What a weekly refresh can and can't change
 
-`tests/statistics_fingerprint.check.mjs` takes the `team_chances` section out of today's file and fingerprints what is left: it is that morning's fingerprint exactly. It takes `red_zone` out as well and has the December 27 one. Then it takes `efficiency` out too, and has the one approved before that, so every score, box score, past season, record and draft position is the same, to the byte. The same test changes one score to show that it would notice.
+It can change the season being played, and the sums of a player's share of his team's chances (`team_chances`) where the team he was on is newly settled. It can't change a finished season's scores or box scores, the records, average draft position, or earlier seasons' red-zone rushes. `tests/statistics_fingerprint.check.mjs` holds the fingerprint of exactly that text, taken from the file approved on December 30, 2026, and the refresh itself refuses to save anything that would change it.
 
-On December 27 the two builds were also compared directly, `t1c-8fded8d0-e35afa0a` against `t1c-4352c7a6-d704656d`, with the same answer.
+Until December 30 each change added one section and nothing else, and the test took each section out again to show the file before it, to the byte. A refresh changes the season itself, so that proof ended with it; it is in this file's history (commit `04b8d2517`).
 
-`scripts/capture_red_zone.py` puts its section on the end of `captures/statistics.json` and never rewrites the text before it. Making the statistics or `efficiency` again leaves `red_zone` out or out of order, so it is run after them. `scripts/capture_team_chances.py` reads both, puts its section after `red_zone` in the same way, and is always run last.
+Every part of the season ends at the same week: UPS points, box scores, plays, red-zone rushes and team totals. The refresh stops if they don't.
 
-The builds made before `team_chances` was added keep the fingerprint they were made with, and the uploader still takes them. The next build names its own.
+## The weekly refresh
+
+1. After the week's last game, and once more after the stat corrections close on Thursday: `pin_snapshot.mjs <date> --exports <folder>` for the league's data, then `refresh_statistics.py` for the football statistics. Run it without `--write` first.
+2. Exit 3 means a source isn't ready. Exit 1 means a check failed. Either way the last good copy stays, with its own date.
+3. Rebuild `src/data/nfl_weeks_2026.js` with `build_nfl_weeks_2026.mjs`, and run the tests.
+4. Add a line to the table.
 
 ## The next change
 

@@ -22,7 +22,7 @@ test('five views in the approved order, each with its own first question, and no
   assert.deepEqual([...VIEWS], ['Overview', 'Contracts & Cuts', 'Performance', 'Next Season', 'Matchups & Projections']);
   const names = Object.keys(PRESETS); assert.deepEqual(names.filter((n) => !VIEWS.includes(n)), ['Upcoming Schedule'], 'the coming weeks are the second half of Matchups & Projections, with columns of their own');
   const keys = (n) => PRESETS[n].columns.map(([k]) => k); assert.equal(new Set(names.map((n) => PRESETS[n].about)).size, 6);
-  for (const n of names) { const p = PRESETS[n], grouped = p.groups(2026, 'Week 16', { regular: 'Weeks 1–14', latest: 'through Week 15', amounts: 'a game' }).flatMap((g) => g[3]); assert.equal(new Set(keys(n)).size, keys(n).length); for (const k of keys(n)) assert.ok(RUN.includes(k) || (k === '*' ? POS.every((pos) => ['game', 'plays', 'split'].every((how) => doesKeys(pos, how).every((x) => grouped.includes(x)))) : grouped.includes(k)), `${n}: ${k} has no heading`); assert.ok(!keys(n).includes('av'), 'the injury listing is beside the name'); for (const k of p.phone.compact) assert.ok(p.phone.full.includes(k)); for (const k of [p.phone.figure, ...p.phone.full]) assert.ok(keys(n).includes(k) || (n === 'Performance' && XFP_KEYS.includes(k)), `${n}: ${k}`); assert.ok(p.columns.some(([, gives]) => gives === 0)); }
+  for (const n of names) { const p = PRESETS[n], grouped = p.groups(2026, 'Week 16', { regular: 'Weeks 1–14', latest: 'through Week 15', amounts: 'a game' }).flatMap((g) => g[3]); assert.equal(new Set(keys(n)).size, keys(n).length); for (const k of keys(n)) assert.ok(RUN.includes(k) || (k === '*' ? POS.every((pos) => ['game', 'plays', 'split', 'one'].every((how) => doesKeys(pos, how).every((x) => grouped.includes(x)))) : grouped.includes(k)), `${n}: ${k} has no heading`); assert.ok(!keys(n).includes('av'), 'the injury listing is beside the name'); for (const k of p.phone.compact) assert.ok(p.phone.full.includes(k)); for (const k of [p.phone.figure, ...p.phone.full]) assert.ok(keys(n).includes(k) || (n === 'Performance' && XFP_KEYS.includes(k)), `${n}: ${k}`); assert.ok(p.columns.some(([, gives]) => gives === 0)); }
   assert.ok(!keys('Performance').some((k) => /^y\d|cut|n\d|cnet|cend|win|type|len|aav|tcv|gtd|srk|eff/.test(k)), 'Performance has no contract in it'); assert.ok(!names.some((n) => keys(n).some((k) => k === 'cppg' || k === 'xpm')), 'expected points come in as one, with xFP');
   assert.ok(!keys('Contracts & Cuts').includes('aav'), 'AAV is there to add, and never stands in for the salary by year'); assert.ok(EVERY.includes('aav')); assert.ok(!keys('Matchups & Projections').some((k) => NEXT_ONLY.includes(k))); assert.ok(!keys('Overview').some((k) => WEEK_ONLY.includes(k)));
   for (const to of Object.values(RENAMED)) assert.ok(names.includes(to));
@@ -33,7 +33,7 @@ test('what each view may hold: no football in Contracts & Cuts, nothing one posi
   for (const k of ['type', 'y0', 'y1', 'cut', 'cnet']) assert.ok(keys('Contracts & Cuts').includes(k), k);
   assert.ok(keys('Overview').length <= 9, 'essentials'); for (const n of ['Overview', 'Next Season', 'Matchups & Projections']) assert.deepEqual(keys(n).filter((k) => k === '*' || NFL.includes(k)), [], n);
   // the same UPS measures at every position; '*' is where one position's own statistics go, and it is nothing when several are on show
-  const shared = keys('Performance').filter((k) => k !== '*'); assert.ok(shared.every((k) => of('Performance').includes(k)), 'UPS measures only'); assert.ok(keys('Performance').includes('*')); assert.deepEqual([doesKeys('all'), doesKeys('OFF')], [[], []]);
+  const shared = keys('Performance').filter((k) => k !== '*'); assert.ok(shared.every((k) => of('Performance').includes(k) || ['vol', 'volt'].includes(k)), 'UPS measures, and how much work he gets'); assert.ok(keys('Performance').includes('*')); assert.deepEqual([doesKeys('all'), doesKeys('OFF')], [[], []]);
   for (const pos of POS.slice(2)) { const own = doesKeys(pos); assert.deepEqual(own.filter((k) => k !== 't12'), [...PRODUCTION[pos]], pos); assert.equal(own.includes('t12'), pos === 'QB', pos); assert.ok(own.every((k) => !shared.includes(k)), pos); }
   assert.ok(keys('Matchups & Projections').indexOf('mu') < keys('Matchups & Projections').indexOf('adj'), 'the plain rank comes before the adjusted one'); const gives = new Map(PRESETS['Matchups & Projections'].columns); assert.equal(gives.get('mu'), 0); assert.ok(gives.get('adj') > 0, 'and the adjusted one gives way first');
 });
@@ -65,12 +65,12 @@ test('position statistics: worked out from a made-up box score, and an amount th
   assert.deepEqual(Object.keys(PRODUCTION).sort(), ['DB', 'DL', 'IDP', 'LB', 'PK', 'PN', 'QB', 'RB', 'TE', 'WR']); assert.deepEqual(Object.keys(CHANCES).sort(), ['DB', 'DL', 'IDP', 'LB', 'QB', 'RB', 'TE', 'WR'], 'a kicker has no chances counted');
 });
 test('a cut today, by season: four contracts priced by hand from the rule (D1)', () => {
-  // The guarantee is 75% of the total value; what has been earned is each finished season plus 15 of 17 weeks of this one. Through Week 15 of 2026.
-  const by = (last) => team.rows.find((r) => r.name.endsWith(last)), nets = (r) => cutEffect(r, 2026).years.map((y) => y.net), left = (tcv, now) => Math.round(tcv * 0.75 - (now * 15) / 17);
-  const cousins = by('Cousins'); assert.deepEqual(cousins.years, [5000, 15000]); assert.equal(cousins.cut.cost, 10588); assert.equal(left(20000, 5000), 10588); assert.equal(cousins.chargeSeason, 2027); assert.deepEqual(nets(cousins), [5000, 4412, 0]);
-  const bijan = by('Bijan Robinson'); assert.deepEqual(bijan.years, [14000, 56000]); assert.equal(bijan.cut.cost, left(70000, 14000)); assert.deepEqual(nets(bijan), [14000, 15853, 0]);
-  const crosby = by('Crosby'); assert.deepEqual(crosby.years, [8000, 8000, 8000]); assert.equal(crosby.cut.cost, left(24000, 8000)); assert.deepEqual(nets(crosby), [8000, -2941, 8000]);
-  const styles = by('Styles'); assert.equal(styles.cut.cost, left(6000, 2000)); assert.deepEqual(nets(styles), [2000, -735, 2000]);
+  // The guarantee is 75% of the total value; what has been earned is each finished season plus 16 of 17 weeks of this one. Through Week 16 of 2026.
+  const by = (last) => team.rows.find((r) => r.name.endsWith(last)), nets = (r) => cutEffect(r, 2026).years.map((y) => y.net), left = (tcv, now) => Math.round(tcv * 0.75 - (now * 16) / 17);
+  const cousins = by('Cousins'); assert.deepEqual(cousins.years, [5000, 15000]); assert.equal(cousins.cut.cost, 10294); assert.equal(left(20000, 5000), 10294); assert.equal(cousins.chargeSeason, 2027); assert.deepEqual(nets(cousins), [5000, 4706, 0]);
+  const bijan = by('Bijan Robinson'); assert.deepEqual(bijan.years, [14000, 56000]); assert.equal(bijan.cut.cost, left(70000, 14000)); assert.deepEqual(nets(bijan), [14000, 16676, 0]);
+  const crosby = by('Crosby'); assert.deepEqual(crosby.years, [8000, 8000, 8000]); assert.equal(crosby.cut.cost, left(24000, 8000)); assert.deepEqual(nets(crosby), [8000, -2471, 8000]);
+  const styles = by('Styles'); assert.equal(styles.cut.cost, left(6000, 2000)); assert.deepEqual(nets(styles), [2000, -618, 2000]);
 });
 test('Next Season: signed players, salaries, needs and limits equal a count of MFL’s own rows', () => {
   onPage(() => {

@@ -1,13 +1,14 @@
 // Expected points, worked out once for every page: what an average NFL player would score in UPS points from the same throws, carries, targets and returns.
 // Three figures always go together, over the same weeks:
-//   comparable  his actual points a game from exactly the scoring that is priced
-//   expected    the expected points a game (xFP)
-//   over        comparable as shown, less expected as shown, so a row always adds up
+//   comparable  (Comparable PPG) his actual points a game from exactly the scoring that is priced
+//   expected    (xFP/G) the expected points a game
+//   over        (vs. xFP) comparable as shown, less expected as shown, so a row always adds up
 // PPG stays the official figure and is never set against xFP: it holds scoring nobody prices, such as a receiver's tackles. Lists sort and rank on the exact difference, not
 // the shown one. The figures and each position's status are saved with the private build (expected_points_book.js); no page works out either for itself.
 // It describes what happened. It isn't a forecast. Pure data; unknown stays null, never 0.
 import { EXPECTED_POINTS_TEXT } from './expected_points_book.js';
 import { scoredWeeks } from './games.js';
+import { snapshotDateLabel } from '../format/format.js';
 
 export const XFP_POSITIONS = Object.freeze(['QB', 'RB', 'WR', 'TE']);
 /** The three columns, in order. A table shows all three or none. */
@@ -69,9 +70,9 @@ export const xfpText = (v) => v.toFixed(1).replace('-', '−');
 // ---------- the words, the same on every page ----------
 export const XFP_CREDIT = 'Expected points: ffopportunity / nflverse, CC BY-SA 4.0, rescored with UPS rules.';
 export const XFP_MEANS = Object.freeze([
-  ['xFP', 'The UPS points an average NFL player would score from the same throws, carries, targets and returns, a game. It isn’t a forecast.'],
+  ['xFP/G', 'Expected points a game: the UPS points an average NFL player would score from the same throws, carries, targets and returns. It isn’t a forecast.'],
   ['Comparable PPG', 'His actual points a game from exactly the scoring xFP covers. PPG is still his official figure. It can be higher, because it also counts plays xFP doesn’t cover, such as a receiver’s tackles.'],
-  ['+/-', 'Comparable PPG less xFP. A plus means he scored more than those chances usually bring. It says little about the weeks ahead.'],
+  ['vs. xFP', 'Comparable PPG less xFP/G. A plus means he scored more than those chances usually bring. It says little about the weeks ahead.'],
 ]);
 /** What a status means, for the positions that need saying. null for a validated one. */
 export const statusWords = (pos, status) => ({ provisional: `Provisional: ${pos} xFP is inside the league’s limits, but an outside check hasn’t confirmed it. It can be withdrawn.`, suspended: `Suspended: ${pos} xFP hasn’t passed its latest check, so it is out of every ranking. Its figures are kept for the commissioner.` })[status] ?? null;
@@ -82,5 +83,19 @@ export function gapWords(x) {
   if (!x?.used) return null; const out = x.games - x.used, n = x.differs.length;
   return [out ? `From ${x.used} of his ${x.games} games. ${out === 1 ? 'One has' : `${out} have`} no expected points.` : null, n ? `In ${n === 1 ? `Week ${x.differs[0]}` : `Weeks ${x.differs.join(', ')}`} the plays it is worked out from differ from the box score by more than a point.` : null].filter(Boolean).join(' ') || null;
 }
-/** Every position that isn't validated, in words, and the credit. For the notes under a table. */
-export const expectedNotes = (positions = XFP_POSITIONS, book = expectedBook()) => [...(book ? positions.map((p) => statusWords(p, xfpStatus(p, book))).filter(Boolean) : ['This copy has no expected points.']), XFP_CREDIT];
+/** Expected points that stop before the last week a page covers: { through, to }, or null when they reach it. Only for the season being played. */
+export function expectedLate(index, book = expectedBook()) {
+  const to = index.games ? index.through : index.to ?? index.regularThrough;
+  return book && !index.past && book.season === index.season && to > book.through ? { through: book.through, to } : null;
+}
+/** The weeks of a period these figures really cover, in words, when they stop before its end: "Weeks 13–14". null when they reach it. */
+export function lateWords(index, book = expectedBook()) {
+  const late = expectedLate(index, book), from = index.from ?? 1; return !late ? null : index.games ? `games through Week ${late.through}` : from > late.through ? 'none of these weeks yet' : from === late.through ? `Week ${from}` : `Weeks ${from}–${late.through}`;
+}
+/** The last week these figures cover, the day they were checked, and whether the league has finished a week since. null when this copy has none. */
+export function expectedWhen(index, book = expectedBook()) {
+  if (!book) return null; const last = index.season === book.season && !index.past ? index.everyoneThrough ?? index.through : null, day = book.checkedOn ? `, checked ${snapshotDateLabel(book.checkedOn)}` : '';
+  return `Expected points through Week ${book.through}, ${book.season}${day}.${last > book.through ? ` Out of date: scores are in through Week ${last}.` : ''}`;
+}
+/** Every position that isn't validated, in words, how current the figures are, and the credit. For the notes under a table. */
+export const expectedNotes = (positions = XFP_POSITIONS, index = null, book = expectedBook()) => [...(book ? [...positions.map((p) => statusWords(p, xfpStatus(p, book))), index ? expectedWhen(index, book) : null].filter(Boolean) : ['This copy has no expected points.']), XFP_CREDIT];

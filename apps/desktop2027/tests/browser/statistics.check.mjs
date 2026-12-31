@@ -9,6 +9,7 @@ import {readPinnedProjection} from '../../scripts/lib/hosted_snapshot.mjs';
 import {readStatistics} from '../../scripts/lib/statistics_snapshot.mjs';
 import {STATS_SECTIONS,MORE_SECTIONS} from '../../src/screens/statistics.js';
 import {APP} from '../lib/files.mjs';
+import {playerIndex} from '../../src/data/player_index.js';
 import {allTeams} from '../../src/data/cap_team.js';
 import {SIM_FRANCHISES} from '../../src/data/sim_franchises.js';
 const tools=loadTools(),snapshot=readPinnedProjection(APP),slug=s=>s.toLowerCase().replaceAll(' ','-');
@@ -35,14 +36,16 @@ test('Statistics: every view fits, passes the accessibility check and shows no b
   assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[],at);await done();
  }
 }));
+/** The saved statistics with one week of one player's taken out, so there is always a game with a score and no statistics to look at. */
+const without=(name,week)=>{const book=structuredClone(readStatistics(APP)),id=Number(playerIndex(snapshot).players.find(p=>p.name===name).id),his=book.seasons[snapshot.season].players.find(p=>p[0]===id),n=his[1].length;his[1]=his[1].filter(w=>w[0]!==week);assert.equal(his[1].length,n-1);return book;};
 /** Opens a Trends lens and waits for it. */
 const lens=async(v,name)=>{await v.press('Lens',name);};
-test('Player stats: a share is over every game he played, one that can’t be known says why, and a figure some of his games aren’t in has a dot that says so when tapped',{skip:!tools},()=>site(async open=>{
+test('Player stats: a share is over every game he played, a figure some of his games aren’t in has a dot that says so when tapped',{skip:!tools},()=>site(async open=>{
  const {page,press,row,cell,done}=await open('Player stats',{width:375});await press('Position','WR');await page.fill('#stats-search','Virgil');assert.match(await cell('Reggie Virgil','u:share'),/^5\.4%$/);
- await press('Position','TE');await page.fill('#stats-search','Klare');assert.equal(await cell('Max Klare','u:share'),'Team unknown');await row('Max Klare').locator('.kit-noshare').first().click();await page.getByText(/team he was on that week isn’t settled/).first().waitFor();
+ await press('Position','TE');await page.fill('#stats-search','Klare');assert.equal(await cell('Max Klare','u:share'),'0.9%','weeks without a statistic count, now that the weekly rosters say which team he was on');
  await press('Position','DB');await page.fill('#stats-search','Brandon Stephens');assert.equal(await row('Brandon Stephens').locator('.kit-cover:visible').count(),1,'one dot, not one on each figure');const dot=row('Brandon Stephens').locator('.kit-cover').first(),size=await dot.boundingBox();assert.ok(size.width>=24&&size.height>=24,JSON.stringify(size));await dot.scrollIntoViewIfNeeded();await dot.click();await page.getByText('From 12 of his 13 games. Statistics for the other one are missing.').first().waitFor();assert.match(page.url(),/player-stats$/,'the tap doesn’t open his page');
  assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[]);await done();
-}));
+},without('Brandon Stephens',3)));
 test('Player stats: qualified, not qualified and all, with a minimum an owner can change, and nobody is left out of every view',{skip:!tools},()=>site(async open=>{
  const {page,main,press,row,cell,done}=await open('Player stats',{width:375}),least=page.locator('#stats-least'),words=()=>main.innerText(),show=n=>page.getByRole('group',{name:'Show'}).getByRole('button',{name:new RegExp('^'+n)}).click();
  assert.equal(await least.inputValue(),'7');assert.match(await words(),/Qualified \(109\)[\s\S]*Not qualified \(49\)[\s\S]*All \(158\)/);
@@ -138,11 +141,12 @@ test('Trends: the approved lenses, their windows and minimums, facts and never c
  const v=await open('Trends',{width:1280}),{page,main,press,cell}=v,head=()=>page.locator('.st-research thead').first().innerText();
  assert.match(await head(),/Opportunities per MFL score week[\s\S]*Wks 1–10[\s\S]*Wks 11–14/i);assert.deepEqual([(await cell('Blake Corum','useBefore')).split(' ')[0],(await cell('Blake Corum','useRecent')).split(' ')[0],await cell('Blake Corum','use'),await cell('Blake Corum','driver')],['12.4','22.7','+10.3','Mostly usage']);
  // compared = a score in both stretches; everyone compared is shown or counted under a reason
- const words=await main.innerText(),n=re=>Number(re.exec(words)?.[1]);assert.deepEqual([n(/(\d+) running backs compared/),n(/(\d+) below the week minimums hidden/)],[121,19]);
- assert.equal(n(/of (\d+) shown/)+19+n(/(\d+) under the 6-opportunity floor hidden/)+n(/(\d+) with no box score to count from hidden/),121,'the counts add up');assert.equal(await cell('Blake Corum','ppg'),'+7.5');
- await page.getByRole('button',{name:'(show)',exact:true}).click();assert.equal(Number(/of (\d+) shown/.exec(await main.innerText())[1]),n(/of (\d+) shown/)+19,'asking adds the ones it counted');await page.getByRole('button',{name:'(hide)',exact:true}).click();
+ const words=await main.innerText(),n=re=>Number(re.exec(words)?.[1]);assert.deepEqual([n(/(\d+) running backs compared/),n(/(\d+) below the week minimums hidden/)],[121,7]);
+ assert.equal(n(/of (\d+) shown/)+7+n(/(\d+) under the 6-opportunity floor hidden/)+n(/(\d+) with no box score to count from hidden/),121,'the counts add up');assert.deepEqual([await cell('Blake Corum','ppg'),await cell('Blake Corum','useShare')],['+7.4','+83%'],'the two figures as shown, 19.6 less 12.2, and the share from the exact ones');
+ assert.match(await cell('Travis Etienne','use'),/^\+2\.5 small sample/);
+ await page.getByRole('button',{name:'(show)',exact:true}).click();assert.equal(Number(/of (\d+) shown/.exec(await main.innerText())[1]),n(/of (\d+) shown/)+7,'asking adds the ones it counted');await page.getByRole('button',{name:'(hide)',exact:true}).click();
 assert.equal(await page.getByRole('button',{name:/^Role change/}).isDisabled(),true);
- await page.selectOption('#stats-recent','latest');assert.match(await head(),/Wks 12–15/);await page.selectOption('#stats-recent','4');
+ await page.selectOption('#stats-recent','latest');assert.match(await head(),/Wks 13–16/);await page.selectOption('#stats-recent','4');
  await press('Position','LB');assert.match(await main.innerText(),/opportunity is defensive snaps[\s\S]*withheld together/);assert.equal(await page.locator('.st-research').count(),0);
  // a lens of one's own is saved under a name and comes back
  await page.getByRole('button',{name:'+ Save as my lens'}).click();assert.equal(await page.evaluate(()=>document.activeElement.id),'stats-view-name');await page.keyboard.type('My risers');await page.keyboard.press('Enter');await page.getByText('My risers saved.').waitFor();await page.keyboard.press('Escape');await lens(v,'Points');await page.locator('#stats-views').click();await page.getByRole('button',{name:'My risers',exact:true}).click();assert.equal(await page.getByRole('group',{name:'Lens'}).getByRole('button',{name:'Opportunity',exact:true}).getAttribute('aria-pressed'),'true');
@@ -176,7 +180,7 @@ test('Statistics: the names in earlier links still open the same content',{skip:
 test('Statistics: the team views answer their choices',{skip:!tools},()=>site(async open=>{
  let v=await open('Points against');assert.match(await v.cell('DAL','QB'),/^25\.9\s+rank\s+#2$/);await v.press('Position','QB');assert.match(await v.cell('DAL','total'),/336\.5/);await v.page.getByRole('button',{name:'DAL, game by game'}).click();assert.equal(await v.page.evaluate(()=>document.activeElement.id),'stats-games');assert.equal(await v.page.locator('.st-gamelist tbody tr').count(),13);assert.deepEqual(await runAxe(v.page,tools.axeSource,'main'),[]);
  await v.page.getByRole('button',{name:'Close',exact:true}).click();assert.equal(await v.page.evaluate(()=>document.activeElement.id),'stats-team-DAL');await v.page.selectOption('#stats-season','2015');assert.match(await v.main.innerText(),/Each season uses its own scoring rules/);await v.done();
- v=await open('Schedule');assert.match(await v.main.innerText(),/Games left: Weeks 16–17/);assert.match(await v.main.innerText(),/not a forecast/);await v.done();
+ v=await open('Schedule');assert.match(await v.main.innerText(),/Games left: Week 17/);assert.match(await v.main.innerText(),/not a forecast/);await v.done();
  v=await open('Draft prices');await v.page.fill('#stats-draft-search','CeeDee');assert.equal(await v.page.locator('.st-draft tbody tr').count(),1);await v.page.selectOption('#stats-draft-season','2020');assert.match(await v.page.locator('.st-draft thead').innerText(),/Finished/);await v.done();
  v=await open('Betting lines');assert.match(await v.main.innerText(),/aren’t shown here yet/);assert.equal(await v.page.locator('.st-page table').count(),0);await v.done();
 }));
@@ -184,7 +188,7 @@ test('Value: names on the players that matter, every dot readable by mouse, touc
  // The old chart drew dots without names and a reading beside it. The approved one names them and opens the reading at the dot, so the checks follow it there.
  const {page,main,press,done}=await open('Value',{width:1280}),tip=page.locator('.st-tip'),active=()=>page.evaluate(()=>document.activeElement.getAttribute('aria-label')??document.activeElement.textContent),names=await page.locator('.st-chart .name').allTextContents(),said=await main.innerText();
  for(const name of ['Puka Nacua','CeeDee Lamb','Jaxon Smith-Njigba','Justin Jefferson','Median salary $5,000','Median 9.8 PPG'])assert.ok(names.includes(name),name+' is named on the chart');
- assert.match(said,/Population: 97 receivers on a UPS roster with 7\+ MFL score weeks/);assert.match(said,/Free agents have no salary, so they are left out/);
+ assert.match(said,/Population: 98 receivers on a UPS roster with 7\+ MFL score weeks/);assert.match(said,/Free agents have no salary, so they are left out/);
  for(const title of ['Highest PPG in this population','Highest 2026 salary in this population'])assert.equal(await page.getByRole('region',{name:title}).locator('tbody tr').count(),6,title);
  assert.deepEqual(await page.locator('.st-facts .state').allInnerTexts(),['Not available','Not available'],'nothing that isn’t approved has a figure');
  // mouse: point at a dot, then leave it
@@ -197,7 +201,7 @@ test('Value: names on the players that matter, every dot readable by mouse, touc
  await page.locator('.st-dot[aria-label^="CeeDee Lamb"]').focus();await page.keyboard.press('Enter');await page.locator('.pp-dock').waitFor();await page.keyboard.press('Escape');await page.locator('.pp-dock').waitFor({state:'detached'});assert.match(await active(),/^CeeDee Lamb/,'back to the same dot');
  // one money measure at a time, named on the axis
  await page.selectOption('#stats-value-money','counted');assert.match(await page.locator('.st-chart .title').first().innerHTML(),/2026 salary counted on the cap/);assert.match(await page.locator('.st-dot[aria-label^="Puka Nacua"]').getAttribute('aria-label'),/\$11,000/,'half on injured reserve');
- await page.selectOption('#stats-value-money','salary');await press('View','Table');assert.equal(await page.locator('.st-value-table tbody tr').count(),97);assert.match(await page.locator('.st-value-table thead').innerText(),/Pts per \$1K/);assert.equal(await page.locator('.st-value-table tbody tr.mine').first().locator('.fo-player').innerText(),'Puka Nacua');await done();
+ await page.selectOption('#stats-value-money','salary');await press('View','Table');assert.equal(await page.locator('.st-value-table tbody tr').count(),98);assert.match(await page.locator('.st-value-table thead').innerText(),/Pts per \$1K/);assert.equal(await page.locator('.st-value-table tbody tr.mine').first().locator('.fo-player').innerText(),'Puka Nacua');await done();
  const phone=await open('Value',{width:375});await phone.page.locator('.st-dot[aria-label^="CeeDee Lamb"] .spot').click();assert.match(await phone.page.locator('.st-reading').innerText(),/CeeDee Lamb · WR[\s\S]*\$64,000/);assert.deepEqual(await runAxe(phone.page,tools.axeSource,'main'),[]);await phone.done();
 }));
 test('Value: what auction purchases produced and what traded players did afterward are listed as facts, sorted by price and date',{skip:!tools},()=>site(async open=>{
@@ -249,6 +253,19 @@ test('Consistency stays Consistency when the position changes, and columns someo
  await page.locator('#stats-columns').click();await page.getByRole('group',{name:'Start from'}).getByRole('button',{name:'Standard'}).click();await page.keyboard.press('Escape');assert.equal(await median(),0);await press('Position','WR');assert.equal(await median(),0,'and Standard stays Standard');
  await page.locator('#stats-columns').click();await page.getByRole('checkbox',{name:/High and low week/}).check();await page.keyboard.press('Escape');const low=()=>page.locator('.st-research [data-column="low"]').count();assert.ok(await low()>0);await press('Position','DL');assert.equal(await low(),0);await press('Position','WR');assert.ok(await low()>0,'a changed table is kept for its position');
  await v.done();
+}));
+test('Consistency: a share is ranked at half the weeks shown and follows them, a total has no rank, a low bust share comes first, and a small sample is said once',{skip:!tools},()=>site(async open=>{
+ const {page,press,cell,done}=await open('Consistency',{width:1440}),flat=t=>t.replace(/\s+/g,' ').trim(),head=async()=>flat(await page.locator('.st-ledger thead').innerText()),column=k=>page.locator('.st-ledger tbody [data-column="'+k+'"]').allInnerTexts(),range=async(from,to)=>{await page.locator('#stats-period').click();await page.selectOption('#stats-to',String(to));await page.selectOption('#stats-from',String(from));await page.keyboard.press('Escape');};
+ await press('Position','QB');assert.match(await head(),/Boom to bust · Weeks 1–14, 7 games to be ranked /);assert.doesNotMatch(await head(),/Small sample/);assert.match(flat(await cell('Josh Allen','cat:top')),/^92% tied for rank T-\d+ 12 of 13$/);assert.equal(flat(await cell('Josh Allen','n:top')),'12');for(const n of ['Josh Allen','Joe Burrow','Bryce Young'])assert.equal(flat(await cell(n,'cat:t12')),'69% tied for rank T-2 9 of 13',n);assert.match(flat(await cell('Jared Goff','cat:t12')),/^62% tied for rank T-5 8 of 13$/);assert.equal(flat(await cell('Josh Allen','n:t12')),'9');
+ await page.locator('.sortbtn[data-k="cat:bust"]').click();const bust=(await column('cat:bust')).map(t=>Number(flat(t).match(/^(\d+)%/)[1]));assert.equal(await page.locator('.st-ledger th[aria-sort]').getAttribute('aria-sort'),'ascending');assert.deepEqual(bust,bust.toSorted((a,b)=>a-b));
+ const inOrder=async k=>{const rows=await page.locator('.st-ledger tbody tr').evaluateAll((l,k)=>l.map(r=>[k,'n:boom','n:bust'].map(c=>r.querySelector('[data-column="'+c+'"]').innerText)),k),of=rows.map(([a,b,c])=>{const [,top,games]=a.replace(/\s+/g,' ').match(/(\d+) of (\d+)/).map(Number);return [top/games,games,Number(b),-Number(c)];});for(let i=1;i<of.length;i++){const at=of[i].findIndex((v,j)=>v!==of[i-1][j]);assert.ok(at<0||of[i][at]<of[i-1][at],'row '+i+': '+of[i-1]+' then '+of[i]);}};
+ await press('Position','WR');await page.locator('.sortbtn[data-k="cat:top"]').click();await inOrder('cat:top');await page.locator('.st-ledger ~ * button, .player-more button').filter({hasText:/^Show \d+ more/}).first().click();await inOrder('cat:top');
+ // each one's last four games: a playoff game counts for PPG and not here, so nobody with a PPG rank is left without a place
+ await page.locator('#stats-period').click();await press('Weeks',/^Recent games/);await page.keyboard.press('Escape');const last=await page.locator('.st-ledger tbody tr').evaluateAll(l=>l.map(r=>r.querySelector('[data-column="cat:top"]').innerText));assert.ok(last.length&&last.every(t=>/#|T-\d|regular season/i.test(t)||!/\d/.test(t)),last.join(' | '));
+ await page.locator('#stats-period').click();await press('Weeks',/^Regular season/);await page.keyboard.press('Escape');await press('Position','QB');
+ await range(1,6);assert.equal((await head()).match(/Small sample\. This is what happened, not a pattern yet\./g).length,1);assert.match(flat(await cell('Josh Allen','cat:top')),/^100% (tied for rank T-1|rank #1) 6 of 6$/);assert.ok((await column('cat:top')).every(t=>!/small/.test(t)),'said once, not on every row');
+ await page.getByRole('group',{name:'Show'}).getByRole('button',{name:/^Not qualified/}).click();const under=(await column('cat:top')).map(flat);assert.ok(under.length&&under.every(t=>!/#|T-\d/.test(t)),'no place under the minimum: '+under);
+ await done();
 }));
 test('On a narrow phone nothing is cut at the edge of the page or of an open menu, in high contrast too',{skip:!tools},()=>site(async open=>{
  // A page that hides its overflow never scrolls sideways, so every text is measured against the box that would cut it. Tables that scroll are left out.

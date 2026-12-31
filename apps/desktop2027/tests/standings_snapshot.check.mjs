@@ -32,6 +32,12 @@ test('season points include a completed postseason week exactly; a missing, repe
     const r=withWeek15(fixture());mutate(r);assert.throws(()=>reconcileSnapshot(r),/refused/);
   }
 });
+test('MFL’s own points total may hold the postseason or leave it out, the same way for all twelve teams; a mix or one wrong tenth refuses',()=>{
+  const only=()=>{const r=withWeek15(fixture());r.leagueStandings.leagueStandings.franchise=fixture().leagueStandings.leagueStandings.franchise;return r;};
+  assert.deepEqual(reconcileSnapshot(only()).rows,reconcileSnapshot(fixture()).rows,'the regular season alone, as MFL has listed it since December 29, 2026');
+  const mixed=only();mixed.leagueStandings.leagueStandings.franchise[0]=withWeek15(fixture()).leagueStandings.leagueStandings.franchise[0];assert.throws(()=>reconcileSnapshot(mixed),/refused/);
+  const off=only(),f=off.leagueStandings.leagueStandings.franchise[3];f.pf=(Number(f.pf)+0.1).toFixed(1);assert.throws(()=>reconcileSnapshot(off),/refused/);
+});
 test('snapshot reconciliation: 12 teams, totals and average, only allowed keys, standard build empty',()=>{
   const result=reconcileSnapshot(fixture());
   assert.equal(result.rows.length,12);

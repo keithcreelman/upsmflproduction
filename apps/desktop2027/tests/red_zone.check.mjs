@@ -37,7 +37,7 @@ test('the saved copy, this season: five players, Weeks 1 to 14', () => {
   for (const [name, id, pos, in20, in10, in5, every, td, kneels, team20] of [['Gibbs', 16162, 'RB', 63, 34, 23, 17, 14, 0, 72], ['Henry', 12626, 'RB', 56, 34, 23, 12, 11, 0, 70], ['Allen', 13589, 'QB', 28, 18, 16, 12, 11, 10, 93], ['Burrow', 14777, 'QB', 15, 9, 7, 5, 5, 9, 55]]) {
     const r = s.get(String(id)); assert.match(book.names[id], new RegExp(name)); assert.deepEqual([r.in20, r.in10, r.in5, r.td, r.kneels], [in20, in10, in5, td, kneels], name); const c = parts.get(String(id)).chances.rush_in20; assert.deepEqual([c.his, c.team], [in20, team20], name + ', every game he played has a line'); assert.equal(sum(id, pos, 'rush_tds'), every, name + ', every rushing touchdown'); assert.ok(Math.abs(c.share - (100 * in20) / team20) < 1e-9);
   }
-  assert.equal(Math.round(parts.get('16162').chances.rush_in20.share), 88); assert.equal(redZoneSums(book, 2026, 1, 15).size, zone.players.length); assert.equal(redZoneSums(book, 2026, 1, 16), null, 'Week 16 isn’t in this copy');
+  assert.equal(Math.round(parts.get('16162').chances.rush_in20.share), 88); assert.equal(redZoneSums(book, 2026, 1, zone.through).size, zone.players.length); assert.equal(redZoneSums(book, 2026, 1, zone.through + 1), null, 'a week that isn’t in this copy');
 });
 test('the saved copy, every season: closer counts are part of wider ones, and they agree with what it already had', () => {
   assert.deepEqual(Object.keys(zone.past).map(Number), Array.from({ length: 15 }, (_, i) => FIRST + i)); let checked = 0;
@@ -71,15 +71,15 @@ const page = (name, tab, { view = {}, from = book } = {}) => { const p = who(nam
 test('Player Profile, a running back: the four counts with their places, his share, his official carries, and no count twice', () => {
   const { text, stats } = page('Jahmyr Gibbs', 'Performance'), row = (label) => stats.filter((r) => r[0] === label);
   assert.deepEqual(['Rush in 20', 'Rush in 10', 'Rush in 5', 'Rush TD in 20'].map((l) => row(l).map((r) => r[1])), [['63'], ['34'], ['23'], ['14']]); assert.match(row('Rush in 20')[0][3], /^1st of \d+$/); assert.deepEqual([row('Rush TD')[0][1], row('Red-zone carries').length, row('Carries inside the 5').length, row('Targets in 20').length], ['17', 0, 0, 1]);
-  assert.match(text, /Team share: 63 of 72 team chances, 88%/); assert.match(text, /Official rush attempts 260, no kneel-downs/); assert.doesNotMatch(text, /Top-12 Weeks/, 'that one is for quarterbacks'); assert.doesNotMatch(text, /undefined|NaN/);
+  assert.match(text, /Team share: 63 of 72 team chances, 88%/); assert.match(text, /Official rush attempts 260, no kneel-downs/); assert.doesNotMatch(text, /Top-12/, 'that one is for quarterbacks'); assert.doesNotMatch(text, /undefined|NaN/);
 });
-test('Player Profile, a quarterback: kneel-downs on their own line, and Top-12 Weeks apart from Boom to bust and from the startable line', () => {
+test('Player Profile, a quarterback: kneel-downs on their own line, and Top-12 apart from Boom to bust and from the startable line', () => {
   const { text, names, stats, sections } = page('Josh Allen', 'Performance'), t = topTwelveWeeks(who('Josh Allen'), index);
   assert.deepEqual(['Rush in 20', 'Rush in 10', 'Rush in 5', 'Rush TD in 20', 'Rush att'].map((l) => stats.find((r) => r[0] === l)[1]), ['28', '18', '16', '11', '91']); assert.match(text, /Team share: 28 of 93 team chances, 30%/); assert.match(text, /Official rush attempts 91, 10 of them kneel-downs/);
-  assert.deepEqual(names.slice(0, 3), ['Boom to bust', 'Top-12 Weeks', 'Statistics']); const own = read([sections.get('Top-12 Weeks')]); assert.ok(own.includes(`${Math.round(t.share)}%, ${t.top} of ${t.games} games`), own); assert.doesNotMatch(read([sections.get('Boom to bust')]), /top-12/i); assert.doesNotMatch(own, /QB1|startable week/i);
-  assert.match(read([sections.get('Boom to bust')]), new RegExp(`Startable weeks ${Math.round(startableWeeks(who('Josh Allen'), index).share)}%`), 'the startable line is still there');
+  assert.deepEqual(names.slice(0, 3), ['Boom to bust', 'Top-12', 'Statistics']); const own = read([sections.get('Top-12')]); assert.ok(own.includes(`${Math.round(t.share)}%, ${t.top} of ${t.games} games`), own); assert.doesNotMatch(read([sections.get('Boom to bust')]), /top-12/i); assert.doesNotMatch(own, /QB1|startable week/i);
+  assert.match(read([sections.get('Boom to bust')]), new RegExp(`Startable ${Math.round(startableWeeks(who('Josh Allen'), index).share)}%`), 'the startable line is still there');
   // the season's own summary gives the same figure, for a quarterback; other positions keep theirs
-  assert.ok(page('Josh Allen', 'Overview').text.includes(`${Math.round(t.share)}%Top-12 Weeks, ${t.top} of ${t.games} games`)); assert.match(page('Jahmyr Gibbs', 'Overview').text, /\d+ of \d+weeks in the top 12 at RB/); assert.doesNotMatch(page('Josh Allen', 'Overview').text, /Red-zone rushing/, 'Overview isn’t longer for it');
+  assert.ok(page('Josh Allen', 'Overview').text.includes(`${Math.round(t.share)}%Top-12 weeks, ${t.top} of ${t.games} games`)); assert.match(page('Jahmyr Gibbs', 'Overview').text, /\d+ of \d+weeks in the top 12 at RB/); assert.doesNotMatch(page('Josh Allen', 'Overview').text, /Red-zone rushing/, 'Overview isn’t longer for it');
   assert.ok(STARTABLE_LEAST > 1);
 });
 test('Player Profile: an earlier season has its own figures, and what isn’t on record says so and is never a zero', () => {

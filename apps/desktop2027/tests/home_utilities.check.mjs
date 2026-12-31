@@ -21,19 +21,20 @@ test('league dates: soonest first, days counted by the calendar, expected dates 
  const opens=rows.find(r=>r.key==='offseasonOpens');assert.deepEqual([opens.name,opens.when],['2027 offseason opens','Fri, Jan 8, 2027 · 8:00 PM ET']);assert.doesNotMatch(JSON.stringify(rows),/tags? (is|are|window|open)/i,'the offseason opening says nothing about tags');
  const run=upcoming({snapshotDate:'2026-07-27',rows:[{season:2026,key:'freeAgentAuction',basis:'recorded',start:'2026-07-25',end:'2026-08-04',time:null}]});assert.equal(run.rows[0].text,'Under way');
 });
+const before=week=>({...S,postseason:{currentWeek:week,completed:S.postseason.completed.filter(g=>g.week<week),upcoming:S.postseason.completed.filter(g=>g.week===week).map(({week,franchiseA,franchiseB})=>({week,franchiseA,franchiseB}))}});
 test('my starters: 18 with this week’s points while games are on, else the newest finished week; a missing score stays missing',()=>{
  // changed December 25, 2026: once a week has begun, it is this week's starters, with or without a score; last week's only until then
- const day=d=>({...S,snapshotDate:d,liveWeek:undefined}),now=myStarters({...day('2026-12-24'),liveLineups:{week:16,rows:[{franchiseId:'0008',starters:['1','2']}]}},'0008',16);assert.deepEqual([now.week,now.live,now.rows.map(p=>[p.id,p.points])],[16,true,[['1',null],['2',null]]]);
+ const eve=before(16),day=d=>({...eve,snapshotDate:d,liveWeek:undefined}),now=myStarters({...day('2026-12-24'),liveLineups:{week:16,rows:[{franchiseId:'0008',starters:['1','2']}]}},'0008',16);assert.deepEqual([now.week,now.live,now.rows.map(p=>[p.id,p.points])],[16,true,[['1',null],['2',null]]]);
  assert.deepEqual([myStarters({...day('2026-12-24'),live:{teams:1},liveLineups:undefined},'0008',16)].map(x=>[x.week,x.rows]),[[16,null]],'a lineup that couldn’t be read is said, never last week’s in its place');
  const copy=myStarters({...day('2026-12-24'),live:undefined,liveLineups:undefined},'0008',16);assert.deepEqual([copy.week,copy.missing],[15,16],'a dated copy says which week it is missing');
  const last=myStarters(day('2026-12-23'),'0008',16);assert.equal(last.week,15);assert.equal(last.live,false);assert.equal(last.rows.length,18);
  const total=S.postseason.completed.find(g=>g.week===15&&[g.franchiseA,g.franchiseB].includes('0008')),own=total.franchiseA==='0008'?total.pointsA:total.pointsB;
  assert.ok(Math.abs(last.rows.reduce((t,p)=>t+p.points,0)-own)<0.051,'the starters add up to the team’s score');
- const live={...S,liveWeek:{week:16,readAt:1,teams:[{franchiseId:'0008',started:true,playing:1,players:[{playerId:'1',points:7.5,state:'playing'},{playerId:'2',points:null,state:'set'}]}]}};
+ const live={...eve,liveWeek:{week:16,readAt:1,teams:[{franchiseId:'0008',started:true,playing:1,players:[{playerId:'1',points:7.5,state:'playing'},{playerId:'2',points:null,state:'set'}]}]}};
  assert.deepEqual(myStarters(live,'0008',16).rows.map(p=>p.points),[7.5,null]);
 });
 test('UPS Center mentions name only sections that really hold the team or its players',()=>{
- const list=mentions(S,'0008',A);assert.ok(list.length);for(const m of list)assert.ok(JSON.stringify(A.issues.find(a=>a.id===m.issue.id).sections.find(s=>s.title===m.section)).includes(m.names[0].split(' ').at(-1)));
+ const list=mentions(S,'0005',A);assert.ok(list.length);for(const m of list)assert.ok(JSON.stringify(A.issues.find(a=>a.id===m.issue.id).sections.find(s=>s.title===m.section)).includes(m.names[0].split(' ').at(-1)));
 });
 test('a new issue leads Home only when it is fresh, nothing is due within a day and no game could be on',()=>{
  const on=(publishedOn,day,open=true)=>({snapshotDate:day,calendar:{snapshotDate:day,rows:[{season:2027,key:'rookieDraft',basis:'rule',start:'2027-05-30',end:null,time:null}]},center:{snapshotDate:day,issues:[{id:'2026-wk14-ups-center',kind:'weekly',week:14,publishedOn,sections:[]}]}}),holds=(s,open=true)=>leadRuleHolds(leadFacts(s,{week:15,open}));

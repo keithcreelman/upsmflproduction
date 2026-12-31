@@ -17,11 +17,20 @@ export const FIGURES = Object.freeze({
   rsucc: { pos: ['RB'], label: 'Rushing success', short: 'Success', unit: 'rushes', play: 49.1, digits: 0, mark: '%', of: (e) => { const v = over(e.good_runs, e.runs); return v === null ? null : 100 * v; }, count: (e) => e.runs },
   ypr: { pos: ['RB'], label: 'Yds per rush', short: 'Yds/rush', unit: 'rushes', digits: 1, of: (e, b) => over(b.rush_yds, b.rush_att), count: (e, b) => b.rush_att },
   cepa: { pos: ['WR', 'TE'], label: 'EPA per target', short: 'EPA', unit: 'targets', play: 1.32, digits: 2, signed: true, of: (e) => over(e.look_epa, e.looks), count: (e) => e.looks },
+  ropp: { pos: ['RB'], label: 'EPA per opp.', short: 'EPA/opp.', name: 'EPA per opportunity', unit: 'opps', play: 0.79, digits: 2, signed: true, of: (e) => (typeof e.run_epa === 'number' && typeof e.look_epa === 'number' ? over(e.run_epa + e.look_epa, e.runs + e.looks) : null), count: (e) => (typeof e.runs === 'number' && typeof e.looks === 'number' ? e.runs + e.looks : undefined) },
+  ypt: { pos: ['WR', 'TE'], label: 'Yds per target', short: 'Yds/tgt', unit: 'targets', digits: 1, of: (e, b) => over(b.rec_yds, b.targets), count: (e, b) => b.targets },
   catchp: { pos: ['WR', 'TE'], label: 'Catch rate', short: 'Catch rate', unit: 'targets', play: 47.4, digits: 0, mark: '%', of: (e, b) => { const v = over(b.receptions, b.targets); return v === null ? null : 100 * v; }, count: (e, b) => b.targets },
 });
 /** The rates each position has, the one that sums him up first. The amounts beside them are in football_stats.js, one name for each. */
 export const SHOWS = Object.freeze({ QB: ['qepa', 'qcpoe'], RB: ['rsucc', 'ypr'], WR: ['cepa', 'catchp'], TE: ['cepa', 'catchp'] });
 
+/** Counts from the same plays that no box score has: [positions, name, short name, what it counts]. A field goal's steps are the league's own scoring steps, and a blocked kick is a try. Definitions approved December 30, 2026. */
+export const COUNTS = Object.freeze({
+  ez: { pos: ['RB', 'WR', 'TE'], label: 'EZ targets', short: 'EZ targets', name: 'End-zone targets, thrown to the goal line or past it from anywhere', chance: 'targets', made: null, of: (e) => e.end_zone },
+  fgu45: { pos: ['PK'], label: 'FG under 45', short: 'Under 45', name: 'Field goals from under 45 yards, made of tried', chance: 'fg_att', made: 'near_made', of: (e) => e.near_tries },
+  fg4559: { pos: ['PK'], label: 'FG 45–59', short: '45–59', name: 'Field goals from 45 to 59 yards, made of tried', chance: 'fg_att', made: 'mid_made', of: (e) => e.mid_tries },
+  fg60: { pos: ['PK'], label: 'FG 60+', short: '60+', name: 'Field goals from 60 yards or more, made of tried', chance: 'fg_att', made: 'far_made', of: (e) => e.far_tries },
+});
 /** Play-by-play sums over a run of this season's weeks: Map(id -> sums), or null when this copy hasn't got every one of those weeks. */
 export function efficiencySums(book, season, from, to, positionOf) {
   const s = book?.efficiency; if (!s || s.season !== season || s.through < to) return null;

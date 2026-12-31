@@ -27,6 +27,6 @@ export function RateMinimum({weeks,positions,redraw}){
 /** How many the choice leaves out, or null. */
 export const leftOut=(lines,index)=>{const n=lines.length-shownOf(lines,index).length,who=showing();return !n||who==='all'?null:n+(who==='yes'?' below':' at or above')+' the '+index.ppgMinimum+'-week minimum hidden';};
 /** Said while the minimum isn't the usual one. */
-export const ownMinimum=index=>(index.usualMinimum===undefined?null:'Your minimum of '+plural(index.ppgMinimum,'game')+' decides the PPG ranks on this page only. The usual one is half the weeks: '+index.usualMinimum+'.');
+export const ownMinimum=(index,shares=false)=>(index.usualMinimum===undefined?null:'Your minimum of '+plural(index.ppgMinimum,'game')+' decides the PPG'+(shares?', Startable, Boom and Bust':'')+' ranks on this page only. The usual one is half the weeks: '+index.usualMinimum+'.');
 /** For the title of a file. */
 export const minimumWords=index=>({yes:'At least '+plural(index.ppgMinimum,'game'),under:'Under '+plural(index.ppgMinimum,'game'),all:null})[showing()];
