@@ -1261,7 +1261,7 @@ export async function executeDropFirstDeal(env, ctx, id) {
   // trade stays exactly as it was and can go on once cuts reopen. The drop route asks again for each one.
   const cuts = await cutWindow({ season: row.season, leagueId: row.league_id, nowMs: Date.now(), db: env.UPS_MFL_DB });
   if (cuts.state !== "open") {
-    await notifyCommish(env, `🛑 2-way trade ${id} was not started, because it needs a cut. ${cutRefusal(cuts).message}`);
+    await notifyCommish(env, `🛑 2-way trade ${id} is on hold, because it needs a cut. ${cutRefusal(cuts).message}`);
     return { ok: false, blocked: true, kind: "cuts_closed", message: cutRefusal(cuts).message };
   }
 

@@ -58813,12 +58813,12 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
       // POST /admin/cuts/reopen { season, rollover_complete: true, resume_cuts: true, note? }: the commissioner confirms contract rollover
       // and lets cuts resume (cut_window.js). This deployment's own league. One record, written once. It sends MFL nothing.
       if (path === "/admin/cuts/reopen" && (request.method === "GET" || request.method === "POST")) {
-        const denied = await commishSettingsGate();
-        if (denied) return denied;
+        const crWho = await provenCommish();   // asked once: whoever is let in is whoever goes on the record
+        if (!String(crWho.reason).startsWith("ok_")) return jsonOut(403, { ok: false, error: "commish_only", reason: crWho.reason, message: "Commissioner only. Open this from the Commissioner Dashboard while signed in to MFL." });
         const crLeague = homeLeagueId(env), crActive = await homeSeason();
         if (request.method === "POST") {
           const crBody = await request.json().catch(() => null);
-          const r = await reopenCuts({ db: env.UPS_MFL_DB, leagueId: crLeague, body: crBody, active: crActive, by: await provenCommish(), nowMs: Date.now() });
+          const r = await reopenCuts({ db: env.UPS_MFL_DB, leagueId: crLeague, body: crBody, active: crActive, by: crWho, nowMs: Date.now() });
           return jsonOut(r.http, r.body);
         }
         const crNow = await cutWindowNow(env, { season: crActive.ok ? crActive.season : "", leagueId: crLeague });

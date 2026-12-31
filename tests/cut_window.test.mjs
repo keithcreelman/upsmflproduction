@@ -64,6 +64,16 @@ test("the final whistle isn't enough: both teams' points must be posted and nobo
   t.equal((await ask(2026, after(2026, 4), { stillPlaying: true })).state, "open");
 });
 
+test("a last game that never goes final can't hold cuts open, and once the week is certainly past MFL isn't needed", async () => {
+  for (const o of [{ noPoints: true }, { stillPlaying: true }]) {
+    t.equal((await ask(2026, ms("2027-01-07T12:00:00-05:00"), o)).state, "open", "late points: MFL has a few days");
+    t.equal((await ask(2026, ms("2027-01-08T12:00:00-05:00"), o)).state, "unknown", "then it's refused");
+    t.equal((await ask(2026, ms("2027-01-20T12:00:00-05:00"), o)).state, "closed");
+  }
+  const calls = [], feb = await ask(2026, ms("2027-02-10T12:00:00-05:00"), { calls, down: ["league"] });
+  t.equal(feb.state, "closed", "an MFL outage in February doesn't make the season uncertain"); t.equal(calls.length, 0);
+});
+
 test("a season's cuts never wait on MFL before Week 17 could be over", async () => {
   const calls = [];
   const r = await ask(2026, ms("2026-12-27T12:00:00-05:00"), { calls, down: ["league", "nflSchedule"] });
@@ -136,7 +146,7 @@ function setup(over = {}) {
   const inner = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
     const u = new URL(String(input && input.url ? input.url : input)), type = u.searchParams.get("TYPE");
-    if (/export$/.test(u.pathname) && ["nflSchedule", "playerScores", "players", "liveScoring"].includes(type) && (u.searchParams.get("W") === "17" || (type === "players" && !u.searchParams.get("P") && !u.searchParams.get("PLAYERS")))) return mflAt(Date.now)(u);
+    if (/export$/.test(u.pathname) && ["nflSchedule", "playerScores", "players", "liveScoring"].includes(type) && (u.searchParams.get("W") === "17" || (type === "players" && !u.searchParams.get("P") && !u.searchParams.get("PLAYERS")))) return mflAt(Date.now, { down: over.__down })(u);
     if (type === "calendar") return reply({ calendar: { event: over.__calendar || [] } });
     return inner(input, init);
   };
@@ -146,6 +156,7 @@ async function at(now, fn) { Date.now = () => now; try { return await fn(); } fi
 const OPEN = ms("2027-01-02T12:00:00-05:00"), CLOSED = after(2026, 5);
 const Q = (season = 2026, who = "&MFL_USER_ID=tok-O") => `?L=${LEAGUE}&YEAR=${season}${who}`;
 const act = (env, body, who, season = 2026) => callWorker(env, "POST", `/roster-workbench/action${Q(season, who)}`, { body: { league_id: LEAGUE, season: String(season), franchise_id: "0003", player_id: "15000", ...body } });
+const UNSURE = (over = {}) => setup({ __down: ["nflSchedule"], ...over });   // after the last game, with MFL unable to say so
 const cutsSent = (mfl) => mfl.st.imports.filter((x) => x.fields.DROP || /_\d+_[1-9]\d*/.test(x.fields.PICKS || ""));
 
 test("path 1, the Cut button: sent before the season ends, refused after it, for an owner and for the commissioner", async () => {
@@ -193,6 +204,9 @@ test("path 2, a trade's drop: the drop step is refused, and the whole deal isn't
     const before = row(), r = await executeDropFirstDeal(s.env, {}, made.id);
     t.equal(r.kind, "cuts_closed", JSON.stringify(r)); t.equal(row(), before, "it can go on once cuts reopen");
     t.equal(s.mfl.st.imports.length, 0); t.ok(!s.env.__selfCalls.some((u) => /roster-workbench/.test(u)));
+    const ours = globalThis.fetch; globalThis.fetch = async (i, n) => (/TYPE=nflSchedule/.test(String(i && i.url ? i.url : i)) ? reply({ error: "boom" }, 503) : ours(i, n));
+    const u = await executeDropFirstDeal(s.env, {}, made.id); globalThis.fetch = ours;
+    t.equal(u.kind, "cuts_closed", "and the same when MFL can't say"); t.match(u.message, /Cuts are on hold/); t.equal(row(), before);
   });
 });
 
@@ -223,6 +237,17 @@ test("path 4, a first-come add: refused with a cut in it, not without one", asyn
   t.equal(mfl.st.imports.length, 0);
 });
 
+test("when MFL can't say whether the season is over, all four paths refuse", async () => {
+  const { env, mfl } = UNSURE({ WAIVERS_INAPP_ENABLED: "1" }), send = (path, body) => at(CLOSED, () => callWorker(env, "POST", `${path}${Q()}`, { body }));
+  for (const [name, r] of [
+    ["cut", await at(CLOSED, () => act(env, { action: "drop_player" }))],
+    ["trade drop", await at(CLOSED, () => act(env, { action: "unload_player", trade_drop: 1 }, `&APIKEY=${ADMIN_KEY}`))],
+    ["claim", await send("/api/waivers/bbid-plan", { rounds: [{ round: 1, picks: [{ add_pid: "17000", bid_dollars: 1000, drop_pid: "15000" }] }] })],
+    ["add", await send("/api/waivers/fcfs", { add_pid: "17000", drop_pids: ["15000"], dry_run: true })],
+  ]) { t.equal(r.status, 409, `${name}: ${r.text.slice(0, 160)}`); t.match(r.text, /CUTS_NOT_KNOWN/, `${name}: ${r.text.slice(0, 300)}`); }
+  t.equal(mfl.st.imports.length, 0);
+});
+
 test("the status every app shows, and the commissioner's control, for 2027 before and after he confirms", async () => {
   const { env } = setup({ YEAR: "2027" }), FEB = ms("2027-02-20T12:00:00-05:00");
   const status = () => at(FEB, () => callWorker(env, "GET", "/api/cut-window"));
@@ -246,6 +271,20 @@ test("the status every app shows, and the commissioner's control, for 2027 befor
   const p = (await panel(KEY)).json;
   t.equal(p.can_reopen, false); t.equal(p.record.season_opened, 2027); t.equal(p.record.by, "apikey");
   t.equal((await at(FEB, () => act(env, { action: "drop_player", dry_run: 1 }, undefined, 2027))).status, 200, "an owner can cut again");
+});
+
+test("reopening needs the commissioner himself, proven once, and a store that answers", async () => {
+  const FEB = ms("2027-02-20T12:00:00-05:00"), post = (env, who) => at(FEB, () => callWorker(env, "POST", `/admin/cuts/reopen?L=${LEAGUE}${who}`, { body: YES(2027) }));
+  const rows = (env) => { try { return env.UPS_MFL_DB.raw.prepare("SELECT value FROM ups_settings WHERE key LIKE 'cuts_reopened:%'").all(); } catch (_) { return []; } };
+  const s = setup({ YEAR: "2027", MFL_APIKEY: "mfl-key", TEST_SYNC_API_KEY: "sync-key" });
+  for (const k of ["mfl-key", "sync-key"]) for (const who of [`&APIKEY=${k}`, `&MFL_APIKEY=${k}`]) { const r = await post(s.env, who); t.ok(r.status === 401 || r.status === 403, `${k}: ${r.status}`); }
+  t.equal(rows(s.env).length, 0);
+  const mine = await post(s.env, "&MFL_USER_ID=tok-commish"); t.equal(mine.status, 200, mine.text.slice(0, 200));
+  t.match(mine.json.record.proven_by, /^ok_/, "whoever was let in is on the record"); t.ok(mine.json.record.by && mine.json.record.by !== "unknown");
+  t.equal((await reopen(null, 2027)).body.error, "store_unavailable");
+  const lost = { prepare: () => ({ run: async () => ({}), bind: () => ({ first: async () => null, run: async () => ({}) }) }) };
+  t.equal((await reopen(lost, 2027)).body.error, "not_saved", "a write that can't be read back is not a yes");
+  t.equal((await cutWindow({ season: 2026, leagueId: LEAGUE, nowMs: CLOSED, db: freshDb(), fetchImpl: () => { throw new Error("no network"); } })).state, "unknown");
 });
 
 test("the reopen control can't be used while the ending season is still MFL's active one", async () => {

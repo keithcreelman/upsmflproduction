@@ -11,7 +11,7 @@
 // A cut names a league season S:
 //   1. S needs the confirmation that its rollover is done, from the first rollover this rule covers (into 2027) on.
 //   2. S must not be over. That is MFL's own record of its last week (league_year.js seasonComplete), read only once the week could be
-//      done, so a cut during the season never waits on it.
+//      done, so a cut during the season never waits on it. Once the week is certainly past, it isn't needed.
 // What can't be read is "unknown", and unknown is refused like closed: nothing here opens cuts by failing.
 //
 // The confirmation is one row per rollover in ups_settings, written once and never changed: it is the audit record.
@@ -59,14 +59,17 @@ export async function cutWindow({ season, leagueId, nowMs, db, fetchImpl = readM
   const more = reopened ? { reopened_at: reopened.at_utc } : {};
   if (nowMs < Date.UTC(s, 11, 28)) return open(s, more);   // Week 17 has never ended this early
   const cant = () => unknown("season_end_unreadable", s, `MFL couldn't confirm whether the ${s} season is over.`);
-  let over;
-  try {
+  let over = "";
+  if (nowMs >= Date.UTC(s + 1, 0, 15)) over = "complete";   // no NFL week a league can end in is played this late: closed, whatever MFL can or can't say
+  else try {
     const readers = mflSeasonReaders({ leagueId, fetchImpl });
     const res = await readers.readLeague(s);
     if (classifyLeagueExport(res, digits(leagueId)).state !== "exists") return cant();
     const endWeek = parseInt(JSON.parse(res.text).league.endWeek, 10) || 0;
     if (!endWeek) return cant();
     over = (await seasonComplete({ year: String(s), endWeek, nowMs, ...readers })).state;
+    // A last game that is abandoned, or never marked final, can't hold cuts open. September 14 is the latest Monday of a Week 1.
+    if (over === "incomplete" && nowMs >= Date.UTC(s, 8, 14 + (endWeek - 1) * 7 + 4)) return cant();
   } catch (_) { return cant(); }
   if (over === "incomplete") return open(s, more);
   if (over !== "complete") return cant();
