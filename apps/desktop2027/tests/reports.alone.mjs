@@ -11,7 +11,7 @@ const { officeTeam } = await import('../src/data/cap_team.js');
 const { openDesk } = await import('../src/components/front_office/desk.js');
 const { Report, reportOn } = await import('../src/components/front_office/reports.js');
 const { RosterTab } = await import('../src/components/front_office/roster_tab.js');
-const { REPORTS, PLACES, viewsOf, VIEW_NAMES } = await import('../src/data/report_views.js');
+const { REPORTS, PLACES, viewsOf, VIEW_NAMES, scoresUsed } = await import('../src/data/report_views.js');
 const { useView, saveNew, ownViews, removeOwn } = await import('../src/data/office_views.js');
 const { store } = await import('../src/core/store.js');
 const { setWhose } = await import('../src/core/whose.js');
@@ -130,13 +130,20 @@ test('a week a player sat out carries the game of the NFL team that listed him, 
   onPage(() => { const d = desk(KEITH), g = gamesFor(d.index, 17, () => {}), at = (name, week) => { const p = d.index.players.find((x) => x.name === name); return schedule(p, d.index, { games: g.games.data, box: g.boxOf(p), now: 0 })[week - 1]; };
     assert.equal(at('Daniel Jones', 15).game.opponent, 'WAS'); assert.notEqual(at('Audric Estime', 5).game?.opponent, 'NYJ', 'he wasn’t with Cleveland yet');
     assert.equal(at('Justin Joly', 8).game.opponent, 'NE', 'his only move came after the last finished week'); assert.equal(at('Justin Joly', 6).bye, true, 'a bye is still a bye for a player who changed teams'); assert.equal(at('Justin Joly', 6).teamUnknown, false);
+    const gone = d.index.players.find((p) => String(p.id) === '16843'); if (gone) { const w = schedule(gone, d.index, { games: g.games.data, box: g.boxOf(gone), now: 0 })[12]; assert.equal(w.bye, false, 'released weeks before, so it isn’t his bye'); assert.equal(w.teamUnknown, true); }
     let unknown = 0; for (const p of d.index.players) for (const w of schedule(p, d.index, { games: g.games.data, box: g.boxOf(p), now: 0 })) if (w.teamUnknown) { unknown += 1; assert.equal(w.game, null); assert.equal(w.bye, false, `${p.name}: a team nobody knows has no bye`); } assert.ok(unknown > 0); });
 });
 test('every player with UPS points this season has his box score, so his points count against the team he faced', () => {
   assert.equal(book.coverage.withoutBox[book.season], 0); const s = book.seasons[book.season], line = s.players.find(([id]) => id === 17821)[1]; assert.deepEqual(line.map((w) => [w[0], w[1]]), [[9, 'NYG'], [10, 'NYG'], [12, 'NYG'], [13, 'NYG']], 'the team he played for, not the one he is on now');
 });
-test('a report says when MFL has changed scores since they were read', () => { const d = desk(KEITH), text = ageWords(d, { stats: true }); assert.match(text, /statistics through Week 16, .*(corrections pending|not confirmed final), MFL has since changed 3 Week 16 scores and these figures still use the earlier ones/);
-  onPage(() => { setWhose(() => '0005'); assert.match(open('0005', 'over').text, /MFL has since changed Nick Cross’s Week 16 score from 13.5 to 14.8, and Quay Walker’s Week 16 score from 6.5 to 6\. This page uses the earlier ones\./); const none = S.rows.map((r) => r.franchiseId).find((id) => !S.everyone.changed.some((c) => desk(id).team.rows.some((r) => String(r.id) === String(c.playerId)))); setWhose(() => none); assert.doesNotMatch(open(none, 'over').text, /This page uses the earlier/); setWhose(() => KEITH); }); });
+test('a report says when MFL has changed scores since they were read, and names the player only where his row uses that week', () => {
+  const d = desk(KEITH); assert.match(ageWords(d, { stats: true }), /statistics through Week 16, .*(corrections pending|not confirmed final), MFL has since changed 3 Week 16 scores; this copy has the earlier ones/);
+  const said = 'MFL has since changed Nick Cross’s Week 16 score from 13.5 to 14.8, and Quay Walker’s Week 16 score from 6.5 to 6.0. This page uses the earlier ones.', P = (key) => periodOf(d.index, book, typeof key === 'string' ? { key } : key), uses = (report, cols, per, week) => scoresUsed(report, cols, P(per), week)(16);
+  onPage(() => { setWhose(() => '0005'); assert.ok(open('0005', 'over').text.includes(said)); const none = S.rows.map((r) => r.franchiseId).find((id) => !S.everyone.changed.some((c) => desk(id).team.rows.some((r) => String(r.id) === String(c.playerId)))); setWhose(() => none); assert.doesNotMatch(open(none, 'over').text, /This page uses the earlier/); setWhose(() => KEITH); });
+  // the weeks each view uses: [report, columns, period, Matchups' week, whether Week 16 is one of them]
+  for (const [report, cols, per, week, want] of [['over', ['ppg', 'l4'], 'reg', null, true], ['over', ['ppg'], 'reg', null, false], ['over', ['ppg'], 'full', null, true], ['cuts', ['ct', 'sa0'], 'full', null, false], ['next', ['sa1', 'ppg'], 'reg', null, false],
+    ['perf', ['ppg', 'l4'], '2025', null, false], ['perf', ['ppg', 'st'], { key: 'custom', from: 3, to: 9 }, null, false], ['perf', ['vol', 'av'], 'full', null, false], ['mat', ['mg', 'mf'], '2025', 17, true], ['mat', ['ru0', 'mf'], 'reg', 17, true], ['mat', ['mg', 'mf', 'mp'], 'reg', 8, false], ['mat', ['mp'], 'reg', 16, true], ['mat', ['mg', 'ma'], 'reg', 17, false]]) assert.equal(uses(report, cols, per, week), want, `${report} ${cols} ${JSON.stringify(per)} ${week}`);
+});
 test('what a team allowed is added up from the same scores the players’ rows show', () => {
   const d = desk(KEITH), s = book.seasons[book.season], at = book.groups.indexOf('DB') + 1; for (const c of S.everyone.changed) assert.equal(d.index.byId.get(String(c.playerId)).finishes.find((f) => f.week === c.week).points, c.was); assert.equal(s.allowed.MIN[15][at], 49.1);
 });

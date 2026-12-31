@@ -53,3 +53,11 @@ const TIMED=new Set(['ppg','l4','st','sonly','boom','below','bust','t12','av','w
 export const isTimed=c=>TIMED.has(c),timed=cols=>cols.some(isTimed);
 /** Which kinds of column are on, for the sentences that say what a period leaves out. */
 export const LAST_FOUR=Object.freeze(['l4','volt','tppg','tvol','txf','trs','tts','tef']),SHARES=Object.freeze(['st','sonly','boom','below','bust','t12']);
+/** Columns made from UPS scores: over the chosen period, over the whole season to date, and, in Matchups, from the weeks before the one shown. */
+const SCORED=['ppg','xf',...SHARES],TO_DATE=['l4','tppg','txf','fin','l4s'],FORM=['mf','ms'];
+/** The weeks whose UPS scores a report's columns use, as a test: (week) => true or false. week: Matchups' week, null elsewhere. */
+export function scoresUsed(report,cols,P,week=null){
+ const has=l=>cols.some(c=>l.includes(c)),ix=P.current,T=ix.through;
+ if(report==='mat')return w=>week!==null&&w<=T&&(has(FORM)&&w<week&&(w>=week-4||w<=ix.regularThrough)||has(['mp'])&&w===week||has(['l4s','fin'])&&w<week);
+ return w=>w<=T&&!P.past&&(has(TO_DATE)||has(SCORED)&&w>=P.from&&w<=P.to);
+}
