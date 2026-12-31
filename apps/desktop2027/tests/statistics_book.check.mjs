@@ -37,24 +37,26 @@ test('past season: totals stop at that season’s own regular season, and a miss
  assert.equal(pastIndex(book,2026,now),null);assert.equal(pastIndex(book,2010,now),null);
  const late=indexForWeeks(p,4,4);assert.equal(late.byId?.get?.('1')?.points??late.players.find(x=>x.id==='1').points,9);
 });
-test('football stats: weeks add up, a week with no box score isn’t a game, and past seasons don’t guess at part of a season',()=>{
- const both=boxTotals(book,2026,1,2,()=>'WR');
- assert.deepEqual(both.byId.get('1'),{games:2,team:'AAA',totals:{targets:12,rec:5,rec_yds:70}});
+// MFL's scores for the made-up season: 1 was scored all three weeks, the last 0.0 with no box score; 2 had no score in Week 2.
+const scored=(season,rows)=>({season,byId:new Map(rows.map(([id,...weeks])=>[id,{id,pos:'WR',weeks}]))}),played=scored(2026,[['1',12,4,0],['2',20,null,3]]),earlier=pastIndex(book,2025,now);
+test('football stats: weeks add up, a week with no MFL score isn’t a game, and past seasons don’t guess at part of a season',()=>{
+ const both=boxTotals(book,played,1,2),totals={targets:12,rec:5,rec_yds:70};
+ assert.deepEqual(both.byId.get('1'),{lines:2,games:2,zero:0,missing:0,unscored:0,team:'AAA',totals,counted:totals});
  assert.deepEqual(both.byId.get('2').totals,{targets:10,rec:10,rec_yds:100});
- assert.equal(boxTotals(book,2026,2,2,()=>'WR').byId.has('2'),false);
- assert.equal(boxTotals(book,2026,4,4,()=>'WR'),null);
- assert.deepEqual([boxTotals(book,2026,2,4,()=>'WR').through,boxTotals(book,2026,2,4,()=>'WR').weeks],[3,2]);
- const old=boxTotals(book,2025,1,3,()=>'WR');assert.deepEqual(old.byId.get('3').totals,{targets:30,rec:0,rec_yds:0},'zeros left off the end of a line are zeros');assert.equal(old.byId.has('4'),false,'no box score is unknown');
- assert.equal(boxTotals(book,2025,1,2,()=>'WR'),null);assert.equal(boxTotals(book,2025,1,4,()=>'WR'),null);
+ assert.equal(boxTotals(book,played,2,2).byId.has('2'),false);
+ assert.equal(boxTotals(book,played,4,4),null);
+ assert.deepEqual([boxTotals(book,played,2,4).through,boxTotals(book,played,2,4).weeks],[3,2]);
+ const old=boxTotals(book,earlier,1,3);assert.deepEqual(old.byId.get('3').totals,{targets:30,rec:0,rec_yds:0},'zeros left off the end of a line are zeros');assert.deepEqual([old.byId.has('4'),old.missing.get('4')],[false,1],'points and no box score: his statistics are missing');
+ assert.equal(boxTotals(book,earlier,1,2),null);assert.equal(boxTotals(book,earlier,1,4),null);
 });
-test('football stats: per-game figures divide by NFL games, and their ranks need half the weeks',()=>{
- const box=boxTotals(book,2026,1,3,()=>'WR'),key=statColumns(['WR'],book).find(c=>c.label==='Targets').key,total=statReader({box,positionOf:()=>'WR'}),game=statReader({box,each:'game',positionOf:()=>'WR'});
- assert.deepEqual([total.value('1',key),total.value('2',key),total.games('1')],[12,12,2]);
- assert.deepEqual([game.value('1',key),game.value('2',key)],[6,6]);
- assert.equal(total.rank('1',key).rank,1);assert.equal(total.rank('2',key).rank,1);
+test('football stats: per-game figures divide by weeks with an MFL score, and their ranks need half the weeks',()=>{
+ const box=boxTotals(book,played,1,3),key=statColumns(['WR'],book).find(c=>c.label==='Targets').key,total=statReader({box,positionOf:()=>'WR'}),game=statReader({box,each:'game',positionOf:()=>'WR'});
+ assert.deepEqual([total.value('1',key),total.value('2',key)],[12,12]);
+ assert.deepEqual([game.value('1',key),game.value('2',key)],[4,6],'the same 12 targets, over three scored weeks and over two');
+ assert.equal(total.rank('1',key).rank,1);assert.equal(total.rank('2',key).rank,1);assert.deepEqual([game.rank('1',key).rank,game.rank('2',key).rank],[2,1]);
  assert.equal(total.value('77',key),null);assert.equal(total.rank('77',key),null);
- const one=boxTotals(book,2026,1,3,()=>'WR');one.byId.set('5',{games:1,team:'CCC',totals:{targets:50,rec:1,rec_yds:1}});
- const r=statReader({box:one,each:'game',positionOf:()=>'WR'});assert.equal(r.value('5',key),50);assert.equal(r.rank('5',key),null);assert.equal(r.rank('1',key).rank,1,'a player under the minimum doesn’t push anyone down');
+ const one=boxTotals(book,played,1,3),fifty={targets:50,rec:1,rec_yds:1};one.byId.set('5',{...one.byId.get('1'),lines:1,games:1,team:'CCC',totals:fifty,counted:fifty});
+ const r=statReader({box:one,each:'game',positionOf:()=>'WR'});assert.equal(r.value('5',key),50);assert.equal(r.rank('5',key),null);assert.equal(r.rank('2',key).rank,1,'a player under the minimum doesn’t push anyone down');
 });
 test('opportunities: what counts for each position, and nothing for defenders',()=>{
  const t={pass_att:30,rush_att:5,targets:7,fg_att:2,xp_att:3,punts:6};
@@ -92,11 +94,11 @@ test('draft positions: place at the position against the finish, and nobody fini
 });
 
 test('real copy: this season’s football stats equal the raw weekly files, summed apart from this code',()=>{
- const box=boxTotals(real,2026,1,14,positionOf),of=n=>box.byId.get(named(n).id);
+ const box=boxTotals(real,index,1,14),of=n=>box.byId.get(named(n).id);
  const gibbs=of('Jahmyr Gibbs'),lamb=of('CeeDee Lamb'),mahomes=of('Patrick Mahomes');
- assert.deepEqual([gibbs.games,gibbs.totals.rush_att,gibbs.totals.rush_yds,gibbs.totals.targets,gibbs.totals.rec_yds],[12,260,1337,68,542]);
- assert.deepEqual([lamb.games,lamb.totals.targets,lamb.totals.rec_yds],[13,152,1341]);
- assert.deepEqual([mahomes.games,mahomes.totals.pass_att,mahomes.totals.pass_yds,mahomes.totals.pass_tds],[13,443,3441,24]);
+ assert.deepEqual([gibbs.lines,gibbs.totals.rush_att,gibbs.totals.rush_yds,gibbs.totals.targets,gibbs.totals.rec_yds],[12,260,1337,68,542]);
+ assert.deepEqual([lamb.lines,lamb.totals.targets,lamb.totals.rec_yds],[13,152,1341]);
+ assert.deepEqual([mahomes.lines,mahomes.totals.pass_att,mahomes.totals.pass_yds,mahomes.totals.pass_tds],[13,443,3441,24]);
 });
 test('real copy: points given up agree with today’s site for the same weeks',()=>{
  const dal=pointsAgainst(real,2026,'regular').find(r=>r.team==='DAL');

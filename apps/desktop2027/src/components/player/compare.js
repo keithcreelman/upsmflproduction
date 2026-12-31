@@ -15,6 +15,7 @@ import { officeTeam } from '../../data/cap_team.js';
 import { reviewReason } from '../../data/contract_review.js';
 import { payFacts, bioOf, nextGames, opponentText, POSITION_WORDS, PER_THOUSAND, middle } from '../../data/player_stats.js';
 import { statisticsBook, bookSeasons, boxTotals } from '../../data/statistics_model.js';
+import { GAME_COUNT, GAME_WORDS, LINE_COUNT, aGame } from '../../data/games.js';
 import { periodChoices, periodIndex, rankLabel, recentWeeks } from '../../data/browse_model.js';
 import { GROUPS, LAYOUTS, readOpen, layoutOf, leaders, kindOf, firstFocus, difference, LEADS } from '../../data/compare_model.js';
 import { scoringText, formatText } from '../../data/scoring_seasons.js';
@@ -41,7 +42,7 @@ const one = (v) => halfUpText(v), DASH = '—', signed = (v, text) => `${v > 0 ?
 const topWeeks = (p, index, most = 12) => { const own = topTwelveWeeks(p, index); if (own) return { top: most === TOP_TWELVE ? own.top : playedWeeks(p, index).filter((f) => f.place && f.place <= most).length, games: own.games }; const got = p.finishes.filter((f) => f.week <= index.regularThrough && f.points !== null); return got.length ? { top: got.filter((f) => f.place && f.place <= most).length, games: got.length } : null; };
 const remembered = followState('compare', new Map());   // season, open groups and the two-player view, kept for this visit
 onWhose(() => remembered.clear());   // someone else's, or known only now: read the kept view again
-/** What an NFL box score counts for each position, per NFL game. Defenders are left out: how often one is used needs snap counts. */
+/** What an NFL box score counts for each position, a game (games.js). Defenders are left out: how often one is used needs snap counts. */
 const USED = { QB: [['Pass att', 'pass_att'], ['Rush att', 'rush_att']], RB: [['Rush att', 'rush_att'], ['Targets', 'targets']], WR: [['Targets', 'targets'], ['Air yards', 'receiving_air_yards']], TE: [['Targets', 'targets'], ['Air yards', 'receiving_air_yards']], PK: [['FG att', 'fg_att']], PN: [['Punts', 'punts']] };
 
 export function PlayerCompare({ snapshot, franchiseId }) {
@@ -58,7 +59,7 @@ export function PlayerCompare({ snapshot, franchiseId }) {
   const open = (p, opener) => openPlayerProfile(p.id, opener, { snapshot, onClose: () => draw() });
   /** One column: a player in a season. p is that season's line; today: whether contracts, injuries and games ahead are his now. */
   const column = ({ id, season }) => { const index = indexOf(season), today = now.byId.get(id), p = index.byId.get(id) ?? (today ? { ...today, points: null, ppg: null, games: 0, pointsRank: null, ppgRank: null, finishes: [], lastFour: null, recentPPG: null, recentGames: 0 } : null); return p ? { id, season, index, p, now: today ?? p, current: season === now.season, pos: p.pos } : null; };
-  const boxOf = (c) => boxTotals(book, c.season, 1, c.index.regularThrough, (id) => c.index.byId.get(id)?.pos)?.byId.get(c.id) ?? null;
+  const boxOf = (c) => boxTotals(book, c.index, 1, c.index.regularThrough)?.byId.get(c.id) ?? null;
 
   function draw(focus) {
     drawn = picks.ids().join(); const ids = picks.ids().filter((id) => now.byId.has(id)); if (v.focus && !ids.length) v.focus = null;
@@ -111,7 +112,7 @@ export function PlayerCompare({ snapshot, franchiseId }) {
     const against = () => (current ? row('Against rostered players at his position', (c) => pay.get(c.id).betterThan, (x) => (x === 100 ? 'Better than all of them' : `Better than ${x}%`), { highlight: !kind.onePlayer, bar: true }) : null);
     const production = () => [part('Against his own position', 'The fair comparison across positions.'), his('Points rank', 'pointsRank'), his('PPG rank', 'ppgRank'), mixed ? against() : null,
       part('Raw points', 'Positions score differently, so a bigger number isn’t a better player.'), row(weeksWords ? `Points, ${weeksWords}` : 'UPS points', (c) => (c.p.games ? c.p.points : null), one, { diff: true, under: (c) => (mixed ? null : rankText(c, 'pointsRank')) }), row('PPG', (c) => (c.p.games ? c.p.ppg : null), one, { diff: true, under: (c) => (c.p.games && !mixed ? rankText(c, 'ppgRank') ?? 'Too few games to rank' : null) }),
-      free('Games', (c) => { const nfl = boxOf(c)?.games ?? null; return [h('b', null, `${c.p.games} · ${nfl ?? DASH}`), nfl === null ? h('span', { class: 'sr-only' }, 'NFL games not available') : null]; }, 'MFL score weeks · NFL games'),
+      free('Games', (c) => { const lines = boxOf(c)?.lines ?? null; return [h('b', null, `${c.p.games} · ${lines ?? DASH}`), lines === null ? h('span', { class: 'sr-only' }, 'NFL statistics not available') : null]; }, `${GAME_COUNT} · ${LINE_COUNT}`),
       mixed ? null : against(),
       row('Last 4 games', form, one, { diff: true, under: (c) => { if (!c.p.games || form(c) === null || c.p.ppg === null) return null; const by = one(Math.abs(form(c) - c.p.ppg)); return by === '0.0' ? 'Same as his average' : `${form(c) > c.p.ppg ? '+' : '−'}${by} from his average`; } }),
       row('Last 4 NFL weeks', (c) => c.p.recentPPG ?? null, one, { diff: true, under: (c) => (c.p.recentGames ? `${c.p.recentGames} ${c.p.recentGames === 1 ? 'game' : 'games'}` : null), of: weeksWords ? weeksText(...recentWeeks(cols[0].index)) : null }),
@@ -120,7 +121,7 @@ export function PlayerCompare({ snapshot, franchiseId }) {
     const consistency = () => [wide('Every score', ScoreLanes(cols.map(scored), { most }), 'One dot a game, points along the bottom. The upright line is his median'), row(passers ? 'Top-12 Weeks' : 'Weeks in the top 12 at his position', share, (x) => `${Math.round(x * 100)}%`, { under: (c) => { const t = topWeeks(c.p, c.index); return t ? `${t.top} of ${t.games} games` : null; } }), row(passers ? 'Weeks in the top 24' : 'Weeks in the top 24 at his position', (c) => { const t = topWeeks(c.p, c.index, 24); return t ? t.top / t.games : null; }, (x) => `${Math.round(x * 100)}%`, { under: (c) => { const t = topWeeks(c.p, c.index, 24); return t ? `${t.top} of ${t.games} games` : null; } }),
       wide('Finish each week', h('div', { class: 'pp-lanes is-strips' }, cols.map((c) => h('div', { class: 'pp-lane' }, h('div', { class: 'pp-lane-n' }, tagOf(c)), hasScore(c.p) ? WeekStrip(c.p) : quiet('No scores')))), 'at his position')];
     const used = cols.length && kind.samePosition ? USED[cols[0].pos] ?? [] : [];
-    const opportunity = () => [...used.map(([label, key]) => row(`${label} per game`, (c) => { const b = boxOf(c), n = b?.totals?.[key]; return b?.games && typeof n === 'number' ? n / b.games : null; }, one, { diff: true })), free('Snap share', () => Label({ family: 'data', value: 'withheld' }), 'no source is cleared for use')];
+    const opportunity = () => [...used.map(([label, key]) => row(`${label} per game`, (c) => aGame(boxOf(c), (t) => t[key]), one, { diff: true })), free('Snap share', () => Label({ family: 'data', value: 'withheld' }), 'no source is cleared for use')];
     /** This season's salary alone doesn't say what comes next, so a later salary that differs stands beside it, in its own season. */
     const uneven = (c) => { const d = deal(c), k = d ? d.salarySchedule.slice(0, d.remainingYears).findIndex((v) => typeof v === 'number' && v !== d.currentSalary) : -1; return k > 0 ? `His salary is ${money(d.salarySchedule[k])} in ${now.season + k}` : null; };
     const value = () => [row(`Salary, ${now.season}`, (c) => deal(c)?.currentSalary ?? null, money, { ...plain, under: (c) => { const r = pay.get(c.id).pay; return r ? `${c.now.pos}${r.rank} of ${r.of} by salary` : null; } }),
@@ -157,7 +158,7 @@ export function PlayerCompare({ snapshot, franchiseId }) {
       Card(c.current ? c.p : { ...c.p, injury: null }, bio.get(c.id), { onOpen: open, under: h('small', null, c.current && !two ? (c.p.franchiseId ? teamName(c.p.franchiseId) : 'Free agent') : `${c.season} · ${weeksText(1, c.index.regularThrough)}`), end: null }),
       !two && replacing === c.id ? h('div', { class: 'pp-swap' }, swap(c), Button({ label: 'Cancel', variant: 'sm', onClick: () => { replacing = null; draw(`[data-fk="cmp-menu-${c.id}"]`); } })) : null)), differs ? h('td', { role: 'cell', class: 'pp-diff' }, h('strong', null, 'Difference')) : null));
     const full = () => [group('production', 'UPS points, MFL', production), group('consistency', `finishes among ${kind.samePosition && cols[0].pos ? POSITION_WORDS[cols[0].pos] : 'players at his position'}`, consistency),
-      kind.samePosition ? group('opportunity', 'NFL box scores, per NFL game', opportunity) : null, ...(current ? [group('value', 'pay against points, regular season', value), group('contract', `as recorded by MFL · ${snapshotDateLabel(now.contractsDate)}`, () => [...contractRows(), free('To cut today', cut), free('Extension and tag', later), free('How his team got him', got)]), group('next', null, ahead)] : []), group('dynasty', 'facts only; no valuation', dynasty)];
+      kind.samePosition ? group('opportunity', `NFL box scores, ${GAME_WORDS}`, opportunity) : null, ...(current ? [group('value', 'pay against points, regular season', value), group('contract', `as recorded by MFL · ${snapshotDateLabel(now.contractsDate)}`, () => [...contractRows(), free('To cut today', cut), free('Extension and tag', later), free('How his team got him', got)]), group('next', null, ahead)] : []), group('dynasty', 'facts only; no valuation', dynasty)];
     const shape = `n${cols.length}${differs ? ' has-diff' : ''}`, who = (c) => { const [first, ...more] = playerName(c.p).split(' '); return [more.length ? h('span', { class: 'pp-first' }, `${first} `) : null, more.join(' ') || first]; };
     // Who is in which column, for as long as the table is on screen: it appears once the cards above have scrolled away. The table's own headings say it to a screen reader.
     const strip = h('div', { class: `pp-strip ${shape}`, 'aria-hidden': 'true' }, h('span', { class: 'pp-strip-lead' }), cols.map((c) => h('span', { class: 'pp-strip-p', 'data-nfl': c.p.team ?? '' }, Face(c.p, bio.get(c.id)), h('span', null, h('b', null, who(c)), h('small', null, two && !(kind.sameSeason && c.current) ? String(c.season) : [c.pos, c.p.team].filter(Boolean).join(' · '))))), differs ? h('span', { class: 'pp-strip-lead' }, 'Difference') : null);

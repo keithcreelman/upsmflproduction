@@ -41,7 +41,7 @@ test('Player stats: the approved columns are there without a button, ranks and c
  // Before, football figures waited behind a position and a "Stats" button. The approved table opens with them, so the checks read them at once.
  const {page,main,press,row,cell,done}=await open('Player stats',{width:1280,theme:'dark'}),head=()=>page.locator('.st-research thead').innerText();
  assert.equal(await page.getByRole('group',{name:'Position'}).getByRole('button',{name:'RB',exact:true}).getAttribute('aria-pressed'),'true');
- for(const words of [/UPS scoring · MFL score weeks/i,/Usage · NFL box score · per NFL game/i,/Weekly finish/i,/G\s+MFL wks/,/G\s+NFL games/,/Rush att\/G/,/Targets\/G/])assert.match(await head(),words);
+ for(const words of [/UPS scoring · MFL score weeks/i,/Usage · NFL box score · per week with an MFL score/i,/Weekly finish/i,/G\s+MFL wks/,/Stat wks\s+NFL box score/,/Rush att\/G/,/Targets\/G/])assert.match(await head(),words);
  assert.match(await main.innerText(),/158 running backs with an MFL score · 109 meet the minimum of 7 MFL score weeks/);assert.match(await main.innerText(),/Rows 1–25 of 109 shown[\s\S]*49 below the 7-week minimum hidden/);
  assert.deepEqual([await cell('Jahmyr Gibbs','pointsRank'),await cell('Jahmyr Gibbs','points'),await cell('Jahmyr Gibbs','ppg'),await cell('Jahmyr Gibbs','u:car'),await cell('Jahmyr Gibbs','u:tgt'),await cell('Jahmyr Gibbs','u:yds')],['1','375.5','31.3','21.7','5.7','1,879']);
  assert.equal(await row('Bijan Robinson').evaluate(n=>n.classList.contains('mine')),true);assert.equal(await row('Jahmyr Gibbs').evaluate(n=>n.classList.contains('mine')),false);
@@ -67,7 +67,7 @@ test('Player stats: football stats, per game, a past season, the player’s page
  await row('CeeDee Lamb').getByRole('button').first().click();await page.locator('.pp-dock').waitFor();await page.keyboard.press('Escape');await page.locator('.pp-dock').waitFor({state:'detached'});assert.equal(await page.evaluate(()=>document.activeElement.textContent),'CeeDee Lamb');
  assert.match(await cell('CeeDee Lamb','s:Receiving:Targets'),/^11\.7\b/);
  const save=async()=>{await page.locator('.st-right > summary').click();const [file]=await Promise.all([page.waitForEvent('download'),page.click('#stats-export')]);return {name:file.suggestedFilename(),lines:(await readFile(await file.path(),'utf8')).split('\r\n')};},{lines}=await save();
- assert.match(lines[2],/per NFL game.*A blank is no score, no stat or no rank/);assert.match(lines[4],/NFL G,.*Receiving: Targets,Receiving: Targets rank/);assert.doesNotMatch(lines[4],/snap|xFP/i,'nothing that isn’t cleared is in the file');
+ assert.match(lines[2],/per week with an MFL score.*A blank is no score, no stat or no rank/);assert.match(lines[4],/Weeks with an NFL statistic,.*Receiving: Targets,Receiving: Targets rank/);assert.doesNotMatch(lines[4],/snap|xFP/i,'nothing that isn’t cleared is in the file');
  assert.equal(lines.length-6,Number(/of (\d+) shown/.exec(await main.innerText())[1]),'every matching player is exported');
  await page.locator('#stats-views').click();await page.fill('#stats-view-name','Targets');await page.keyboard.press('Enter');await page.getByText('Targets saved.').waitFor();
  await page.reload();await page.waitForFunction(()=>window.__upsReady===true);await page.locator('#stats-views').click();await page.getByRole('button',{name:'Targets',exact:true}).click();
@@ -102,7 +102,7 @@ test('By week: every box says its meaning in words, and a missing week is never 
 test('Compare: the picks come from the table, a dot marks a fact, contracts are never marked, and nothing withheld has a figure',{skip:!tools},()=>site(async open=>{
  const {page,main,press,row,done}=await open('Player stats',{width:1280,theme:'dark'});await press('Position','WR');for(const name of ['Jaxon Smith-Njigba','CeeDee Lamb','Puka Nacua'])await row(name).getByRole('checkbox').check();
  await page.getByRole('link',{name:'Compare (3)'}).click();await page.locator('.cp-table').waitFor();const line=async name=>(await page.locator('.cp-table tr').filter({has:page.getByRole('rowheader',{name,exact:true})}).locator('td').allInnerTexts()).map(t=>t.split(/\s|,(?= )/)[0]);
- assert.deepEqual(await line('Points'),['380.9','323.1','190.0']);assert.deepEqual(await line('Games: MFL score weeks'),['13','13','7']);assert.deepEqual(await line('Targets per NFL game'),['9.9','11.7','13.3']);assert.deepEqual(await line('2026 salary'),['$1,000','$64,000','$22,000']);
+ assert.deepEqual(await line('Points'),['380.9','323.1','190.0']);assert.deepEqual(await line('Games: weeks with an MFL score'),['13','13','7']);assert.deepEqual(await line('Targets per game'),['9.9','11.7','13.3']);assert.deepEqual(await line('2026 salary'),['$1,000','$64,000','$22,000']);
  assert.deepEqual(await line('Rec yds'),['1,548','1,341','715'],'receivers are compared on receiving yards');assert.deepEqual(await line('Guarantee (75% of total value)'),['$52,500','$129,000','$33,000']);
  assert.equal(await page.locator('.cp-table tr').filter({hasText:'Points per game'}).locator('.is-top').count(),1);assert.equal(await page.locator('.cp-table tr').filter({hasText:/salary|Guarantee|Total contract|Average annual/}).locator('.is-top').count(),0);
  assert.match(await main.innerText(),/Snap share[\s\S]*Source review[\s\S]*withheld/);assert.match(await main.innerText(),/Through season end · MFL estimate · MFL date Feb 15, 2027/);
@@ -200,7 +200,17 @@ test('Player stats: percentile marks, a second sorting column, and another measu
  for(let i=1;i<rows.length;i++)assert.ok(rows[i-1][0]>rows[i][0]||rows[i-1][0]===rows[i][0]&&rows[i-1][1]>=rows[i][1],'row '+i);
  await v.done();
  const w=await open('By week');await w.page.locator('#stats-cell').selectOption('u:tgt');const words=await w.page.locator('.hm-table .hm .sr-only').allTextContents();
- assert.ok(words.some(t=>/^Week \d+: \d+ targets, \d+ of \d+ RB$/.test(t)));assert.ok(words.some(t=>/no NFL box score/.test(t)));assert.ok(!words.some(t=>/ points/.test(t)));await w.done();
+ assert.ok(words.some(t=>/^Week \d+: \d+ targets, \d+ of \d+ RB$/.test(t)));assert.ok(words.some(t=>/^Week \d+: no figure$/.test(t)),'no game that week');assert.ok(words.some(t=>/^Week \d+: 0 targets/.test(t)),'a game with none is a 0');assert.ok(!words.some(t=>/ points/.test(t)));await w.done();
+}));
+test('One definition of a game on every page: the same targets a game in the table, the comparison and the roster',{skip:!tools},()=>site(async open=>{
+ // Virgil has 16 targets, a statistic in four weeks and an MFL score in nine; Mumpfield 43 in 12 and 13. Dividing by the weeks with a statistic gave 4.0 and 3.6.
+ const names=['Reggie Virgil','Konata Mumpfield'],{page,press,row,cell,done}=await open('Player stats',{width:1440}),seen={};await press('Position','WR');await page.locator('#stats-search, input[type=search]').first().fill('Virgil');
+ seen.table=[await cell(names[0],'u:tgt')];assert.equal(await cell(names[0],'nfl'),'4');assert.equal(await cell(names[0],'games'),'9');await row(names[0]).getByRole('checkbox').check();await page.locator('input[type=search]').first().fill('Mumpfield');seen.table.push(await cell(names[1],'u:tgt'));await row(names[1]).getByRole('checkbox').check();
+ await page.getByRole('link',{name:'Compare (2)'}).click();await page.locator('.cp-table').waitFor();seen.comparison=(await page.locator('.cp-table tr').filter({has:page.getByRole('rowheader',{name:'Targets per game',exact:true})}).locator('td').allInnerTexts()).map(t=>t.split(/\s/)[0]);
+ await page.evaluate(()=>{location.hash='#/front-office/roster';});await page.locator('#fo-view').click();await page.locator('.fo-view .pl-menu-list').getByRole('button',{name:'Performance',exact:true}).click();
+ const roster=page.locator('.fo-results, main').first();await roster.getByRole('button',{name:'WR',exact:true}).first().click().catch(()=>{});
+ seen.roster=await Promise.all(names.map(n=>page.locator('main tbody tr').filter({hasText:n}).first().locator('[data-column="tgt"]').innerText()));
+ for(const [where,got] of Object.entries(seen))assert.deepEqual(got.map(t=>t.trim()),['1.8','3.3'],where);await done();
 }));
 test('Player stats: DL and DB can be narrowed to the spot MFL lists, which hides rows and never ranks anyone again',{skip:!tools},()=>site(async open=>{
  const v=await open('Player stats'),{page}=v,rank=()=>page.locator('.st-research tbody tr').evaluateAll(list=>Object.fromEntries(list.map(r=>[r.querySelector('.fo-player')?.textContent,r.querySelector('[data-column="pointsRank"]').textContent])));

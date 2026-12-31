@@ -11,8 +11,8 @@ const made = (more = {}) => ({ seasons: { 2026: { regular: 14, through: 3, playe
   red_zone: { season: 2026, through: 3, fields: ['in20', 'in10', 'in5', 'td', 'team20', 'kneels'], players: [[1, [[1, 5, 3, 1, 1, 6], [2, 0, 0, 0, 0, 5], [3, 9, 9, 9, 9, 9]]], [2, [[1, 6, 1, 0, 0, 14, 2]]], [3, [[2]]]], past: { 2025: [[1, 12, 40, 20, 10, 8, 50], [4, 1]] } }, ...more });
 
 test('sums, by hand: only the weeks asked for, zeros left off the end of a line count, and a game with none is a real 0', () => {
-  const s = redZoneSums(made(), 2026, 1, 2); assert.deepEqual(s.get('1'), { in20: 5, in10: 3, in5: 1, td: 1, kneels: 0, team20: 11, games: 2, share: null });
-  assert.deepEqual(redZoneSums(made(), 2026, 2, 2).get('1'), { in20: 0, in10: 0, in5: 0, td: 0, kneels: 0, team20: 5, games: 1, share: null }); assert.equal(redZoneSums(made(), 2026, 2, 2).get('3').in20, 0, 'he played, and his team had none either');
+  const s = redZoneSums(made(), 2026, 1, 2); assert.deepEqual(s.get('1'), { in20: 5, in10: 3, in5: 1, td: 1, kneels: 0, team20: 11, lines: 2, share: null });
+  assert.deepEqual(redZoneSums(made(), 2026, 2, 2).get('1'), { in20: 0, in10: 0, in5: 0, td: 0, kneels: 0, team20: 5, lines: 1, share: null }); assert.equal(redZoneSums(made(), 2026, 2, 2).get('3').in20, 0, 'he played, and his team had none either');
   assert.ok(Object.isFrozen(s.get('1')));
 });
 test('unknown is never 0: a game whose plays aren’t saved, a player who isn’t listed, weeks this copy hasn’t got and a copy without the section', () => {
@@ -22,13 +22,13 @@ test('unknown is never 0: a game whose plays aren’t saved, a player who isn’
   for (const none of [null, undefined, {}, { ...b, red_zone: undefined }, { ...b, red_zone: { ...b.red_zone, fields: ['in5', 'in10', 'in20', 'td', 'team20', 'kneels'] } }]) assert.equal(redZoneSums(none, 2026, 1, 2), null);
 });
 test('an earlier season answers for its whole regular season and nothing else', () => {
-  const b = made(); assert.equal(redZoneSums(b, 2025, 1, 14).get('1').share, 80); assert.deepEqual(redZoneSums(b, 2025, 1, 14).get('4'), { in20: 0, in10: 0, in5: 0, td: 0, kneels: 0, team20: 0, games: 1, share: null });
+  const b = made(); assert.equal(redZoneSums(b, 2025, 1, 14).get('1').share, 80); assert.deepEqual(redZoneSums(b, 2025, 1, 14).get('4'), { in20: 0, in10: 0, in5: 0, td: 0, kneels: 0, team20: 0, lines: 1, share: null });
   for (const [from, to] of [[1, 13], [2, 14], [1, 17], [5, 5]]) assert.equal(redZoneSums(b, 2025, from, to), null); assert.equal(redZoneSums(b, 2010, 1, 13), null, 'no season before the first');
 });
 test('a share needs twenty team chances, the closer counts never get one, and the note says what is left out', () => {
   assert.equal(TEAM_LEAST, 20); const with_ = (team) => { const b = made(); b.red_zone.players[0][1] = [[1, 6, 0, 0, 0, team], [2], [3]]; return redZoneSums(b, 2026, 1, 3).get('1').share; };
   assert.equal(with_(19), null); assert.equal(with_(20), 30); assert.match(RED_ZONE_NOTE, /Kneel-downs are left out[^.]*official rushing statistics still include them/);
-  assert.deepEqual(Object.keys(redZoneSums(made(), 2026, 1, 1).get('1')), ['in20', 'in10', 'in5', 'td', 'kneels', 'team20', 'games', 'share']);
+  assert.deepEqual(Object.keys(redZoneSums(made(), 2026, 1, 1).get('1')), ['in20', 'in10', 'in5', 'td', 'kneels', 'team20', 'lines', 'share']);
 });
 test('the saved copy, this season: five players, Weeks 1 to 14', () => {
   const s = redZoneSums(book, 2026, 1, 14), box = new Map(book.seasons[2026].players), sum = (id, pos, key) => { const at = book.fields[pos].indexOf(key) + 2; return box.get(Number(id)).filter((w) => w[0] <= 14).reduce((a, w) => a + (w[at] ?? 0), 0); };
@@ -43,8 +43,8 @@ test('the saved copy, every season: closer counts are part of wider ones, and th
   for (const [year, s] of Object.entries(book.seasons)) {
     const now = Number(year) === 2026, sums = redZoneSums(book, Number(year), 1, now ? s.through : s.regular), listed = new Map(now ? [] : s.players.map((p) => [String(p[0]), p]));
     for (const [id, r] of sums) {
-      assert.ok(r.in5 <= r.in10 && r.in10 <= r.in20 && r.in20 <= r.team20 && r.td <= r.in20 && r.games > 0, year + ' ' + id); assert.equal(r.share === null, r.team20 < TEAM_LEAST); if (now) continue;
-      const p = listed.get(id), pos = GROUPS[p[1]], of = (key) => p[4][book.fields[pos].indexOf(key) + 1] ?? 0; checked++; assert.ok(['QB', 'RB'].includes(pos)); assert.equal(r.games, p[4][0], 'the games in his box score');
+      assert.ok(r.in5 <= r.in10 && r.in10 <= r.in20 && r.in20 <= r.team20 && r.td <= r.in20 && r.lines > 0, year + ' ' + id); assert.equal(r.share === null, r.team20 < TEAM_LEAST); if (now) continue;
+      const p = listed.get(id), pos = GROUPS[p[1]], of = (key) => p[4][book.fields[pos].indexOf(key) + 1] ?? 0; checked++; assert.ok(['QB', 'RB'].includes(pos)); assert.equal(r.lines, p[4][0], 'the games in his box score');
       assert.ok(of('rush_att') >= r.in20 + r.kneels && of('rush_tds') >= r.td, year + ' ' + id); if (pos === 'RB') assert.deepEqual([r.in20, r.in5], [of('rush_att_i20'), of('rush_att_i5')], year + ' ' + id);
     }
     if (!now) assert.equal(sums.size, s.players.filter((p) => ['QB', 'RB'].includes(GROUPS[p[1]]) && p[4]).length, year + ': everyone with a box score is here');
@@ -95,9 +95,9 @@ const POSITIONS = ['QB', 'RB', 'WR', 'TE', 'DL', 'LB', 'DB', 'PK', 'PN'], statCo
 
 test('Statistics: one name is one quantity at every position, and one quantity has one name', () => {
   // every number a box score can hold, each different, so two columns agree only when they read the same thing
-  const keys = [...new Set(POSITIONS.flatMap((pos) => USE[pos].flatMap((c) => { const seen = []; c.value(new Proxy({}, { get: (_, k) => { if (typeof k === 'string') seen.push(k); return 7; } }), 3); return seen; })))], box = Object.fromEntries(keys.map((k, i) => [k, 1000 + i * i * 37 + i]));
+  const keys = [...new Set(POSITIONS.flatMap((pos) => USE[pos].flatMap((c) => { const seen = []; const every_ = new Proxy({}, { get: (_, k) => { if (typeof k === 'string') seen.push(k); return 7; } }); c.value({ totals: every_, counted: every_, games: 3 }); return seen; })))], box = Object.fromEntries(keys.map((k, i) => [k, 1000 + i * i * 37 + i]));
   const figure = new Map(), label = new Map();
-  for (const pos of Object.keys(USE)) for (const c of USE[pos]) { const v = c.value(box, 3).toFixed(6);
+  for (const pos of Object.keys(USE)) for (const c of USE[pos]) { const v = c.value({ totals: box, counted: box, games: 3 }).toFixed(6);
     assert.equal(figure.get(c.name) ?? v, v, `${pos} ${c.name}: the same name for another figure`); figure.set(c.name, v); assert.equal(label.get(v) ?? c.name, c.name, `${pos} ${c.name}: another name for the same figure`); label.set(v, c.name); }
   assert.equal(USE.WR.find((c) => c.key === 'u:yds').label, 'Rush + rec yds', 'rushing yards aren’t quietly in receiving yards'); assert.equal(USE.QB.find((c) => c.key === 'u:int').label, 'INT thrown'); assert.equal(USE.DB.find((c) => c.key === 'u:int').label, 'INT');
   assert.deepEqual(['Rush att/G', 'Targets/G'].map((l) => ['RB', 'Flex-O'].every((pos) => USE[pos].some((c) => c.label === l))), [true, true]);

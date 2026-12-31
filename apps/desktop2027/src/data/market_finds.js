@@ -2,6 +2,7 @@
 // chances held, and how a projection sits against one UPS roster. Each is a plain rule about what is on record. None is a forecast or a grade, and nothing here adds
 // one figure to another to make a score. Pure data: no page code and no reads. Unknown stays null, never 0.
 import { boxTotals, opportunities } from './statistics_model.js';
+import { aGame } from './games.js';
 import { recentForm } from './player_stats.js';
 import { startersAWeek } from './starter_level.js';
 import { EARLIER_GAMES, recentWeeks } from './market_facts.js';
@@ -12,14 +13,14 @@ export const RISE = Object.freeze({ least: 1, games: 2 });
 /** What counts as his part in a game: carries and targets, throws and carries, kicks, punts. A defender's snaps aren't kept, so his is tackles, which are results and not chances. */
 const partOf = (pos, totals) => (DEFENSE.includes(pos) ? (typeof totals?.def_tackles_total === 'number' ? totals.def_tackles_total : null) : opportunities(pos, totals));
 export const partWord = (pos) => ({ QB: 'throws and carries', RB: 'carries and targets', WR: 'targets and carries', TE: 'targets and carries', PK: 'kicks tried', PN: 'punts' }[pos] ?? 'tackles');
-/** roles(player) -> { now, before, change, season, games, nowGames, hits, passes }: a game he played, over the last four finished weeks, the weeks before them, and all of them. null with no box scores.
+/** roles(player) -> { now, before, change, season, games, nowGames, hits, passes }: a game (games.js), over the last four finished weeks, the weeks before them, and all of them. null with no box scores.
  *  hits and passes, for a defender only: { now, change } of his hits on the quarterback and passes defended a game. They stand beside his tackles and are never added to them. */
 export function rolesOf(book, index) {
   if (!book || book.season !== index.season) return null;
-  const pos = (id) => index.byId.get(id)?.pos ?? null, through = Math.min(index.through, book.seasons[book.season].through), [from, to] = recentWeeks(through);
-  const late = boxTotals(book, index.season, from, to, pos), early = from > 1 ? boxTotals(book, index.season, 1, from - 1, pos) : null, all = boxTotals(book, index.season, 1, to, pos);
-  const each = (box, p) => { const b = box?.byId.get(p.id), n = b ? partOf(p.pos, b.totals) : null; return n === null || !b.games ? null : { games: b.games, value: n / b.games, team: b.team }; };
-  const side = (p, key) => { const a = late?.byId.get(p.id), b = early?.byId.get(p.id), v = (x) => (x?.games && typeof x.totals[key] === 'number' ? x.totals[key] / x.games : null), now = v(a); return !DEFENSE.includes(p.pos) || now === null ? null : { now, change: b && b.games >= EARLIER_GAMES && v(b) !== null ? now - v(b) : null }; };
+  const through = Math.min(index.through, book.seasons[book.season].through), [from, to] = recentWeeks(through);
+  const late = boxTotals(book, index, from, to), early = from > 1 ? boxTotals(book, index, 1, from - 1) : null, all = boxTotals(book, index, 1, to);
+  const each = (box, p) => { const b = box?.byId.get(p.id), value = aGame(b, (t) => partOf(p.pos, t)); return value === null ? null : { games: b.games, value, team: b.team }; };
+  const side = (p, key) => { const a = late?.byId.get(p.id), b = early?.byId.get(p.id), v = (x) => aGame(x, (t) => t[key]), now = v(a); return !DEFENSE.includes(p.pos) || now === null ? null : { now, change: b && b.games >= EARLIER_GAMES && v(b) !== null ? now - v(b) : null }; };
   return Object.assign((p) => { const now = each(late, p), before = each(early, p), season = each(all, p), known = before && before.games >= EARLIER_GAMES;
     return { now: now?.value ?? null, before: known ? before.value : null, change: now && known ? now.value - before.value : null, season: season?.value ?? null, games: season?.games ?? null, nowGames: now?.games ?? null, team: season?.team ?? null, hits: side(p, 'def_qb_hits'), passes: side(p, 'def_pass_def') }; }, { from, to });
 }

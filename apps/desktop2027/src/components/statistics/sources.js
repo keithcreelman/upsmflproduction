@@ -1,5 +1,6 @@
 // Where each figure comes from, what each position has, and what is held back and why.
 import {h} from '../../lib/dom.js';
+import {GAME_NOTE} from '../../data/games.js';
 import {DataTable} from '../table/table.js';
 import {FULL_POSITIONS,note,boxSource,archiveSource,draftSource} from './parts.js';
 const OFF=['QB','RB','WR','TE'],DEF=['DL','LB','DB'];
@@ -12,7 +13,7 @@ export function Sources(book){
  const c=book.coverage,box=c.attributed[book.season],worst=Object.entries(c.withoutBox).sort((a,b)=>b[1]-a[1])[0];
  return [h('h2',{class:'dr-h'},'More about each position'),DataTable({caption:'Figures by position',tableClass:'st-ledger st-cover',rows:COVER.map(([name,has])=>({name,has})),columns:[{key:'name',label:'Figures',id0:true},...FULL_POSITIONS.map(p=>({key:p,label:p,render:r=>r.has.includes(p)?'Yes':h('span',{class:'muted'},'No')}))]}),
   h('h2',{class:'dr-h'},'Football stats'),h('dl',{class:'ut-glossary'},[
-   ['NFL games and UPS games','An NFL game is a week with a box score for the player. G counts weeks with a UPS score. The two can differ, so per-game football stats always use NFL games.'],
+   ['What a game is',GAME_NOTE],
    ['Ranks under a figure','They compare every player at the position with a box score in those weeks. A rate needs enough attempts each week. A per-game figure needs a game in at least half the weeks. A zero is never ranked.'],
    ['Tackles','Solo tackles, tackles made with help and assists, added together. Solo tackles are also listed alone.'],
    ['Red zone','Plays from the opponent’s 20-yard line or closer. End-zone targets are throws that reached the end zone from anywhere. Two-point tries are left out.'],

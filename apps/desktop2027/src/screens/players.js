@@ -143,7 +143,7 @@ export const playersScreen=defineScreen({id:'players',title:'Players',destinatio
         {key:'ppgRank',label:'PPG rank',num:true,sortable:true,render:p=>rank(p,'ppg')},
         {key:'name',label:'Player',id0:true,sortable:true,render:p=>h('button',{type:'button',class:'ubtn fo-player',on:{click:e=>showProfile(p,e.currentTarget)}},rowName(p))},
         {key:'ownership',label:'UPS team / status',sortable:true,render:p=>p.ownership==='My roster'?h('span',{class:'research-owner'},Identity({franchise,slot:'tableCell'}),'My roster'):p.ownership},
-        {key:'games',label:'G',num:true,sortable:true},{key:'nflGames',label:'NFL G',render:()=> 'Not available'},
+        {key:'games',label:'G',num:true,sortable:true},{key:'nflGames',label:'Stat wks',render:()=> 'Not available'},
         {key:'points',label:'Fantasy points',num:true,sortable:true,render:p=>fmt(p.points)},
         {key:'ppg',label:'PPG',num:true,sortable:true,render:p=>fmt(p.ppg)},{key:'lastFour',label:'Last 4 G · PPG',num:true,sortable:true,sortValue:lastFourScoredPPG,render:p=>fmt(lastFourScoredPPG(p))},
         {key:'injury',label:'Injury status',sortable:true,render:p=>status(p)},
@@ -171,7 +171,7 @@ export const playersScreen=defineScreen({id:'players',title:'Players',destinatio
       ...(mode==='Injuries'?[field('Injury scope','players-injury',[['all','All injuries'],...['Questionable','Out','Injured reserve'].map(x=>[x,x])],v=>{filters.injury=v;refresh();})]:[]),
       Button({label:'Reset filters',onClick:()=>{query.value='';for(const id of ['players-pos','players-ownership','players-injury']){const node=document.getElementById(id);if(node)node.value='all';}Object.assign(filters,{query:'',position:'all',ownership:'all',injury:'all'});preset='all';markPresets();markPositions();refresh();}}));
     refresh();
-    return [...(mode==='Browse'?[presets]:[]),positionBar,controls,h('div',{class:'research-context'},'Regular season '+YEARS[0]+' · Weeks 1–14 · Sample'),summary,result,weeklyLegend(),tray.tray,Note(mode==='Watchlist'?'Kept in this browser for the selected sample franchise only. No account synchronization.':mode==='Injuries'?'Sample injury statuses and estimates only. A season-end estimate does not confirm a return.':'G = recorded MFL score weeks; NFL G is unavailable. Last 4 G = last four scored games, not the last four calendar weeks. Salary and contract: from simulated Front Office. Acquisition requires a Market answer; roster ownership is not trade eligibility. Filters never recalculate ranks.')];
+    return [...(mode==='Browse'?[presets]:[]),positionBar,controls,h('div',{class:'research-context'},'Regular season '+YEARS[0]+' · Weeks 1–14 · Sample'),summary,result,weeklyLegend(),tray.tray,Note(mode==='Watchlist'?'Kept in this browser for the selected sample franchise only. No account synchronization.':mode==='Injuries'?'Sample injury statuses and estimates only. A season-end estimate does not confirm a return.':'G = recorded MFL score weeks; weeks with an NFL statistic are unavailable. Last 4 G = last four scored games, not the last four calendar weeks. Salary and contract: from simulated Front Office. Acquisition requires a Market answer; roster ownership is not trade eligibility. Filters never recalculate ranks.')];
   }
   function compare(){
     const output=h('div',{class:'fo-results'});

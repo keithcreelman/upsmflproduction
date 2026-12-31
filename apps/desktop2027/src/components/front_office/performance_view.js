@@ -3,9 +3,10 @@
 import { h } from '../../lib/dom.js';
 import { recentForm } from '../../data/player_stats.js';
 import { boxTotals, statisticsBook, teamWeeks } from '../../data/statistics_model.js';
+import { GAME_NOTE, aGame } from '../../data/games.js';
 import { FIGURES, LEAST, SHOWS, efficiencySums, figureOf, margin, middleOf } from '../../data/efficiency.js';
 import { CHANCES, PRODUCTION, STATS, ZONE, ZONE_POS } from '../../data/football_stats.js';
-import { TEAM_LEAST, redZoneSums, zoneTo } from '../../data/red_zone.js';
+import { NO_RUSHES, TEAM_LEAST, redZoneSums, zoneTo } from '../../data/red_zone.js';
 import { CATEGORIES, STARTABLE_LEAST, availability, playedWeeks, scoreLadder, scoringSplit, startersAWeek, startableWeeks, topTwelveWeeks, usualSplit } from '../../data/starter_level.js';
 import { SplitBar, splitWords } from '../player/split.js';
 import { none } from './parts.js';
@@ -27,7 +28,7 @@ export function usualRange(p, index) {
 }
 let kept = null;
 /** NFL box scores for the regular season, once for each copy of the league. null when this copy has none. */
-function boxes(index) { const book = statisticsBook(); if (kept?.index !== index) kept = { index, box: book && book.season === index.season ? boxTotals(book, book.season, 1, index.regularThrough, (id) => index.byId.get(id)?.pos) : null }; return kept.box; }
+function boxes(index) { const book = statisticsBook(); if (kept?.index !== index) kept = { index, box: book && book.season === index.season ? boxTotals(book, index, 1, index.regularThrough) : null }; return kept.box; }
 let teams = null;
 /** The teams he may have been on in a week he has no line for: the one before it and the one after it, or today's when there is none after. */
 function teamsNear(index, { id, team }) {
@@ -74,17 +75,17 @@ function splitColumns(index, pos, early, headed) {
 }
 let zones = null;
 /** Rushes near the goal line for the same weeks: Map(id -> sums), or null when this copy has none. */
-function redZone(index) { const book = statisticsBook(); if (zones?.index !== index || zones.book !== book) { const to = book?.season === index.season ? zoneTo(book, index.season, index.regularThrough) : null; zones = { index, book, to, by: to === null ? null : redZoneSums(book, index.season, 1, to) }; } return zones; }
+function redZone(index) { const book = statisticsBook(); if (zones?.index !== index || zones.book !== book) { const to = book?.season === index.season ? zoneTo(book, index.season, index.regularThrough) : null; zones = { index, book, to, by: to === null ? null : { sums: redZoneSums(book, index.season, 1, to), box: boxTotals(book, index, 1, to) } }; } return zones; }
 /**
  * The NFL statistics, one column for each whatever the position. whole: the season's total instead of a game. A dash is a statistic his position doesn't have; "No data" and "No games" say
  * why a figure he could have isn't here; 0 means he had none.
  */
 function statColumns(index, whole) {
   const box = boxes(index), of = (r) => box?.byId.get(r.id) ?? null, digits = (s) => (whole ? 0 : s.digits), gone = (r, here) => (!here ? small('Not in this copy') : small(r.player && playedWeeks(r.player, index).length ? 'No data' : 'No games')), other = () => none('Not a statistic for his position');
-  const value = (s, r) => { const b = s.pos.includes(r.pos) ? of(r) : null; if (!b) return null; if (s.rate) return s.rate(b.totals); const v = s.amount(b.totals); return v === null ? null : whole ? v : v / b.games; };
+  const value = (s, r) => { const b = s.pos.includes(r.pos) ? of(r) : null; if (!b) return null; if (s.rate) return s.rate(b.totals); return whole ? s.amount(b.totals) : aGame(b, s.amount); };
   const out = Object.fromEntries(Object.entries(STATS).map(([k, s]) => [k, { label: s.label, menuLabel: s.name, sub: s.sub, num: true, sortValue: (r) => value(s, r), render: (r) => { if (!s.pos.includes(r.pos)) return other(); if (!of(r)) return gone(r, box); const v = value(s, r); return v === null ? small(s.rate ? 'None to count' : 'No data') : shown(v, s.rate ? s.digits : digits(s), s.mark); } }]));
-  const { by: near, to: zoned } = redZone(index), late = zoned !== null && zoned < index.regularThrough ? `through Week ${zoned}` : null, zone = (r) => near?.get(r.id) ?? null, field = { rz20: 'in20', rz10: 'in10', rz5: 'in5', rztd: 'td', kneel: 'kneels' };
-  for (const [k, [label, sub, name]] of Object.entries(ZONE)) { const mine = (r) => ZONE_POS[k].includes(r.pos), amount = (r) => { const z = mine(r) ? zone(r) : null, v = z ? (k === 'rzshare' ? z.share : z[field[k]]) : null; return typeof v !== 'number' ? null : whole || k === 'rzshare' || !z.games ? v : v / z.games; };
+  const { by: near, to: zoned } = redZone(index), late = zoned !== null && zoned < index.regularThrough ? `through Week ${zoned}` : null, zone = (r) => near?.sums?.get(r.id) ?? (near?.box.byId.get(r.id)?.lines === 0 ? NO_RUSHES : null), field = { rz20: 'in20', rz10: 'in10', rz5: 'in5', rztd: 'td', kneel: 'kneels' };
+  for (const [k, [label, sub, name]] of Object.entries(ZONE)) { const mine = (r) => ZONE_POS[k].includes(r.pos), amount = (r) => { const z = mine(r) ? zone(r) : null, v = z ? (k === 'rzshare' ? z.share : z[field[k]]) : null; return typeof v !== 'number' ? null : whole || k === 'rzshare' ? v : aGame(near.box.byId.get(r.id), () => (near.box.byId.get(r.id).unscored ? null : v)); };
     out[k] = { label, menuLabel: name, sub: [sub, late].filter(Boolean).join(', ') || undefined, num: true, sortValue: amount, render: (r) => { if (!mine(r)) return other(); const z = zone(r), v = amount(r); if (!z) return gone(r, near); if (k === 'rzshare') return v === null ? (typeof z.team20 === 'number' && z.team20 > 0 ? h('span', { class: 'mx-early', title: `His team had under ${TEAM_LEAST}, too few for a share.` }, `${z.in20} of ${z.team20}`) : small('No data')) : h('span', { class: 'mx-proj' }, h('b', null, `${Math.round(v)}%`), small(`${z.in20} of ${z.team20}`)); return v === null ? small('No data') : shown(v, whole ? 0 : 1); } }; }
   return { ...out, main: { label: 'Main statistics', menuLabel: 'Main statistics, by his position', sub: whole ? 'season' : 'a game', sortable: false, render: (r) => { const list = (MAIN[r.pos] ?? []).map((k) => [value(STATS[k], r), STATS[k]]).filter(([v]) => v !== null); return list.length ? h('span', { class: 'mx-does' }, list.map(([v, s]) => h('span', null, h('b', null, shown(v, s.rate ? s.digits : digits(s), s.mark)), small(` ${s.label}`)))) : gone(r, box); } } };
 }

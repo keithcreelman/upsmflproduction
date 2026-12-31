@@ -18,6 +18,7 @@ import './matchups.check.mjs';
 import './roster_presets.check.mjs';
 import './office_views.check.mjs';
 import './efficiency.check.mjs';
+import './games.check.mjs';
 import './red_zone.check.mjs';
 import './market_finds.check.mjs';
 import './usable_week.check.mjs';

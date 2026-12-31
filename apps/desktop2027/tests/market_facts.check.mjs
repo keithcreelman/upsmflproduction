@@ -20,15 +20,17 @@ test('the next run by the usual schedule, and who is still locked for it', () =>
 
 const LINE = ['rush_att', 'targets', 'team_targets'], week = (n, rush, targets, team) => [n, 'AAA', rush, targets, team];
 const book = (players) => ({ season: 2026, groups: ['RB', 'DL'], fields: { RB: LINE, DL: ['tackles'] }, seasons: { 2026: { regular: 13, end: 17, through: 8, players } } });
-const index = { season: 2026, through: 8, byId: new Map([['1', { id: '1', pos: 'RB' }], ['2', { id: '2', pos: 'RB' }], ['3', { id: '3', pos: 'DL' }], ['4', { id: '4', pos: 'RB' }]]) };
+// MFL's scores: 1 has nothing in Week 6 or 8; 2 was scored in Weeks 2, 6, 7 (0.0) and 8 (0.0); 4 was never scored; 5 only ever got 0.0
+const who = (id, pos, weeks) => [id, { id, pos, weeks }], index = { season: 2026, through: 8, byId: new Map([who('1', 'RB', [4, 4, 4, 4, 9, null, 15, null]), who('2', 'RB', [null, 6, null, null, null, 9, 0, 0]), who('3', 'DL', [null, null, null, null, null, 5, null, null]), who('4', 'RB', Array(8).fill(null)), who('5', 'RB', [null, null, null, null, 0, 0, null, null])]) };
 test('usage: the last four weeks a game against the weeks before, with his part of the team’s targets', () => {
   assert.deepEqual([recentWeeks(8), recentWeeks(2)], [[5, 8], [1, 2]]);
   const use = usageOf(book([[1, [week(1, 4, 0, 30), week(2, 4, 0, 30), week(3, 4, 0, 30), week(4, 4, 0, 30), week(5, 6, 2, 30), week(7, 10, 6, 34)]], [2, [week(2, 5, 1, 30), week(6, 9, 0, 0)]], [3, [[6, 'AAA', 5]]]]), index);
   assert.deepEqual([use.from, use.to], [5, 8]);
   assert.deepEqual(use({ id: '1', pos: 'RB' }), { now: 12, games: 2, change: 8, share: 8 / 64 }, '24 in two games, up from 4 a game');
-  assert.deepEqual(use({ id: '2', pos: 'RB' }), { now: 9, games: 1, change: null, share: null }, 'one earlier game says too little, and no team targets is no share');
+  assert.deepEqual(use({ id: '2', pos: 'RB' }), { now: 3, games: 3, change: null, share: null }, '9 in one of three scored games is 3 a game; one earlier game says too little, and no team targets is no share');
   assert.equal(use({ id: '3', pos: 'DL' }).now, null, 'a defender’s use needs snap counts, which aren’t here');
-  assert.deepEqual(use({ id: '4', pos: 'RB' }), { now: null, games: null, change: null, share: null }, 'no box score is unknown, not 0');
+  assert.deepEqual(use({ id: '4', pos: 'RB' }), { now: null, games: null, change: null, share: null }, 'no score and no box score: no game, so nothing to say');
+  assert.deepEqual(use({ id: '5', pos: 'RB' }), { now: 0, games: 2, change: null, share: null }, 'two games with nothing in them is a real 0');
   assert.equal(usageOf(null, index), null); assert.equal(usageOf({ ...book([]), season: 2025 }, index), null);
 });
 test('what his salary was when added: only when the move log says so', () => {

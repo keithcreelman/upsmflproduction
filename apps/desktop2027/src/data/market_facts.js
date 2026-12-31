@@ -1,6 +1,7 @@
 // Facts the Market shows beside a free agent: how often he was used lately, and when a player a UPS team just let go can be claimed. Pure data, no page code
 // and no reads. Unknown stays null, never 0.
 import { boxTotals, opportunities } from './statistics_model.js';
+import { aGame } from './games.js';
 import { etParts } from '../format/index.js';
 import { release } from './player_index.js';
 
@@ -11,14 +12,14 @@ export const recentWeeks = (through) => [Math.max(1, through - 3), through];
 export const EARLIER_GAMES = 4;
 /**
  * How often each player was used: usage(player) -> { now, change, share, games }, or null when this copy has no box scores.
- * now: carries and targets a game over the recent weeks (what counts for a position is opportunities()). change: against his earlier weeks this season.
- * share: his part of his NFL team's targets, in the games he played.
+ * now: carries and targets a game (games.js) over the recent weeks; what counts for a position is opportunities(). change: against his earlier weeks this season.
+ * share: his part of his NFL team's targets, over the weeks he has a box score for.
  */
 export function usageOf(book, index) {
   if (!book || book.season !== index.season) return null;
-  const pos = (id) => index.byId.get(id)?.pos ?? null, through = Math.min(index.through, book.seasons[book.season].through), [from, to] = recentWeeks(through);
-  const late = boxTotals(book, index.season, from, to, pos), early = from > 1 ? boxTotals(book, index.season, 1, from - 1, pos) : null;
-  const each = (box, p) => { const b = box?.byId.get(p.id), n = b ? opportunities(p.pos, b.totals) : null; return n === null ? null : { games: b.games, value: n / b.games }; };
+  const through = Math.min(index.through, book.seasons[book.season].through), [from, to] = recentWeeks(through);
+  const late = boxTotals(book, index, from, to), early = from > 1 ? boxTotals(book, index, 1, from - 1) : null;
+  const each = (box, p) => { const b = box?.byId.get(p.id), value = aGame(b, (t) => opportunities(p.pos, t)); return value === null ? null : { games: b.games, value }; };
   const read = (p) => {
     const now = each(late, p), before = each(early, p), t = late?.byId.get(p.id)?.totals;
     return { now: now?.value ?? null, games: now?.games ?? null, change: now && before && before.games >= EARLIER_GAMES ? now.value - before.value : null, share: typeof t?.targets === 'number' && t.team_targets > 0 ? t.targets / t.team_targets : null };

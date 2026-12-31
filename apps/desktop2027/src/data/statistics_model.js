@@ -4,6 +4,7 @@
 // (player_stats.js), so a figure can't differ between the two.
 import {STATISTICS_TEXT} from './statistics_book.js';
 import {statRows} from './player_stats.js';
+import {aGame,scoresOf,sortSums,sortWeeks} from './games.js';
 import {figures,rankAll,placeWeeks} from './player_index.js';
 import {POSITIONS} from '../format/index.js';
 let parsed=null;
@@ -56,35 +57,48 @@ export function recentIndex(index,games=RECENT_GAMES){
 const at=(line,i)=>i<line.length?line[i]:0;
 /** His own sums, in the player page's names. */
 const named=(fields,line)=>Object.fromEntries(fields.map((k,i)=>[k,at(line,i)]));
+const entry=(lines,games,zero,missing,unscored,team,totals,counted)=>({lines,games,zero,missing,unscored,team,totals,counted});
 /**
- * Every player's NFL box score sums over some weeks: {through, weeks, byId: Map(id → {games, team, totals})}, or null when they aren't here.
- * only: id → the weeks to keep for him, for a period that differs from player to player.
- * This season has every week. A past season has its whole UPS regular season and nothing smaller, so any other weeks are null rather than a near guess.
+ * Every player's NFL box score sums over some weeks: {through, weeks, byId: Map(id → entry), missing: Map(id → scored weeks that can't be matched to statistics)}, or null when they aren't here.
+ * An entry: totals, everything he has a box score for; lines, how many weeks that is; games, his weeks with an MFL score that a figure a game divides by, and counted, the sums over those (games.js: read
+ * them only through aGame()). zero: games with no NFL statistic. missing: scored weeks whose statistics aren't here. unscored: box scores in weeks MFL has no score for.
+ * A player who played and has no NFL statistic at all is here with zeros. One whose statistics can't be found isn't: he is in `missing`. One in neither had no game.
+ * index: the players and their MFL scores, for the season asked about. only: id → the weeks to keep for him, for a period that differs from player to player.
+ * This season has every week. A past season has its whole UPS regular season and nothing smaller, so any other weeks are null rather than a near guess, and games and counted are null when its two counts can't both be right.
  */
-export function boxTotals(book,season,from,to,positionOf,only=null){
- const s=seasonOf(book,season);if(!s)return null;
- const byId=new Map();
+export function boxTotals(book,index,from,to,{only=null,positionOf=id=>index.byId.get(id)?.pos}={}){
+ const season=index.season,s=seasonOf(book,season);if(!s)return null;
+ const byId=new Map(),missing=new Map();
  if(season!==book.season){
   if(from!==1||to!==s.regular||only)return null;
-  for(const [number,group,team,,line] of s.players)if(line)byId.set(String(number),{games:line[0],team,totals:named(book.fields[book.groups[group]],line.slice(1))});
-  return {through:s.regular,weeks:s.regular,byId};
+  for(const [number,group,team,,line] of s.players){
+   const id=String(number),fields=book.fields[book.groups[group]],scores=scoresOf(index.byId.get(id)).slice(0,s.regular),lines=line?line[0]:0,sorted=sortSums(scores,lines);
+   if(!sorted){const n=scores.filter(v=>typeof v==='number').length;if(n)missing.set(id,n);if(!line)continue;}
+   const totals=named(fields,line?line.slice(1):[]);byId.set(id,entry(lines,sorted?.games??null,sorted?.zero??null,0,0,team,totals,sorted?totals:null));
+  }
+  return {through:s.regular,weeks:s.regular,byId,missing};
  }
  const last=Math.min(to,s.through);if(from>last)return null;
- for(const [number,weeks] of s.players){
-  const id=String(number),fields=book.fields[positionOf(id)],kept=only?.get(id),mine=weeks.filter(w=>w[0]>=from&&w[0]<=last&&(!only||kept?.has(w[0])));if(!fields||!mine.length)continue;
-  const totals=named(fields,[]);for(const w of mine)fields.forEach((k,i)=>{totals[k]=tenth(totals[k]+at(w,i+2));});
-  byId.set(id,{games:mine.length,team:mine.at(-1)[1],totals});
+ const lined=new Map(s.players.map(([number,weeks])=>[String(number),weeks])),span=Array.from({length:last-from+1},(_,i)=>from+i);
+ for(const id of new Set([...lined.keys(),...index.byId.keys()])){
+  const fields=book.fields[positionOf(id)],all=lined.get(id)??[],kept=only?only.get(id)??new Set():null;if(!fields)continue;
+  const weeks=kept?span.filter(w=>kept.has(w)):span,inside=new Set(weeks),mine=all.filter(w=>inside.has(w[0])),at_=sortWeeks(scoresOf(index.byId.get(id)),new Set(mine.map(w=>w[0])),weeks,all.length>0);
+  if(at_.missing.length)missing.set(id,at_.missing.length);
+  const games=at_.played.length+at_.zero.length;if(!mine.length&&!games)continue;
+  const add=list=>{const sums=named(fields,[]);for(const w of list)fields.forEach((k,i)=>{sums[k]=tenth(sums[k]+at(w,i+2));});return sums;},totals=add(mine);
+  byId.set(id,entry(mine.length,games,at_.zero.length,at_.missing.length,at_.unscored.length,mine.at(-1)?.[1]??all.findLast(w=>w[0]<from)?.[1]??all[0]?.[1]??null,totals,at_.unscored.length?add(mine.filter(w=>at_.played.includes(w[0]))):totals));
  }
- return {through:last,weeks:only?RECENT_GAMES:last-from+1,byId};
+ return {through:last,weeks:only?RECENT_GAMES:last-from+1,byId,missing};
 }
-/** One week at a time for the season being played: id → Map(week → sums). A past season has season sums only, so it is null. */
-export function weekTotals(book,season,positionOf){
- const s=seasonOf(book,season);if(!s||season!==book.season)return null;
- return new Map(s.players.flatMap(([number,weeks])=>{const id=String(number),fields=book.fields[positionOf(id)];return fields?[[id,new Map(weeks.map(w=>[w[0],Object.fromEntries(fields.map((k,i)=>[k,at(w,i+2)]))]))]]:[];}));
+/** The same shape from an answer that has only each player's season sums and how many box scores they hold: [{mfl_id, games, s}]. */
+export function boxesFromSums(players,index,to){
+ const byId=new Map();
+ for(const p of players){const id=String(p.mfl_id),lines=p.games??null,totals=p.s??{},sorted=lines===null?null:sortSums(scoresOf(index.byId.get(id)).slice(0,to),lines);byId.set(id,entry(lines,sorted?.games??null,sorted?.zero??null,0,0,null,totals,sorted?totals:null));}
+ return {through:to,weeks:to,byId,missing:new Map()};
 }
 /** The team each player was on, by week, from the weeks he has a line in: Map(id -> [[week, team]]), or null when this copy hasn't got the season. */
 export function teamWeeks(book,season){const s=seasonOf(book,season);return !s||season!==book.season?null:new Map(s.players.map(([number,weeks])=>[String(number),weeks.map(w=>[w[0],w[1]])]));}
-const perGame=box=>Object.fromEntries(Object.entries(box.totals).map(([k,v])=>[k,v/box.games]));
+const perGame=box=>Object.fromEntries(Object.keys(box.totals).map(k=>[k,aGame(box,t=>t[k])]));
 /** The statistics a set of positions has, in order: [{group, label, key}]. A statistic nobody has a figure for is left out. */
 export function statColumns(positions,book){
  const out=new Map();
@@ -94,12 +108,13 @@ export function statColumns(positions,book){
 }
 /**
  * Reads one player's statistics: value(id, column) and rank(id, column).
- * each: 'total' or 'game'. A total is ranked with the player page's minimums (attempts a week). A per-game figure is ranked among players in at least half the weeks.
+ * each: 'total' or 'game'. A total is ranked with the player page's minimums (attempts a week). A per-game figure is ranked among players with a game in at least half the weeks.
  */
 export function statReader({box,each='total',positionOf}){
  const pools=new Map(),lines=new Map(),half=Math.ceil(box.weeks/2);
  const figuresOf=b=>each==='game'?perGame(b):b.totals;
- const enough=b=>each!=='game'||b.games>=half;
+ // a total is compared with everybody who has one; a figure a game with everybody who played half the weeks
+ const enough=b=>each==='game'?b.games>=half:b.lines!==0;
  const pool=pos=>{if(!pools.has(pos))pools.set(pos,[...box.byId].filter(([id,b])=>positionOf(id)===pos&&enough(b)).map(([,b])=>figuresOf(b)));return pools.get(pos);};
  const line=(id,ranked)=>{
   const key=id+(ranked?'r':'');
@@ -107,7 +122,7 @@ export function statReader({box,each='total',positionOf}){
    lines.set(key,new Map(b?statRows(pos,figuresOf(b),ranked&&enough(b)?pool(pos):null,each==='game'?1:box.weeks).map(r=>['s:'+r.group+':'+r.label,r]):[]));}
   return lines.get(key);
  };
- return {games:id=>box.byId.get(id)?.games??null,value:(id,key)=>line(id,false).get(key)?.value??null,rank:(id,key)=>line(id,true).get(key)?.rank??null};
+ return {value:(id,key)=>line(id,false).get(key)?.value??null,rank:(id,key)=>line(id,true).get(key)?.rank??null};
 }
 /** How often he was used, from the box score: carries and targets, throws and carries, kicks tried, punts. Defenders are left out: theirs would need snap counts. */
 export function opportunities(pos,totals){

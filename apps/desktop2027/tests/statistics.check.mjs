@@ -4,7 +4,7 @@ import {samplePlayers,rankSamplePlayers} from '../src/data/sim_players.js';
 import {statisticsPopulation,weeklyFinish,scoreWindow,researchRow,displayStatistics} from '../src/data/sim_statistics.js';
 import {SIM_FRANCHISES} from '../src/data/sim_franchises.js';
 import {percentiles} from '../src/components/statistics/lines.js';
-import {weekTotals,recordedGuarantee} from '../src/data/statistics_model.js';
+import {boxTotals,recordedGuarantee} from '../src/data/statistics_model.js';
 import {auctionOutcomes,tradeOutcomes,weekStarts,careerRecords,positionEras,ERAS} from '../src/data/value_outcomes.js';
 test('Statistics and Players share exact scores, ranks and denominators for every sample franchise',()=>{
   for(const f of SIM_FRANCHISES){
@@ -100,7 +100,7 @@ test('Rounding: an exact half goes away from zero, up or down, once, from the fu
 });
 test('Unknown is never a zero: a sum with a missing part, a player the box scores never list, and a score that was added',()=>{
  const yards=USE.RB.find(c=>c.key==='u:yds'),carries=USE.RB.find(c=>c.key==='u:car');
- assert.equal(yards.value({rush_yds:40,rec_yds:0},2),40,'a recorded zero counts');assert.equal(yards.value({rush_yds:40},2),null);assert.equal(carries.value({},2),null);assert.equal(carries.value({rush_att:8},0),null);
+ const box=(t,games)=>({totals:t,counted:t,games});assert.equal(yards.value(box({rush_yds:40,rec_yds:0},2)),40,'a recorded zero counts');assert.equal(yards.value(box({rush_yds:40},2)),null);assert.equal(carries.value(box({},2)),null);assert.equal(carries.value(box({rush_att:8},0)),null);assert.equal(carries.value(box({rush_att:8},2)),4);
  const back=index.players.find(p=>p.pos==='RB'&&p.games>=10),weeks={recent:[11,14],before:[1,10]},without={...book,seasons:{...book.seasons,[book.season]:{...book.seasons[book.season],players:book.seasons[book.season].players.filter(p=>String(p[0])!==back.id)}}};
  const line=b=>changeLines({index,book:b,players:[back],windows:weeks})[0];assert.ok(Number.isFinite(line(book).recent.use));assert.deepEqual([line(without).before.use,line(without).recent.use,line(without).use],[null,null,null]);assert.ok(Number.isFinite(line(without).recent.ppg),'his points are still known');
  assert.deepEqual([moveOf({original:null,revised:2.9}),moveOf({original:8,revised:7.5})],[2.9,-0.5]);
@@ -159,9 +159,9 @@ test('A second column settles equal values, and unknown values stay last in both
 test('Percentile is the share of the group with that figure or less, as the scoring report defines it',()=>{
  assert.deepEqual(percentiles([4,1,2,2,null]),[100,25,75,75,null]);assert.deepEqual(percentiles([]),[]);assert.deepEqual(percentiles([null]),[null]);
 });
-test('Football figures a week at a time: a missing week is absent, a recorded zero is a zero, and a past season has none',()=>{
- const book={season:2026,fields:{RB:['rush_att','targets']},seasons:{2026:{through:3,players:[[7,[[1,'DET',12,3],[3,'DET',9]]]]},2025:{players:[]}}},of=()=>'RB',weeks=weekTotals(book,2026,of).get('7');
- assert.deepEqual(weeks.get(1),{rush_att:12,targets:3});assert.equal(weeks.has(2),false);assert.equal(weeks.get(3).targets,0);assert.equal(weekTotals(book,2025,of),null);
+test('Football figures a week at a time: no game is absent, a game with none is a zero, and a past season has none',()=>{
+ const book={season:2026,fields:{RB:['rush_att','targets']},groups:['RB'],seasons:{2026:{through:4,players:[[7,[[1,'DET',12,3],[3,'DET',9]]]]},2025:{regular:14,players:[]}}},index={season:2026,byId:new Map([['7',{id:'7',pos:'RB',weeks:[15,null,9,0]}]])},at=w=>boxTotals(book,index,w,w).byId.get('7');
+ assert.deepEqual(at(1).totals,{rush_att:12,targets:3});assert.equal(at(2),undefined);assert.equal(at(3).totals.targets,0);assert.deepEqual([at(4).totals.targets,at(4).games,at(4).lines],[0,1,0]);assert.equal(boxTotals(book,{...index,season:2025},3,3),null);
 });
 test('Statistics: a guarantee MFL rounded to the nearest hundred is given exactly, and one on a small contract as recorded',()=>{
  assert.deepEqual(recordedGuarantee({tcv:51000,recordedGuarantee:38300}),{amount:38250,share:true});

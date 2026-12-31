@@ -1,6 +1,7 @@
 // What changed for a player between two stretches of the season: chances and points for each week with an MFL score. Pure: no page code, no reads.
 // It says what changed, never why. A stretch with too few scored weeks gives nothing, not a zero.
 import {opportunities,boxTotals} from './statistics_model.js';
+import {aGame} from './games.js';
 /** Weeks with an MFL score a player needs in each stretch: [recent, compared with]. A stretch of four weeks or fewer needs three. */
 export const least=(recent,before)=>[Math.min(3,recent),before>=5?4:Math.min(3,before)];
 /** The approved floor for each position: chances a week, in one stretch or the other, before a change in them is worth a row. */
@@ -9,7 +10,7 @@ export const FLOORS=Object.freeze({QB:15,RB:6,WR:3,TE:3,PK:2,PN:2});
 export const RISING=Object.freeze({share:0.25,least:3,positions:Object.freeze(['RB','WR','TE'])});
 const mean=list=>list.reduce((a,b)=>a+b,0)/list.length;
 /** What a chance is, by position, in words. Defenders' chances are snaps, whose source is still being checked, so they have none here. */
-export const CHANCES=Object.freeze({QB:'pass + rush attempts',RB:'rush attempts + targets',WR:'targets',TE:'targets',PK:'kicks tried',PN:'punts'});
+export const CHANCES=Object.freeze({QB:'pass + rush attempts',RB:'rush attempts + targets',WR:'targets + rush attempts',TE:'targets + rush attempts',PK:'kicks tried',PN:'punts'});
 /** The two stretches: {recent: [from, to], before: [from, to]}, or null when there aren't three weeks to compare with. last: the last week counted. size: weeks in the recent stretch. against: 'season' (every week before it) or 'same' (as many weeks just before it). */
 export function windows(last,size=4,against='season'){
  const from=last-size+1,start=against==='same'?Math.max(1,from-size):1;
@@ -17,12 +18,10 @@ export function windows(last,size=4,against='season'){
 }
 /** Each player's line for both stretches: {p, before: {weeks, use, ppg}, recent: {...}, use, ppg, driver}. enough: both stretches have the weeks they need. */
 export function changeLines({index,book,players,windows:{recent,before}}){
- const span=([a,b])=>Array.from({length:b-a+1},(_,i)=>a+i),through=book?.seasons[book.season].through,readable=book&&book.season===index.season&&through>=recent[1],positionOf=id=>index.byId.get(id)?.pos;
- const boxes=readable?new Map([...span(before),...span(recent)].map(w=>[w,boxTotals(book,book.season,w,w,positionOf)])):null,listed=new Set(readable?book.seasons[book.season].players.map(p=>String(p[0])):[]),[needRecent,needBefore]=least(recent[1]-recent[0]+1,before[1]-before[0]+1);
+ const span=([a,b])=>Array.from({length:b-a+1},(_,i)=>a+i),through=book?.seasons[book.season].through,readable=book&&book.season===index.season&&through>=recent[1];
+ const boxes=new Map(readable?[before,recent].map(w=>[w,boxTotals(book,index,w[0],w[1])]):[]),[needRecent,needBefore]=least(recent[1]-recent[0]+1,before[1]-before[0]+1);
  const part=(p,weeks)=>{const got=span(weeks).filter(w=>p.allWeeks[w-1]!=null);if(!got.length)return {weeks:0,use:null,ppg:null};
-  // Someone the box scores know had no chances in a scored week they leave him out of. Someone they never list, or a figure they don't have, is unknown.
-  const chance=CHANCES[p.pos]&&boxes&&got.map(w=>{const b=boxes.get(w)?.byId.get(p.id);return b?opportunities(p.pos,b.totals):listed.has(p.id)?0:null;});
-  return {weeks:got.length,use:chance&&chance.every(v=>v!==null)?mean(chance):null,ppg:mean(got.map(w=>p.allWeeks[w-1]))};};
+  return {weeks:got.length,use:CHANCES[p.pos]?aGame(boxes.get(weeks)?.byId.get(p.id),t=>opportunities(p.pos,t)):null,ppg:mean(got.map(w=>p.allWeeks[w-1]))};};
  return players.map(p=>{
   const a=part(p,before),b=part(p,recent),enough=a.weeks>=needBefore&&b.weeks>=needRecent,gap=k=>a[k]===null||b[k]===null?null:b[k]-a[k],use=gap('use'),ppg=gap('ppg');
   return {p,before:a,recent:b,enough,use,ppg,driver:driverOf(a,b,use,ppg)};});

@@ -8,7 +8,9 @@ export const RED_ZONE_NOTE = 'A rush that started at the opponent’s 20, 10 or 
 const FIELDS = ['in20', 'in10', 'in5', 'td', 'team20', 'kneels'], kept = new WeakMap();
 /** sums: in the order of FIELDS. A place past the end of a saved line is a recorded zero. */
 const at = (v, i) => (i < v.length ? v[i] : 0);
-const line = (sums, games) => Object.freeze({ in20: sums[0], in10: sums[1], in5: sums[2], td: sums[3], kneels: sums[5], team20: sums[4], games, share: sums[4] >= TEAM_LEAST ? (100 * sums[0]) / sums[4] : null });
+/** Someone who had games and no box score in them had no such rush. His team's chances in those games aren't kept, so there is no share. */
+export const NO_RUSHES = Object.freeze({ in20: 0, in10: 0, in5: 0, td: 0, kneels: 0, team20: null, lines: 0, share: null });
+const line = (sums, lines) => Object.freeze({ in20: sums[0], in10: sums[1], in5: sums[2], td: sums[3], kneels: sums[5], team20: sums[4], lines, share: sums[4] >= TEAM_LEAST ? (100 * sums[0]) / sums[4] : null });
 function work(book, season, from, to) {
   const s = book?.red_zone; if (!s || s.fields.join() !== FIELDS.join()) return null;
   if (season !== s.season) {
@@ -29,7 +31,7 @@ export const zoneTo = (book, season, to) => { const s = book?.red_zone; return !
 /**
  * Red-zone rushing over some weeks: Map(id -> { in20, in10, in5, td, kneels, team20, games, share }), or null when this copy doesn't hold those weeks.
  * in20 holds in10, and in10 holds in5. td: rushing touchdowns on runs that started inside the 20, so a long one isn't in it. team20: his team's runs inside the 20 in the games he played.
- * share: percent of team20 that were his, null under TEAM_LEAST. A player with nothing on record isn't in the map: that is unknown. One in it with 0 played and had none.
+ * lines: how many box scores the sums hold; a figure a game never divides by it (games.js). share: percent of team20 that were his, null under TEAM_LEAST. A player with nothing on record isn't in the map: that is unknown. One in it with 0 played and had none.
  */
 export function redZoneSums(book, season, from, to) {
   if (!book?.red_zone) return null;

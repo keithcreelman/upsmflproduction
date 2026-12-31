@@ -13,7 +13,7 @@ import {Money} from '../money/money.js';
 import {SIM_FRANCHISES,franchiseById} from '../../data/sim_franchises.js';
 import {playerIndex,playerName,contractText} from '../../data/player_index.js';
 import {statRows,nextGames,opponentText,POSITION_WORDS} from '../../data/player_stats.js';
-import {statisticsBook,boxTotals} from '../../data/statistics_model.js';
+import {statisticsBook,boxTotals,boxesFromSums} from '../../data/statistics_model.js';
 import * as model from '../../data/browse_model.js';
 import {csvText} from '../../data/table_file.js';
 import {POSITIONS,snapshotDateLabel,moneyExact} from '../../format/index.js';
@@ -76,7 +76,7 @@ export const AcquisitionLegend=team=>h('div',{class:'pl-aq-legend cap'},h('stron
  h('p',null,'Bid and Add appear only when Market answers for '+team+'; until then a row reads Not verified. On a UPS roster says who has him, not whether a trade is possible.'));
 export const ReviewTag=why=>h('span',{class:'player-tag pl-review',title:why},'Contract under review');
 const PRESET_WORDS={free:'not on any UPS roster, with an NFL team',expiring:'final contract year (not the same as reaching the auction)',recent:'scored in at least '+model.RECENT_MINIMUM+' of the last 4 weeks, best last 4 games first',injured:'on MFL’s injury list',mine:'on your active roster, injured reserve or taxi squad',watch:'the players you starred'};
-const CHOOSE=[['franchiseId','UPS team'],['acquisition','Acquisition'],['age','Age'],['bye','Bye'],['games','G'],['nflGames','NFL G'],['points','Pts'],['ppg','PPG'],['lastFour','Last 4 G'],['lastWeeks','Last 4 NFL weeks'],['change','Last 4 G against his season'],['salary','Salary'],['salaryNext','Next season’s salary'],['salaryLater','Salary in two seasons'],['contract','Contract'],['years','Years left'],['contractType','Contract type'],['tcv','Contract total'],['guarantee','Guarantee'],['signed','Signed through'],['weeks','Weekly finishes'],['@stats','The position’s statistics'],['@next','Next games']];
+const CHOOSE=[['franchiseId','UPS team'],['acquisition','Acquisition'],['age','Age'],['bye','Bye'],['games','G'],['nflGames','Stat wks'],['points','Pts'],['ppg','PPG'],['lastFour','Last 4 G'],['lastWeeks','Last 4 NFL weeks'],['change','Last 4 G against his season'],['salary','Salary'],['salaryNext','Next season’s salary'],['salaryLater','Salary in two seasons'],['contract','Contract'],['years','Years left'],['contractType','Contract type'],['tcv','Contract total'],['guarantee','Guarantee'],['signed','Signed through'],['weeks','Weekly finishes'],['@stats','The position’s statistics'],['@next','Next games']];
 const remembered=followState('players',new Map());   // what each team's owner last chose, kept for this visit, so a player's page or another tab and back changes nothing
 const places=()=>{const own=ownThings(store),list=name=>{const v=own.get(name,[]);return Array.isArray(v)?v.filter(x=>x&&typeof x.name==='string'&&x.name):[];};return {own,presets:()=>list('players.presets'),views:()=>list('players.views')};};
 
@@ -90,15 +90,14 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
  const alive=()=>root.isConnected,later=()=>{if(!alive())return false;keepPlace(root,result.querySelector('.dt-scroll'),refresh);return true;};
 
  // ---------- what the box scores and the schedule say ----------
- const positionOf=id=>index.byId.get(id)?.pos;
  function boxes(){
-  const [,,from,to]=period(),saved=book?boxTotals(book,index.season,from,to,positionOf):null;if(saved&&(past()||saved.through>=to))return saved;
-  if(from===1&&v.filters.pos!=='all'&&!past()){const got=dataOf(ask('positionPool',{group:v.filters.pos,through:to},later));if(got?.players?.length)return {through:to,weeks:to,byId:new Map(got.players.map(p=>[String(p.mfl_id),{games:p.games??null,team:null,totals:p.s??{}}]))};}
+  const [,,from,to]=period(),saved=book?boxTotals(book,index,from,to):null;if(saved&&(past()||saved.through>=to))return saved;
+  if(from===1&&v.filters.pos!=='all'&&!past()){const got=dataOf(ask('positionPool',{group:v.filters.pos,through:to},later));if(got?.players?.length)return boxesFromSums(got.players,index,to);}
   return saved;
  }
  let box=null,lines=new Map(),ahead=null;
  const lineOf=p=>{if(!lines.has(p.id)){const b=box?.byId.get(p.id);lines.set(p.id,b?new Map(statRows(p.pos,b.totals,null,1).map(r=>[r.label,r]).reverse()):null);}return lines.get(p.id);};
- const nflGames=p=>box?.byId.get(p.id)?.games??null;
+ const nflGames=p=>box?.byId.get(p.id)?.lines??null;
  function schedule(){
   const games=dataOf(ask('nflGames',{},later)),allowed=dataOf(ask('allowed',{week:Math.min(17,now.through+1)},later));
   return games?{games,allowed}:model.savedSchedule(book);
@@ -120,7 +119,7 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
  const DEF={
   franchiseId:['UPS',null,TeamMark,VALUE.franchiseId,{fit:3}],acquisition:['Acquisition','answered by Market',Acquire,p=>stateOf(p).value==='checking'?'':Label({family:'acquisition',value:stateOf(p).value}).textContent,{plain:true}],
   age:['Age',null,p=>{const a=ageOf(p.id);return a===undefined?h('span',{class:'muted'},agesFailed()?'—':'…'):a===null?none('MFL has no birth date'):String(a);},VALUE.age,{num:true,fit:6}],bye:['Bye',null,p=>p.bye?String(p.bye):none('No bye listed'),VALUE.bye,{num:true}],
-  games:['G',null,p=>hasGames(p)?String(p.games):h('span',{class:'muted'},'0 wks'),VALUE.games,{num:true,fit:6}],nflGames:['NFL G',null,p=>nflGames(p)===null?none('No NFL box score'):String(nflGames(p)),nflGames,{num:true,fit:7}],
+  games:['G',null,p=>hasGames(p)?String(p.games):h('span',{class:'muted'},'0 wks'),VALUE.games,{num:true,fit:6}],nflGames:['Stat wks','with an NFL statistic',p=>nflGames(p)===null?none('No NFL box score'):String(nflGames(p)),nflGames,{num:true,fit:7}],
   points:['Pts',null,p=>number(p.points,1,'No score'),VALUE.points,{num:true}],ppg:['PPG',null,p=>number(p.ppg,1,'No score'),VALUE.ppg,{num:true}],lastFour:['Last 4 G','scored games',p=>number(p.lastFour,1,'No score'),VALUE.lastFour,{num:true,fit:5}],
   lastWeeks:['Last 4 NFL weeks','PPG · games',p=>p.recentPPG==null?none('No score'):h('span',null,halfUpText(p.recentPPG),h('small',{class:'muted'},' · '+p.recentGames+(p.recentGames===1?' game':' games'))),VALUE.lastWeeks,{num:true}],
   change:['Last 4 G','against his PPG',p=>{const d=VALUE.change(p);return d===null?none('No score'):changeText(d);},VALUE.change,{num:true}],
@@ -139,7 +138,7 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
    if(key==='@next'){if(!ahead||past()){missing.push('the weeks ahead');continue;}
     for(const w of weeksLeft())out.push({key:'n:'+w,label:'Week '+w,sub:w>now.regularThrough?'UPS playoffs':'points allowed per game',num:true,sortable:true,render:p=>{const g=nextOf(p,w);return !p.team?none('No NFL team'):!g?h('span',{class:'muted'},p.bye===w?'Bye':'No game'):h('span',{class:'pl-next'},opponentText(g.game),g.allows?h('small',null,halfUpText(g.allows.perGame)+' · '+g.allows.rank+' of '+g.allows.of):null);},value:p=>nextOf(p,w)?.allows?.perGame??null,csv:p=>{const g=nextOf(p,w);return g?opponentText(g.game):null;}});continue;}
    const d=DEF[key];if(!d||past()&&(key==='bye'||key==='acquisition'))continue;
-   if(key==='age'&&!canAskAges()){missing.push('Age');continue;}if(key==='nflGames'&&!box){missing.push('NFL G');continue;}if(/^salary|contract|tcv|guarantee|signed|years/.test(key)&&!snapshot.contracts){missing.push('contracts');continue;}
+   if(key==='age'&&!canAskAges()){missing.push('Age');continue;}if(key==='nflGames'&&!box){missing.push('Stat wks');continue;}if(/^salary|contract|tcv|guarantee|signed|years/.test(key)&&!snapshot.contracts){missing.push('contracts');continue;}
    if(key==='salaryLater'&&!now.players.some(p=>year(p,2)))continue;
    if(key==='guarantee'&&!now.players.some(p=>typeof p.contract?.recordedGuarantee==='number')){missing.push('guarantees');continue;}
    const {num=false,fit=null,plain=false}=d[4];out.push({key,label:d[0],sub:d[1],num,fit,sortable:!plain,render:d[2],value:d[3]});
@@ -209,7 +208,7 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
   const filtered=model.chipsOf(f).some(x=>!('pos' in x.clear));
   context.replaceChildren(h('p',{class:'research-context'},head+(regular&&now.through>now.regularThrough?' · UPS playoff weeks not included, except in Last 4 G and weekly finishes':regular||past()?' · UPS playoff weeks not included':''),
     h('span',{class:'muted'},here[3]<here[2]?'Ranks start when Week '+here[2]+' is final':(filtered?'Ranks stay over all ':'Ranks over all ')+ranked.scored.toLocaleString('en-US')+' '+many+(index.basis==='everyone'?' with an MFL score':' with a score on a UPS active roster')+(f.pos==='all'?', by position':'')+(filtered?': filters hide rows, never re-rank':'')+(index.ppgMinimum>0?'; PPG rank needs '+index.ppgMinimum+' of '+(here[3]-here[2]+1)+' weeks ('+ranked.qualified.toLocaleString('en-US')+' qualify)':'')+' · T- = exact tie')),
-   h('p',{class:'pl-keys cap'},h('span',null,'G = MFL score weeks',box?' · NFL G = NFL appearances (NFL box scores'+(box.through<here[3]?' through Week '+box.through:'')+')':''),snapshot.contracts&&columns.some(c=>/^(salary|contract|years|tcv|guarantee|signed)/.test(c.key))?h('span',null,'Salary and contract: ',h('a',{href:'#/players/contracts'},'Every contract')):null,
+   h('p',{class:'pl-keys cap'},h('span',null,'G = MFL score weeks',box?' · Stat wks = weeks with an NFL statistic'+(box.through<here[3]?', through Week '+box.through:''):''),snapshot.contracts&&columns.some(c=>/^(salary|contract|years|tcv|guarantee|signed)/.test(c.key))?h('span',null,'Salary and contract: ',h('a',{href:'#/players/contracts'},'Every contract')):null,
     past()?h('span',null,'Points, ranks and NFL teams are '+here[0]+'’s. UPS teams, contracts and injuries are today’s.'):null,h('span',{class:'pl-stamp'},'List updated '+snapshotDateLabel(now.snapshotDate))),
    free&&f.nfl==='team'&&!f.query?h('p',{class:'pl-keys cap'},rows.length.toLocaleString('en-US')+' '+many+' with an NFL team are not on a UPS roster: '+scored.toLocaleString('en-US')+' with an MFL score, '+(rows.length-scored).toLocaleString('en-US')+' without (listed, never 0)'):'');
  }

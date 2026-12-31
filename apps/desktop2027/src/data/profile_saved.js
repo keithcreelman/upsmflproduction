@@ -13,11 +13,11 @@ export function savedBox(book,index,p){
  const lines=once(s,'lines',()=>new Map(s.players.map(([id,weeks])=>[String(id),weeks]))).get(p.id)??[];
  return {through:s.through,weeks:lines.map(w=>({week:w[0],box:{team:w[1],...Object.fromEntries(fields.map((k,i)=>[k,i+2<w.length?w[i+2]:0]))}}))};
 }
-/** Every player's sums at his position through one week, as the season answer gives them. */
+/** Every player's sums at his position through one week, as the season answer gives them: its `games` is how many box scores the sums hold. */
 export function savedPool(book,index,pos,through){
  const s=now(book,index);if(!s||!book.fields[pos])return null;
- return once(s,pos+through,()=>{const box=boxTotals(book,book.season,1,through,id=>index.byId.get(id)?.pos);
-  return box&&{through:box.through,players:[...box.byId].filter(([id])=>index.byId.get(id)?.pos===pos).map(([id,b])=>({mfl_id:id,games:b.games,s:b.totals}))};});
+ return once(s,pos+through,()=>{const box=boxTotals(book,index,1,through);
+  return box&&{through:box.through,players:[...box.byId].filter(([id,b])=>b.lines&&index.byId.get(id)?.pos===pos).map(([id,b])=>({mfl_id:id,games:b.lines,s:b.totals}))};});
 }
 /** The season's NFL games by team, with final scores and no kickoff times. */
 export function savedGames(book,index){
@@ -54,8 +54,8 @@ export function careerOf(seasons){
 /** His line in an earlier season's own index (foes: whom his NFL team of that season played, by regular-season week, null for its bye), for the game log and the statistics of that season. */
 export function seasonLine(book,index,p,season){
  const past=book&&season!==index.season?pastIndex(book,season,index):null,q=past?.byId.get(p.id);if(!q)return null;
- const box=boxTotals(book,season,1,past.regularThrough,id=>past.byId.get(id)?.pos);
- return {index:past,p:q,foes:book.seasons[season]?.foes?.[q.team]??null,totals:box?.byId.get(p.id)?.totals??null,nflGames:box?.byId.get(p.id)?.games??null,pool:box?[...box.byId].filter(([id])=>past.byId.get(id)?.pos===q.pos).map(([,b])=>b.totals):null};
+ const box=boxTotals(book,past,1,past.regularThrough),mine=box?.byId.get(p.id);
+ return {index:past,p:q,foes:book.seasons[season]?.foes?.[q.team]??null,totals:mine?.lines?mine.totals:null,pool:box?[...box.byId].filter(([id,b])=>b.lines&&past.byId.get(id)?.pos===q.pos).map(([,b])=>b.totals):null};
 }
 /** This season's points while a UPS team had him, and the part scored from its starting lineup: [{franchiseId, weeks, points, started, inLineup}], in order. */
 export function pointsByTeam(p){
