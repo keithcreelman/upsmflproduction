@@ -9,7 +9,7 @@ const once=(owner,key,make)=>{if(!kept.has(owner))kept.set(owner,new Map());cons
 const now=(book,index)=>book&&book.season===index.season?book.seasons[book.season]:null;
 
 /** His NFL box scores this season, a line a week: {through, weeks: [{week, box}]}. A place past the end of a saved line is a recorded zero.
- *  clubs: only for a player more than one NFL team listed this season, the team each week from the NFL's weekly rosters, null where they don't settle it. */
+ *  clubs: only for a player who changed NFL teams this season, the team each week from the NFL's weekly rosters, null where they don't settle it. */
 export function savedBox(book,index,p){
  const s=now(book,index),fields=book?.fields[p.pos];if(!s||!fields)return null;
  const lines=once(s,'lines',()=>new Map(s.players.map(([id,weeks])=>[String(id),weeks]))).get(p.id)??[];

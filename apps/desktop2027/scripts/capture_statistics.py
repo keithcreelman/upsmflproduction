@@ -91,6 +91,8 @@ def main():
         if current:
             position = {p: GROUP.get(v[0]) for p, v in now["teams"].items()}; club = {p: team(v[1]) for p, v in now["teams"].items()}
             points = {p: list(v) + [None] * (end - len(v)) for p, v in now["scores"].items()}
+            # a score MFL changed after the league copy was taken: every page shows the copy's until the next one, so what a team allowed is added up from the same
+            for w, p, was, _ in now.get("later", []): points[p][w - 1] = was
         else:
             position, club, points = {}, {}, {}
             for p, name, pos, t in db.execute("select player_id,name,position,nfl_team from players where season=?", (season,)):

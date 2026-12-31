@@ -27,7 +27,7 @@ import { UPS_NAMES, RENAMED, SCHEDULE } from './roster_presets.js';
 import { oldPrices } from './price_state.js';
 import { closesSoon, figureName, makeColumns, payNext } from './report_columns.js';
 import { groupOf, NextFigures, PositionTable } from './report_next.js';
-import { ageWords } from './reports_asof.js';
+import { ageWords, changedWords } from './reports_asof.js';
 import { CUT_WORDS, SAVES } from '../../data/contract_report.js';
 import { button, Choice, known, LIM, lo, say, select, shortOne, small } from './desk.js';
 
@@ -106,7 +106,7 @@ export function Report(d, on) {
     const { P, F, f, cols } = x, usual = { cuts: `highest ${Y} salary first`, next: 'signed first, by salary; then contracts that end, by PPG', mat: x.view === 'one' && !f?.past ? 'highest projection first' : `highest PPG before Week ${f?.week ?? ''} first`, perf: 'highest PPG first', over: 'highest PPG first' }[report], has = (l) => cols.some((c) => l.includes(c)), late = coverage(P, { last4: has(LAST_FOUR), share: has(SHARES), timed: clock });
     const said = byPos ? [] : [h('b', null, `${plural(rows.length, 'player')}. `), v.sort ? `Sorted by ${v.sort.key === 'name' ? 'name' : figureName(F, v.sort.key)}${!across && mixed ? ', inside each position' : ''}. ` : `${mixed ? `By position, ${usual}` : usual[0].toUpperCase() + usual.slice(1)}. `, clock && report !== 'mat' ? P.to < P.from ? 'No week is finished yet, so there is no PPG. ' : `PPG covers ${P.heading} and is ranked at ${plural(P.least, 'game')}${['perf', 'over'].includes(report) ? '' : '; nobody is hidden for having fewer'}. ` : null, report === 'cuts' && x.view !== 'val' ? `${d.index.through ? `Penalties are as of the last finished week, Week ${d.index.through}, whatever period you choose.` : 'No week is finished yet.'} ${oldPrices(d.me) || ''}` : null,
       report === 'mat' && f ? (f.past ? `Looking back: ranks and form are what was known before Week ${f.week}. This is today’s roster. ` : 'Set your lineup in Game Day. ') : null, report === 'mat' && x.view === 'run' && f?.week > 14 ? `Weeks after 17 are past the UPS season, so ${f.week === 17 ? 'only one is shown' : `${18 - f.week} are shown`}. ` : null];
-    line.replaceChildren(h('p', null, said), ...(late.length ? [h('p', { class: 'rp-late' }, late.join(' '))] : []), ...(report === 'mat' && f?.reads.failed ? [h('p', null, 'The league’s NFL schedule didn’t load. ', button('Try again', () => { f.reads.retry?.(); draw(); }, { variant: 'sm' }))] : []));
+    line.replaceChildren(h('p', null, said), ...(late.length ? [h('p', { class: 'rp-late' }, late.join(' '))] : []), ...(P.past && !has(LAST_FOUR) ? [] : [changedWords(d, rows)].filter(Boolean).map((t) => h('p', { class: 'rp-late' }, t))), ...(report === 'mat' && f?.reads.failed ? [h('p', null, 'The league’s NFL schedule didn’t load. ', button('Try again', () => { f.reads.retry?.(); draw(); }, { variant: 'sm' }))] : []));
   }
   function drawBar(x, { mainly, more, clock, byPos, fils, show }) {
     const { P, f, cols } = x, set = (k, fn) => (value) => { fn(value); redraw(k); }, options = periodList(d.index, book, v.per), group = (word, list) => h('optgroup', { label: word }, list.map(([k, t, test]) => h('option', { value: k, selected: k === show[0] || null }, `${t} (${x.inPos.filter((r) => test(r)).length})`)));

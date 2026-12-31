@@ -146,7 +146,9 @@ export function logRows(player, box, games) {
   const weeks = new Map((box?.weeks ?? []).map((w) => [w.week, w.box])), columns = LOG_COLUMNS[player.pos] ?? [];
   const teams = (box?.weeks ?? []).filter((w) => w.box?.team).map((w) => [w.week, nflTeam(w.box.team)]).sort((x, y) => x[0] - y[0]);
   // Which NFL team he was on in a week he didn't play: the one that listed him, for a player who changed teams; else the one he played for before and after it. When those differ, nobody here knows.
-  const teamIn = (week) => { const b = weeks.get(week); if (b) return b.team ? nflTeam(b.team) : null; if (box?.clubs && week <= box.clubs.length) return box.clubs[week - 1] ? nflTeam(box.clubs[week - 1]) : null; const before = teams.filter(([w]) => w < week).at(-1)?.[1] ?? null, after = teams.find(([w]) => w > week)?.[1] ?? player.team; return before && before !== after ? null : after; };
+  // The NFL's weekly lists leave out a team on its bye: the same team before and after a week it had no game is that team.
+  const listedIn = (week) => { const at = box.clubs[week - 1]; if (at || !games) return at || null; const before = box.clubs.slice(0, week - 1).findLast(Boolean) ?? null, after = box.clubs.slice(week).find(Boolean) ?? player.team; return before && nflTeam(before) === nflTeam(after) && games.byTeam[nflTeam(before)] && !games.byTeam[nflTeam(before)].some((g) => g.week === week) ? before : null; };
+  const teamIn = (week) => { const b = weeks.get(week); if (b) return b.team ? nflTeam(b.team) : null; if (box?.clubs && week <= box.clubs.length) { const at = listedIn(week); return at ? nflTeam(at) : null; } const before = teams.filter(([w]) => w < week).at(-1)?.[1] ?? null, after = teams.find(([w]) => w > week)?.[1] ?? player.team; return before && before !== after ? null : after; };
   return player.finishes.map((f, i) => {
     const b = weeks.get(f.week) ?? null, team = teamIn(f.week), game = team && games ? games.byTeam[team]?.find((g) => g.week === f.week) ?? null : null, line = player.lineups[i];
     // a bye is the one his team of that week had, not today's team's; between two teams nobody here knows

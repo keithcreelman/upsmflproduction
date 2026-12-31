@@ -19,6 +19,8 @@
 .rp-late,.rp-foot,.rp-hint{color:var(--ups-color-text-secondary);font-size:var(--ups-size-small)}
 .rp-c{display:inline-block}
 .rp-b{display:block;color:var(--ups-color-text-secondary);font-weight:400;line-height:var(--ups-lh-tight)}
+/* Under a minimum: his real figure in ordinary ink and lighter type, with no rank. Gray is only for something missing. */
+.rp-under,.rp-under b{color:var(--ups-color-text-primary);font-weight:var(--ups-weight-regular)}
 .rp-few,.rp-few b{color:var(--ups-color-text-secondary);font-weight:400}
 .rp-why{display:block;white-space:normal;min-width:22ch;max-width:36ch}
 .rp-bar{display:block;margin-top:var(--ups-space-1);margin-inline-start:auto;inline-size:100%;min-inline-size:calc(var(--ups-space-9) * 2);max-inline-size:calc(var(--ups-space-11) * 2)}

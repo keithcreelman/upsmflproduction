@@ -65,6 +65,7 @@ class Availability(unittest.TestCase):
     def test_the_team_each_week_is_kept_only_for_a_player_two_teams_listed(self):
         on = lambda *clubs, status="ACT": [(status, "A01", t) for t in clubs]
         self.assertIsNone(c.clubs_of({w: on("AA") for w in range(1, 7)}, 6)); self.assertEqual(c.clubs_of({1: on("AA"), 2: on("AA"), 3: on("BB"), 4: on("BB")}, 4), [[1, "AA"], [3, "BB"]])
+        self.assertEqual(c.clubs_of({1: on("AA"), 2: on("AA")}, 2, "BB"), [[1, "AA"]], "moved after the last finished week"); self.assertIsNone(c.clubs_of({1: on("AA")}, 1, "AA")); self.assertIsNone(c.clubs_of({1: on("AA")}, 1, None))
         self.assertEqual(c.clubs_of({1: on("AA"), 2: on("AA", "BB"), 4: on("BB"), 5: on("BB", status="CUT")}, 5), [[1, "AA"], [2, 0], [4, "BB"], [5, 0]], "two lists, no list and released are not guessed")
 
     def test_a_week_on_nobodys_list(self):
