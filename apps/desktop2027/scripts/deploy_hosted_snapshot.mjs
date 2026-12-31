@@ -24,6 +24,23 @@ import {checkLoggedOut,SNAPSHOT_PATHS} from './verify_private_deploy.mjs';
 
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const PIN=Object.freeze({
+ commit:'72b0ee5a0b73e18d9dc616eaf37dee149c44fecb',
+ buildId:'t1c-72b0ee5a-eaa799a4',
+ digest:'eaa799a47760325360f3138c2000da3687a781b02e4ca7d8cc695d7227aa1991',
+ manifest:'b77b82270cc82054893b9826fa227f6c8bddcac02a31807c790be88c69604f69',
+ snapshotSha256:'fa449f8391057365d14f2b71810c8381072485ad0128a0d1cc6bf5581ceae42d',
+ articlesSha256:'50fe92fc19803e41ef730641efffc93487102c5da3d52414452c88fe45a29de8',
+ historySha256:'ac39578043cf89c4075544fcf41c89808573651bfedb49d9985ebf939bb9749b',
+ draftBookSha256:'6eba352f43b5e96571f378b4773e5ca0a162691d0b0cf900f80c0b1eed0501f7',
+ statisticsSha256:'8cfe37aa23bee439167dd9af52a9175a72250d6c6f4ad4474c5e60c1b973ed1f',
+ roomsSha256:'11abaa61568c9ba11e28b32d847e6615d45d814e09d4eb75ef21bcb3925f2552',
+ primeReplaySha256:'045114d63b68f153be891644717b5030b3391f5f3708c0672becb8324894ce81',
+ contractHistorySha256:'1ce47895527e4b75aa6da5fe3a812120bdf4c7302e682f67ae127b317c67af66',
+ expectedPointsSha256:'89fa131b0270d91a4db9d085a0036a3bddd92e357c07a5f8e4923151202b5a66',
+ sourceDate:'2026-12-30',pass:2800,network:'read-only'
+});
+/** Approved builds that may still be uploaded besides PIN, so a newer build never breaks the command already given for an earlier one. A folder is matched by its manifest alone. */
+export const EARLIER=Object.freeze([Object.freeze({
  commit:'de5ade20da0fe906658100b9cb54091a29a84491',
  buildId:'t1c-de5ade20-9443d149',
  digest:'9443d149c01054a9673959c3acb682c389fc1c394165d76be3ff21aea54065d7',
@@ -38,9 +55,7 @@ export const PIN=Object.freeze({
  contractHistorySha256:'1ce47895527e4b75aa6da5fe3a812120bdf4c7302e682f67ae127b317c67af66',
  expectedPointsSha256:'64f3fb241b394ed0416c17ef4957fafe2c58209f51236a19e595dd6fac1c5c13',
  sourceDate:'2026-12-24',pass:2774,network:'read-only'
-});
-/** Approved builds that may still be uploaded besides PIN, so a newer build never breaks the command already given for an earlier one. A folder is matched by its manifest alone. */
-export const EARLIER=Object.freeze([Object.freeze({
+}),Object.freeze({
  commit:'5749d59a0e647226c22ca323ee0cd6364b5e3671',
  buildId:'t1c-5749d59a-b160c1b1',
  digest:'b160c1b17ce65f5ac247b23d3ceedf56536e00f0f1c8cbb013c2d0fbb1482f5e',
