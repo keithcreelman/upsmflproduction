@@ -90,6 +90,7 @@ import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, mark
 import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, READBACK_WAITS_MS, classifyImportAnswer, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
 import { OWNER_USAGE_PATH, ownerUsage } from "./owner_usage.js";
+import { cutRefusal, cutWindow, readReopening, reopenCuts } from "./cut_window.js";
 import { isReadPath, readOnlyEnv, readResponse, handleDesktopRead } from "./desktop_reads.js";
 import { runReadOnly, inReadOnlyRequest } from "./read_only_request.js";
 import { threeYearOnRoster } from "./three_year_limit.js";
@@ -4284,6 +4285,8 @@ async function capCeilingApplies(env, { season, leagueId, nowMs, league }) {
   catch (_) { return true; }
 }
 const _liveDropLeagueYear = (env, leagueId) => activeSeason(leagueId, env);
+// May a team cut a player in this league season right now (cut_window.js)? Asked by every path that can cut one.
+const cutWindowNow = (env, { season, leagueId }) => cutWindow({ season, leagueId, nowMs: Date.now(), db: env.UPS_MFL_DB });
 // #1237: READ routes the phone and Game Day call without naming a season. A request that names none means the active
 // season, or answers 503 season_unresolved (never a calendar year). WRITE routes resolve it themselves, after their own
 // credential checks (_strictSeason in fetch()); the cron jobs use _tickSeason in scheduled().
@@ -9322,6 +9325,13 @@ const upsWorker = {
           (pathYearMatch ? pathYearMatch[1] : defaultSeason) ||
           defaultSeason
       ).trim() || defaultSeason;
+      // GET /api/cut-window: are cuts open right now, and if not, why and what reopens them (cut_window.js). The one answer every app shows.
+      // This deployment's own league, whatever the request names. Nothing private in it.
+      if (path === "/api/cut-window" && request.method === "GET") {
+        const act = await homeSeason();
+        return new Response(JSON.stringify({ ok: true, ...(await cutWindowNow(env, { season: act.ok ? act.season : "", leagueId: homeLeagueId(env) })) }),
+          { status: 200, headers: { "content-type": "application/json", "Cache-Control": "no-store", ...corsHeaders } });
+      }
       const browserMflUserId = String(url.searchParams.get("MFL_USER_ID") || "").trim();
       const browserApiKey = String(url.searchParams.get("APIKEY") || "").trim();
 
@@ -46432,6 +46442,15 @@ const mflToSleeper = {};
           plan.push({ round: roundNo, picks });
         }
 
+        // A claim with a drop is a cut waiting to happen: it is held to the same dates (cut_window.js). Claims without one never ask.
+        const wvCutting = plan.flatMap((rd) => rd.picks.filter((p) => p.drop_pid).map((p) => ({ round: rd.round, add_pid: p.add_pid, drop_pid: p.drop_pid })));
+        if (wvCutting.length) {
+          const cuts = await cutWindowNow(env, { season: wvSeason, leagueId: wvLeagueId });
+          if (cuts.state !== "open") {
+            const no = cutRefusal(cuts, "This claim includes a cut.");
+            return jsonNoStore(409, { ok: false, error: "validation", message: no.message, details: [{ code: no.code, message: no.message, ...wvCutting[0] }], cut_window: cuts });
+          }
+        }
         // A won claim executes a real CUT, so every drop_pid clears the same ERA
         // forced-retention gate as the Front Office's Drop button.
         for (const rd of plan) {
@@ -46945,6 +46964,13 @@ const mflToSleeper = {};
         }
 
         const fcfsDetails = [];
+        if (dropPids.length) {   // an add with a drop is a cut, held to the same dates (cut_window.js)
+          const cuts = await cutWindowNow(env, { season: wvSeason, leagueId: wvLeagueId });
+          if (cuts.state !== "open") {
+            const no = cutRefusal(cuts, "This add includes a cut.");
+            return jsonNoStore(409, { ok: false, error: "validation", message: no.message, details: [{ code: no.code, message: no.message, drop_pid: dropPids[0] }], cut_window: cuts });
+          }
+        }
         if (!addPid) fcfsDetails.push({ code: "MISSING_ADD_PID", message: "add_pid is required." });
         const fcfsRoster = await _wvLoadFranchiseRoster(wvSeason, wvLeagueId, fcfsFid);
         // `preKnown` is load-bearing for the verification below (N2): knowing the
@@ -58783,6 +58809,24 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         return jsonOut(ci.http, ci.body);
       }
 
+      // GET  /admin/cuts/reopen   whether cuts are open, and who confirmed the last rollover (the Commissioner Dashboard)
+      // POST /admin/cuts/reopen { season, rollover_complete: true, resume_cuts: true, note? }: the commissioner confirms contract rollover
+      // and lets cuts resume (cut_window.js). This deployment's own league. One record, written once. It sends MFL nothing.
+      if (path === "/admin/cuts/reopen" && (request.method === "GET" || request.method === "POST")) {
+        const denied = await commishSettingsGate();
+        if (denied) return denied;
+        const crLeague = homeLeagueId(env), crActive = await homeSeason();
+        if (request.method === "POST") {
+          const crBody = await request.json().catch(() => null);
+          const r = await reopenCuts({ db: env.UPS_MFL_DB, leagueId: crLeague, body: crBody, active: crActive, by: await provenCommish(), nowMs: Date.now() });
+          return jsonOut(r.http, r.body);
+        }
+        const crNow = await cutWindowNow(env, { season: crActive.ok ? crActive.season : "", leagueId: crLeague });
+        let record = null;
+        if (crNow.state === "open" && crNow.reopened_at) record = await readReopening(env.UPS_MFL_DB, crLeague, crNow.season).catch(() => null);
+        return jsonOut(200, { ok: true, cut_window: crNow, can_reopen: crNow.reason === "rollover_not_confirmed", record });
+      }
+
       // GET/POST /admin/commish-settings — read/write commish-configurable
       // settings (per-mechanism Discord routing for now). D1 ups_settings.
       //
@@ -60336,6 +60380,15 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // auto-drop sweep was able to cut three ERA auction winners
         // (Levis/Bigsby/Charbonnet) out from under their owners. Any action
         // that takes a player off a roster must clear the same rule.
+        // Offseason cuts (cut_window.js): none from the end of the season until the commissioner confirms rollover. No override.
+        // The commissioner's own unload is roster loading, which rollover needs; a trade's drop step is a cut.
+        if (action === "drop_player" || (action === "unload_player" && body.trade_drop)) {
+          const cuts = await cutWindowNow(env, { season, leagueId });
+          if (cuts.state !== "open") {
+            const no = cutRefusal(cuts);
+            return jsonOut(409, { ok: false, code: no.code, error: no.message, message: no.message, player_id: playerId, franchise_id: franchiseId, cut_window: cuts });
+          }
+        }
         if (action === "drop_player" || action === "unload_player") {
           const eraGate = await _eraRetentionBlocked(season, leagueId, playerId);
           const ovRaw = String((body && body.override_era_retention) != null ? body.override_era_retention : "").toLowerCase();

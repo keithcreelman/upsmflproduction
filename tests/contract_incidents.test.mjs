@@ -167,7 +167,8 @@ test("nothing else about him waits: a trade, a cut, a claim, taxi, IR and a line
   const MOVES = {
     "a trade offer": (W) => post(W, "/api/trade", { from_fid: "0003", to_fid: "0002", give: ["P_15000"], receive: ["P_13100"], comments: "", simulate: false }),
     "a trade accepted": (W) => { const id = W.mfl.addPending({ offeringteam: "0002", offeredto: "0003", will_give_up: "13100,", will_receive: "15000,", comments: "" }); return post(W, "/api/trades/proposals/action", { action: "ACCEPT", trade_id: id, league_id: "74598", season: "2026", acting_franchise_id: "0003" }); },
-    "a cut": act("drop_player"), "taxi down": act("demote_taxi"), "taxi up": act("promote_taxi", "15001"), "IR": act("deactivate_ir"),
+    "a cut": (W) => at("2026-10-06T12:00:00-04:00", () => act("drop_player")(W)),   // in season, when cuts are open (cut_window.js)
+    "taxi down": act("demote_taxi"), "taxi up": act("promote_taxi", "15001"), "IR": act("deactivate_ir"),
     "a claim": (W) => { flags(W, { WAIVERS_INAPP_ENABLED: "1" }); return at("2026-10-06T12:00:00-04:00", () => post(W, "/api/waivers/bbid-plan", { franchise_id: "0003", rounds: [{ round: 1, picks: [{ add_pid: "16641", bid_dollars: 1000, drop_pid: "15000" }] }] })); },
     // the made-up league is in Week 16, so the lineup is sent on that week's clock (the Worker moves on once a week's last game is over)
     "a lineup": (W) => { W.mfl.st.exportBody = { ...W.mfl.st.exportBody, liveScoring: { liveScoring: { week: "16" } }, nflSchedule: WEEK16, weeklyResults: { weeklyResults: { week: "16", franchise: [{ id: "0003", starters: "15000," }] } } }; return at("2026-12-24T17:00:00Z", () => post(W, "/api/submit-lineup", { franchiseId: "0003", starters: ["15000"] })); },
