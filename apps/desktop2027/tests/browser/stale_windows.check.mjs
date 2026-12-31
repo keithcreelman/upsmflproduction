@@ -44,7 +44,7 @@ const flows = {
   }])),
   'Back and then Forward: the player’s page is there again with no window on it': async (a) => {
     await a.to(HISTORY); await a.to(MOVES); await a.review(); await a.page.goBack(); await a.none(); await a.page.goForward(); await a.page.waitForFunction((h) => location.hash === h, MOVES); await a.page.locator('[data-fk="dc-502-cut-go"]').waitFor(); assert.equal(await a.windows.count(), 0);
-    await a.press(); assert.equal(a.sent(), 0, 'the same address, but another visit'); await a.page.reload(); await a.page.waitForFunction(() => window.__upsReady); await a.page.locator('[data-fk="dc-502-cut-go"]').waitFor(); assert.equal(await a.windows.count(), 0, 'nor after the page loads again');
+    await a.press(); assert.equal(a.sent(), 0, 'the same address, but another visit'); await a.page.reload({ timeout: 30000 }); await a.page.waitForFunction(() => window.__upsReady); await a.page.locator('[data-fk="dc-502-cut-go"]').waitFor(); assert.equal(await a.windows.count(), 0, 'nor after the page loads again');
   },
   'a window of choices, the check that is running and any other window close too, whole stacks at once': async (a) => {
     await a.to(HISTORY); await a.to('#/front-office/decisions-and-cap-plan'); await a.page.locator('[data-fk="pb-502"]').click(); await a.page.locator('.dc-window').waitFor(); await a.page.locator('[data-fk="dc-502-cut-more"]').click(); await a.page.locator('[data-fk="dc-502-cut-go"]').click();
