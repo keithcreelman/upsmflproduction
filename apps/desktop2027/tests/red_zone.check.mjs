@@ -79,7 +79,7 @@ test('Player Profile, a quarterback: kneel-downs on their own line, and Top-12 a
   assert.deepEqual(names.slice(0, 3), ['Boom to bust', 'Top-12', 'Statistics']); const own = read([sections.get('Top-12')]); assert.ok(own.includes(`${Math.round(t.share)}%, ${t.top} of ${t.games} games`), own); assert.doesNotMatch(read([sections.get('Boom to bust')]), /top-12/i); assert.doesNotMatch(own, /QB1|startable week/i);
   assert.match(read([sections.get('Boom to bust')]), new RegExp(`Startable ${Math.round(startableWeeks(who('Josh Allen'), index).share)}%`), 'the startable line is still there');
   // the season's own summary gives the same figure, for a quarterback; other positions keep theirs
-  assert.ok(page('Josh Allen', 'Overview').text.includes(`${Math.round(t.share)}%Top-12 weeks, ${t.top} of ${t.games} games`)); assert.match(page('Jahmyr Gibbs', 'Overview').text, /\d+ of \d+weeks in the top 12 at RB/); assert.doesNotMatch(page('Josh Allen', 'Overview').text, /Red-zone rushing/, 'Overview isn’t longer for it');
+  assert.ok(page('Josh Allen', 'Overview').text.includes(`${Math.round(t.share)}%Top-12 %, ${t.top} of ${t.games} games`)); assert.match(page('Jahmyr Gibbs', 'Overview').text, /\d+ of \d+weeks in the top 12 at RB/); assert.doesNotMatch(page('Josh Allen', 'Overview').text, /Red-zone rushing/, 'Overview isn’t longer for it');
   assert.ok(STARTABLE_LEAST > 1);
 });
 test('Player Profile: an earlier season has its own figures, and what isn’t on record says so and is never a zero', () => {

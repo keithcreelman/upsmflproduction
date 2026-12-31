@@ -7,8 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import {APP} from './lib/files.mjs';
 import {CAPTURE_PIN} from '../scripts/lib/capture_pin.mjs';
-import {makeCapture,captureText,reconcileEveryone,checkedCapture,sha,CAPTURE_PATH} from '../scripts/lib/everyone_snapshot.mjs';
+import {makeCapture,captureText,laterScores,reconcileEveryone,checkedCapture,sha,CAPTURE_PATH} from '../scripts/lib/everyone_snapshot.mjs';
 import {wanted,address,collect,pinText} from '../scripts/capture_player_exports.mjs';
+import {readPinnedBase} from '../scripts/lib/hosted_snapshot.mjs';
 const AT='2026-12-23T16:00:00Z',N=600,ids=Array.from({length:N},(_,i)=>String(i+1));
 const scoresOf=week=>Object.fromEntries(ids.map((id,i)=>[id,((i%40)+week/10).toFixed(1)]));
 const bytes=o=>Buffer.from(JSON.stringify(o)),weekly=(root,week,map)=>bytes({[root]:{week:String(week),playerScore:Object.entries(map).map(([id,score])=>({id,score,week:String(week)}))}});
@@ -40,10 +41,20 @@ test('beside the league’s results: identical or refused, trimmed to finished w
  const later=snapshot();later.postseason.currentWeek=3;later.postseasonLineups.rows=[];assert.equal(reconcileEveryone(capture(),later).everyone.throughWeek,2,'a week the snapshot doesn’t have as finished is left out');
  for(const mutate of [s=>s.playerScores.lineups[0].players[0].points=0.2,s=>s.playerScores.lineups[0].players[1].points=null,s=>s.playerScores.rows[0].weeks[0]=9,s=>s.postseasonLineups.rows[0].players[0].points=1,s=>s.rosters.rows[0].position='TE',s=>s.market.rows[0].position='QB',s=>s.season=2025]){const x=snapshot();mutate(x);assert.throws(()=>reconcileEveryone(capture(),x),/refused/);}
 });
+test('a score MFL corrected after the league copy: refused until it is named, both answers kept, the league copy’s on the pages, and nothing else let through',()=>{
+ const c=capture(),s=snapshot(),line=s.playerScores.lineups[0],id=line.players[0].playerId,was=line.players[0].points,now=was+1.3;c.scores[id][line.week-1]=now;
+ assert.deepEqual(laterScores(c,s),[[line.week,id,was,now]]);assert.throws(()=>reconcileEveryone(c,s),/refused/);
+ const named={...c,later:laterScores(c,s)},all=reconcileEveryone(named,s).everyone;assert.equal(all.rows.find(r=>r.playerId===id).weeks[line.week-1],was);assert.equal(all.checkedScores,2,'the one that differs isn’t called identical');assert.deepEqual(JSON.parse(captureText(named)).later,named.later);assert.equal(JSON.parse(captureText(named)).scores[id][line.week-1],now,'MFL’s own answer stays in the file');
+ for(const later of [[[line.week,id,was,now+1]],[[line.week,id,was+1,now]],[...named.later,[1,'2',0,1]],[]])assert.throws(()=>reconcileEveryone({...c,later},s),/refused/);
+ assert.throws(()=>reconcileEveryone({...capture(),later:named.later},s),/refused/,'a name for a difference that isn’t there');
+});
+test('the capture file’s fingerprints are of MFL’s own answers: the scores the league copy differs on are named, and shown as the league copy has them',()=>{
+ const c=checkedCapture(fs.readFileSync(path.join(APP,CAPTURE_PATH))),s=readPinnedBase(APP);assert.deepEqual(laterScores(c,s),c.later??[]);for(const [week,id,was,now] of c.later??[]){assert.equal(c.scores[id][week-1],now);assert.equal(reconcileEveryone(c,s).everyone.rows.find(r=>r.playerId===id).weeks[week-1],was);}
+});
 test('the capture file is the pinned one, byte for byte, and has no owner, key or sign-in in it',()=>{
  const b=fs.readFileSync(path.join(APP,CAPTURE_PATH)),c=checkedCapture(b);
  assert.equal(c.season,2026);assert.equal(c.sources.filter(s=>s.type==='playerScores').length,CAPTURE_PIN.weeks);assert.equal(fs.readFileSync(path.join(APP,'scripts/lib/capture_pin.mjs'),'utf8'),pinText(CAPTURE_PIN));
- assert.deepEqual(Object.keys(c),['league','season','sources','scores','teams','projected']);assert.doesNotMatch(b.toString(),/@|https?:|owner|cookie/i);
+ assert.deepEqual(Object.keys(c).filter(k=>k!=='later'),['league','season','sources','scores','teams','projected']);assert.doesNotMatch(b.toString(),/@|https?:|owner|cookie/i);
  assert.throws(()=>checkedCapture(Buffer.concat([b,Buffer.from(' ')])),/not the pinned one/);assert.equal(sha(b),CAPTURE_PIN.sha256);
 });
 test('asking MFL: public league exports only, one at a time with a wait, and never twice for the same answer',async()=>{

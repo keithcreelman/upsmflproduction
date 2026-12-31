@@ -1,7 +1,8 @@
 // Every player's UPS score by week, each free agent's NFL team, and the current week's projections. All three come from MFL's own public
 // league exports (playerScores, players, projectedScores), captured by scripts/capture_player_exports.mjs into one reviewed file and pinned by hash.
 // The daily snapshot's weekly results list only players on a UPS active roster. They stay the record: every score they hold must be the same here,
-// or the build is refused. Missing stays missing, never zero.
+// or the build is refused. The one exception is a score MFL corrected after the league copy was taken: the file keeps MFL's answer as it came and names each one under
+// "later" ([week, player, the league copy's score, MFL's now]). The pages show the league copy's, because its team totals were added up from it. Missing stays missing, never zero.
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -39,10 +40,17 @@ export function makeCapture(answers,{season,unnamed=new Set()}){
  return {league:LEAGUE,season,sources:answers.slice().sort((a,b)=>a.type.localeCompare(b.type)||(a.week??0)-(b.week??0)).map(a=>({type:a.type,week:a.week??null,readAt:a.readAt,sha256:sha(a.bytes)})),
   scores:Object.fromEntries(ids.map(id=>[id,weeks.map(w=>w[id]??null)])),teams:Object.fromEntries(listed.map(p=>[p.id,unnamed.has(p.id)?[p.position,p.team,displayName(p.name)]:[p.position,p.team]])),projected:weekly(read(projected[0]),'projectedScores',projected[0].week)};
 }
+const recorded=(snapshot,through)=>[...[...snapshot.playerScores.lineups,...(snapshot.postseasonLineups?.rows??[])].filter(l=>l.week<=through).flatMap(l=>l.players.map(p=>[l.week,p.playerId,p.points])),
+ ...snapshot.playerScores.rows.flatMap(r=>r.weeks.flatMap((v,i)=>v===null||i>=through?[]:[[i+1,r.playerId,v]]))];
+/** Every score the league copy holds that MFL's own answer no longer agrees with. */
+export function laterScores(c,snapshot){
+ const seen=new Set(),out=[];for(const [week,id,was] of recorded(snapshot,c.sources.filter(s=>s.type==='playerScores').length)){const now=c.scores[id]?.[week-1]??null,k=week+' '+id;if(now===was||seen.has(k))continue;seen.add(k);out.push([week,id,was,now]);}
+ return out.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+}
 /** One player a line, so a change reads as a change. */
 export function captureText(c){
  const block=o=>'{\n'+Object.entries(o).map(([k,v])=>' '+JSON.stringify(k)+':'+JSON.stringify(v)).join(',\n')+'\n}';
- return '{"league":'+JSON.stringify(c.league)+',"season":'+c.season+',\n"sources":[\n'+c.sources.map(s=>' '+JSON.stringify(s)).join(',\n')+'\n],\n"scores":'+block(c.scores)+',\n"teams":'+block(c.teams)+',\n"projected":'+block(c.projected)+'}\n';
+ return '{"league":'+JSON.stringify(c.league)+',"season":'+c.season+',\n"sources":[\n'+c.sources.map(s=>' '+JSON.stringify(s)).join(',\n')+'\n],\n'+(c.later?'"later":'+JSON.stringify(c.later)+',\n':'')+'"scores":'+block(c.scores)+',\n"teams":'+block(c.teams)+',\n"projected":'+block(c.projected)+'}\n';
 }
 const oldest=list=>list.map(s=>s.readAt).sort()[0];
 /** Puts the capture beside the pinned snapshot. Returns {everyone, projections, market}: market is the same free-agent list with each player's NFL team. */
@@ -50,14 +58,16 @@ export function reconcileEveryone(c,snapshot){
  need(c.league===LEAGUE&&c.season===snapshot.season,'league or season');
  const captured=c.sources.filter(s=>s.type==='playerScores').length,finished=snapshot.postseason?snapshot.postseason.currentWeek-1:snapshot.throughWeek,through=Math.min(captured,finished);
  need(through>=snapshot.throughWeek,'finished weeks');
+ const later=c.later??[],named=new Map(later.map(([w,id,was])=>[w+' '+id,was])),differ=laterScores(c,snapshot);need(later.length<=25&&JSON.stringify(differ.filter(([w,id])=>named.has(w+' '+id)))===JSON.stringify(later.filter(([w])=>w<=through)),'the list of later scores');
+ const score=(id,week)=>named.has(week+' '+id)?named.get(week+' '+id):c.scores[id]?.[week-1]??null;
  const lines=[...snapshot.playerScores.lineups,...(snapshot.postseasonLineups?.rows??[])];let same=0;
  // Every score the weekly results recorded, and every one they recorded as missing, must read the same in the export that covers everyone.
- for(const line of lines)if(line.week<=through)for(const p of line.players){need((c.scores[p.playerId]?.[line.week-1]??null)===p.points,'Week '+line.week+' score of player '+p.playerId+' differs from the weekly results');same++;}
+ for(const line of lines)if(line.week<=through)for(const p of line.players){need(score(p.playerId,line.week)===p.points,'Week '+line.week+' score of player '+p.playerId+' differs from the weekly results');if(!named.has(line.week+' '+p.playerId))same++;}
  const byRoster=snapshot.playerScores.rows;
- for(const r of byRoster)r.weeks.forEach((v,i)=>need(v===null||c.scores[r.playerId]?.[i]===v,'roster score of player '+r.playerId));
+ for(const r of byRoster)r.weeks.forEach((v,i)=>need(v===null||score(r.playerId,i+1)===v,'roster score of player '+r.playerId));
  for(const r of snapshot.rosters.rows)need(!c.teams[r.playerId]||!r.position||c.teams[r.playerId][0]===r.position,'position of player '+r.playerId);
  const wanted=[...snapshot.rosters.rows,...snapshot.market.rows].map(r=>r.playerId),known=new Set(wanted),readAt=type=>oldest(c.sources.filter(s=>s.type===type));
- const everyone={readAt:readAt('playerScores'),throughWeek:through,checkedScores:same,rows:wanted.filter(id=>c.scores[id]?.slice(0,through).some(v=>v!==null)).sort((a,b)=>a-b).map(id=>({playerId:id,weeks:c.scores[id].slice(0,through)}))};
+ const everyone={readAt:readAt('playerScores'),throughWeek:through,checkedScores:same,rows:wanted.filter(id=>c.scores[id]?.slice(0,through).some(v=>v!==null)).sort((a,b)=>a-b).map(id=>({playerId:id,weeks:c.scores[id].slice(0,through).map((v,i)=>score(id,i+1))}))};
  const week=c.sources.find(s=>s.type==='projectedScores').week;
  const projections={week,readAt:readAt('projectedScores'),rows:Object.entries(c.projected).filter(([id])=>known.has(id)).map(([playerId,points])=>({playerId,points}))};
  const market={...snapshot.market,teamsAt:readAt('players'),rows:snapshot.market.rows.map(r=>{

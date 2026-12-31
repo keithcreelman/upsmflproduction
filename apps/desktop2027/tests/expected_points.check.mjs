@@ -27,6 +27,11 @@ test('the weeks are the ones PPG counts; a week with no figures is left out of a
  assert.equal(X.expectedOf(index.players.find(p=>p.pos==='LB'),index,bookOf([])),null);assert.equal(X.expectedOf(player,index,null),null);
  const four_=indexForWeeks(index,index.regularThrough-3,index.regularThrough),q=four_.byId.get(player.id),late=X.expectedOf(q,four_,bookOf(lines(four,14)));assert.ok(late.used<=4&&late.used===q.games,'other weeks, other figures');
 });
+test('suspended and waiting for approval isn’t called a failed check',()=>{
+ inFolder([file()],{status:{...OK,TE:'suspended'},change:v=>{Object.assign(v.positions.TE,{missed:[],waiting_for_keith:true});return v;}},d=>{const b=readExpectedPoints(d);assert.equal(b.status.TE,'suspended');assert.deepEqual(b.waiting,['TE']);assert.match(statusLine(b),/TE suspended \(it passed its last check and waits for approval\)/);});
+ for(const change of [v=>{Object.assign(v.positions.TE,{missed:['coverage'],waiting_for_keith:true});return v;},v=>{Object.assign(v.positions.TE,{missed:[]});return v;}])inFolder([file()],{status:{...OK,TE:'suspended'},change},d=>assert.deepEqual(readExpectedPoints(d).waiting,[]));
+ assert.match(X.statusWords('TE','suspended',true),/passed its latest check and waits for the league’s approval, so it is still out of every ranking/);assert.match(X.statusWords('TE','suspended',false),/hasn’t passed/);
+});
 test('who is ranked: half the weeks, and a position that isn’t suspended',()=>{
  const r=X.expectedReader(index,bookOf(lines(four,14))),few=four.find(p=>p.pos==='RB'&&p.games&&p.games<index.ppgMinimum);
  assert.ok(r.here&&r.enough(player)&&!r.enough(few));assert.equal(r.value(few,'xpm'),null);assert.equal(r.rank(few,'xpm'),null);assert.ok(r.of(few).shown,'his figures stay');assert.equal(r.rank(player,'cppg').of,four.filter(p=>p.pos==='RB'&&p.games>=index.ppgMinimum).length);

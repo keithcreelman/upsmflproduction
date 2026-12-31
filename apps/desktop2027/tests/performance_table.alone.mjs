@@ -66,3 +66,15 @@ test('end-zone targets and EPA per opportunity, straight from the saved plays', 
   for (const p of index.players.filter((x) => ['RB', 'WR'].includes(x.pos) && acts.has(x.id) && lines.has(x.id))) { const weeks = scored(p, index.regularThrough), got = (p.pos === 'RB' ? c : w).ez.sortValue(row(p)); if (got === null) continue; const each = weeks.filter((x) => work(p, x) !== null).length; near(got, add(p, 'end_zone') / each, p.name); assert.ok(add(p, 'end_zone') <= add(p, 'looks')); n += 1; }
   assert.ok(n > 200, `${n}`); assert.deepEqual(figureOf('ropp', 'RB', { runs: 80, good_runs: 1, run_epa: 4, looks: 20, look_epa: 6 }, {}, { least: 98 }), { value: 0.1, count: 100, enough: true }); assert.deepEqual(figureOf('ropp', 'RB', { runs: 80, run_epa: 4, looks: 17, look_epa: 6 }, {}, { least: 98 }), { value: null, count: 97, enough: false }); assert.equal(figureOf('ropp', 'RB', { runs: 120, good_runs: 60 }, {}, { least: 98 }), null, 'a copy without a back’s targets has no figure'); assert.deepEqual(FIGURES.ropp.pos, ['RB']);
 });
+test('in a table of every position, a tight end’s missing rate names the least a tight end needs, not a receiver’s', () => {
+  const c = onPage(() => ONE.TE && formColumns({ index }, 'all', false, false, false, false)), te = index.players.find((p) => p.pos === 'TE' && onPage(() => /of 35/.test(drawn(c.ypt?.render(row(p)) ?? c.tepa.render(row(p))).textContent)));
+  assert.ok(te, 'a tight end under the least says 35'); for (const p of index.players.filter((x) => x.pos === 'TE')) for (const k of ['ypt', 'cepa', 'tepa'].filter((x) => c[x])) assert.doesNotMatch(onPage(() => drawn(c[k].render(row(p))).textContent), /of 49/, p.name);
+});
+test('an earlier week’s table says so over every season figure, the totals and the volume too', async () => {
+  globalThis.ResizeObserver ??= class { observe() {} disconnect() {} };
+  const { Piece } = await import('./lib/planner_page.mjs'), { officeTeam } = await import('../src/data/cap_team.js'), { openDesk } = await import('../src/components/front_office/desk.js'), { ContractsTable } = await import('../src/components/front_office/contracts_table.js'), { useView } = await import('../src/data/office_views.js');
+  Piece.prototype.prepend ??= function (...c) { this.children.unshift(...c); };
+  const of = 'Matchups & Projections', keys = ['gm', 'ppg', 'gms', 'vol', 'ez', 'nstw', 'nboom', 'nbust', 'stw'];
+  onPage(() => { useView('roster', of); const d = openDesk(S, officeTeam(S, '0005')); drawn(ContractsTable(d, 'roster')); Object.assign(d.view.tables.roster, { pos: 'RB', week: 5, temp: { of, columns: keys } });
+    const heads = drawn(ContractsTable(d, 'roster')).all((x) => x.tagName === 'TR')[1].children.map((x) => x.textContent); assert.equal(heads.filter((x) => /before Week 5/.test(x)).length, 8, heads.join(' | ')); assert.ok(!heads.some((x) => /season/.test(x)), heads.join(' | ')); });
+});

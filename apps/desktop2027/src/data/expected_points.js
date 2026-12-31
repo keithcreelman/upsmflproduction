@@ -75,7 +75,8 @@ export const XFP_MEANS = Object.freeze([
   ['vs. xFP', 'Comparable PPG less xFP/G. A plus means he scored more than those chances usually bring. It says little about the weeks ahead.'],
 ]);
 /** What a status means, for the positions that need saying. null for a validated one. */
-export const statusWords = (pos, status) => ({ provisional: `Provisional: ${pos} xFP is inside the league’s limits, but an outside check hasn’t confirmed it. It can be withdrawn.`, suspended: `Suspended: ${pos} xFP hasn’t passed its latest check, so it is out of every ranking. Its figures are kept for the commissioner.` })[status] ?? null;
+/** A position that passed its latest check and waits for the league’s approval to come back isn’t said to have failed. */
+export const statusWords = (pos, status, waiting = expectedBook()?.waiting?.includes(pos) === true) => ({ provisional: `Provisional: ${pos} xFP is inside the league’s limits, but an outside check hasn’t confirmed it. It can be withdrawn.`, suspended: `Suspended: ${pos} xFP ${waiting ? 'passed its latest check and waits for the league’s approval, so it is still out' : 'hasn’t passed its latest check, so it is out'} of every ranking. Its figures are kept for the commissioner.` })[status] ?? null;
 /** The scoring that isn't in these figures, when it is enough to say. null otherwise. */
 export const unpricedWords = (x) => (x?.unpriced == null || Math.abs(x.unpriced) < UNPRICED ? null : `${Math.abs(x.unpriced).toFixed(1)} a game of his PPG ${x.unpriced > 0 ? 'comes from' : 'was lost on'} plays xFP doesn’t cover.`);
 /** What the small dot says: weeks that are left out, and weeks whose plays don't match the box score. null when neither. */
@@ -98,4 +99,4 @@ export function expectedWhen(index, book = expectedBook()) {
   return `Expected points through Week ${book.through}, ${book.season}${day}.${last > book.through ? ` Out of date: scores are in through Week ${last}.` : ''}`;
 }
 /** Every position that isn't validated, in words, how current the figures are, and the credit. For the notes under a table. */
-export const expectedNotes = (positions = XFP_POSITIONS, index = null, book = expectedBook()) => [...(book ? [...positions.map((p) => statusWords(p, xfpStatus(p, book))), index ? expectedWhen(index, book) : null].filter(Boolean) : ['This copy has no expected points.']), XFP_CREDIT];
+export const expectedNotes = (positions = XFP_POSITIONS, index = null, book = expectedBook()) => [...(book ? [...positions.map((p) => statusWords(p, xfpStatus(p, book), book.waiting?.includes(p) === true)), index ? expectedWhen(index, book) : null].filter(Boolean) : ['This copy has no expected points.']), XFP_CREDIT];

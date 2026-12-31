@@ -86,7 +86,7 @@ export function usualSplit(pos, index, span = null) {
   return kept_.get(pos);
 }
 /** What an NFL weekly roster can say of a week he didn't play: the ones that count against him, and the ones left out of the sum and said beside it. The files give no reason for a listing, so no word here does. */
-export const AWAY = Object.freeze({ A: 'active, not used', I: 'inactive', R: 'reserve list', S: 'suspended', E: 'exempt list' }), LEFT_OUT = Object.freeze({ N: 'no team', Q: 'practice squad', U: 'status unknown' });
+export const AWAY = Object.freeze({ A: 'active, no score', I: 'inactive', R: 'reserve list', S: 'suspended', E: 'exempt list' }), LEFT_OUT = Object.freeze({ N: 'no team', Q: 'practice squad', U: 'status unknown' });
 /** His weeks on the NFL rosters, a letter each (scripts/capture_availability.py): null when no roster has him, undefined when the copy has none for this season. */
 export const rosterWeeks = (book, index, id) => (book?.availability?.season === index.season ? book.availability.weeks[id] ?? null : undefined);
 /**

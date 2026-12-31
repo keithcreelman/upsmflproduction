@@ -2,11 +2,12 @@
 // Makes captures/player_exports.json (every player's weekly UPS scores, NFL teams, the next week's projections) and pins its hash.
 //   node scripts/capture_player_exports.mjs <folder>           from answers already in the folder; no request is made
 //   node scripts/capture_player_exports.mjs <folder> --fetch   asks MFL's public export for what the folder lacks, one at a time, 1.5 s apart
+//   add --later                                                when MFL corrected a score after the league copy was taken: each one is listed in the file, never changed
 // Public league exports only: no sign-in, no key, no write, no upload. Delete an answer from the folder to ask for it again.
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {makeCapture,captureText,reconcileEveryone,sha,CAPTURE_PATH} from './lib/everyone_snapshot.mjs';
+import {makeCapture,captureText,laterScores,reconcileEveryone,sha,CAPTURE_PATH} from './lib/everyone_snapshot.mjs';
 import {readPinnedBase} from './lib/hosted_snapshot.mjs';
 const HERE=path.dirname(fileURLToPath(import.meta.url)),ROOT=path.join(HERE,'..'),PIN=path.join(HERE,'lib/capture_pin.mjs');
 const LEAGUE='74598';
@@ -27,12 +28,14 @@ export async function collect(dir,season,last,{ask=fetch,wait=ms=>new Promise(r=
  }
  return asked;
 }
-async function main([dir,flag]){
- if(!dir||(flag&&flag!=='--fetch'))throw Error('Give one folder for the answers, and --fetch to ask for the ones it lacks.');
+async function main([dir,...flags]){
+ const flag=flags.includes('--fetch');if(!dir||flags.some(f=>!['--fetch','--later'].includes(f)))throw Error('Give one folder for the answers, and --fetch to ask for the ones it lacks.');
  const base=readPinnedBase(ROOT),last=base.postseason.currentWeek-1;
  if(flag)console.log('Asked MFL '+await collect(dir,base.season,last)+' times.');
  const answers=wanted(last).map(w=>({type:w.type,week:w.week,readAt:fs.readFileSync(path.join(dir,w.file+'.at'),'utf8').trim(),bytes:fs.readFileSync(path.join(dir,w.file))}));
- const text=captureText(makeCapture(answers,{season:base.season,unnamed:new Set(base.market.rows.filter(r=>r.name===null).map(r=>r.playerId))}));
+ const made=makeCapture(answers,{season:base.season,unnamed:new Set(base.market.rows.filter(r=>r.name===null).map(r=>r.playerId))}),later=laterScores(made,base);
+ if(later.length){console.log('MFL has changed since the league copy: '+later.map(([w,id,was,now])=>'Week '+w+' player '+id+' '+was+' to '+now).join('; '));if(flags.includes('--later'))made.later=later;}
+ const text=captureText(made);
  const {everyone,projections,market}=reconcileEveryone(JSON.parse(text),base);   // refuses before anything is written
  fs.mkdirSync(path.dirname(path.join(ROOT,CAPTURE_PATH)),{recursive:true});fs.writeFileSync(path.join(ROOT,CAPTURE_PATH),text);fs.writeFileSync(PIN,pinText({sha256:sha(Buffer.from(text)),weeks:last,readAt:everyone.readAt}));
  console.log('Captured. '+everyone.checkedScores+' recorded player-weeks are identical. Players with a score: '+everyone.rows.length+'. Projections, Week '+projections.week+': '+projections.rows.length+'. Free agents with an NFL team: '+market.rows.filter(r=>r.nflTeam&&r.nflTeam!=='FA').length+' of '+market.rows.length+'.');

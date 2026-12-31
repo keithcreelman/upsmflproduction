@@ -15,7 +15,7 @@ const made = (points) => ({ id: 'x', pos: 'WR', finishes: points.map((v, i) => (
 test('each letter: what counts against him, what is left out and said, and a bye, which is neither', () => {
   const a = availability(made([9, null, null, null, null, null, null, null, null, null]), ix(10), 'AAIRSEQNBU');
   assert.deepEqual(a.missed, [[2, 'A'], [3, 'I'], [4, 'R'], [5, 'S'], [6, 'E']]); assert.deepEqual([a.played, a.of, a.left], [1, 6, { N: 1, Q: 1, U: 1 }]); assert.ok(Math.abs(a.share - 100 / 6) < 1e-9); assert.equal(a.small, true);
-  assert.equal(leftOutWords(a), 'no team 1, practice squad 1, status unknown 1'); assert.equal(missedWords(a), 'active, not used Week 2; inactive Week 3; reserve list Week 4; suspended Week 5; exempt list Week 6'); assert.doesNotMatch(missedWords(a), /injur/i);
+  assert.equal(leftOutWords(a), 'no team 1, practice squad 1, status unknown 1'); assert.equal(missedWords(a), 'active, no score Week 2; inactive Week 3; reserve list Week 4; suspended Week 5; exempt list Week 6'); assert.doesNotMatch(missedWords(a), /injur/i);
 });
 test('a game he played always counts, whatever the roster called him that week', () => {
   const a = availability(made([9, 0, 5, 7, 3]), ix(5), 'QNBUR'); assert.deepEqual([a.played, a.of, a.share, a.missed.length, leftOutWords(a)], [5, 5, 100, 0, '']);
