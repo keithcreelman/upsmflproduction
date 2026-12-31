@@ -8,7 +8,7 @@ import {shareKey} from './shares.js';
 // The keys are the ones these columns have always had, so a saved view opens as it was saved.
 // A sum needs every one of its parts: a part the box score doesn't have makes the sum unknown.
 const add=(...keys)=>t=>keys.every(k=>Number.isFinite(t[k]))?keys.reduce((a,k)=>a+t[k],0):null,each=(...keys)=>Object.assign(add(...keys),{aGame:true}),part=(a,b,times=1)=>t=>t[b]?t[a]/t[b]*times:null;
-const col=(key,label,value,decimals=0,sub=null,name=label)=>Object.freeze({key:'u:'+key,label,sub,value:b=>value.aGame?aGame(b,value):value(b.totals),decimals,name});
+const col=(key,label,value,decimals=0,sub=null,name=label)=>Object.freeze({key:'u:'+key,label,sub,value:b=>value.aGame?aGame(b,value):value(b.totals),decimals,name,perGame:Boolean(value.aGame)});
 const RUSH=col('car','Rush att/G',each('rush_att'),1),TARGETS=col('tgt','Targets/G',each('targets'),1),YARDS=col('yds','Rush + rec yds',add('rush_yds','rec_yds')),TDS=col('td','TD',add('rush_tds','rec_tds'),0,'rush + rec','Rush + rec TD');
 const TOUCHES=[RUSH,TARGETS,YARDS,TDS];
 const TKL=col('tkl','Tackles',add('def_tackles_total'),0,'solo + asst'),SOLO=col('solo','Solo',add('def_tackles_solo')),SACK=col('sk','Sacks',add('def_sacks'),1),HITS=col('qbh','QB hits',add('def_qb_hits')),TFL=col('tfl','TFL',add('def_tfl')),FF=col('ff','FF',add('def_ff')),PD=col('pd','PD',add('def_pass_def')),INT=col('int','INT',add('def_ints'));

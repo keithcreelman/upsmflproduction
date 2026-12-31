@@ -72,6 +72,11 @@ th[aria-sort] .sortbtn { color: var(--ups-color-text-primary); }
   table.dt.is-list [data-phone^="under"] { grid-row: 2; color: var(--ups-color-text-secondary); font-size: var(--ups-size-caption); }
   table.dt.is-list.is-list.is-list tbody [data-phone="under0"] { grid-column: 2; white-space: normal; text-align: start; }
   table.dt.is-list [data-phone="under1"] { grid-column: 3 / span 4; text-align: end; }
+  table.dt.is-list [data-phone="under-set"] { grid-row: 3; text-align: end; }
+  table.dt.is-list.is-list.is-list tbody [data-phone="under-set"][data-column="cppg"] { grid-column: 2; text-align: start; }
+  table.dt.is-list [data-phone="under-set"][data-column="xfp"] { grid-column: 3 / span 2; }
+  table.dt.is-list [data-phone="under-set"][data-column="xpm"] { grid-column: 5; }
+  table.dt.is-list [data-phone="under-set"][data-label]::before { content: attr(data-label); display: block; }
   table.dt.is-list .dt-more > td { grid-column: 1 / -1; }
 }
 .frame-1024 { max-width: calc(var(--ups-min-desktop-width) - 2 * var(--ups-gutter)); }

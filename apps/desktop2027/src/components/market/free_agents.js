@@ -1,6 +1,7 @@
 // Free agents, as approved: who can be had, how often he has been used lately, and one button that bids, adds or says why not. Presets are filters an owner
 // chooses, never advice. A bid or an add starts through startAction (kit/act.js); nothing here can send.
 import { withExpected } from '../kit/expected.js';
+import { XFP_KEYS } from '../../data/expected_points.js';
 import { SHARE_NOTE } from '../../data/shares.js';
 import {viewState} from '../../core/view_state.js';
 import { CHANCES, MERGED, PRODUCTION } from '../../data/football_stats.js';
@@ -126,6 +127,7 @@ export function FreeAgents(snapshot, franchiseId) {
   const kindWords = () => { const on = [...state.positions]; return on.length === OFFENSE.length && OFFENSE.every((p) => on.includes(p)) ? group().replace('players', 'offensive players') : whole() ? group() : `${group()} at ${POSITIONS.filter((p) => on.includes(p)).join(', ') || 'no position'}`; };
   const whySum = h('summary'), whyText = h('p'), whyBox = h('details', { class: 'mk-why' }, whySum, whyText);
   function refresh() {
+    if (XFP_KEYS.includes(state.sort) && !visible().some((c) => c.key === state.sort)) { state.sort = FINDS[state.view]?.sort ?? 'recentPPG'; state.dir = 'desc'; }   // never in the order of figures that have left the list
     keptList.put({ ...state, shown });
     buttons = []; made = null; const at = whole() ? null : [...state.positions], options = { positions: at, query: state.query, watched: watch.ids(), releases, least: state.least, everyone: state.everyone }, find = FINDS[state.view], bare = (p) => (state.everyone || !p.franchiseId) && (!at || at.includes(p.pos));
     facts.start(index.players.filter((p) => !p.franchiseId && bare(p) && p.team && (p.recentGames || p.projected !== null)), state.week);
@@ -217,7 +219,7 @@ export function FreeAgents(snapshot, franchiseId) {
   /** The columns this list can have, the ones it opens with first. Each list keeps its own choice. */
   function drawTicks(focus = null) {
     const all = catalog(), on = shows(), keys = [...new Set([...usual(), ...EVERY.map((c) => c.key), ...all.keys()])].filter((k) => all.has(k) && k !== 'cppg' && k !== 'xpm' && (REST.includes(k) || usual().includes(k) || EVERY.some((c) => c.key === k) || !Object.hasOwn(FINDS, state.view) || state.positions.size === 1) );
-    ticks.replaceChildren(...keys.map((k) => { const c = all.get(k); return h('label', { class: 'fo-tick' }, h('input', { type: 'checkbox', checked: on.includes(k), 'data-col': k, on: { change: (e) => { const now_ = shows(); taste.set(columnsKey(), e.target.checked ? [...now_, k].sort((a, b) => (keys.indexOf(a) - keys.indexOf(b))) : now_.filter((x) => x !== k)); refresh(); } } }), c.menuLabel ?? `${c.label}${c.extra ? `, ${c.sub}` : ''}`); }), h('button', { type: 'button', class: 'mk-link', on: { click: () => { taste.set(columnsKey(), null); refresh(); drawTicks('input'); } } }, 'Usual columns'));
+    ticks.replaceChildren(...keys.map((k) => { const c = all.get(k); return h('label', { class: 'fo-tick' }, h('input', { type: 'checkbox', checked: on.includes(k), 'data-col': k, on: { change: (e) => { const now_ = shows(); taste.set(columnsKey(), e.target.checked ? [...now_, k].sort((a, b) => (keys.indexOf(a) - keys.indexOf(b))) : now_.filter((x) => x !== k)); refresh(); } } }), c.setLabel ?? c.menuLabel ?? `${c.label}${c.extra ? `, ${c.sub}` : ''}`); }), h('button', { type: 'button', class: 'mk-link', on: { click: () => { taste.set(columnsKey(), null); refresh(); drawTicks('input'); } } }, 'Usual columns'));
     if (focus) ticks.querySelector(focus)?.focus();
   }
   const save = () => { const cols = visible().flatMap((c) => c.csv); saveFile(`ups-market-${state.view}-${snapshot.snapshotDate}.csv`, csvText([['UPS Market', index.season, nameOfView(), count.textContent.trim(), `Recent = ${weeksWord}`], ['Player', 'Position', 'NFL team', 'UPS team', ...cols.map(([t]) => t)], ...list.map((p) => [playerName(p), p.pos, p.team, p.franchiseId ? franchiseById(p.franchiseId)?.name : 'Free agent', ...cols.map(([, f]) => f(p))])])); };

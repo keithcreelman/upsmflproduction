@@ -11,7 +11,7 @@ export const madeUpBook=(seasons,status=OK)=>({method:'xfp-complete-1',season:Ma
 export function folder(files,{status=OK,change=v=>v,spoil=[]}={}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ups-xfp-')),listed={};
  for(const f of files){const name='expected_'+f.season+'.json',text=JSON.stringify(f);listed[name]=sha(text);fs.writeFileSync(path.join(dir,name),text+(spoil.includes(name)?' ':''));}
- const v=change({method:'xfp-complete-1',through:files.at(-1).through,files:listed,positions:Object.fromEntries(Object.entries(status).map(([p,s])=>[p,{status:s}]))});
+ const v=change({method:'xfp-complete-1',seasons:files.map(f=>f.season),through:files.at(-1).through,files:listed,positions:Object.fromEntries(Object.entries(status).map(([p,s])=>[p,{status:s,missed:s==='suspended'?['made up']:[]}]))});
  if(v)fs.writeFileSync(path.join(dir,'validation.json'),typeof v==='string'?v:JSON.stringify(v));
  return {dir,done:()=>fs.rmSync(dir,{recursive:true,force:true})};
 }

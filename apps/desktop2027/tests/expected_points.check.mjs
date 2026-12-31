@@ -41,7 +41,8 @@ test('the private folder: each status is passed on as it is, and anything doubtf
  const st=(how,files=[file()])=>inFolder(files,how,d=>readExpectedPoints(d).status),all={QB:'suspended',RB:'suspended',WR:'suspended',TE:'suspended'};
  assert.deepEqual(st({}),OK);assert.deepEqual(st({status:{...OK,RB:'suspended'}}),{...OK,RB:'suspended'});assert.deepEqual(st({status:{...OK,TE:'fine'}}),{...OK,TE:'suspended'});
  assert.deepEqual(st({change:v=>{delete v.positions.WR;return v;}}),{...OK,WR:'suspended'});
- for(const how of [{change:()=>null},{change:()=>'{not json'},{change:()=>'null'},{change:v=>({...v,method:'another'})},{change:v=>({...v,through:13})},{change:v=>({...v,files:{}})},{change:v=>({...v,files:{...v.files,'expected_2020.json':'0'}})},{spoil:['expected_2026.json']}])assert.deepEqual(st(how),all,JSON.stringify(how));
+ for(const missed of [['farthest_third'],undefined,'none'])assert.deepEqual(st({change:v=>{v.positions.RB.missed=missed;return v;}}),{...OK,RB:'suspended'},'a pass that lists a miss is not a pass');
+ for(const how of [{change:v=>({...v,seasons:[]})},{change:v=>({...v,seasons:undefined})},{change:v=>({...v,seasons:[2025]})},{change:()=>null},{change:()=>'{not json'},{change:()=>'null'},{change:v=>({...v,method:'another'})},{change:v=>({...v,through:13})},{change:v=>({...v,files:{}})},{change:v=>({...v,files:{...v.files,'expected_2020.json':'0'}})},{spoil:['expected_2026.json']}])assert.deepEqual(st(how),all,JSON.stringify(how));
  assert.deepEqual(st({},[{...file(),method:'another'}]),all);
  inFolder([seasonFile(2025,14,[['1','QB',[[1,1,1]]]]),file()],{spoil:['expected_2025.json']},d=>{const b=readExpectedPoints(d);assert.deepEqual(b.status,all,'an older season’s file counts too');assert.match(statusLine(b),/QB suspended \(the figures aren’t the ones that were checked: expected_2025\.json\)/);assert.equal(b.seasons[2026].players.length,2,'the figures are kept');});
 });

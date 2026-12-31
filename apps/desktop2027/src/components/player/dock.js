@@ -26,9 +26,9 @@ export function openDock({ root, label, onDraw, onEscape, shown }) {
     hiding = ''; width = width || USUAL; write();
     const box = getComputedStyle(main.firstElementChild ?? main), sides = parseFloat(box.paddingLeft) + parseFloat(box.paddingRight), total = innerWidth - sides - 2;
     // each table's columns with their natural widths; the widest table decides
-    const tables = $$('table.dt', main).filter((t) => t.offsetParent && $('th[data-fit]', t)).map((t, i) => { t.dataset.fitTable = String(i); return { i, list: $$('thead th[data-column]', t).map((th, at) => ({ key: th.dataset.column, label: (th.querySelector('.dt-two')?.firstChild ?? th).textContent.trim(), may: th.dataset.fit ? Number(th.dataset.fit) : 0, at, w: th.getBoundingClientRect().width })) }; });
+    const tables = $$('table.dt', main).filter((t) => t.offsetParent && $('th[data-fit]', t)).map((t, i) => { t.dataset.fitTable = String(i); return { i, list: $$('thead th[data-column]', t).map((th, at) => ({ key: th.dataset.column, label: (th.querySelector('.dt-two')?.firstChild ?? th).textContent.trim(), may: th.dataset.fit ? Number(th.dataset.fit) : 0, set: th.dataset.set ?? null, at, w: th.getBoundingClientRect().width })) }; });
     const sum = (l) => Math.ceil(l.reduce((a, c) => a + c.w, 0));
-    const keep = (l, room) => { const left = l.slice(); while (sum(left) > room) { const c = left.filter((x) => x.may > 0).sort((a, b) => b.may - a.may || b.at - a.at)[0]; if (!c) break; left.splice(left.indexOf(c), 1); } return left; };
+    const keep = (l, room) => { const left = l.slice(); while (sum(left) > room) { const c = left.filter((x) => x.may > 0).sort((a, b) => b.may - a.may || b.at - a.at)[0]; if (!c) break; for (const x of c.set ? left.filter((o) => o.set === c.set) : [c]) left.splice(left.indexOf(x), 1); } return left; };
     const need = (part) => Math.max(PAGE_LEAST, ...tables.map((t) => sum(part(t.list)))), least = need((l) => l.filter((c) => !c.may)), saved = store.get('player.width', 0);
     const auto = tables.length ? clamp(total - need((l) => keep(l, total - USUAL)), USUAL, MOST) : clamp(Math.round(innerWidth * SHARE), USUAL, MOST);
     width = Math.round(Math.max(LEAST, Math.min(api.wide ? Math.max(MOST, innerWidth * WIDE_SHARE) : Number.isFinite(saved) && saved > 0 ? saved : auto, total - least)));

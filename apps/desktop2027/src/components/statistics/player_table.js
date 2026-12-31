@@ -144,9 +144,9 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
  const passes=r=>cfg.where.every(w=>{const v=valueFor(w.key)(r);return v!==null&&v>=w.least-1e-9;});
  const byTeam=r=>filters.team==='all'||(filters.team==='free'?!r.p.franchiseId&&r.p.known!==false:r.p.franchiseId===filters.team);
  // sorted by a figure a game, those under the minimum have no place, so they come after everyone who has one
- const ranksLast=(list,key)=>{const has=key==='ppg'?r=>r.games>=index.ppgMinimum:key.startsWith('s:')&&reader?r=>reader.enough(r.p.id,key):null;return has?[...list.filter(has),...list.filter(r=>!has(r))]:list;};
+ const ranksLast=(list,key)=>{const has=key==='ppg'?r=>r.games>=index.ppgMinimum:key.startsWith('s:')&&reader?r=>reader.enough(r.p.id,key):use.some(c=>c.key===key&&c.perGame)?r=>r.games>=index.ppgMinimum:null;return has?[...list.filter(has),...list.filter(r=>!has(r))]:list;};
  function draw(){
-  const columns=visible(),pool=shownOf(any,index),filtered=pool.filter(r=>passes(r)&&atSpot(r)&&byTeam(r)&&matchesPlayer(r.p,filters.query)),list=matching=ranksLast(sortLines(filtered,cfg.sort),cfg.sort.key),rows=list.slice(0,shown);kept.put({shown});
+  keepSort();const columns=visible(),pool=shownOf(any,index),filtered=pool.filter(r=>passes(r)&&atSpot(r)&&byTeam(r)&&matchesPlayer(r.p,filters.query)),list=matching=ranksLast(sortLines(filtered,cfg.sort),cfg.sort.key),rows=list.slice(0,shown);kept.put({shown});
   const sortName=sortLabel(cfg.sort.key),tiesOn={ppg:'ppgRank',ppgRank:'ppgRank',points:'pointsRank',pointsRank:'pointsRank'}[cfg.sort.key],shared=tiesOn?[...new Set(list.filter(r=>r.p[tiesOn]&&ties(r.p,tiesOn).length>1).map(r=>'T-'+r.p[tiesOn].rank))]:[],why=[listed!=='all'?'MFL lists as '+listed:null,cfg.where.length?'match '+cfg.where.map(whereText).join(' and '):null,filters.team!=='all'?(filters.team==='free'?'are free agents':'are on '+franchiseById(filters.team).name):null,filters.query?'match “'+filters.query+'”':null].filter(Boolean);
   out.replaceChildren(rows.length?Grid({caption:'Player stats, '+who,tableClass:'st-ledger',columns:columns.map(c=>c.key==='ppg'?{...c,render:r=>ppgCell(r,rows.indexOf(r),rows.length)}:c).map(c=>c.sortable?{...c,sortValue:()=>0}:c),rows,sort:columns.some(c=>c.key===cfg.sort.key)?cfg.sort:null,mineKey:mine,
    onSort:s=>{cfg.sort={...s,...(cfg.sort.then&&cfg.sort.then.key!==s.key?{then:cfg.sort.then}:{})};shown=PAGE_SIZE;draw();out.querySelector('.sortbtn[data-k="'+s.key+'"]')?.focus();}}):h('p',{class:'muted'},'No players match.'));
@@ -184,9 +184,11 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
  const spot={all:'Every position',QB:'Quarterbacks',RB:'Running backs',WR:'Receivers',TE:'Tight ends',PK:'Kickers',PN:'Punters',DL:'Defensive line',LB:'Linebackers',DB:'Defensive backs','Flex-O':'Flex·O','Flex-IDP':'Flex·IDP'}[pos];
  const cols=menu(labeled('Columns',columnsLabel())),panel=cols.querySelector('.fo-menu-box');cols.querySelector('summary').id='stats-columns';cols.classList.add('st-columns');
  let dragged=null;
- function changed(focus){cfg.name=cfg.name==='Standard'||cfg.name==='Consistency'?'Changed':cfg.name;cols.querySelector('.st-chosen').textContent=columnsLabel();saved.querySelector('.st-chosen').textContent=cfg.name;
+ /** Never ordered by a column nobody can see: one that was taken off, or that this season doesn't have. */
+ function keepSort(){
   if(cfg.sort.then&&!visible().some(c=>c.key===cfg.sort.then.key))cfg.sort={key:cfg.sort.key,dir:cfg.sort.dir};
-  if(!visible().some(c=>c.key===cfg.sort.key)){const c=visible().find(x=>['points','ppg','pointsRank'].includes(x.key));cfg.sort=c?{key:c.key,dir:c.key==='pointsRank'?'asc':'desc'}:{key:'name',dir:'asc'};}   // never ordered by a column nobody can see
+  if(!visible().some(c=>c.key===cfg.sort.key)){const c=visible().find(x=>['points','ppg','pointsRank'].includes(x.key));cfg.sort=c?{key:c.key,dir:c.key==='pointsRank'?'asc':'desc'}:{key:'name',dir:'asc'};}}
+ function changed(focus){cfg.name=cfg.name==='Standard'||cfg.name==='Consistency'?'Changed':cfg.name;cols.querySelector('.st-chosen').textContent=columnsLabel();saved.querySelector('.st-chosen').textContent=cfg.name;
   draw();fill();if(focus)panel.querySelector(focus)?.focus();}
  function move(g,by){const at=cfg.groups.indexOf(g),to=at+by;if(to<0||to>=cfg.groups.length)return;cfg.groups=cfg.groups.toSpliced(at,1).toSpliced(to,0,g);changed('[data-move="'+CSS.escape(g+by)+'"]:not(:disabled),[data-group="'+CSS.escape(g)+'"] input');}
  function item(g,title,sub,state='shown'){

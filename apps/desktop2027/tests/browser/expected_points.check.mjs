@@ -17,9 +17,9 @@ const seasons = { [index.season]: { through: 14, players: lines(four, 14) }, [in
 let browser, server, base; const errors = [];
 test.before(async () => { if (!tools) return; browser = await tools.pw.chromium.launch(); server = createLocalPreview(S, { commit: 'f'.repeat(40), statistics }); await new Promise((r) => server.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + server.address().port; });
 test.after(async () => { await browser?.close(); server?.close(); });
-async function open(route, { width = 1440, theme = 'light', status = OK, has = true } = {}) {
+async function open(route, { width = 1440, theme = 'light', status = OK, has = true, own = null } = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(8000); page.on('pageerror', (e) => errors.push(e.message));
-  if (has) await page.route('**/js/data/expected_points_book.js', (r) => r.fulfill({ contentType: 'text/javascript', body: expectedPointsModule(madeUpBook(seasons, status)) }));
+  if (has) await page.route('**/js/data/expected_points_book.js', (r) => r.fulfill({ contentType: 'text/javascript', body: expectedPointsModule(madeUpBook(own ?? seasons, status)) }));
   await page.addInitScript(([f, t]) => { localStorage.setItem('ups2.f0.viewingAs', JSON.stringify(f)); localStorage.setItem('ups2.f0.prefs', JSON.stringify({ theme: t })); }, [ME, theme]);
   await page.goto(`${base}/#/${route}`); await page.waitForFunction(() => window.__upsReady === true); return page;
 }
@@ -67,5 +67,48 @@ test('Players, Compare, Market and Statistics: the three come together, and Comp
 test('a copy without the figures has no column, no choice and no section for them', { skip: !tools }, async () => {
   await Promise.all([(async () => { const page = await open('front-office/roster', { has: false }); await efficiency(page); assert.deepEqual(await showing(page, '.fo-contracts'), []); await page.locator('[data-fk="fo-columns"]').click(); assert.doesNotMatch(await page.locator('#fo-editor').innerText(), /xFP|Expected points/); await shut(page); })(),
     (async () => { const page = await open(`player/${starter('RB').id}/performance`, { has: false }); await page.getByRole('heading', { name: 'Statistics', exact: true }).first().waitFor(); assert.equal(await page.getByRole('heading', { name: 'Expected points', exact: true }).count(), 0); await shut(page); })(),
+    (async () => { const page = await open('players', { has: false }); await production(page, 'RB'); assert.doesNotMatch(await page.locator('#ups-main').innerText(), /expected points/i); await page.getByRole('button', { name: /^Columns/ }).first().click(); await page.getByText('Choose your own').first().click(); assert.doesNotMatch(await page.locator('.pl-columns').innerText(), /expected points/i); await shut(page); })(),
     (async () => { const page = await open('statistics/player-stats', { has: false }); await page.locator('#stats-columns').click(); assert.equal(await page.locator('[data-group="xfp"]').count(), 0); await shut(page); })()]);
+});
+
+/** The figures of the three that a phone shows in a list's first full row. */
+const onPhone = (page) => page.locator('tr:has([data-column="xfp"]) >> visible=true').filter({ has: page.locator('td') }).first().evaluate((tr, keys) => keys.filter((k) => { const n = tr.querySelector(`[data-column="${k}"]`); return n && getComputedStyle(n).display !== 'none'; }), [...XFP_KEYS]);
+const csvOf = async (page, press) => { const [file] = await Promise.all([page.waitForEvent('download'), press()]), parts = []; for await (const c of await file.createReadStream()) parts.push(c); return Buffer.concat(parts).toString('utf8'); };
+const production = async (page, pos) => { const wait = page.getByRole('button', { name: 'View options' }); if (await wait.isVisible()) await wait.click(); await page.getByRole('button', { name: /^Columns/ }).first().click(); await page.getByText('NFL statistics for the position').first().click(); await page.getByRole('button', { name: pos, exact: true }).first().click(); };
+
+test('a season he played at another position stands on that position’s status', { skip: !tools }, async () => {
+  const { pastIndex } = await import('../../src/data/statistics_model.js'), found = [1, 2, 3, 4, 5].flatMap((n) => { const was = index.season - n, before = pastIndex(statistics, was, index); return four.filter((p) => p.games && before.byId.get(p.id)?.games && XFP_POSITIONS.includes(before.byId.get(p.id).pos) && before.byId.get(p.id).pos !== p.pos).map((p) => ({ p, was, old: before.byId.get(p.id).pos })); })[0]; assert.ok(found, 'somebody changed position');
+  const { p, was, old } = found, own = { [index.season]: seasons[index.season], [was]: { through: 14, players: lines([{ id: p.id, pos: old }], 14) } };
+  const page = await open(`player/${p.id}/performance`, { own, status: { ...OK, [old]: 'suspended', [p.pos]: 'validated' } }), row = page.locator('table.pp-table tr', { hasText: `${was}, as a ${old}` }); await row.waitFor(); const said = await row.innerText(); assert.match(said, /Suspended/); assert.equal((said.match(/\d+\.\d/g) ?? []).length, 1, 'only his PPG'); await shut(page);
+  const again = await open(`player/${p.id}/performance`, { own, status: { ...OK, [old]: 'provisional', [p.pos]: 'suspended' } }), there = again.locator('table.pp-table tr', { hasText: `${was}, as a ${old}` }); await there.waitFor(); assert.match((await there.innerText()).replace(/\s+/g, ' '), /\d+\.\d Provisional/, 'today’s position doesn’t hide it'); await shut(again);
+});
+test('on a phone, ordering by one of the three brings the other two', { skip: !tools }, async () => {
+  await Promise.all([(async () => {
+    const page = await open('front-office/roster', { width: 375 }); await efficiency(page); assert.deepEqual(await onPhone(page), [...XFP_KEYS]); await shut(page);
+  })(), (async () => {
+    const page = await open('players', { width: 375 }); await production(page, 'QB'); assert.deepEqual(await page.locator('[data-phone="under-set"]').count(), 0); await page.getByLabel('Sort by').selectOption({ label: '+/-, Comparable less xFP' });
+    assert.deepEqual(await onPhone(page), [...XFP_KEYS]); assert.match(await page.locator('[data-phone="under-set"][data-column="xfp"]').first().innerText(), /Provisional/); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0); await axe(page); await shut(page);
+  })()]);
+});
+test('files keep each figure’s own name and its status', { skip: !tools }, async () => {
+  await Promise.all([(async () => {
+    const page = await open('players'); await production(page, 'QB'); await page.getByRole('button', { name: /^Export/ }).first().click(); const text = await csvOf(page, () => page.getByText('Only the rows shown').click()); assert.match(text, /Comparable PPG"?,"?xFP"?,"?xFP status"?,"?'?\+\/-/); assert.match(text, /,"?provisional"?,/); await shut(page);
+  })(), (async () => {
+    const page = await open('market'); await page.locator('select').filter({ hasText: 'Highest recent PPG' }).first().selectOption({ label: 'Efficiency' }); for (const p of ['RB', 'WR', 'TE']) await page.getByRole('button', { name: p, exact: true }).first().click();
+    const text = await csvOf(page, () => page.getByRole('button', { name: /CSV|Export|Download/ }).first().click()); assert.match(text, /Comparable PPG"?,"?xFP"?,"?xFP status"?,"?'?\+\/-/); assert.match(text, /provisional/); assert.doesNotMatch(text, /Expected points: Comparable/);
+    await page.locator('.market-ledger thead').getByRole('button', { name: /^xFP/ }).click(); await page.getByRole('button', { name: 'WR', exact: true }).first().click(); assert.deepEqual(await showing(page, '#ups-main'), []); assert.equal(await page.locator('.market-ledger th[aria-sort]').count(), 1, 'the order is one that shows'); await shut(page);
+  })()]);
+});
+test('Quick look beside a table takes all three away or none', { skip: !tools }, async () => {
+  await Promise.all([1200, 1500, 1900].map(async (width) => {
+    const page = await open('front-office/roster', { width }); await efficiency(page); await page.locator('.fo-contracts .fo-player, .fo-contracts [data-player]').first().click(); await page.locator('.pp-dock').waitFor(); await page.waitForTimeout(300); const n = (await showing(page, '.fo-contracts')).length; assert.ok(n === 0 || n === 3, `${width}: ${n}`); await shut(page);
+  }));
+});
+test('Statistics: a season without the figures is never left in their order', { skip: !tools }, async () => {
+  const page = await open('statistics/player-stats'); await page.locator('#stats-columns').click(); await page.locator('[data-group="xfp"] input').check(); await page.keyboard.press('Escape'); await page.locator('.st-ledger thead').getByRole('button', { name: /^xFP/ }).click(); assert.equal(await page.locator('.st-ledger th[aria-sort]').getAttribute('data-column'), 'xfp');
+  await page.locator('#stats-season').evaluate((n, y) => { n.value = y; n.dispatchEvent(new Event('change', { bubbles: true })); }, String(index.season - 3)); await page.waitForFunction(() => !document.querySelector('.st-ledger [data-column="xfp"]')); assert.equal(await page.locator('.st-ledger th[aria-sort]').getAttribute('data-column'), 'pointsRank'); await shut(page);
+});
+test('Players: too few rushes for a rate is gray, after everyone who has enough', { skip: !tools }, async () => {
+  const page = await open('players'); await production(page, 'RB'); await page.locator('.players-ledger thead').getByRole('button', { name: /^Yds\/rush/ }).click();
+  const cells = await page.locator('.players-ledger tbody [data-column="s:Yards per carry"]').evaluateAll((l) => l.map((n) => ({ text: n.innerText.trim(), few: Boolean(n.querySelector('.muted small')) }))); assert.ok(cells.length > 10); const at = cells.findIndex((c) => c.few); assert.ok(at === -1 || cells.slice(at).every((c) => c.few || !/^\d/.test(c.text))); assert.ok(!cells[0].few); await shut(page);
 });

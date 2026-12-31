@@ -46,7 +46,9 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
   const listed = columns.some((c) => c.phone), role = (r) => (listed ? r : null);   // the roles stay when a phone lays the rows out as a list
   const table = h('table', { class: 'dt'+(tableClass?' '+tableClass:'')+(listed?' is-list':''), role: role('table') });
   const places = new Map(); for (const c of columns) if (c.phone) places.set(c.key, c.phone === 'lead' || c.phone === 'under' ? c.phone + [...places.values()].filter((x) => x.startsWith(c.phone)).length : c.phone);
-  const place = (c) => (listed ? places.get(c.key) ?? (state.sort?.key === c.key ? 'figure' : 'off') : null), nameOf = (c) => c.phoneLabel ?? (typeof c.label === 'string' ? c.label : '');
+  // columns of one set go together: when one of them has a place or sets the order, all of them have one
+  const inSet = (c) => Boolean(c.set) && columns.some((x) => x.set === c.set && (places.has(x.key) || state.sort?.key === x.key));
+  const place = (c) => (listed ? places.get(c.key) ?? (inSet(c) ? 'under-set' : state.sort?.key === c.key ? 'figure' : 'off') : null), nameOf = (c) => c.phoneLabel ?? (typeof c.label === 'string' ? c.label : '');
   const orders = listed ? columns.filter((c) => c.sortable && nameOf(c)) : [], pickSort = (key, dir) => { state.sort = { key, dir }; releaseAnnouncement('sort:' + caption); render(); announce('sort:' + caption, sortText()); told(); };
   const sorter = orders.length ? h('select', { class: 'field', 'aria-label': 'Sort by', on: { change: (e) => { const c = columns.find((x) => x.key === e.target.value); if (c) pickSort(c.key, c.num ? 'desc' : 'asc'); } } }, state.sort ? null : h('option', { value: '' }, 'Usual order'), orders.map((c) => h('option', { value: c.key }, (c.menuLabel ?? nameOf(c)) + (c.sub ? ', ' + c.sub : '')))) : null;
   const turn = h('button', { type: 'button', class: 'ubtn sm', title: 'Reverse the order', on: { click: () => { if (state.sort) pickSort(state.sort.key, state.sort.dir === 'asc' ? 'desc' : 'asc'); } } });
@@ -59,7 +61,7 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
     table.append(h('caption', { class: 'sr-only' }, caption));
     table.append(h('thead', { role: role('rowgroup') }, runs ? h('tr', { class: 'grp', role: role('row') }, runs.map((r) => (r.label ? h('th', { scope: 'colgroup', colspan: r.of.length, class: `in-${r.key} gstart`, 'data-of': r.of.join(' ') }, r.short ? [h('span', { class: 'dt-long' }, r.label), h('span', { class: 'dt-short' }, r.short)] : r.label) : h('td', { colspan: r.of.length, 'data-of': r.of.join(' ') })))) : null, h('tr', { role: role('row') }, columns.map((c) => {
       const s = state.sort && state.sort.key === c.key ? state.sort : null;
-      const th = h('th', { scope: 'col', role: role('columnheader'), class: cellClass(c), 'data-column':c.key, 'data-fit':c.fit || null, 'aria-sort': s ? (s.dir === 'desc' ? 'descending' : 'ascending') : null });
+      const th = h('th', { scope: 'col', role: role('columnheader'), class: cellClass(c), 'data-column':c.key, 'data-fit':c.fit || null, 'data-set':c.set || null, 'aria-sort': s ? (s.dir === 'desc' ? 'descending' : 'ascending') : null });
       if (c.sortable) {
         th.append(h('button', { type: 'button', class: 'sortbtn', dataset: { k: c.key }, on: { click: () => toggle(c) } }, labelOf(c), s ? h('span', { class: 'ind', 'aria-hidden': 'true' }, icon(s.dir === 'desc' ? 'sort-desc' : 'sort-asc')) : null));
       } else th.append(labelOf(c));

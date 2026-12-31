@@ -78,7 +78,7 @@ export function findFacts({ snapshot, index, franchiseId, roles, onNews, when = 
   function focusWords(word) { return `${word}${focus === null ? '' : `, Wk ${focus}`}`; }
   /** An amount rather than a rate or a share: here it is always a game's worth, and says so. */
   const perGame = (k) => Boolean(STATS[k]?.amount) || (Object.hasOwn(ZONE, k) && k !== 'rzshare');
-  const fromForm = (k, pos) => { const [show, order] = form(pos), c = show[k]; return c && { label: c.label, phoneLabel: c.phoneLabel, menuLabel: c.menuLabel, sub: perGame(k) ? (c.sub ? `${c.sub}, a game` : 'a game') : c.sub, num: c.num, render: (p) => c.render(row(p)), value: c.sortable === false || !order[k].sortValue ? undefined : (p) => order[k].sortValue(row(p)), csv: [[`${c.menuLabel ?? c.label}${perGame(k) ? ', a game' : ''}`, (p) => { const v = show[k].sortValue?.(row(p)); return typeof v === 'number' ? halfUp(v, 2) : null; }]] }; };
+  const fromForm = (k, pos) => { const [show, order] = form(pos), c = show[k]; return c && { label: c.label, phoneLabel: c.phoneLabel, menuLabel: c.menuLabel, set: c.set, setLabel: c.setLabel, sub: perGame(k) ? (c.sub ? `${c.sub}, a game` : 'a game') : c.sub, num: c.num, render: (p) => c.render(row(p)), value: c.sortable === false || !order[k].sortValue ? undefined : (p) => order[k].sortValue(row(p)), csv: c.set ? c.csv.map(([name, read]) => [name, (p) => read(row(p))]) : [[`${c.menuLabel ?? c.label}${perGame(k) ? ', a game' : ''}`, (p) => { const v = show[k].sortValue?.(row(p)); return typeof v === 'number' ? halfUp(v, 2) : null; }]] }; };
   const FORM = ['stw', 'gms', 'tr', 'con', ...SPLITS, ...(expectedBook() ? XFP_KEYS : [])];
   /** pos: the one position on show, or 'all'. */
   function columns(pos) {

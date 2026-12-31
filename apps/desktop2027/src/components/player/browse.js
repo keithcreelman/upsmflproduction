@@ -27,7 +27,7 @@ import {scoresLine,weeksText} from '../standings/as_of.js';
 import {tablePhotos} from './portrait.js';
 import {icon} from '../icons.js';
 import {XFP_GROUP,expectedColumns} from '../kit/expected.js';
-import {XFP_MEANS,XFP_POSITIONS,expectedNotes,expectedReader} from '../../data/expected_points.js';
+import {XFP_MEANS,XFP_POSITIONS,XFP_KEYS,expectedBook,expectedNotes,expectedReader} from '../../data/expected_points.js';
 import {Menu} from './menu.js';
 import {Leaders} from './leaders.js';
 import {ageOf,askAges,agesFailed,canAskAges} from './ages.js';
@@ -98,7 +98,8 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
   return saved;
  }
  let box=null,lines=new Map(),ahead=null;
- const lineOf=p=>{if(!lines.has(p.id)){const b=box?.byId.get(p.id);lines.set(p.id,b?new Map(statRows(p.pos,b.totals,null,1).map(r=>[r.label,r]).reverse()):null);}return lines.get(p.id);};
+ const lineOf=p=>{if(!lines.has(p.id)){const b=box?.byId.get(p.id);lines.set(p.id,b?new Map(statRows(p.pos,b.totals,null,weeksHere()).map(r=>[r.label,r]).reverse()):null);}return lines.get(p.id);};
+ const weeksHere=()=>{const [,,from,to]=period();return to-from+1;},few=r=>Boolean(r?.sample&&r.sample.had!==null&&r.sample.had<r.sample.least);   // too few throws, rushes or targets for a rate to be ranked: the minimums every page uses (minimums.js)
  const nflGames=p=>box?.byId.get(p.id)?.lines??null;
  function schedule(){
   const games=dataOf(ask('nflGames',{},later)),allowed=dataOf(ask('allowed',{week:Math.min(17,now.through+1)},later));
@@ -136,11 +137,11 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
   const free=v.filters.roster==='none',missing=[],out=[];
   for(const key of model.setColumns(v.set,{custom:v.custom,free})){
    if(key==='@stats'){if(!box){missing.push('NFL statistics');continue;}
-    for(const [label,head,sub] of model.PRODUCTION[v.filters.pos])out.push({key:'s:'+label,label:head,sub,num:true,sortable:true,name:label,render:p=>{const r=lineOf(p)?.get(label);return r?.text??none(r?'None':'No NFL box score');},value:p=>lineOf(p)?.get(label)?.value??null});continue;}
+    for(const [label,head,sub] of model.PRODUCTION[v.filters.pos])out.push({key:'s:'+label,label:head,sub,num:true,sortable:true,name:label,render:p=>{const r=lineOf(p)?.get(label);return few(r)&&r.text!=null?h('span',{class:'mx-proj muted'},h('span',null,r.text),h('small',null,r.sample.had.toLocaleString('en-US')+' of '+r.sample.least.toLocaleString('en-US'))):r?.text??none(r?'None':'No NFL box score');},few:p=>few(lineOf(p)?.get(label)),value:p=>lineOf(p)?.get(label)?.value??null});continue;}
    if(key==='@next'){if(!ahead||past()){missing.push('the weeks ahead');continue;}
     for(const w of weeksLeft())out.push({key:'n:'+w,label:'Week '+w,sub:w>now.regularThrough?'UPS playoffs':'points allowed per game',num:true,sortable:true,render:p=>{const g=nextOf(p,w);return !p.team?none('No NFL team'):!g?h('span',{class:'muted'},p.bye===w?'Bye':'No game'):h('span',{class:'pl-next'},opponentText(g.game),g.allows?h('small',null,halfUpText(g.allows.perGame)+' · '+g.allows.rank+' of '+g.allows.of):null);},value:p=>nextOf(p,w)?.allows?.perGame??null,csv:p=>{const g=nextOf(p,w);return g?opponentText(g.game):null;}});continue;}
-   if(key==='@xfp'){if(v.filters.pos!=='all'&&!XFP_POSITIONS.includes(v.filters.pos))continue;if(!expectedReader(index).here){missing.push('expected points');continue;}
-    for(const [k,c] of Object.entries(expectedColumns(index)))out.push({key:k,label:c.label,sub:c.sub,num:true,sortable:true,name:c.label,render:c.render,value:c.sortValue,csv:c.csv[0][1]});continue;}
+   if(key==='@xfp'){if(v.filters.pos!=='all'&&!XFP_POSITIONS.includes(v.filters.pos))continue;if(!expectedBook())continue;if(!expectedReader(index).here){missing.push('expected points');continue;}
+    for(const [k,c] of Object.entries(expectedColumns(index)))out.push({key:k,label:c.label,sub:c.sub,num:true,sortable:true,name:c.label,set:c.set,render:c.render,value:c.sortValue,files:c.csv});continue;}
    const d=DEF[key];if(!d||past()&&(key==='bye'||key==='acquisition'))continue;
    if(key==='age'&&!canAskAges()){missing.push('Age');continue;}if(key==='nflGames'&&!box){missing.push('Stat wks');continue;}if(/^salary|contract|tcv|guarantee|signed|years/.test(key)&&!snapshot.contracts){missing.push('contracts');continue;}
    if(key==='salaryLater'&&!now.players.some(p=>year(p,2)))continue;
@@ -168,7 +169,7 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
   const c=columnsNow(),f=v.filters;columns=[...lead,...c.list];
   if(!columns.some(x=>x.key===v.sort.key)&&!VALUE[v.sort.key])v.sort={key:'points',dir:'desc'};
   const sorter=c.list.find(x=>x.key===v.sort.key)?.value??VALUE[v.sort.key];
-  const fit=index.players.filter(p=>model.fits(p,f,ctx()));list=sortPlayers(past()?fit:fit.filter(p=>!model.withoutTeam(p,f)),v.sort,sorter);unlisted=fit.length-list.length;
+  const fit=index.players.filter(p=>model.fits(p,f,ctx()));list=sortPlayers(past()?fit:fit.filter(p=>!model.withoutTeam(p,f)),v.sort,sorter);const thin=c.list.find(x=>x.key===v.sort.key)?.few;if(thin){const has=p=>sorter(p)!==null;list=[...list.filter(p=>has(p)&&!thin(p)),...list.filter(p=>has(p)&&thin(p)),...list.filter(p=>!has(p))];}unlisted=fit.length-list.length;
   const rows=list.slice(0,v.shown),scored=list.filter(hasGames).length,firstWithout=rows.findIndex(p=>!hasGames(p)),split=firstWithout>0&&rows.slice(firstWithout).every(p=>!hasGames(p))?rows[firstWithout-1]:null;
   if(!asked&&signedIn()&&c.list.some(x=>x.key==='acquisition')){asked=true;watchAdds(r=>{adds=r;later();});}
   const young=model.byAge(f)?model.ageCandidates(index.players.filter(p=>p.games>0||p.franchiseId),f,ctx()):[],waiting=young.filter(p=>ageOf(p.id)===undefined).length;
@@ -257,17 +258,17 @@ export function PlayerTable({snapshot,franchiseId,mode='Browse',onCompare}){
  const setPeriod=key=>change(()=>{v.period=key;index=model.periodIndex(now,book,period());DEF.weeks[0]=stripWords(index);})();
  const periodMenu=Menu({label:'Period',value:'',items:()=>[...periods.filter(p=>!/^\d+$/.test(p[0])),...(periods.some(p=>/^\d+$/.test(p[0]))?['Earlier seasons',...periods.filter(p=>/^\d+$/.test(p[0]))]:[])].map(p=>typeof p==='string'?p:{text:p[1],on:p[0]===period()[0],pick:()=>setPeriod(p[0])})});
  const columnMenu=Menu({label:'Columns',value:'',items:()=>[...model.COLUMN_SETS.map(([k,t])=>({text:t,note:{balanced:'Points, salary, contract and weeks',production:'NFL statistics for the position',contract:'Salaries, years, total and guarantee',recent:'Last 4 games and last 4 NFL weeks',schedule:'Bye and the games ahead',custom:'Choose your own'}[k],on:v.set===k,stay:k==='custom',pick:()=>change(()=>{v.set=k;})()})),
-  ...(v.set==='custom'?['Your columns',h('div',{class:'pl-columns'},CHOOSE.map(([k,t])=>h('label',null,h('input',{type:'checkbox',checked:v.custom.includes(k),on:{change:e=>{const on=new Set(v.custom);if(e.target.checked)on.add(k);else on.delete(k);v.custom=CHOOSE.map(x=>x[0]).filter(x=>on.has(x));kept.own.set('players.columns',v.custom);change(()=>{})();}}}),t)))]:[])]});
+  ...(v.set==='custom'?['Your columns',h('div',{class:'pl-columns'},CHOOSE.filter(([k])=>k!=='@xfp'||expectedBook()).map(([k,t])=>h('label',null,h('input',{type:'checkbox',checked:v.custom.includes(k),on:{change:e=>{const on=new Set(v.custom);if(e.target.checked)on.add(k);else on.delete(k);v.custom=CHOOSE.map(x=>x[0]).filter(x=>on.has(x));kept.own.set('players.columns',v.custom);change(()=>{})();}}}),t)))]:[])]});
  const nameField=(id,label,save)=>{const box=h('input',{id,class:'field',type:'text',maxlength:'40',autocomplete:'off'}),said=h('span',{role:'alert',class:'cap'});const go=()=>{const name=box.value.trim();if(!name){said.textContent='Type a name first.';box.focus();return;}said.textContent=save(name)??'';};
   return h('div',{class:'pl-name'},h('label',{class:'fo-field',for:id},label,box),Button({label:'Save',variant:'sm',onClick:go}),said);};
  const useView=x=>{const rules=model.readRules(x.rules)??{};v.set=model.COLUMN_SETS.some(s=>s[0]===x.set)?x.set:'balanced';if(Array.isArray(x.custom))v.custom=CHOOSE.map(c=>c[0]).filter(k=>x.custom.includes(k));v.period=periods.some(p=>p[0]===x.period)?x.period:'regular';index=model.periodIndex(now,book,period());DEF.weeks[0]=stripWords(index);
-  v.sort=x.sort&&typeof x.sort.key==='string'&&(VALUE[x.sort.key]||/^[sn]:/.test(x.sort.key))?{key:x.sort.key,dir:x.sort.dir==='asc'?'asc':'desc'}:{key:'points',dir:'desc'};Object.assign(v.filters,model.NO_FILTERS,rules,{pos:model.readPosition(x.pos)});query.value='';matchPreset();v.shown=PAGE_SIZE;v.view=x.name??null;refresh();if(editing)drawFilters();};
+  v.sort=x.sort&&typeof x.sort.key==='string'&&(VALUE[x.sort.key]||XFP_KEYS.includes(x.sort.key)||/^[sn]:/.test(x.sort.key))?{key:x.sort.key,dir:x.sort.dir==='asc'?'asc':'desc'}:{key:'points',dir:'desc'};Object.assign(v.filters,model.NO_FILTERS,rules,{pos:model.readPosition(x.pos)});query.value='';matchPreset();v.shown=PAGE_SIZE;v.view=x.name??null;refresh();if(editing)drawFilters();};
  const viewMenu=Menu({label:'Saved view',value:'',items:()=>[{text:'Standard',note:'Balanced columns, every player',on:v.view===null&&plain(),pick:()=>useView({})},...kept.views().map(x=>({text:x.name,on:v.view===x.name,pick:()=>useView(x)})),
   ...(v.view?[{text:'Delete “'+v.view+'”',pick:()=>{kept.own.set('players.views',kept.views().filter(x=>x.name!==v.view));v.view=null;mark();}}]:[]),'Save this view',
   nameField('players-view-name','Name',name=>{if(name==='Standard')return 'Choose another name.';kept.own.set('players.views',[...kept.views().filter(x=>x.name!==name),{name,rules:model.rulesOf(v.filters),pos:v.filters.pos,set:v.set,custom:v.custom,period:v.period,sort:v.sort}]);v.view=name;mark();viewMenu.close();})]});
  const fileRows=rows=>[['UPS Players',period()[1]],['List updated '+snapshotDateLabel(now.snapshotDate),model.chipsOf(v.filters,moneyExact).map(c=>c.text).join(' · ')],['A blank is nothing recorded, never a zero. Salaries are in dollars.'],[],
-  ['MFL player ID','Player','Position','NFL team',...columns.slice(2).filter(c=>c.key!=='name').map(c=>c.name??[c.label,c.sub].filter(Boolean).join(', '))],
-  ...rows.map(p=>[p.id,playerName(p),p.pos??'',p.team??'',...columns.slice(2).filter(c=>c.key!=='name').map(c=>{const x=/Rank$/.test(c.key)?model.rankLabel(index,p,c.key):(c.csv??c.value??VALUE[c.key])?.(p);return typeof x==='number'?Math.round(x*100)/100:x??'';})])];
+  ['MFL player ID','Player','Position','NFL team',...columns.slice(2).filter(c=>c.key!=='name').flatMap(c=>c.files?c.files.map(f=>f[0]):[c.name??[c.label,c.sub].filter(Boolean).join(', ')])],
+  ...rows.map(p=>[p.id,playerName(p),p.pos??'',p.team??'',...columns.slice(2).filter(c=>c.key!=='name').flatMap(c=>(c.files?c.files.map(f=>f[1](p)):[/Rank$/.test(c.key)?model.rankLabel(index,p,c.key):(c.csv??c.value??VALUE[c.key])?.(p)]).map(x=>typeof x==='number'?Math.round(x*100)/100:x??''))])];
  const save=(rows,part)=>saveFile('ups-players-'+part+'-'+now.snapshotDate+'.csv',csvText(fileRows(rows)));
  const exportMenu=Menu({label:'Export',items:()=>[{text:'Every player in this list',note:list.length.toLocaleString('en-US')+(list.length===1?' row':' rows')+' · CSV',pick:()=>save(list,'list')},{text:'Only the rows shown',note:Math.min(v.shown,list.length).toLocaleString('en-US')+' rows · CSV',pick:()=>save(list.slice(0,v.shown),'shown')}]});
  const howId=uid('pl-how'),how=h('details',{class:'player-how',id:howId},h('summary',null,'How ranks and games work'),

@@ -20,11 +20,12 @@ export function ExpectedCell(key, p, index, { strong = false } = {}) {
   const cell = h('span', { class: `mx-proj xp-cell${enough ? '' : ' muted'}`, title: (first ? odd : key === 'xfp' ? statusWords(p.pos, status) : null) }, strong && enough ? h('b', null, text) : h('span', null, text), under ? small(under) : null), dot = first ? GapDot(gapWords(x)) : null;
   return dot ? h('span', { class: 'kit-covered xp-covered' }, cell, dot) : cell;
 }
-/** The three as columns: { key: { label, phoneLabel, menuLabel, sub, num, sortValue(p), render(p), csv } }. playerOf(row): the player a row is about. */
+/** The three as columns: { key: { label, phoneLabel, set, setLabel, sub, num, sortValue(p), render(p), csv } }. playerOf(row): the player a row is about. set: columns that are shown
+ *  or hidden together, whatever the width. setLabel: what a list of columns to choose from calls all three. */
 export function expectedColumns(index, playerOf = (r) => r) {
   const reader = expectedReader(index);
-  return Object.fromEntries(XFP_KEYS.map((key) => { const [label, phoneLabel, sub] = HEAD[key], menuLabel = key === 'xfp' ? XFP_GROUP : label, shown = (r) => { const p = playerOf(r); return p && xfpStatus(p.pos) !== 'suspended' ? shownOf(reader.of(p), key) : null; };
-    return [key, { label, phoneLabel, menuLabel, sub, num: true, sortValue: (r) => { const p = playerOf(r); return p ? reader.value(p, key) : null; }, render: (r) => ExpectedCell(key, playerOf(r), index),
+  return Object.fromEntries(XFP_KEYS.map((key) => { const [label, phoneLabel, sub] = HEAD[key], shown = (r) => { const p = playerOf(r); return p && xfpStatus(p.pos) !== 'suspended' ? shownOf(reader.of(p), key) : null; };
+    return [key, { label, phoneLabel, set: 'xfp', ...(key === 'xfp' ? { setLabel: XFP_GROUP } : {}), sub, num: true, sortValue: (r) => { const p = playerOf(r); return p ? reader.value(p, key) : null; }, render: (r) => ExpectedCell(key, playerOf(r), index),
       csv: [[label, (r) => { const v = shown(r); return v === null ? null : halfUp(v); }], ...(key === 'xfp' ? [['xFP status', (r) => { const p = playerOf(r); return p && XFP_POSITIONS.includes(p.pos) && reader.here ? xfpStatus(p.pos) : null; }]] : [])] }]; }));
 }
 /** The three keys in place of the one a saved list or a menu keeps, so they can't be parted. */
