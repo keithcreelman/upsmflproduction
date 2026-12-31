@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
 import {readStatistics,statisticsModule} from '../scripts/lib/statistics_snapshot.mjs';
-import {playerIndex,indexForWeeks} from '../src/data/player_index.js';
+import {playerIndex,indexForWeeks,withMinimum} from '../src/data/player_index.js';
 import {STATISTICS_TEXT} from '../src/data/statistics_book.js';
 import {moneyFor,mergePoints,MONEY_MEASURES,ranks,bookSeasons,pastIndex,boxTotals,statColumns,statReader,opportunities,againstWeeks,pointsAgainst,againstGames,scheduleFor,paceRows,draftRows,weekRecords,seasonRecords,valueRows,statisticsBook} from '../src/data/statistics_model.js';
 import {APP} from './lib/files.mjs';
@@ -58,6 +58,12 @@ test('football stats: per-game figures divide by weeks with an MFL score, and th
  assert.equal(total.value('77',key),null);assert.equal(total.rank('77',key),null);
  const one=boxTotals(book,played,1,3),fifty={targets:50,rec:1,rec_yds:1};one.byId.set('5',{...one.byId.get('1'),lines:1,games:1,team:'CCC',totals:fifty,counted:fifty});
  const r=statReader({box:one,each:'game',positionOf:()=>'WR'});assert.equal(r.value('5',key),50);assert.equal(r.rank('5',key),null);assert.equal(r.rank('2',key).rank,1,'a player under the minimum doesn’t push anyone down');
+});
+test('another minimum moves the PPG ranks and nothing else, and the app’s own index is left as it was',()=>{
+ const p=pastIndex(book,2025,now),three=withMinimum(p,3),one=withMinimum(p,1);assert.equal(withMinimum(p,2),p,'the usual one is the index itself');
+ assert.deepEqual([p.byId.get('1').ppgRank,three.byId.get('1').ppgRank,three.byId.get('3').ppgRank],[{rank:2,of:2},null,{rank:1,of:1}]);assert.deepEqual([one.byId.get('4').ppgRank.of,three.ppgMinimum,three.usualMinimum],[3,3,2]);
+ for(const q of p.players){const t=three.byId.get(q.id);assert.deepEqual([t.points,t.games,t.ppg,t.pointsRank,t.weeks],[q.points,q.games,q.ppg,q.pointsRank,q.weeks]);}assert.equal(p.byId.get('4').ppgRank,null);assert.equal(p.usualMinimum,undefined);
+ const box=boxTotals(book,played,1,3),key=statColumns(['WR'],book).find(c=>c.label==='Targets').key,r=statReader({box,each:'game',positionOf:()=>'WR',least:3});assert.equal(r.rank('2',key),null,'two games, three asked for');assert.equal(r.rank('1',key).rank,1);assert.equal(r.value('2',key),6,'his figure stays');
 });
 test('opportunities: what counts for each position, and nothing for defenders',()=>{
  const t={pass_att:30,rush_att:5,targets:7,fg_att:2,xp_att:3,punts:6};

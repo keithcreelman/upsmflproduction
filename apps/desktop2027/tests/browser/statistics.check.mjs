@@ -43,6 +43,14 @@ test('Player stats: a share is over every game he played, one that can’t be kn
  await press('Position','DB');await page.fill('#stats-search','Brandon Stephens');assert.equal(await row('Brandon Stephens').locator('.kit-cover:visible').count(),1,'one dot, not one on each figure');const dot=row('Brandon Stephens').locator('.kit-cover').first(),size=await dot.boundingBox();assert.ok(size.width>=24&&size.height>=24,JSON.stringify(size));await dot.scrollIntoViewIfNeeded();await dot.click();await page.getByText('From 12 of his 13 games. Statistics for the other one are missing.').first().waitFor();assert.match(page.url(),/player-stats$/,'the tap doesn’t open his page');
  assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[]);await done();
 }));
+test('Player stats: qualified, not qualified and all, with a minimum an owner can change, and nobody is left out of every view',{skip:!tools},()=>site(async open=>{
+ const {page,main,press,row,cell,done}=await open('Player stats',{width:375}),least=page.locator('#stats-least'),words=()=>main.innerText(),show=n=>page.getByRole('group',{name:'Show'}).getByRole('button',{name:new RegExp('^'+n)}).click();
+ assert.equal(await least.inputValue(),'7');assert.match(await words(),/Qualified \(109\)[\s\S]*Not qualified \(49\)[\s\S]*All \(158\)/);
+ await show('Not qualified');assert.match(await words(),/Rows 1–25 of 49 shown[\s\S]*109 at or above the 7-week minimum hidden/);assert.match(await cell('Brian Robinson','ppgRank'),/Not ranked|—/);
+ await show('All');await page.locator('.sortbtn[data-k="ppg"]').click();const games=await page.locator('.st-page tbody [data-column="games"]').allInnerTexts();assert.ok(games.every(g=>Number(g)>=7),'by PPG, everyone with a rank comes first: '+games);
+ await least.selectOption('6');assert.match(await words(),/Your minimum of 6 games decides the PPG ranks on this page only\. The usual one is half the weeks: 7\./);assert.equal(await page.evaluate(()=>document.activeElement.id),'stats-least');await page.fill('#stats-search','Brian Robinson');assert.match(await cell('Brian Robinson','ppgRank'),/\d/);
+ assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[]);await least.selectOption('7');assert.doesNotMatch(await words(),/Your minimum/);assert.match(await cell('Brian Robinson','ppgRank'),/Not ranked|—/);await done();
+}));
 test('Player stats: the approved columns are there without a button, ranks and counts are named, my team is marked, and the column menu changes the table',{skip:!tools},()=>site(async open=>{
  // Before, football figures waited behind a position and a "Stats" button. The approved table opens with them, so the checks read them at once.
  const {page,main,press,row,cell,done}=await open('Player stats',{width:1280,theme:'dark'}),head=()=>page.locator('.st-research thead').innerText();

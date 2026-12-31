@@ -153,6 +153,14 @@ export function indexForWeeks(index,from,to){
  for(const p of players)Object.freeze(p);
  return Object.freeze({...index,from,to,ppgMinimum,players:Object.freeze(players),byId:new Map(players.map(p=>[p.id,p]))});
 }
+/** The same players with the PPG ranks worked out again for another least number of games. Points ranks and every figure stay. usualMinimum: the one it replaces. */
+export function withMinimum(index,least){
+ if(least===index.ppgMinimum)return index;
+ const players=index.players.map(p=>({...p,ppgRank:null}));
+ // a player with points and no points rank has weeks that aren't the ones that count, so he has no place here either (rankAll)
+ rankInto(players,p=>p.games>=least&&p.pointsRank?p.ppg:null,'ppgRank');for(const p of players)Object.freeze(p);
+ return Object.freeze({...index,ppgMinimum:least,usualMinimum:index.ppgMinimum,players:Object.freeze(players),byId:new Map(players.map(p=>[p.id,p]))});
+}
 const then=new WeakMap();
 /** The index as it stood before one week: no score, finish, lineup or rank from that week or any later one is in it. Built once for each week. Who he is, his team and his contract are today's. */
 export function indexBefore(index,week){

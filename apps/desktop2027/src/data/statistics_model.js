@@ -113,9 +113,10 @@ export function statColumns(positions,book){
 /**
  * Reads one player's statistics: value(id, column) and rank(id, column).
  * each: 'total' or 'game'. A total is ranked with the player page's minimums (attempts a week). A per-game figure is ranked among players with a game in at least half the weeks.
+ * least: another minimum for the per-game ranks, when an owner chose one.
  */
-export function statReader({box,each='total',positionOf}){
- const pools=new Map(),lines=new Map(),half=Math.ceil(box.weeks/2);
+export function statReader({box,each='total',positionOf,least=null}){
+ const pools=new Map(),lines=new Map(),half=least??Math.ceil(box.weeks/2);
  const figuresOf=b=>each==='game'?perGame(b):b.totals;
  // a total is compared with everybody who has one; a figure a game with everybody who played half the weeks
  const enough=b=>each==='game'?b.games>=half:b.lines!==0;
