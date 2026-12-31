@@ -24,10 +24,10 @@ import {checkLoggedOut,SNAPSHOT_PATHS} from './verify_private_deploy.mjs';
 
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const PIN=Object.freeze({
- commit:'94cf14a99ba445e81efe64b67360fbf3af34730b',
- buildId:'t1c-94cf14a9-a700f536',
- digest:'a700f5361a3f954361a94590024504958b44ca27b4933fd559d17503ea71fbbe',
- manifest:'7a74cec871213b4f13facb5bc819a79dfc5db537f6334a8912cb8aecb0c0c6e3',
+ commit:'de5ade20da0fe906658100b9cb54091a29a84491',
+ buildId:'t1c-de5ade20-9443d149',
+ digest:'9443d149c01054a9673959c3acb682c389fc1c394165d76be3ff21aea54065d7',
+ manifest:'13cc8897044ba099f987f3486e021d6993d8101a6098ffc0738fa0db4928b840',
  snapshotSha256:'8c3431bb6dc1a8b5a089a8abecef5b24cff708f4acc58e89ded89de541fb3a2d',
  articlesSha256:'00bae17a3b9c7e2db2776276288334ae9efbf1cb90c7ad47b7a024825b0accd2',
  historySha256:'ac39578043cf89c4075544fcf41c89808573651bfedb49d9985ebf939bb9749b',
@@ -37,7 +37,7 @@ export const PIN=Object.freeze({
  primeReplaySha256:'045114d63b68f153be891644717b5030b3391f5f3708c0672becb8324894ce81',
  contractHistorySha256:'1ce47895527e4b75aa6da5fe3a812120bdf4c7302e682f67ae127b317c67af66',
  expectedPointsSha256:'64f3fb241b394ed0416c17ef4957fafe2c58209f51236a19e595dd6fac1c5c13',
- sourceDate:'2026-12-24',pass:2773,network:'read-only'
+ sourceDate:'2026-12-24',pass:2774,network:'read-only'
 });
 /** Approved builds that may still be uploaded besides PIN, so a newer build never breaks the command already given for an earlier one. A folder is matched by its manifest alone. */
 export const EARLIER=Object.freeze([Object.freeze({
