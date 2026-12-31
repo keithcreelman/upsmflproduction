@@ -6,7 +6,7 @@ import { APP } from './lib/files.mjs';
 import { readPinnedProjection } from '../scripts/lib/hosted_snapshot.mjs';
 import { readStatistics } from '../scripts/lib/statistics_snapshot.mjs';
 import { onPage, drawn } from './lib/planner_page.mjs';
-import { FIGURES, FLOOR, LEAST, SHOWS, efficiencySums, figureOf, margin, middleOf } from '../src/data/efficiency.js';
+import { FIGURES, FLOOR, SHOWS, efficiencySums, figureOf, margin, middleOf } from '../src/data/efficiency.js';
 import { CHANCES, STATS } from '../src/data/football_stats.js';
 import { CATEGORIES, LINEUPS, STARTABLE_LEAST, categoryOf, scoreLadder, scoringSplit, splitReady, usualSplit, availability, playedWeeks, startersAWeek, startableWeeks } from '../src/data/starter_level.js';
 import { indexBefore, playerIndex } from '../src/data/player_index.js';
@@ -26,19 +26,19 @@ test('sums stop at the last week asked for, and a copy without those weeks has n
 });
 test('each figure, by hand: what it is divided by, and how many plays that was', () => {
   const s = efficiencySums(made, 2026, 1, 2, (id) => pos[id]), qb = { pass_att: 90, rush_att: 12 }, rb = { rush_att: 120, rush_yds: 540, targets: 30 }, wr = { targets: 50, receptions: 33, share_targets: 25 };
-  assert.deepEqual(figureOf('qepa', 'QB', s.get('1'), qb), { value: 0.05, count: 100, enough: true }); assert.deepEqual(figureOf('qcpoe', 'QB', s.get('1'), qb), { value: 0.5, count: 100, enough: true }); assert.equal(STATS.passatt.amount(qb), 90, 'an amount is a statistic of its own, with no least number of plays');
-  assert.deepEqual(figureOf('ypr', 'RB', s.get('2'), rb), { value: 4.5, count: 120, enough: true }); assert.deepEqual(figureOf('cepa', 'WR', s.get('3'), wr), { value: -0.1, count: 50, enough: true }); assert.equal(STATS.tshare.rate(wr), 25); assert.equal(figureOf('catchp', 'WR', s.get('3'), wr).value, 66);
+  assert.deepEqual(figureOf('qepa', 'QB', s.get('1'), qb, { least: 100 }), { value: 0.05, count: 100, enough: true }); assert.deepEqual(figureOf('qcpoe', 'QB', s.get('1'), qb, { least: 100 }), { value: 0.5, count: 100, enough: true }); assert.equal(STATS.passatt.amount(qb), 90, 'an amount is a statistic of its own, with no least number of plays');
+  assert.deepEqual(figureOf('ypr', 'RB', s.get('2'), rb, { least: 98 }), { value: 4.5, count: 120, enough: true }); assert.deepEqual(figureOf('cepa', 'WR', s.get('3'), wr, { least: 49 }), { value: -0.1, count: 50, enough: true }); assert.equal(STATS.tshare.rate(wr), 25); assert.equal(figureOf('catchp', 'WR', s.get('3'), wr, { least: 49 }).value, 66);
 });
 test('too few plays: no value to show or to sort by, only the count; one more play and there is one', () => {
-  assert.deepEqual(figureOf('rsucc', 'RB', { runs: 99, good_runs: 50 }, { rush_att: 99 }), { value: null, count: 99, enough: false }); near(figureOf('rsucc', 'RB', { runs: 100, good_runs: 50 }, {}).value, 50); assert.deepEqual([LEAST.QB, LEAST.RB, LEAST.WR, LEAST.TE], [100, 100, 50, 50]);
-  assert.equal(figureOf('rsucc', 'RB', undefined, { rush_att: 200 }), null, 'no plays on record isn’t a zero'); assert.equal(figureOf('qepa', 'RB', { dropbacks: 200, dropback_epa: 1 }, {}), null, 'another position’s figure'); assert.equal(STATS.tgt.amount({}), null); assert.equal(figureOf('catchp', 'WR', {}, {}), null); assert.equal(figureOf('catchp', 'WR', {}, undefined), null);
-  const boxes = new Map([['a', { totals: {} }], ['b', { totals: {} }], ['c', { totals: {} }], ['d', { totals: {} }]]), sums = new Map([['a', { looks: 50, look_epa: 5 }], ['b', { looks: 50, look_epa: 10 }], ['c', { looks: 50, look_epa: 20 }], ['d', { looks: 3, look_epa: 30 }]]); assert.deepEqual(middleOf('cepa', 'WR', sums, boxes, () => 'WR'), { value: 0.2, players: 3 }, 'three plays at ten points each don’t move the middle');
+  assert.deepEqual(figureOf('rsucc', 'RB', { runs: 97, good_runs: 50 }, { rush_att: 97 }, { least: 98 }), { value: null, count: 97, enough: false }); near(figureOf('rsucc', 'RB', { runs: 98, good_runs: 49 }, {}, { least: 98 }).value, 50);
+  assert.equal(figureOf('rsucc', 'RB', undefined, { rush_att: 200 }, { least: 98 }), null, 'no plays on record isn’t a zero'); assert.equal(figureOf('qepa', 'RB', { dropbacks: 200, dropback_epa: 1 }, {}, { least: 98 }), null, 'another position’s figure'); assert.equal(STATS.tgt.amount({}), null); assert.equal(figureOf('catchp', 'WR', {}, {}, { least: 49 }), null); assert.equal(figureOf('catchp', 'WR', {}, undefined, { least: 49 }), null);
+  const boxes = new Map([['a', { totals: {} }], ['b', { totals: {} }], ['c', { totals: {} }], ['d', { totals: {} }]]), sums = new Map([['a', { looks: 50, look_epa: 5 }], ['b', { looks: 50, look_epa: 10 }], ['c', { looks: 50, look_epa: 20 }], ['d', { looks: 3, look_epa: 30 }]]); assert.deepEqual(middleOf('cepa', 'WR', sums, boxes, () => 'WR', 49), { value: 0.2, players: 3 }, 'three plays at ten points each don’t move the middle');
 });
 test('small samples: shown only when asked for, from ten plays up, never called enough, and with how far off they could be', () => {
-  const few = { looks: 25, look_epa: 10 }, box = { targets: 25, receptions: 20 }; assert.deepEqual(figureOf('cepa', 'WR', few, box), { value: null, count: 25, enough: false }, 'the default list'); assert.deepEqual(figureOf('cepa', 'WR', few, box, true), { value: 0.4, count: 25, enough: false });
-  assert.equal(FLOOR, 10); assert.equal(figureOf('cepa', 'WR', { looks: 9, look_epa: 9 }, box, true).value, null, 'nine is a count and nothing more'); assert.equal(figureOf('cepa', 'WR', { looks: 50, look_epa: 5 }, box, true).enough, true);
+  const few = { looks: 25, look_epa: 10 }, box = { targets: 25, receptions: 20 }; assert.deepEqual(figureOf('cepa', 'WR', few, box, { least: 49 }), { value: null, count: 25, enough: false }, 'the default list'); assert.deepEqual(figureOf('cepa', 'WR', few, box, { least: 49, small: true }), { value: 0.4, count: 25, enough: false });
+  assert.equal(FLOOR, 10); assert.equal(figureOf('cepa', 'WR', { looks: 9, look_epa: 9 }, box, { least: 49, small: true }).value, null, 'nine is a count and nothing more'); assert.equal(figureOf('cepa', 'WR', { looks: 50, look_epa: 5 }, box, { least: 49, small: true }).enough, true);
   near(margin('cepa', 25), 0.528, 1e-9, 'twice 1.32 over 5'); near(margin('rsucc', 100), 9.82); near(margin('qepa', 25), 0.5); assert.equal(margin('ypr', 25), null, 'never measured, so no figure is made up'); assert.equal(margin('cepa', 0), null);
-  const boxes = new Map([['a', { totals: {} }], ['b', { totals: {} }]]); assert.deepEqual(middleOf('cepa', 'WR', new Map([['a', { looks: 50, look_epa: 5 }], ['b', few]]), boxes, () => 'WR'), { value: 0.1, players: 1 }, 'the NFL middle never counts a small sample');
+  const boxes = new Map([['a', { totals: {} }], ['b', { totals: {} }]]); assert.deepEqual(middleOf('cepa', 'WR', new Map([['a', { looks: 50, look_epa: 5 }], ['b', few]]), boxes, () => 'WR', 49), { value: 0.1, players: 1 }, 'the NFL middle never counts a small sample');
 });
 test('the saved plays add up to the league server’s own totals, Weeks 1–15', () => {
   const s = efficiencySums(real, 2026, 1, 15, posOf), at = (id) => s.get(id);

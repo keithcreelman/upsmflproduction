@@ -37,6 +37,8 @@ export function sortSums(scores, lines) {
 /** How many of his games a figure is from, when some of their statistics are missing: { used, of, least }. least: his season is kept as sums, so at least that many. null when nothing is missing. */
 export const coverOf = (used, of, least = false) => (used > 0 && used < of ? Object.freeze({ used, of, least }) : null);
 export const coverWords = (box) => { const c = box?.cover; return c ? `From ${c.least ? 'at least ' : ''}${c.used} of his ${c.of} games. Statistics for the other ${c.of - c.used === 1 ? 'one' : c.of - c.used} are missing.` : null; };
+/** The sums over the same weeks a figure a game counts, for a rate that stands beside one: a rate divides by its own chances, never by games. */
+export const gameSums = (box) => box?.counted ?? null;
 /** One statistic a game. The only place in the app that divides an NFL statistic by games. box: a player's entry from boxTotals(). read(sums): the amount. null when either isn't known. */
 export function aGame(box, read) {
   const v = box?.games && box.counted ? read(box.counted) : null;

@@ -4,7 +4,7 @@
 // (player_stats.js), so a figure can't differ between the two.
 import {STATISTICS_TEXT} from './statistics_book.js';
 import {statRows} from './player_stats.js';
-import {aGame,coverOf,scoresOf,sortSums,sortWeeks} from './games.js';
+import {aGame,coverOf,gameSums,scoresOf,sortSums,sortWeeks} from './games.js';
 import {boxOnFile,chancesNow,chancesPast,isShare,isTeamTotal,shareSums,sumNames} from './shares.js';
 import {figures,rankAll,placeWeeks} from './player_index.js';
 import {POSITIONS} from '../format/index.js';
@@ -111,23 +111,29 @@ export function statColumns(positions,book){
  return [...out.values()].map(c=>({...c,key:'s:'+c.group+':'+c.label}));
 }
 /**
- * Reads one player's statistics: value(id, column) and rank(id, column).
- * each: 'total' or 'game'. A total is ranked with the player page's minimums (attempts a week). A per-game figure is ranked among players with a game in at least half the weeks.
- * least: another minimum for the per-game ranks, when an owner chose one.
+ * Reads one player's statistics: value(id, column), rank(id, column), and how many chances a rate comes from.
+ * each: 'total' or 'game'. A rate is ranked with its position's least number of chances (minimums.js). A per-game figure is ranked among players with a game in at least half the weeks.
+ * least: another minimum for the per-game ranks, when an owner chose one. weeks: how many the figures cover, for each player's own latest games. part: the share of a rate's usual least an owner chose.
  */
-export function statReader({box,each='total',positionOf,least=null}){
- const pools=new Map(),lines=new Map(),half=least??Math.ceil(box.weeks/2);
+export function statReader({box,each='total',positionOf,least=null,weeks=box.weeks,part=1}){
+ const pools=new Map(),lines=new Map(),half=least??Math.ceil(weeks/2);
  const figuresOf=b=>each==='game'?perGame(b):b.totals;
  // a total is compared with everybody who has one; a figure a game with everybody who played half the weeks
  const enough=b=>each==='game'?b.games>=half:b.lines!==0;
  const pool=pos=>{if(!pools.has(pos))pools.set(pos,[...box.byId].filter(([id,b])=>positionOf(id)===pos&&enough(b)).map(([,b])=>figuresOf(b)));return pools.get(pos);};
+ const all=new Map(),everyone=pos=>{if(!all.has(pos))all.set(pos,[...box.byId].filter(([id,b])=>positionOf(id)===pos&&b.lines!==0).map(([,b])=>gameSums(b)).filter(Boolean));return all.get(pos);};
  const line=(id,ranked)=>{
   const key=id+(ranked?'r':'');
   if(!lines.has(key)){const b=box.byId.get(id),pos=positionOf(id);
-   lines.set(key,new Map(b?statRows(pos,figuresOf(b),ranked&&enough(b)?pool(pos):null,each==='game'?1:box.weeks).map(r=>['s:'+r.group+':'+r.label,r]):[]));}
+   const rows=b?statRows(pos,figuresOf(b),ranked&&enough(b)?pool(pos):null,each==='game'?1:weeks,part):[];
+   // a rate is the same either way, so its minimum is too: his chances over all the weeks, not a game
+   const rates=b&&each==='game'?statRows(pos,gameSums(b),ranked?everyone(pos):null,weeks,part):null;
+   lines.set(key,new Map(rows.map((r,i)=>['s:'+r.group+':'+r.label,rates?.[i].sample?rates[i]:r])));}
   return lines.get(key);
  };
- return {value:(id,key)=>line(id,false).get(key)?.value??null,rank:(id,key)=>line(id,true).get(key)?.rank??null};
+ return {value:(id,key)=>line(id,false).get(key)?.value??null,rank:(id,key)=>line(id,true).get(key)?.rank??null,
+  /** {had, least, field} for a rate with a minimum, else null. */ sample:(id,key)=>line(id,false).get(key)?.sample??null,
+  enough:(id,key)=>{const r=line(id,false).get(key),s=r?.sample,b=box.byId.get(id);return (r?.value??null)===null?false:s?s.had!==null&&s.had>=s.least:each!=='game'||Boolean(b)&&b.games>=half;}};
 }
 /** How often he was used, from the box score: carries and targets, throws and carries, kicks tried, punts. Defenders are left out: theirs would need snap counts. */
 export function opportunities(pos,totals){

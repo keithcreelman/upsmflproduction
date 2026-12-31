@@ -93,6 +93,16 @@ test('Player stats: football stats, per game, a past season, the player’s page
  await page.locator('#stats-period').click();await press('Weeks',/^UPS playoffs/);assert.match(await page.locator('.st-periods').innerText(),/never totaled as complete/);assert.equal(await page.locator('.st-research tbody [data-column^="s:"]').filter({hasText:/\d/}).count(),0,'no stand-in figures');
  await done();
 }));
+test('Player stats, rates: the least is offered only beside a rate, a gray one says how many he had and comes after the ranked ones, and a saved view keeps the choice',{skip:!tools},()=>site(async open=>{
+ const {page,press,cell,done}=await open('Player stats'),need=page.locator('#stats-rate-least'),key='s:Rushing:Yards per carry',rows=()=>page.locator('.st-research tbody [data-column="'+key+'"]').allInnerTexts();
+ await press('Position','RB');assert.equal(await need.count(),0,'no rate, no control');await page.locator('#stats-columns').click();await page.locator('.st-columns .fo-menu-box').getByRole('checkbox',{name:/^Rushing/}).check();await page.keyboard.press('Escape');
+ assert.deepEqual(await need.locator('option').allInnerTexts(),['98 rushes','74 rushes','49 rushes','25 rushes','Any number']);await page.fill('#stats-search','Etienne');assert.match(await cell('Travis Etienne',key),/^4\.3\s+94 of 98$/);await page.fill('#stats-search','');
+ await press('Show',/^All/);await page.locator('.st-research thead').getByRole('button',{name:/yds\/rush/i}).click();await page.getByRole('button',{name:/^Show \d+ more/}).click();
+ const order=(await rows()).map(x=>/#/.test(x)?'r':/of 98/.test(x)?'g':'n').join('');assert.match(order,/^r{39}g+$/,'ranked, then gray');/* a row half under the headings that stay on top isn't a small target */ await page.locator('.dt-scroll').first().evaluate(n=>{n.scrollTop=0;});assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[]);
+ await need.selectOption('0.5');assert.equal(await page.evaluate(()=>document.activeElement.id),'stats-rate-least','the choice keeps the keyboard');await page.fill('#stats-search','Etienne');assert.match(await cell('Travis Etienne',key),/#\d+$/);await page.fill('#stats-search','');assert.match(await page.locator('.st-research thead').innerText(),/Yds\/rush/i);
+ await page.locator('#stats-views').click();await page.fill('#stats-view-name','Half');await page.keyboard.press('Enter');await page.getByText('Half saved.').waitFor();await page.reload();await page.waitForFunction(()=>window.__upsReady===true);
+ await page.locator('#stats-views').click();await page.getByRole('button',{name:'Half',exact:true}).click();assert.equal(await need.inputValue(),'0.5');await done();
+}));
 test('Player stats, red-zone rushing: off until it is asked for, offered to quarterbacks and running backs, and one figure is never shown twice',{skip:!tools},()=>site(async open=>{
  const {page,main,press,row,cell,errors,done}=await open('Player stats'),menu=page.locator('.st-columns .fo-menu-box'),columns=async run=>{await page.locator('#stats-columns').click();await run(menu);await page.keyboard.press('Escape');},head=()=>page.locator('.st-research thead').innerText();
  assert.equal(await page.locator('[data-column="r:in20"]').count(),0,'not one of the columns it opens with');await columns(m=>m.getByRole('checkbox',{name:/^Red-zone rushing/}).check());

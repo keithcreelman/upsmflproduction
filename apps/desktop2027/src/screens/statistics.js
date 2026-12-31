@@ -64,7 +64,7 @@ function StatsTabs(active){
 /** Opens a saved view, whichever version of the page saved it. */
 function applySaved(v,{book,redraw,section}){
  const one=v.section==='Trends';
- Object.assign(filters,{pos:v.pos,team:v.team,minimum:v.minimum,under:v.under===true&&!v.minimum,least:v.least??null,query:'',season:v.season!=null&&v.season!==book?.season&&book?.seasons[v.season]?v.season:null,vs:v.vs!=null&&book?.seasons[v.vs]?v.vs:null,byWeek:v.byWeek===true||v.section==='Week by week',each:v.each??'total',listed:v.listed??'all',period:{...v.period}});
+ Object.assign(filters,{pos:v.pos,team:v.team,minimum:v.minimum,under:v.under===true&&!v.minimum,least:v.least??null,part:v.part??1,query:'',season:v.season!=null&&v.season!==book?.season&&book?.seasons[v.season]?v.season:null,vs:v.vs!=null&&book?.seasons[v.vs]?v.vs:null,byWeek:v.byWeek===true||v.section==='Week by week',each:v.each??'total',listed:v.listed??'all',period:{...v.period}});
  if(one)openLens(v);
  else if(v.section==='Consistency')showConsistency();
  else{
@@ -77,7 +77,7 @@ function applySaved(v,{book,redraw,section}){
 /** Opened from a player's page or the search: {pos?, query?, set?}. set: a group of football figures by name, or 'every' for all the position has. */
 function openAsked(ask){
  const pos=ask.pos??'all',groups=ask.set&&pos!=='all'?[...new Set(statNames(pos).map(s=>s.group))].filter(g=>ask.set==='every'||g===ask.set).map(g=>'box:'+g):[];
- Object.assign(filters,{pos,query:ask.query??'',team:'all',listed:'all',season:null,vs:null,byWeek:false,minimum:!ask.query,under:false,least:null});
+ Object.assign(filters,{pos,query:ask.query??'',team:'all',listed:'all',season:null,vs:null,byWeek:false,minimum:!ask.query,under:false,least:null,part:1});
  showStandard();if(groups.length)setConfig(pos,{...configOf(pos),name:'Changed',groups:['ups',...groups]});
 }
 export function LeagueStatistics({snapshot,franchise}){

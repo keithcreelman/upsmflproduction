@@ -1,4 +1,5 @@
 // Where each figure comes from, what each position has, and what is held back and why.
+import {RATE_LEAST} from '../../data/minimums.js';
 import {h} from '../../lib/dom.js';
 import {GAME_NOTE} from '../../data/games.js';
 import {DataTable} from '../table/table.js';
@@ -14,7 +15,7 @@ export function Sources(book){
  return [h('h2',{class:'dr-h'},'More about each position'),DataTable({caption:'Figures by position',tableClass:'st-ledger st-cover',rows:COVER.map(([name,has])=>({name,has})),columns:[{key:'name',label:'Figures',id0:true},...FULL_POSITIONS.map(p=>({key:p,label:p,render:r=>r.has.includes(p)?'Yes':h('span',{class:'muted'},'No')}))]}),
   h('h2',{class:'dr-h'},'Football stats'),h('dl',{class:'ut-glossary'},[
    ['What a game is',GAME_NOTE],
-   ['Ranks under a figure','They compare every player at the position with a box score in those weeks. A rate needs enough attempts each week. A per-game figure needs a game in at least half the weeks. A zero is never ranked.'],
+   ['Ranks under a figure','They compare every player at the position with a box score in those weeks. A rate needs so many chances a week, up to a ceiling: '+Object.entries(RATE_LEAST).map(([p,r])=>r.week+' '+r.unit+' for '+p+' (at most '+r.most+')').join(', ')+'. A per-game figure needs a game in at least half the weeks. A zero is never ranked.'],
    ['Tackles','Solo tackles, tackles made with help and assists, added together. Solo tackles are also listed alone.'],
    ['Red zone','Plays from the opponent’s 20-yard line or closer. End-zone targets are throws that reached the end zone from anywhere. Two-point tries are left out.'],
    ['Past seasons','Points work for any weeks since '+book.first+'. Football stats for a past season cover its whole UPS regular season.'],

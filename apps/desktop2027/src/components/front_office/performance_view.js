@@ -4,10 +4,11 @@ import { h } from '../../lib/dom.js';
 import { recentForm } from '../../data/player_stats.js';
 import { boxTotals, statisticsBook, teamWeeks } from '../../data/statistics_model.js';
 import { GAME_NOTE, aGame } from '../../data/games.js';
-import { FIGURES, LEAST, SHOWS, efficiencySums, figureOf, margin, middleOf } from '../../data/efficiency.js';
+import { FIGURES, SHOWS, efficiencySums, figureOf, margin, middleOf } from '../../data/efficiency.js';
 import { CHANCES, PRODUCTION, STATS, ZONE, ZONE_POS } from '../../data/football_stats.js';
 import { NO_RUSHES, redZoneSums, zoneTo } from '../../data/red_zone.js';
 import { NoShare, covered } from '../kit/cover.js';
+import { rateLeast } from '../../data/minimums.js';
 import { TEAM_LEAST } from '../../data/shares.js';
 import { CATEGORIES, STARTABLE_LEAST, availability, playedWeeks, scoreLadder, scoringSplit, startersAWeek, startableWeeks, topTwelveWeeks, usualSplit } from '../../data/starter_level.js';
 import { SplitBar, splitWords } from '../player/split.js';
@@ -46,18 +47,18 @@ const signed = (v, d) => { const t = Math.abs(v).toFixed(d); return Number(t) ==
 /** The middle player at a position, in words, for each rate that has one: [[key, position, text, players]]. */
 export function middles(index, positions = Object.keys(SHOWS)) {
   const box = boxes(index), by = plays(index); if (!box || !by) return [];
-  return positions.flatMap((pos) => SHOWS[pos].filter((k) => FIGURES[k].unit).map((k) => { const m = middleOf(k, pos, by, box.byId, (id) => index.byId.get(id)?.pos); return m ? [k, pos, asText(FIGURES[k], m.value), m.players] : null; }).filter(Boolean));
+  return positions.flatMap((pos) => SHOWS[pos].filter((k) => FIGURES[k].unit).map((k) => { const m = middleOf(k, pos, by, box.byId, (id) => index.byId.get(id)?.pos, rateLeast(pos, index.regularThrough)); return m ? [k, pos, asText(FIGURES[k], m.value), m.players] : null; }).filter(Boolean));
 }
 /** Efficiency and opportunity, each for the positions it means something at. A rate says how many plays it comes from, and says so when they are too few. early: show those too, each marked with how far off it could be. */
 function efficiencyColumns(d, pos, early) {
-  const { index } = d, box = boxes(index), by = plays(index), here = box && by, get = (k, r) => (here && r.pos in SHOWS ? figureOf(k, r.pos, by.get(r.id), box.byId.get(r.id)?.totals, early) : null), top = pos in SHOWS && here ? new Map(middles(index, [pos]).map(([k, , text]) => [k, text])) : new Map();
-  const missing = (r, k) => (!here ? small('Not in this copy') : none(FIGURES[k].pos.includes(r.pos) ? 'No plays on record' : 'Not for his position')), few = (f, got) => h('span', { class: 'mx-proj' }, small('Too few'), small(`${got.count} ${f.unit}`));
+  const { index } = d, box = boxes(index), by = plays(index), here = box && by, get = (k, r) => (here && r.pos in SHOWS ? figureOf(k, r.pos, by.get(r.id), box.byId.get(r.id)?.totals, { least: rateLeast(r.pos, index.regularThrough), small: early }) : null), top = pos in SHOWS && here ? new Map(middles(index, [pos]).map(([k, , text]) => [k, text])) : new Map();
+  const missing = (r, k) => (!here ? small('Not in this copy') : none(FIGURES[k].pos.includes(r.pos) ? 'No plays on record' : 'Not for his position')), few = (f, got) => h('span', { class: 'mx-proj' }, small('Too few'), small(`${got.count} of ${rateLeast(f.pos.includes(pos) ? pos : f.pos[0], index.regularThrough)} ${f.unit}`));
   const cell = (k, r) => { const f = FIGURES[k], got = get(k, r); if (!got) return missing(r, k); if (got.value === null) return few(f, got); if (!got.enough) return h('span', { class: 'mx-proj' }, Early(k, got), small(`${got.count} ${f.unit}`)); return h('span', { class: 'mx-proj' }, h('b', null, asText(f, got.value)), small(`${got.count} ${f.unit}`)); };
   return {
     ...Object.fromEntries(Object.entries(FIGURES).map(([k, f]) => [k, { label: f.label, phoneLabel: f.short, menuLabel: `${f.pos.join(' and ')}: ${f.label.toLowerCase().replace('epa', 'EPA').replace('cpoe', 'CPOE')}`, num: true, ...(top.has(k) ? { sub: `NFL middle ${top.get(k)}` } : {}), sortValue: (r) => get(k, r)?.value ?? null, render: (r) => cell(k, r) }])),
     // several positions in one table: his own position's rate and chances, each named. It has no order, because one position's rate can't be set against another's
     ef: { label: 'Efficiency and chances', sub: 'by his position', sortable: false, render: (r) => { const list = SHOWS[r.pos]; if (!list) return none('Not kept for his position'); if (!here) return small('Not in this copy'); const parts = list.map((k) => [FIGURES[k], get(k, r), k]).filter(([, g]) => g); if (!parts.length) return none('No plays on record');
-      return h('span', { class: 'mx-does' }, parts.map(([f, g, k]) => h('span', null, g.enough ? h('b', null, asText(f, g.value)) : g.value !== null ? Early(k, g) : small('Too few plays:'), small(g.value !== null ? ` ${/^[A-Z]{3}/.test(f.label) ? f.label : f.label.toLowerCase()} (${g.count})` : ` ${g.count} of ${LEAST[r.pos]} ${f.unit}`)))); } },
+      return h('span', { class: 'mx-does' }, parts.map(([f, g, k]) => h('span', null, g.enough ? h('b', null, asText(f, g.value)) : g.value !== null ? Early(k, g) : small('Too few plays:'), small(g.value !== null ? ` ${/^[A-Z]{3}/.test(f.label) ? f.label : f.label.toLowerCase()} (${g.count})` : ` ${g.count} of ${rateLeast(r.pos, index.regularThrough)} ${f.unit}`)))); } },
   };
 }
 /** A rate from a small sample: lighter than one that can be compared, with a sign that says so and how far off it could be. */

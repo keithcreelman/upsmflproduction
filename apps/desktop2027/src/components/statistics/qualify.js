@@ -2,6 +2,7 @@
 // minimum is half the weeks shown. Another one is this page's own: ranks everywhere else in the app keep the usual one.
 import {plural} from '../../format/index.js';
 import {withMinimum} from '../../data/player_index.js';
+import {RATE_LEAST,RATE_PARTS,rateLeast} from '../../data/minimums.js';
 import {filters} from './state.js';
 import {choice,segment} from './ui.js';
 const weeksOf=index=>index.games??index.to-index.from+1;
@@ -16,6 +17,12 @@ export function QualifyControls({index,lines,redraw}){
  const enough=lines.filter(r=>r.games>=index.ppgMinimum).length,of=weeksOf(index),usual=index.usualMinimum??index.ppgMinimum;
  return [segment('Show',[['yes','Qualified ('+enough+')'],['under','Not qualified ('+(lines.length-enough)+')'],['all','All ('+lines.length+')']],showing(),v=>{filters.minimum=v==='yes';filters.under=v==='under';redraw();}),
   choice('stats-least','Minimum',Array.from({length:of},(_,i)=>[i+1,plural(i+1,'game')]),index.ppgMinimum,v=>{filters.least=Number(v)===usual?null:{n:Number(v),of};redraw('stats-least');})];
+}
+/** How many chances a rate needs to be ranked: the usual number, or less. Only beside figures that have one. */
+export function RateMinimum({weeks,positions,redraw}){
+ const spots=positions.filter(p=>RATE_LEAST[p]),one=spots.length===1?spots[0]:null;if(!spots.length)return null;
+ const words=part=>part===0?'Any number':one?rateLeast(one,weeks,part)+' '+RATE_LEAST[one].unit:part===1?'The usual':Math.round(part*100)+'% of the usual';
+ return choice('stats-rate-least','Rates need',RATE_PARTS.map(p=>[p,words(p)]),filters.part,v=>{filters.part=Number(v);redraw('stats-rate-least');});
 }
 /** How many the choice leaves out, or null. */
 export const leftOut=(lines,index)=>{const n=lines.length-shownOf(lines,index).length,who=showing();return !n||who==='all'?null:n+(who==='yes'?' below':' at or above')+' the '+index.ppgMinimum+'-week minimum hidden';};

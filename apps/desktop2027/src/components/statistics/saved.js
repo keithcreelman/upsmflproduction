@@ -5,13 +5,14 @@ import {ownPlace} from '../../core/whose.js';
 import {SIM_FRANCHISES} from '../../data/sim_franchises.js';
 import {SavedLine} from '../kit/saved.js';
 import {PERIODS,POSITION_FILTERS} from './state.js';
+import {RATE_PARTS} from '../../data/minimums.js';
 import {menu,labeled} from './ui.js';
 export const VIEW_LIMIT=20;
 const viewKey=id=>'statsViews.'+id,SAVED_IN=['Player stats','Week by week','Consistency','Trends'],words=v=>v===undefined||Array.isArray(v)&&v.every(x=>typeof x==='string');
 const isView=v=>v&&typeof v.name==='string'&&v.name&&SAVED_IN.includes(v.section)&&(v.pos==='all'||POSITION_FILTERS.includes(v.pos))&&(['all','free'].includes(v.team)||SIM_FRANCHISES.some(f=>f.id===v.team))&&typeof v.minimum==='boolean'
  &&PERIODS.some(p=>p[0]===v.period?.kind)&&Array.isArray(v.hidden)&&typeof v.sort?.key==='string'&&['asc','desc'].includes(v.sort.dir)&&(v.sort.then===undefined||typeof v.sort.then?.key==='string'&&['asc','desc'].includes(v.sort.then.dir))
  // views saved before these existed don't have them
- &&(v.under===undefined||typeof v.under==='boolean')&&(v.least==null||Number.isInteger(v.least.n)&&Number.isInteger(v.least.of)&&v.least.n>0&&v.least.n<=v.least.of)&&(v.season==null||Number.isInteger(v.season))&&(v.vs==null||Number.isInteger(v.vs))&&(v.set===undefined||typeof v.set==='string')&&(v.listed===undefined||['all','DE','DT','LB','CB','S'].includes(v.listed))&&(v.each===undefined||['total','game'].includes(v.each))&&words(v.groups)&&(v.where===undefined||Array.isArray(v.where)&&v.where.every(w=>typeof w?.key==='string'&&Number.isFinite(w.least)));
+ &&(v.under===undefined||typeof v.under==='boolean')&&(v.least==null||Number.isInteger(v.least.n)&&Number.isInteger(v.least.of)&&v.least.n>0&&v.least.n<=v.least.of)&&(v.part===undefined||RATE_PARTS.includes(v.part))&&(v.season==null||Number.isInteger(v.season))&&(v.vs==null||Number.isInteger(v.vs))&&(v.set===undefined||typeof v.set==='string')&&(v.listed===undefined||['all','DE','DT','LB','CB','S'].includes(v.listed))&&(v.each===undefined||['total','game'].includes(v.each))&&words(v.groups)&&(v.where===undefined||Array.isArray(v.where)&&v.where.every(w=>typeof w?.key==='string'&&Number.isFinite(w.least)));
 /** Saved views for one franchise. Anything unreadable in storage is skipped, never guessed. */
 const viewPlace=(id,from)=>{if(from)return {store:from,key:viewKey(id)};const p=ownPlace(store);return {store:p.store,key:p.key(viewKey(id))};};
 export const savedViews=(id,from)=>{const p=viewPlace(id,from),v=p.store.get(p.key,[]);return Array.isArray(v)?v.filter(isView):[];};

@@ -14,7 +14,7 @@ test('statistics: nothing tried is no rate, one miss is 0.0%, and what isn’t r
   assert.equal(row(statRows('WR', { targets: 3 }, null, 1), 'Receiving yards').text, null);
 });
 test('statistics: a rate is ranked only among players with enough tries', () => {
-  const pool = [{ receptions: 9, targets: 10 }, { receptions: 1, targets: 1 }, { receptions: 5, targets: 10 }], rows = statRows('WR', pool[2], pool, 3);
+  const pool = [{ receptions: 9, targets: 11 }, { receptions: 1, targets: 1 }, { receptions: 5, targets: 11 }], rows = statRows('WR', pool[2], pool, 3);
   assert.deepEqual(row(rows, 'Catch rate').rank, { rank: 2, of: 2, above: 0 }); assert.equal(row(statRows('WR', pool[1], pool, 3), 'Catch rate').rank, null);
 });
 test('weekly sums: a missing week adds nothing and no weeks is not zero', () => {

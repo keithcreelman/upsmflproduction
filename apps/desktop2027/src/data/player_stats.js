@@ -2,11 +2,12 @@
 // recent scoring, pay against scoring, and the season's NFL games. Pure data, no page code and no reads: the answers from src/live/reads.js are passed in.
 //
 // The rules are the approved ones (scouting calculations, December 23, 2026):
-//   ranks compare every player at the position, and a rate needs a minimum number of attempts a week; a value of 0 is never ranked
+//   ranks compare every player at the position, and a rate needs a least number of chances (minimums.js); a value of 0 is never ranked
 //   "recent" needs eight scored weeks and is an average of what happened, never a forecast
 //   pay and scoring ranks use one list: players on a UPS roster with a salary, at his position, regular season
 //   "score like him" is up to ten veterans within 20% of his points a game, at least five, with one above and one below; rookie contracts are left out
 // Unknown stays null, never 0.
+import { RATE_LEAST, rateLeast } from './minimums.js';
 import { nflTeam as fromMfl } from '../format/index.js';
 import { isShare, isTeamTotal, shareKey } from './shares.js';
 
@@ -25,11 +26,13 @@ const per = (a, b, times = 1) => (o) => { const x = n(o, a), y = n(o, b); return
 // 50 yards and up: two ranges in the season totals, one in the weekly log
 const either = (parts, whole) => (o) => { const got = parts.map((k) => n(o, k)).filter((v) => v !== null); return got.length ? got.reduce((a, b) => a + b, 0) : n(o, whole); };
 const made50 = either(['fg_made_50_59', 'fg_made_60plus'], 'fg_made_50plus'), tried50 = either(['fg_att_50_59', 'fg_att_60plus'], 'fg_att_50plus');
-// [group, label, value, decimals, ranked, [field, a week], suffix]
+// [group, label, value, decimals, ranked, USUAL or [field, a week], suffix]
 const count = (group, label, key, ranked = true) => [group, label, typeof key === 'function' ? key : (o) => n(o, key), 0, ranked, null, ''];
 const rate = (group, label, value, decimals, least, suffix = '', ranked = true) => [group, label, value, decimals, ranked, least, suffix];
+/** This rate's least is the position's own, in minimums.js. */
+const USUAL = 'usual';
 const passing = [count('Passing', 'Passing yards', 'pass_yds'), count('Passing', 'Passing TD', 'pass_tds'), count('Passing', 'Interceptions', 'pass_ints', false),
-  rate('Passing', 'Completion rate', per('pass_cmp', 'pass_att', 100), 1, ['pass_att', 15], '%'), rate('Passing', 'Yards per attempt', per('pass_yds', 'pass_att'), 1, ['pass_att', 15]),
+  rate('Passing', 'Completion rate', per('pass_cmp', 'pass_att', 100), 1, USUAL, '%'), rate('Passing', 'Yards per attempt', per('pass_yds', 'pass_att'), 1, USUAL),
   count('Passing', 'Attempts', 'pass_att'), count('Passing', 'Sacks taken', 'pass_sacks', false), count('Passing', 'Air yards', 'passing_air_yards'), count('Passing', 'First downs', 'pass_first_downs'),
   rate('Passing', 'Average pass depth', per('passing_air_yards', 'pass_att'), 1, null, '', false), rate('Passing', 'Interception rate', per('pass_ints', 'pass_att', 100), 1, null, '%', false)];
 // sums of two fields: null unless both are here, so a missing one never reads as nothing
@@ -37,14 +40,14 @@ const both = (a, b) => (o) => { const x = n(o, a), y = n(o, b); return x === nul
 const lostFumbles = (group) => count(group, 'Fumbles lost', both('rush_fumbles_lost', 'rec_fumbles_lost'), false);
 const allTouchdowns = count('Scoring', 'Total TD', both('rush_tds', 'rec_tds'));
 const rushing = (back) => [count('Rushing', 'Rushing yards', 'rush_yds'), count('Rushing', 'Carries', 'rush_att'),
-  ...(back ? [rate('Rushing', 'Yards per carry', per('rush_yds', 'rush_att'), 1, ['rush_att', 5])] : []), count('Rushing', 'Rushing TD', 'rush_tds')];
+  ...(back ? [rate('Rushing', 'Yards per carry', per('rush_yds', 'rush_att'), 1, USUAL)] : []), count('Rushing', 'Rushing TD', 'rush_tds')];
 const receiving = (least) => [count('Receiving', 'Receiving yards', 'rec_yds'), count('Receiving', 'Targets', 'targets'), count('Receiving', 'Receptions', 'receptions'), count('Receiving', 'Receiving TD', 'rec_tds'),
-  rate('Receiving', 'Catch rate', per('receptions', 'targets', 100), 1, ['targets', least], '%'), rate('Receiving', 'Yards per target', per('rec_yds', 'targets'), 1, ['targets', least]), rate('Receiving', 'Yards per reception', per('rec_yds', 'receptions'), 1, ['targets', least]),
-  rate('Receiving', 'Average target depth', per('receiving_air_yards', 'targets'), 1, ['targets', least])];
+  rate('Receiving', 'Catch rate', per('receptions', 'targets', 100), 1, least, '%'), rate('Receiving', 'Yards per target', per('rec_yds', 'targets'), 1, least), rate('Receiving', 'Yards per reception', per('rec_yds', 'receptions'), 1, least),
+  rate('Receiving', 'Average target depth', per('receiving_air_yards', 'targets'), 1, least)];
 // worked out in shares.js, from every game he played and his team's own totals
 const shares = (...list) => list.map(([label, field]) => rate('Share of his team', label, (o) => n(o, shareKey(field)), 1, null, '%'));
 const near = (...list) => list.map(([label, key]) => count('Near the goal line', label, key));
-const catcher = (least) => [...receiving(least), count('Receiving', 'Air yards', 'receiving_air_yards'), count('Receiving', 'First downs', 'rec_first_downs'),
+const catcher = [...receiving(USUAL), count('Receiving', 'Air yards', 'receiving_air_yards'), count('Receiving', 'First downs', 'rec_first_downs'),
   ...shares(['Targets', 'targets'], ['Air yards', 'receiving_air_yards'], ['Receptions', 'receptions']),
   ...near(['Red-zone targets', 'targets_i20'], ['End-zone targets', 'targets_ez'], ['Red-zone catches', 'rec_i20'], ['Red-zone TD catches', 'rec_tds_i20'], ['Targets inside the 10', 'targets_i10'], ['Targets inside the 5', 'targets_i5']),
   count('Rushing', 'Carries', 'rush_att'), count('Rushing', 'Rushing yards', 'rush_yds'), count('Rushing', 'Rushing TD', 'rush_tds'), allTouchdowns, lostFumbles('Scoring')];
@@ -54,9 +57,9 @@ const DEFENSE = { tackles: ['Tackling', 'Tackles', 'def_tackles_total'], solo: [
 const defense = (...order) => order.map((k) => { const row = count(...DEFENSE[k]); if (k === 'sacks') row[3] = 1; return row; });
 const STATS = Object.freeze({
   QB: [...passing, ...rushing(false), ...near(['Red-zone attempts', 'pass_att_i20'], ['Red-zone TD passes', 'pass_tds_i20'], ['End-zone attempts', 'pass_att_ez'], ['Red-zone completions', 'pass_cmp_i20']), lostFumbles('Rushing')],
-  RB: [...rushing(true), count('Rushing', 'First downs', 'rush_first_downs'), ...receiving(1.5), ...shares(['Carries', 'rush_att'], ['Targets', 'targets']),
+  RB: [...rushing(true), count('Rushing', 'First downs', 'rush_first_downs'), ...receiving(['targets', 1.5]), ...shares(['Carries', 'rush_att'], ['Targets', 'targets']),
     ...near(['Red-zone carries', 'rush_att_i20'], ['Carries inside the 5', 'rush_att_i5'], ['Red-zone targets', 'targets_i20'], ['Carries inside the 10', 'rush_att_i10'], ['Red-zone rushing TD', 'rush_tds_i20'], ['Targets inside the 10', 'targets_i10'], ['Targets inside the 5', 'targets_i5'], ['Red-zone TD catches', 'rec_tds_i20']), allTouchdowns, lostFumbles('Scoring')],
-  WR: catcher(3), TE: catcher(2),
+  WR: catcher, TE: catcher,
   DL: defense('sacks', 'sackYards', 'hits', 'loss', 'tackles', 'solo', 'assists', 'forced', 'recovered', 'broken', 'picks', 'scores'),
   LB: defense('tackles', 'solo', 'assists', 'loss', 'sacks', 'sackYards', 'hits', 'broken', 'picks', 'forced', 'recovered', 'scores'),
   DB: defense('tackles', 'solo', 'assists', 'broken', 'picks', 'forced', 'recovered', 'loss', 'sacks', 'sackYards', 'hits', 'scores'),
@@ -74,14 +77,15 @@ export function place(value, all) {
   return { rank: 1 + all.filter((x) => x > value + 1e-9).length, of: all.length, above: all.length > 1 ? Math.round(100 * all.filter((x) => x < value - 1e-9).length / (all.length - 1)) : null };
 }
 const shown = (v, decimals, suffix) => (v === null ? null : v.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + suffix);
-/** One row a statistic: { group, label, value, text, rank }. totals: his own sums. pool: every player's sums at the position, or null for no ranks. weeks: how many the sums cover. */
-export function statRows(pos, totals, pool, weeks) {
+/** One row a statistic: { group, label, value, text, rank, sample }. sample: { had, least, field } for a rate with a least number of chances, else null. part: the share of the usual least an owner chose. totals: his own sums. pool: every player's sums at the position, or null for no ranks. weeks: how many the sums cover. */
+export function statRows(pos, totals, pool, weeks, part = 1) {
   return (STATS[pos] ?? []).map(([group, label, value, decimals, ranked, least, suffix]) => {
-    const enough = (o) => { const had = least ? n(o, least[0]) : null; return !least || (had !== null && had >= least[1] * weeks); };
+    const field = least === USUAL ? RATE_LEAST[pos].field : least?.[0], needs = !least ? null : least === USUAL ? rateLeast(pos, weeks, part) : least[1] * weeks;
+    const enough = (o) => { const had = least ? n(o, field) : null; return !least || (had !== null && had >= needs); };
     const mine = totals ? value(totals) : null;
     // rounded here the way the approved page rounds, so a printed value and its rank can't disagree
     const rank = mine !== null && ranked && mine !== 0 && pool && enough(totals) ? place(mine, pool.filter(enough).map(value).filter((v) => v !== null)) : null;
-    return Object.freeze({ group, label, value: mine, text: shown(mine, decimals, suffix), rank });
+    return Object.freeze({ group, label, value: mine, text: shown(mine, decimals, suffix), rank, sample: least && totals ? { had: n(totals, field), least: Math.ceil(needs), field } : null });
   });
 }
 /** His own sums over some weeks of the weekly log. null when there are none. A share is never added up: ask for the weeks together (profile_saved.js, savedChances). */
