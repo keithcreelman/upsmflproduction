@@ -37,6 +37,12 @@ test('Statistics: every view fits, passes the accessibility check and shows no b
 }));
 /** Opens a Trends lens and waits for it. */
 const lens=async(v,name)=>{await v.press('Lens',name);};
+test('Player stats: a share is over every game he played, one that can’t be known says why, and a figure some of his games aren’t in has a dot that says so when tapped',{skip:!tools},()=>site(async open=>{
+ const {page,press,row,cell,done}=await open('Player stats',{width:375});await press('Position','WR');await page.fill('#stats-search','Virgil');assert.match(await cell('Reggie Virgil','u:share'),/^5\.4%$/);
+ await press('Position','TE');await page.fill('#stats-search','Klare');assert.equal(await cell('Max Klare','u:share'),'Team unknown');await row('Max Klare').locator('.kit-noshare').first().click();await page.getByText(/team he was on that week isn’t settled/).first().waitFor();
+ await press('Position','DB');await page.fill('#stats-search','Brandon Stephens');assert.equal(await row('Brandon Stephens').locator('.kit-cover:visible').count(),1,'one dot, not one on each figure');const dot=row('Brandon Stephens').locator('.kit-cover').first(),size=await dot.boundingBox();assert.ok(size.width>=24&&size.height>=24,JSON.stringify(size));await dot.scrollIntoViewIfNeeded();await dot.click();await page.getByText('From 12 of his 13 games. Statistics for the other one are missing.').first().waitFor();assert.match(page.url(),/player-stats$/,'the tap doesn’t open his page');
+ assert.deepEqual(await runAxe(page,tools.axeSource,'main'),[]);await done();
+}));
 test('Player stats: the approved columns are there without a button, ranks and counts are named, my team is marked, and the column menu changes the table',{skip:!tools},()=>site(async open=>{
  // Before, football figures waited behind a position and a "Stats" button. The approved table opens with them, so the checks read them at once.
  const {page,main,press,row,cell,done}=await open('Player stats',{width:1280,theme:'dark'}),head=()=>page.locator('.st-research thead').innerText();

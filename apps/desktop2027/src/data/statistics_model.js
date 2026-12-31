@@ -4,7 +4,8 @@
 // (player_stats.js), so a figure can't differ between the two.
 import {STATISTICS_TEXT} from './statistics_book.js';
 import {statRows} from './player_stats.js';
-import {aGame,scoresOf,sortSums,sortWeeks} from './games.js';
+import {aGame,coverOf,scoresOf,sortSums,sortWeeks} from './games.js';
+import {boxOnFile,chancesNow,chancesPast,isShare,isTeamTotal,shareSums,sumNames} from './shares.js';
 import {figures,rankAll,placeWeeks} from './player_index.js';
 import {POSITIONS} from '../format/index.js';
 let parsed=null;
@@ -55,13 +56,15 @@ export function recentIndex(index,games=RECENT_GAMES){
 // ---------- NFL box scores ----------
 /** The saved copy leaves the zeros at the end of a line off, so a place past the end is a recorded zero, not an unknown. */
 const at=(line,i)=>i<line.length?line[i]:0;
-/** His own sums, in the player page's names. */
-const named=(fields,line)=>Object.fromEntries(fields.map((k,i)=>[k,at(line,i)]));
-const entry=(lines,games,zero,missing,unscored,team,totals,counted)=>({lines,games,zero,missing,unscored,team,totals,counted});
+/** His own sums, in the player page's names. A team's total isn't his: shares.js has those. */
+const named=(fields,line)=>Object.fromEntries(fields.map((k,i)=>[k,at(line,i)]).filter(([k])=>!isTeamTotal(k)));
+const entry=(lines,games,zero,missing,unscored,team,totals,counted,chances=null,cover=null)=>{const parts=shareSums(chances),with_=t=>t&&{...t,...parts},all=with_(totals);return {lines,games,zero,missing,unscored,team,totals:all,counted:counted===totals?all:with_(counted),chances,cover};};
 /**
  * Every player's NFL box score sums over some weeks: {through, weeks, byId: Map(id → entry), missing: Map(id → scored weeks that can't be matched to statistics)}, or null when they aren't here.
  * An entry: totals, everything he has a box score for; lines, how many weeks that is; games, his weeks with an MFL score that a figure a game divides by, and counted, the sums over those (games.js: read
  * them only through aGame()). zero: games with no NFL statistic. missing: scored weeks whose statistics aren't here. unscored: box scores in weeks MFL has no score for.
+ * cover: {used, of} when the statistics of some of his games are missing, else null (games.js).
+ * chances: his part of his NFL team's, {targets: {his, team, share}, ...}, or null when it isn't known (shares.js); each percent also stands in totals and counted as share_targets and so on.
  * A player who played and has no NFL statistic at all is here with zeros. One whose statistics can't be found isn't: he is in `missing`. One in neither had no game.
  * index: the players and their MFL scores, for the season asked about. only: id → the weeks to keep for him, for a period that differs from player to player.
  * This season has every week. A past season has its whole UPS regular season and nothing smaller, so any other weeks are null rather than a near guess, and games and counted are null when its two counts can't both be right.
@@ -74,7 +77,7 @@ export function boxTotals(book,index,from,to,{only=null,positionOf=id=>index.byI
   for(const [number,group,team,,line] of s.players){
    const id=String(number),fields=book.fields[book.groups[group]],scores=scoresOf(index.byId.get(id)).slice(0,s.regular),lines=line?line[0]:0,sorted=sortSums(scores,lines);
    if(!sorted){const n=scores.filter(v=>typeof v==='number').length;if(n)missing.set(id,n);if(!line)continue;}
-   const totals=named(fields,line?line.slice(1):[]);byId.set(id,entry(lines,sorted?.games??null,sorted?.zero??null,0,0,team,totals,sorted?totals:null));
+   const totals=named(fields,line?line.slice(1):[]);byId.set(id,entry(lines,sorted?.games??null,sorted?.zero??null,0,0,team,totals,sorted?totals:null,chancesPast(book,season,id,book.groups[group],fields,line?line.slice(1):null),sorted?null:coverOf(lines,scores.filter(v=>typeof v==='number').length,true)));
   }
   return {through:s.regular,weeks:s.regular,byId,missing};
  }
@@ -82,27 +85,28 @@ export function boxTotals(book,index,from,to,{only=null,positionOf=id=>index.byI
  const lined=new Map(s.players.map(([number,weeks])=>[String(number),weeks])),span=Array.from({length:last-from+1},(_,i)=>from+i);
  for(const id of new Set([...lined.keys(),...index.byId.keys()])){
   const fields=book.fields[positionOf(id)],all=lined.get(id)??[],kept=only?only.get(id)??new Set():null;if(!fields)continue;
-  const weeks=kept?span.filter(w=>kept.has(w)):span,inside=new Set(weeks),mine=all.filter(w=>inside.has(w[0])),at_=sortWeeks(scoresOf(index.byId.get(id)),new Set(mine.map(w=>w[0])),weeks,all.length>0);
+  const weeks=kept?span.filter(w=>kept.has(w)):span,inside=new Set(weeks),mine=all.filter(w=>inside.has(w[0])),at_=sortWeeks(scoresOf(index.byId.get(id)),new Set(mine.map(w=>w[0])),weeks,all.length>0,w=>boxOnFile(book,id,w));
   if(at_.missing.length)missing.set(id,at_.missing.length);
   const games=at_.played.length+at_.zero.length;if(!mine.length&&!games)continue;
-  const add=list=>{const sums=named(fields,[]);for(const w of list)fields.forEach((k,i)=>{sums[k]=tenth(sums[k]+at(w,i+2));});return sums;},totals=add(mine);
-  byId.set(id,entry(mine.length,games,at_.zero.length,at_.missing.length,at_.unscored.length,mine.at(-1)?.[1]??all.findLast(w=>w[0]<from)?.[1]??all[0]?.[1]??null,totals,at_.unscored.length?add(mine.filter(w=>at_.played.includes(w[0]))):totals));
+  const add=list=>{const sums=named(fields,[]);for(const w of list)fields.forEach((k,i)=>{if(k in sums)sums[k]=tenth(sums[k]+at(w,i+2));});return sums;},totals=add(mine);
+  const chances=chancesNow(book,id,positionOf(id),new Map(mine.map(w=>[w[0],{team:w[1],sums:named(fields,w.slice(2))}])),[...at_.played,...at_.zero]);
+  byId.set(id,entry(mine.length,games,at_.zero.length,at_.missing.length,at_.unscored.length,mine.at(-1)?.[1]??all.findLast(w=>w[0]<from)?.[1]??all[0]?.[1]??null,totals,at_.unscored.length?add(mine.filter(w=>at_.played.includes(w[0]))):totals,chances,coverOf(games,games+at_.missing.length)));
  }
  return {through:last,weeks:only?RECENT_GAMES:last-from+1,byId,missing};
 }
-/** The same shape from an answer that has only each player's season sums and how many box scores they hold: [{mfl_id, games, s}]. */
+/** The same shape from an answer that has only each player's season sums and how many box scores they hold: [{mfl_id, games, s}]. Its team totals leave out the games he had none in, so there are no shares. */
 export function boxesFromSums(players,index,to){
  const byId=new Map();
- for(const p of players){const id=String(p.mfl_id),lines=p.games??null,totals=p.s??{},sorted=lines===null?null:sortSums(scoresOf(index.byId.get(id)).slice(0,to),lines);byId.set(id,entry(lines,sorted?.games??null,sorted?.zero??null,0,0,null,totals,sorted?totals:null));}
+ for(const p of players){const id=String(p.mfl_id),lines=p.games??null,totals=Object.fromEntries(Object.entries(p.s??{}).filter(([k])=>!isTeamTotal(k))),sorted=lines===null?null:sortSums(scoresOf(index.byId.get(id)).slice(0,to),lines);byId.set(id,entry(lines,sorted?.games??null,sorted?.zero??null,0,0,null,totals,sorted?totals:null));}
  return {through:to,weeks:to,byId,missing:new Map()};
 }
 /** The team each player was on, by week, from the weeks he has a line in: Map(id -> [[week, team]]), or null when this copy hasn't got the season. */
 export function teamWeeks(book,season){const s=seasonOf(book,season);return !s||season!==book.season?null:new Map(s.players.map(([number,weeks])=>[String(number),weeks.map(w=>[w[0],w[1]])]));}
-const perGame=box=>Object.fromEntries(Object.keys(box.totals).map(k=>[k,aGame(box,t=>t[k])]));
+const perGame=box=>Object.fromEntries(Object.keys(box.totals).map(k=>[k,isShare(k)?box.totals[k]:aGame(box,t=>t[k])]));
 /** The statistics a set of positions has, in order: [{group, label, key}]. A statistic nobody has a figure for is left out. */
 export function statColumns(positions,book){
  const out=new Map();
- for(const pos of positions){const has=new Set(statRows(pos,Object.fromEntries((book.fields[pos]??[]).map(k=>[k,1])),null,1).filter(r=>r.value!==null).map(r=>r.group+'|'+r.label));
+ for(const pos of positions){const has=new Set(statRows(pos,Object.fromEntries(sumNames(book.fields[pos]??[]).map(k=>[k,1])),null,1).filter(r=>r.value!==null).map(r=>r.group+'|'+r.label));
   for(const {group,label} of statRows(pos,null,null,1))if(has.has(group+'|'+label))out.set(group+'|'+label,{group,label});}
  return [...out.values()].map(c=>({...c,key:'s:'+c.group+':'+c.label}));
 }

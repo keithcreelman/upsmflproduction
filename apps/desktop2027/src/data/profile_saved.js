@@ -2,6 +2,7 @@
 // in when it isn't here. A season's NFL box scores are kept week by week only for the season being played; earlier ones have the UPS regular season as one sum.
 // Pure data, no page code and no reads. Unknown stays null.
 import {pastIndex,bookSeasons,boxTotals,pointsAgainst} from './statistics_model.js';
+import {isTeamTotal,weekShares} from './shares.js';
 
 const kept=new WeakMap();
 const once=(owner,key,make)=>{if(!kept.has(owner))kept.set(owner,new Map());const m=kept.get(owner);if(!m.has(key))m.set(key,make());return m.get(key);};
@@ -11,8 +12,11 @@ const now=(book,index)=>book&&book.season===index.season?book.seasons[book.seaso
 export function savedBox(book,index,p){
  const s=now(book,index),fields=book?.fields[p.pos];if(!s||!fields)return null;
  const lines=once(s,'lines',()=>new Map(s.players.map(([id,weeks])=>[String(id),weeks]))).get(p.id)??[];
- return {through:s.through,weeks:lines.map(w=>({week:w[0],box:{team:w[1],...Object.fromEntries(fields.map((k,i)=>[k,i+2<w.length?w[i+2]:0]))}}))};
+ return {through:s.through,weeks:lines.map(w=>({week:w[0],box:lineOf(book,p,fields,w)}))};
 }
+const lineOf=(book,p,fields,w)=>{const sums=Object.fromEntries(fields.map((k,i)=>[k,i+2<w.length?w[i+2]:0]).filter(([k])=>!isTeamTotal(k)));return {team:w[1],...sums,...weekShares(book,p.id,p.pos,w[0],w[1],sums)};};
+/** His part of his NFL team's chances this season over some weeks together, or null when it isn't known (shares.js). */
+export const savedChances=(book,index,p,from,to)=>now(book,index)?boxTotals(book,index,from,to)?.byId.get(p.id)?.chances??null:null;
 /** Every player's sums at his position through one week, as the season answer gives them: its `games` is how many box scores the sums hold. */
 export function savedPool(book,index,pos,through){
  const s=now(book,index);if(!s||!book.fields[pos])return null;
@@ -55,7 +59,7 @@ export function careerOf(seasons){
 export function seasonLine(book,index,p,season){
  const past=book&&season!==index.season?pastIndex(book,season,index):null,q=past?.byId.get(p.id);if(!q)return null;
  const box=boxTotals(book,past,1,past.regularThrough),mine=box?.byId.get(p.id);
- return {index:past,p:q,foes:book.seasons[season]?.foes?.[q.team]??null,totals:mine?.lines?mine.totals:null,pool:box?[...box.byId].filter(([id,b])=>b.lines&&past.byId.get(id)?.pos===q.pos).map(([,b])=>b.totals):null};
+ return {index:past,p:q,foes:book.seasons[season]?.foes?.[q.team]??null,totals:mine?.lines?mine.totals:null,chances:mine?.chances??null,pool:box?[...box.byId].filter(([id,b])=>b.lines&&past.byId.get(id)?.pos===q.pos).map(([,b])=>b.totals):null};
 }
 /** This season's points while a UPS team had him, and the part scored from its starting lineup: [{franchiseId, weeks, points, started, inLineup}], in order. */
 export function pointsByTeam(p){

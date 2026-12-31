@@ -4,15 +4,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { APP } from './lib/files.mjs';
 import { readStatistics } from '../scripts/lib/statistics_snapshot.mjs';
-import { RED_ZONE_NOTE, TEAM_LEAST, redZoneSums, zoneTo } from '../src/data/red_zone.js';
+import { RED_ZONE_NOTE, redZoneSums, zoneTo } from '../src/data/red_zone.js';
+import { TEAM_LEAST } from '../src/data/shares.js';
+import { boxTotals, pastIndex } from '../src/data/statistics_model.js';
 
 const book = readStatistics(APP), zone = book.red_zone, FIRST = 2011, GROUPS = book.groups;
 const made = (more = {}) => ({ seasons: { 2026: { regular: 14, through: 3, players: [[1, [[1, 'DET'], [2, 'DET'], [3, 'DET']]], [2, [[1, 'BUF'], [2, 'BUF']]], [3, [[2, 'NO']]]] }, 2025: { regular: 14 } },
   red_zone: { season: 2026, through: 3, fields: ['in20', 'in10', 'in5', 'td', 'team20', 'kneels'], players: [[1, [[1, 5, 3, 1, 1, 6], [2, 0, 0, 0, 0, 5], [3, 9, 9, 9, 9, 9]]], [2, [[1, 6, 1, 0, 0, 14, 2]]], [3, [[2]]]], past: { 2025: [[1, 12, 40, 20, 10, 8, 50], [4, 1]] } }, ...more });
 
 test('sums, by hand: only the weeks asked for, zeros left off the end of a line count, and a game with none is a real 0', () => {
-  const s = redZoneSums(made(), 2026, 1, 2); assert.deepEqual(s.get('1'), { in20: 5, in10: 3, in5: 1, td: 1, kneels: 0, team20: 11, lines: 2, share: null });
-  assert.deepEqual(redZoneSums(made(), 2026, 2, 2).get('1'), { in20: 0, in10: 0, in5: 0, td: 0, kneels: 0, team20: 5, lines: 1, share: null }); assert.equal(redZoneSums(made(), 2026, 2, 2).get('3').in20, 0, 'he played, and his team had none either');
+  const s = redZoneSums(made(), 2026, 1, 2); assert.deepEqual(s.get('1'), { in20: 5, in10: 3, in5: 1, td: 1, kneels: 0, lines: 2 });
+  assert.deepEqual(redZoneSums(made(), 2026, 2, 2).get('1'), { in20: 0, in10: 0, in5: 0, td: 0, kneels: 0, lines: 1 }); assert.equal(redZoneSums(made(), 2026, 2, 2).get('3').in20, 0, 'he played and had none');
   assert.ok(Object.isFrozen(s.get('1')));
 });
 test('unknown is never 0: a game whose plays aren’t saved, a player who isn’t listed, weeks this copy hasn’t got and a copy without the section', () => {
@@ -22,28 +24,27 @@ test('unknown is never 0: a game whose plays aren’t saved, a player who isn’
   for (const none of [null, undefined, {}, { ...b, red_zone: undefined }, { ...b, red_zone: { ...b.red_zone, fields: ['in5', 'in10', 'in20', 'td', 'team20', 'kneels'] } }]) assert.equal(redZoneSums(none, 2026, 1, 2), null);
 });
 test('an earlier season answers for its whole regular season and nothing else', () => {
-  const b = made(); assert.equal(redZoneSums(b, 2025, 1, 14).get('1').share, 80); assert.deepEqual(redZoneSums(b, 2025, 1, 14).get('4'), { in20: 0, in10: 0, in5: 0, td: 0, kneels: 0, team20: 0, lines: 1, share: null });
+  const b = made(); assert.equal(redZoneSums(b, 2025, 1, 14).get('1').in20, 40); assert.deepEqual(redZoneSums(b, 2025, 1, 14).get('4'), { in20: 0, in10: 0, in5: 0, td: 0, kneels: 0, lines: 1 });
   for (const [from, to] of [[1, 13], [2, 14], [1, 17], [5, 5]]) assert.equal(redZoneSums(b, 2025, from, to), null); assert.equal(redZoneSums(b, 2010, 1, 13), null, 'no season before the first');
 });
-test('a share needs twenty team chances, the closer counts never get one, and the note says what is left out', () => {
-  assert.equal(TEAM_LEAST, 20); const with_ = (team) => { const b = made(); b.red_zone.players[0][1] = [[1, 6, 0, 0, 0, team], [2], [3]]; return redZoneSums(b, 2026, 1, 3).get('1').share; };
-  assert.equal(with_(19), null); assert.equal(with_(20), 30); assert.match(RED_ZONE_NOTE, /Kneel-downs are left out[^.]*official rushing statistics still include them/);
-  assert.deepEqual(Object.keys(redZoneSums(made(), 2026, 1, 1).get('1')), ['in20', 'in10', 'in5', 'td', 'kneels', 'team20', 'lines', 'share']);
+test('the counts carry no team total and no share, because those have one place of their own (shares.js), and the note says what is left out', () => {
+  assert.equal(TEAM_LEAST, 20); assert.match(RED_ZONE_NOTE, /Kneel-downs are left out[^.]*official rushing statistics still include them/);
+  assert.deepEqual(Object.keys(redZoneSums(made(), 2026, 1, 1).get('1')), ['in20', 'in10', 'in5', 'td', 'kneels', 'lines']);
 });
 test('the saved copy, this season: five players, Weeks 1 to 14', () => {
-  const s = redZoneSums(book, 2026, 1, 14), box = new Map(book.seasons[2026].players), sum = (id, pos, key) => { const at = book.fields[pos].indexOf(key) + 2; return box.get(Number(id)).filter((w) => w[0] <= 14).reduce((a, w) => a + (w[at] ?? 0), 0); };
+  const s = redZoneSums(book, 2026, 1, 14), parts = boxTotals(book, index, 1, 14).byId, box = new Map(book.seasons[2026].players), sum = (id, pos, key) => { const at = book.fields[pos].indexOf(key) + 2; return box.get(Number(id)).filter((w) => w[0] <= 14).reduce((a, w) => a + (w[at] ?? 0), 0); };
   // [id, position, in 20, in 10, in 5, his rushing touchdowns from anywhere, the ones from inside the 20, kneel-downs, his team's runs inside the 20]
   for (const [name, id, pos, in20, in10, in5, every, td, kneels, team20] of [['Gibbs', 16162, 'RB', 63, 34, 23, 17, 14, 0, 72], ['Henry', 12626, 'RB', 56, 34, 23, 12, 11, 0, 70], ['Allen', 13589, 'QB', 28, 18, 16, 12, 11, 10, 93], ['Burrow', 14777, 'QB', 15, 9, 7, 5, 5, 9, 55]]) {
-    const r = s.get(String(id)); assert.match(book.names[id], new RegExp(name)); assert.deepEqual([r.in20, r.in10, r.in5, r.td, r.kneels, r.team20], [in20, in10, in5, td, kneels, team20], name); assert.equal(sum(id, pos, 'rush_tds'), every, name + ', every rushing touchdown'); assert.ok(Math.abs(r.share - (100 * in20) / team20) < 1e-9);
+    const r = s.get(String(id)); assert.match(book.names[id], new RegExp(name)); assert.deepEqual([r.in20, r.in10, r.in5, r.td, r.kneels], [in20, in10, in5, td, kneels], name); const c = parts.get(String(id)).chances.rush_in20; assert.deepEqual([c.his, c.team], [in20, team20], name + ', every game he played has a line'); assert.equal(sum(id, pos, 'rush_tds'), every, name + ', every rushing touchdown'); assert.ok(Math.abs(c.share - (100 * in20) / team20) < 1e-9);
   }
-  assert.equal(Math.round(s.get('16162').share), 88); assert.equal(redZoneSums(book, 2026, 1, 15).size, zone.players.length); assert.equal(redZoneSums(book, 2026, 1, 16), null, 'Week 16 isn’t in this copy');
+  assert.equal(Math.round(parts.get('16162').chances.rush_in20.share), 88); assert.equal(redZoneSums(book, 2026, 1, 15).size, zone.players.length); assert.equal(redZoneSums(book, 2026, 1, 16), null, 'Week 16 isn’t in this copy');
 });
 test('the saved copy, every season: closer counts are part of wider ones, and they agree with what it already had', () => {
   assert.deepEqual(Object.keys(zone.past).map(Number), Array.from({ length: 15 }, (_, i) => FIRST + i)); let checked = 0;
   for (const [year, s] of Object.entries(book.seasons)) {
     const now = Number(year) === 2026, sums = redZoneSums(book, Number(year), 1, now ? s.through : s.regular), listed = new Map(now ? [] : s.players.map((p) => [String(p[0]), p]));
     for (const [id, r] of sums) {
-      assert.ok(r.in5 <= r.in10 && r.in10 <= r.in20 && r.in20 <= r.team20 && r.td <= r.in20 && r.lines > 0, year + ' ' + id); assert.equal(r.share === null, r.team20 < TEAM_LEAST); if (now) continue;
+      assert.ok(r.in5 <= r.in10 && r.in10 <= r.in20 && r.td <= r.in20 && r.lines > 0, year + ' ' + id); if (now) continue;
       const p = listed.get(id), pos = GROUPS[p[1]], of = (key) => p[4][book.fields[pos].indexOf(key) + 1] ?? 0; checked++; assert.ok(['QB', 'RB'].includes(pos)); assert.equal(r.lines, p[4][0], 'the games in his box score');
       assert.ok(of('rush_att') >= r.in20 + r.kneels && of('rush_tds') >= r.td, year + ' ' + id); if (pos === 'RB') assert.deepEqual([r.in20, r.in5], [of('rush_att_i20'), of('rush_att_i5')], year + ' ' + id);
     }
@@ -82,10 +83,10 @@ test('Player Profile, a quarterback: kneel-downs on their own line, and Top-12 W
   assert.ok(STARTABLE_LEAST > 1);
 });
 test('Player Profile: an earlier season has its own figures, and what isn’t on record says so and is never a zero', () => {
-  const past = page('Derrick Henry', 'Performance', { view: { season: 2020 } }), z = redZoneSums(book, 2020, 1, 13).get('12626'); assert.equal(past.stats.find((r) => r[0] === 'Rush in 20')[1], String(z.in20)); assert.match(past.text, new RegExp(`Team share: ${z.in20} of ${z.team20} team chances, ${Math.round(z.share)}%`)); assert.match(past.text, /2020, Weeks 1–13/);
+  const past = page('Derrick Henry', 'Performance', { view: { season: 2020 } }), z = redZoneSums(book, 2020, 1, 13).get('12626'), c = boxTotals(book, pastIndex(book, 2020, index), 1, 13).byId.get('12626').chances.rush_in20; assert.equal(c.his, z.in20); assert.equal(past.stats.find((r) => r[0] === 'Rush in 20')[1], String(z.in20)); assert.match(past.text, new RegExp(`Team share: ${c.his} of ${c.team} team chances, ${Math.round(c.share)}%`)); assert.match(past.text, /2020, Weeks 1–13/);
   const { red_zone, ...without } = book, none = page('Josh Allen', 'Performance', { from: without }); assert.match(none.text, /Red-zone rushingNot on record/);  assert.ok(page('Jahmyr Gibbs', 'Performance', { from: without }).stats.some((r) => r[0] === 'Rush in 20'), 'with no block, the older figures stay');
   assert.doesNotMatch(page('CeeDee Lamb', 'Performance').text, /Red-zone rushing|Team share:/, 'quarterbacks and running backs only');
-  assert.equal(shareText({ in20: 6, team20: 14, share: null }), '6 of 14'); assert.match(shareText({ in20: 0, team20: 0, share: null }), /had no rush inside the 20/); assert.equal(officialText(5, 1), 'Official rush attempts 5, 1 of them a kneel-down'); assert.equal(officialText(1088, 0), 'Official rush attempts 1,088, no kneel-downs');
+  assert.equal(shareText({ his: 6, team: 14, share: null }), '6 of 14'); assert.match(shareText({ his: 0, team: 0, share: null }), /had no rush inside the 20/); assert.match(shareText(null), /not on record.*isn’t settled/); assert.equal(officialText(5, 1), 'Official rush attempts 5, 1 of them a kneel-down'); assert.equal(officialText(1088, 0), 'Official rush attempts 1,088, no kneel-downs');
 });
 
 // ---------- on the Statistics page ----------

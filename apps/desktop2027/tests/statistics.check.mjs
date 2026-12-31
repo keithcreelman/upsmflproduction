@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {withChances} from './lib/chances.mjs';
 import assert from 'node:assert/strict';
 import {samplePlayers,rankSamplePlayers} from '../src/data/sim_players.js';
 import {statisticsPopulation,weeklyFinish,scoreWindow,researchRow,displayStatistics} from '../src/data/sim_statistics.js';
@@ -160,8 +161,8 @@ test('Percentile is the share of the group with that figure or less, as the scor
  assert.deepEqual(percentiles([4,1,2,2,null]),[100,25,75,75,null]);assert.deepEqual(percentiles([]),[]);assert.deepEqual(percentiles([null]),[null]);
 });
 test('Football figures a week at a time: no game is absent, a game with none is a zero, and a past season has none',()=>{
- const book={season:2026,fields:{RB:['rush_att','targets']},groups:['RB'],seasons:{2026:{through:4,players:[[7,[[1,'DET',12,3],[3,'DET',9]]]]},2025:{regular:14,players:[]}}},index={season:2026,byId:new Map([['7',{id:'7',pos:'RB',weeks:[15,null,9,0]}]])},at=w=>boxTotals(book,index,w,w).byId.get('7');
- assert.deepEqual(at(1).totals,{rush_att:12,targets:3});assert.equal(at(2),undefined);assert.equal(at(3).totals.targets,0);assert.deepEqual([at(4).totals.targets,at(4).games,at(4).lines],[0,1,0]);assert.equal(boxTotals(book,{...index,season:2025},3,3),null);
+ const book=withChances({season:2026,fields:{RB:['rush_att','targets']},groups:['RB'],seasons:{2026:{through:4,players:[[7,[[1,'DET',12,3],[3,'DET',9]]]]},2025:{regular:14,players:[]}}},{teams:['DET','GB']}),index={season:2026,byId:new Map([['7',{id:'7',pos:'RB',weeks:[15,null,9,0]}]])},at=w=>boxTotals(book,index,w,w).byId.get('7');
+ assert.deepEqual(at(1).totals,{rush_att:12,targets:3,share_targets:10,share_rush_att:48});assert.equal(at(2),undefined);assert.equal(at(3).totals.targets,0);assert.deepEqual([at(4).totals.targets,at(4).games,at(4).lines],[0,1,0]);assert.equal(boxTotals(book,{...index,season:2025},3,3),null);
 });
 test('Statistics: a guarantee MFL rounded to the nearest hundred is given exactly, and one on a small contract as recorded',()=>{
  assert.deepEqual(recordedGuarantee({tcv:51000,recordedGuarantee:38300}),{amount:38250,share:true});

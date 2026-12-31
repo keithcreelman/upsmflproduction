@@ -15,7 +15,9 @@ import {weeksText} from '../standings/as_of.js';
 import {boxTotals,statColumns,statReader} from '../../data/statistics_model.js';
 import {GAME_WORDS,GAME_NOTE} from '../../data/games.js';
 import {USE,WAITING,ZONE_COLUMNS,SAME_AS_ZONE,columnName,hasZone,standardGroups,filterChoices,withheldFilters,isDefense,isKicking} from '../../data/statistics_columns.js';
-import {redZoneSums,NO_RUSHES,RED_ZONE_NOTE,TEAM_LEAST} from '../../data/red_zone.js';
+import {redZoneSums,NO_RUSHES,RED_ZONE_NOTE} from '../../data/red_zone.js';
+import {NoShare,covered} from '../kit/cover.js';
+import {SHARE_NOTE,TEAM_LEAST} from '../../data/shares.js';
 import {changesFor} from '../../data/stat_corrections.js';
 import {halfUp,halfUpText} from '../../data/half_up.js';
 import {none,note,ranked,POSITION_NAMES,boxSource,archiveSource} from './parts.js';
@@ -59,8 +61,8 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
  const use=positions.length?USE[pos]:[],changes=past?new Map():changesFor(index);
  const lines=index.players.filter(p=>inPosition(p.pos,pos)).map(p=>{const b=box?.byId.get(p.id);
   const four=past?null:scoringSplit(full.byId.get(p.id),full);
-  const red=zoneOf(p);
-  return {...statLine(p),four,red,...Object.fromEntries(ZONE_COLUMNS.map(c=>[c.key,red?red[c.field]:null])),...Object.fromEntries(CATEGORIES.map(([k])=>['cat:'+k,four&&!four.few?four.share[k]:null])),perWeek:p.points===null?null:p.points/weeks,nfl:b?.lines??null,use:Object.fromEntries(use.map(c=>[c.key,b?c.value(b):null])),stat:key=>reader?.value(p.id,key)??null};});
+  const counts=zoneOf(p),red=counts?{...counts,part:b?.chances?.rush_in20??null,share:b?.chances?.rush_in20?.share??null}:null;
+  return {...statLine(p),four,red,...Object.fromEntries(ZONE_COLUMNS.map(c=>[c.key,red?red[c.field]:null])),...Object.fromEntries(CATEGORIES.map(([k])=>['cat:'+k,four&&!four.few?four.share[k]:null])),perWeek:p.points===null?null:p.points/weeks,nfl:b?.lines??null,box:b??null,use:Object.fromEntries(use.map(c=>[c.key,b?c.value(b):null])),stat:key=>reader?.value(p.id,key)??null};});
  const any=lines.filter(r=>r.games),enough=any.filter(r=>r.games>=index.ppgMinimum),mine=r=>r.p.franchiseId===franchiseId,unmatched=box?any.filter(r=>box.missing.has(r.p.id)).length:0;
  const kept=viewState('statistics:players',{shown:PAGE_SIZE});let {shown}=kept.now,matching=[];
  // ---- where each one stands: the share of the position at or below that figure, among those who meet the minimum
@@ -88,12 +90,12 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
  // ---- columns by group
  const statText=(v,label)=>v===null?null:(filters.each==='game'||/rate|per |Average/i.test(label)||!Number.isInteger(v)?halfUpText(v):v.toLocaleString('en-US'));
  const waiting=k=>({key:'x:'+k,label:WAITING[k].label,sub:stateWord(WAITING[k].state),num:true,waits:true,render:()=>noFigure(WAITING[k].why)});
- const useText=c=>r=>{const v=r.use[c.key];return v===null?none('–'):c.decimals?halfUpText(v,c.decimals)+(/%|share/.test(c.label)?'%':''):v.toLocaleString('en-US');};
- const statColumn=c=>numeric(c.key,columnName(c.group,c.label),r=>ranked(statText(r.stat(c.key),c.label),reader?.rank(r.p.id,c.key)),{csvColumns:[[c.group+': '+columnName(c.group,c.label),r=>{const v=r.stat(c.key);return v===null?null:halfUp(v,2);}],[c.group+': '+columnName(c.group,c.label)+' rank',r=>reader?.rank(r.p.id,c.key)?.rank??null]]});
+ const useText=c=>r=>{const v=r.use[c.key];return v===null?c.key==='u:share'&&r.box&&!r.box.chances?NoShare():none('–'):covered(c.decimals?halfUpText(v,c.decimals)+(/%|share/.test(c.label)?'%':''):v.toLocaleString('en-US'),r.box);};
+ const statColumn=c=>numeric(c.key,columnName(c.group,c.label),r=>c.group==='Share of his team'&&r.box&&!r.box.chances?NoShare():covered(ranked(statText(r.stat(c.key),c.label),reader?.rank(r.p.id,c.key)),r.box),{csvColumns:[[c.group+': '+columnName(c.group,c.label),r=>{const v=r.stat(c.key);return v===null?null:halfUp(v,2);}],[c.group+': '+columnName(c.group,c.label)+' rank',r=>reader?.rank(r.p.id,c.key)?.rank??null]]});
  /** A game he played with none is a 0. Nothing on record for him, or for these weeks, is a dash that says so. */
  const zoneColumn=c=>numeric(c.key,c.label,r=>{const z=r.red;if(!z)return noFigure('Not on record');if(c.field!=='share')return String(z[c.field]);
-  return z.team20?h('span',{class:'mx-proj'},z.share===null?null:h('b',null,Math.round(z.share)+'%'),h('small',null,z.in20+' of '+z.team20)):noFigure('His team had none in his games');},
-  {sub:c.sub,...(c.field==='share'?{csvColumns:[[c.label+' %',r=>r.red?.share==null?null:halfUp(r.red.share)],['Team rushes in 20',r=>r.red?.team20??null]]}:{csv:r=>r.red?.[c.field]??null})});
+  return !z.part?NoShare():z.part.team?h('span',{class:'mx-proj'},z.share===null?null:h('b',null,Math.round(z.share)+'%'),h('small',null,z.part.his+' of '+z.part.team)):noFigure('His team had none in his games');},
+  {sub:c.sub,...(c.field==='share'?{csvColumns:[[c.label+' %',r=>r.red?.share==null?null:halfUp(r.red.share)],['Team rushes in 20',r=>r.red?.part?.team??null]]}:{csv:r=>r.red?.[c.field]??null})});
  const strip={key:'strip',label:recent?'Latest scored weeks':weeksText(index.from,index.to),csvColumns:recent?[]:Array.from({length:weeks},(_,i)=>index.from+i).map(w=>['W'+w+' finish',r=>{const f=r.p.finishes.find(x=>x.week===w);return f.bye?'Bye':f.place;}]),render:r=>r.games?(filters.numbers?FinishNumbers:FinishBars)(r.p):none('No scores in these weeks')};
  const tops=[numeric('top12','Top 12',r=>count(r.top12),{csv:r=>r.top12}),numeric('top24','Top 24',r=>count(r.top24),{csv:r=>r.top24})];
  const flip=()=>h('button',{type:'button',class:'linklike st-flip',on:{click:()=>{filters.numbers=!filters.numbers;draw();out.querySelector('.st-flip')?.focus();}}},filters.numbers?'View as bars':'View as numbers');
@@ -142,7 +144,7 @@ export function PlayerStats({snapshot,index,full,book,franchiseId,stamp,redraw,a
    filters.minimum&&any.length>enough.length?h('span',null,(any.length-enough.length)+' below the '+index.ppgMinimum+'-week minimum hidden'):null,
    shared.length?h('span',null,'Exact ties share a rank ('+shared.slice(0,3).join(', ')+(shared.length>3?' and '+(shared.length-3)+' more':'')+'); equal-looking values don’t'):null].filter(Boolean));
   more.replaceChildren(...[list.length>rows.length?h('button',{type:'button',class:'ubtn sm',on:{click:()=>{const from=shown;shown+=PAGE_SIZE;draw();out.querySelectorAll('tbody tr')[from]?.querySelector('.fo-player')?.focus();}}},'Show '+Math.min(PAGE_SIZE,list.length-rows.length)+' more'):null,list.length<any.length?showAll:null].filter(Boolean));
-  legend.replaceChildren(...(columns.some(c=>c.key==='strip')?[FinishLegend(filters.numbers)]:[]),...(columns.some(c=>c.group==='redzone')?[note(RED_ZONE_NOTE+' The share is of the rushes his team started inside the 20 in the games he played. Under '+TEAM_LEAST+' it is two counts with no percent.')]:[]));
+  legend.replaceChildren(...(columns.some(c=>c.key==='strip')?[FinishLegend(filters.numbers)]:[]),...(columns.some(c=>c.group==='redzone')?[note(RED_ZONE_NOTE+' The share is of the rushes his team started inside the 20. '+SHARE_NOTE+' Under '+TEAM_LEAST+' it is two counts with no percent.')]:[]));
   const flagged=columns.some(c=>c.key==='ppg')?rows.filter(r=>changes.has(r.p.id)):[];
   marks.replaceChildren(...[h('span',null,'Highlighted rows: '+franchiseById(franchiseId).name),h('span',{class:'st-wide'},'Checkbox, ranks and player stay put when the table scrolls sideways'),flagged.length?h('span',null,h('span',{class:'st-changed is-key','aria-hidden':'true'},'c'),' MFL changed this score after it was first published · ',h('a',{class:'ulink',href:sectionHref('statistics','Stat corrections')},'Stat corrections')):null].filter(Boolean));
   filterLine();sync();

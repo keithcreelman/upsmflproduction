@@ -3,6 +3,7 @@
 import {opportunities} from './statistics_model.js';
 import {ZONE} from './football_stats.js';
 import {aGame} from './games.js';
+import {shareKey} from './shares.js';
 // One name for each statistic, at every position (approved December 30, 2026), and one quantity under each name: rushing and receiving yards together are never called receiving yards.
 // The keys are the ones these columns have always had, so a saved view opens as it was saved.
 // A sum needs every one of its parts: a part the box score doesn't have makes the sum unknown.
@@ -11,7 +12,7 @@ const col=(key,label,value,decimals=0,sub=null,name=label)=>Object.freeze({key:'
 const RUSH=col('car','Rush att/G',each('rush_att'),1),TARGETS=col('tgt','Targets/G',each('targets'),1),YARDS=col('yds','Rush + rec yds',add('rush_yds','rec_yds')),TDS=col('td','TD',add('rush_tds','rec_tds'),0,'rush + rec','Rush + rec TD');
 const TOUCHES=[RUSH,TARGETS,YARDS,TDS];
 const TKL=col('tkl','Tackles',add('def_tackles_total'),0,'solo + asst'),SOLO=col('solo','Solo',add('def_tackles_solo')),SACK=col('sk','Sacks',add('def_sacks'),1),HITS=col('qbh','QB hits',add('def_qb_hits')),TFL=col('tfl','TFL',add('def_tfl')),FF=col('ff','FF',add('def_ff')),PD=col('pd','PD',add('def_pass_def')),INT=col('int','INT',add('def_ints'));
-const CATCH=[TARGETS,col('share','Target share',part('targets','team_targets',100),1,'of the team'),col('rec','Rec',add('receptions')),YARDS,TDS];
+const CATCH=[TARGETS,col('share','Target share',t=>t[shareKey('targets')]??null,1,'of the team'),col('rec','Rec',add('receptions')),YARDS,TDS];
 /** The approved first football columns, by position. RB and DL are the approved ones exactly; the others follow the same pattern with what the position does. */
 export const USE=Object.freeze({
  QB:[col('att','Pass att/G',each('pass_att'),1),RUSH,col('pyds','Pass yds',add('pass_yds')),col('ptd','Pass TD',add('pass_tds')),col('int','INT thrown',add('pass_ints')),col('ryds','Rush yds',add('rush_yds')),col('rtd','Rush TD',add('rush_tds'))],

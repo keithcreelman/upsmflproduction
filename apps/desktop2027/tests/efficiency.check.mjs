@@ -25,7 +25,7 @@ test('sums stop at the last week asked for, and a copy without those weeks has n
   assert.equal(efficiencySums(made, 2026, 1, 4, () => 'QB'), null, 'Week 4 isn’t in it'); assert.equal(efficiencySums(made, 2025, 1, 2, () => 'QB'), null, 'one season is never read as another'); assert.equal(efficiencySums({}, 2026, 1, 2, () => 'QB'), null); assert.equal(efficiencySums(null, 2026, 1, 2, () => 'QB'), null);
 });
 test('each figure, by hand: what it is divided by, and how many plays that was', () => {
-  const s = efficiencySums(made, 2026, 1, 2, (id) => pos[id]), qb = { pass_att: 90, rush_att: 12 }, rb = { rush_att: 120, rush_yds: 540, targets: 30 }, wr = { targets: 50, receptions: 33, team_targets: 200 };
+  const s = efficiencySums(made, 2026, 1, 2, (id) => pos[id]), qb = { pass_att: 90, rush_att: 12 }, rb = { rush_att: 120, rush_yds: 540, targets: 30 }, wr = { targets: 50, receptions: 33, share_targets: 25 };
   assert.deepEqual(figureOf('qepa', 'QB', s.get('1'), qb), { value: 0.05, count: 100, enough: true }); assert.deepEqual(figureOf('qcpoe', 'QB', s.get('1'), qb), { value: 0.5, count: 100, enough: true }); assert.equal(STATS.passatt.amount(qb), 90, 'an amount is a statistic of its own, with no least number of plays');
   assert.deepEqual(figureOf('ypr', 'RB', s.get('2'), rb), { value: 4.5, count: 120, enough: true }); assert.deepEqual(figureOf('cepa', 'WR', s.get('3'), wr), { value: -0.1, count: 50, enough: true }); assert.equal(STATS.tshare.rate(wr), 25); assert.equal(figureOf('catchp', 'WR', s.get('3'), wr).value, 66);
 });

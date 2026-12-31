@@ -7,8 +7,9 @@ import path from 'node:path';
 import { APP, walk } from './lib/files.mjs';
 import { readPinnedProjection } from '../scripts/lib/hosted_snapshot.mjs';
 import { readStatistics } from '../scripts/lib/statistics_snapshot.mjs';
+import { withChances } from './lib/chances.mjs';
 import { playerIndex } from '../src/data/player_index.js';
-import { GAME_NOTE, GAME_WORDS, aGame, sortSums, sortWeeks, weekState } from '../src/data/games.js';
+import { GAME_NOTE, GAME_WORDS, aGame, coverWords, sortSums, sortWeeks, weekState } from '../src/data/games.js';
 import { boxTotals, boxesFromSums, opportunities, pastIndex, recentIndex, statColumns, statReader } from '../src/data/statistics_model.js';
 import { USE } from '../src/data/statistics_columns.js';
 import { STATS } from '../src/data/football_stats.js';
@@ -17,13 +18,13 @@ import { usageOf, recentWeeks } from '../src/data/market_facts.js';
 import { changeLines } from '../src/data/stat_trends.js';
 
 const book = readStatistics(APP), index = playerIndex(readPinnedProjection(APP)), THROUGH = 14, LATEST = Math.min(index.through, book.seasons[2026].through), near = (a, b, why) => assert.ok(a === null ? b === null : Math.abs(a - b) < 1e-9, `${why}: ${a} is not ${b}`);
-const made = (players) => ({ season: 2026, groups: ['WR'], fields: { WR: ['targets', 'rush_att'] }, seasons: { 2026: { regular: 5, through: 5, players }, 2025: { regular: 5, players: [] } } });
+const made = (players, more, through = 5) => withChances({ season: 2026, groups: ['WR'], fields: { WR: ['targets', 'rush_att'] }, seasons: { 2026: { regular: 5, through, players }, 2025: { regular: 5, players: [] } } }, more);
 const league = (scores, season = 2026) => ({ season, byId: new Map(Object.entries(scores).map(([id, weeks]) => [id, { id, pos: 'WR', weeks }])) }), targets = (t) => t.targets;
 
 test('one week is one of five things, and a zero, a missing statistic and a missed game are never the same one', () => {
   assert.deepEqual([weekState(8.4, true), weekState(0, true), weekState(0, false), weekState(8.4, false), weekState(null, false), weekState(undefined, false), weekState(null, true), weekState(0, false, false)], ['played', 'played', 'zero', 'missing', 'out', 'out', 'unscored', 'missing']);
-  const s = sortWeeks([9, 0, null, 4, null], new Set([1, 5]), [1, 2, 3, 4, 5]); assert.deepEqual(s, { played: [1], zero: [2], missing: [4], unscored: [5], out: [3] });
-  assert.deepEqual(sortWeeks([0, 0], new Set(), [1, 2]).zero, [1, 2], 'never listed and only ever 0.0: he had none'); assert.deepEqual(sortWeeks([0, 6], new Set(), [1, 2]), { played: [], zero: [], missing: [1, 2], unscored: [], out: [] }, 'never listed and he scored: his statistics can’t be found, so his 0.0 isn’t read as none either');
+  const here = () => true, s = sortWeeks([9, 0, null, 4, null], new Set([1, 5]), [1, 2, 3, 4, 5], true, here); assert.deepEqual(s, { played: [1], zero: [2], missing: [4], unscored: [5], out: [3] });
+  assert.deepEqual(sortWeeks([0, 0], new Set(), [1, 2], false, here).zero, [1, 2], 'never listed and only ever 0.0: he had none'); assert.deepEqual(sortWeeks([0, 6], new Set(), [1, 2], false, here), { played: [], zero: [], missing: [1, 2], unscored: [], out: [] }, 'never listed and he scored: his statistics can’t be found, so his 0.0 isn’t read as none either');
 });
 test('zero production counts as a game with 0', () => {
   const b = boxTotals(made([[1, [[1, 'AAA', 8], [2, 'AAA', 4]]]]), league({ 1: [9, 5, 0, 0, null] }), 1, 5).byId.get('1'); assert.deepEqual([b.lines, b.games, b.zero, b.missing], [2, 4, 2, 0]); assert.equal(aGame(b, targets), 3);
@@ -32,12 +33,22 @@ test('zero production counts as a game with 0', () => {
 test('a missing statistic is left out of both sides, and is said to be missing', () => {
   const all = boxTotals(made([[1, [[1, 'AAA', 8], [2, 'AAA', 4]]]]), league({ 1: [9, 5, 7, null, null], 3: [6, null, null, null, null] }), 1, 5), b = all.byId.get('1'); assert.deepEqual([b.games, b.missing, aGame(b, targets)], [2, 1, 6], 'not 4, which would call Week 3 a zero');
   assert.deepEqual([all.byId.has('3'), all.missing.get('3'), all.missing.get('1')], [false, 1, 1]); assert.equal(aGame(all.byId.get('3'), targets), null);
-  const short = made([[1, [[1, 'AAA', 8]]]]); short.seasons[2026].through = 2; assert.deepEqual([boxTotals(short, league({ 1: [9, 0, 7, 7, 7] }), 1, 5).byId.get('1').games, boxTotals(short, league({ 1: [9, 0, 7, 7, 7] }), 3, 5)], [2, null], 'weeks the box scores haven’t reached aren’t in it at all');
+  const short = made([[1, [[1, 'AAA', 8]]]], {}, 2); assert.deepEqual([boxTotals(short, league({ 1: [9, 0, 7, 7, 7] }), 1, 5).byId.get('1').games, boxTotals(short, league({ 1: [9, 0, 7, 7, 7] }), 3, 5)], [2, null], 'weeks the box scores haven’t reached aren’t in it at all');
 });
 test('a player who didn’t play has no game that week, and one who never played has no figure', () => {
   const all = boxTotals(made([[1, [[1, 'AAA', 8], [4, 'AAA', 5]]]]), league({ 1: [9, null, null, null, null], 2: [null, null, null, null, null] }), 1, 5), b = all.byId.get('1');
   assert.equal(all.byId.has('2'), false); assert.deepEqual([b.totals.targets, b.games, b.unscored, aGame(b, targets)], [13, 1, 1, 8], 'a box score in a week MFL has no score for stays in his total and out of the figure a game');
   assert.equal(aGame(undefined, targets), null); assert.equal(aGame({ games: 0, counted: { targets: 0 } }, targets), null); assert.equal(aGame({ games: 3, counted: {} }, targets), null, 'an amount nobody has isn’t 0');
+});
+test('a 0.0 is read as no production only when the box score that would have named him is here', () => {
+  const scores = league({ 1: [9, 0, null, null, null] }), line = [[1, [[1, 'AAA', 8]]]], of = (more) => boxTotals(made(line, more), scores, 1, 5), late = { each: (team, week) => (team === 'AAA' && week === 2 ? null : [30, 20, 200, 25, 3]) };
+  assert.deepEqual([of().byId.get('1').games, of().byId.get('1').zero, aGame(of().byId.get('1'), targets)], [2, 1, 4]);
+  const gone = of(late).byId.get('1'); assert.deepEqual([gone.games, gone.zero, gone.missing, aGame(gone, targets)], [1, 0, 1, 8], 'one team’s file is late, and nobody knows it isn’t his'); assert.equal(of({ ...late, on: { 1: [[2, 'BBB']] } }).byId.get('1').zero, 1, 'he was on the other team, whose box score is here');
+  const { team_chances, ...without } = made(line); assert.equal(boxTotals(without, scores, 1, 5).byId.get('1').zero, 0, 'a copy that can’t say which box scores it has proves nothing');
+});
+test('a figure that some of his games aren’t in says how many are', () => {
+  const b = boxTotals(made([[1, [[1, 'AAA', 8], [2, 'AAA', 4]]]]), league({ 1: [9, 5, 7, 0, null] }), 1, 5).byId.get('1'); assert.deepEqual(b.cover, { used: 3, of: 4, least: false }); assert.equal(coverWords(b), 'From 3 of his 4 games. Statistics for the other one are missing.');
+  const whole = boxTotals(made([[1, [[1, 'AAA', 8]]]]), league({ 1: [9, 0, null, null, null] }), 1, 5).byId.get('1'); assert.deepEqual([whole.cover, coverWords(whole), coverWords(undefined)], [null, null, null]);
 });
 test('only the weeks kept for a player are counted', () => {
   const b = boxTotals(made([[1, [[1, 'AAA', 8], [2, 'AAA', 4], [5, 'AAA', 6]]]]), league({ 1: [9, 5, 0, null, 7] }), 1, 5, { only: new Map([['1', new Set([2, 3, 5])]]) }).byId.get('1'); assert.deepEqual([b.lines, b.games, aGame(b, targets)], [2, 3, 10 / 3]);

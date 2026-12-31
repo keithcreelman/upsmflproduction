@@ -2,7 +2,8 @@
 // NFL statistics do too, on every page. No page works out its own count. It is the interim standard until games can be counted from NFL snaps, and the words below say so.
 //
 // A week without a figure can be three different things, and they are never mixed:
-//   zero      MFL gave him 0.0 and the box scores have no line for him. He was in the game and did nothing they count, so each statistic is 0 and the week counts.
+//   zero      MFL gave him 0.0, his NFL team's box score for that week is on file, and it has no line for him. He was in the game and did nothing it counts, so each statistic is 0 and the week counts.
+//             A 0.0 alone proves nothing: with that box score not here, the week is missing.
 //   missing   MFL gave him points and the box scores have no line for him. His statistics exist and aren't here, so the week is left out of both sides.
 //   out       MFL has no score for him: a bye, an injury, inactive, or not on a team. It isn't a game, and it says nothing about how he plays.
 // Checked December 30, 2026 against the NFL's snap counts: all but 1 of 15,735 weeks with an MFL score in 2026 (Weeks 1-14), and all but 6 of 19,356 in 2025, had a snap; and of the weeks
@@ -19,10 +20,10 @@ export const weekState = (score, line, known = true) => (typeof score !== 'numbe
 /** His MFL scores, a place a week. */
 export const scoresOf = (p) => p?.allWeeks ?? p?.weeks ?? [];
 const COUNTS = ['played', 'zero', 'missing', 'unscored', 'out'];
-/** { played: [week], zero: [week], missing: [...], unscored: [...], out: [...] } over some weeks. lines: the weeks he has a box score for. anyLine: he has one somewhere this season. */
-export function sortWeeks(scores, lines, weeks, anyLine = lines.size > 0) {
+/** { played: [week], zero: [week], missing: [...], unscored: [...], out: [...] } over some weeks. lines: the weeks he has a box score for. anyLine: he has one somewhere this season. onFile(week): is the box score here that would have named him? */
+export function sortWeeks(scores, lines, weeks, anyLine = lines.size > 0, onFile = () => false) {
   const known = anyLine || !scores.some((v) => typeof v === 'number' && v !== 0), out = Object.fromEntries(COUNTS.map((k) => [k, []]));
-  for (const w of weeks) out[weekState(scores[w - 1], lines.has(w), known)].push(w);
+  for (const w of weeks) out[weekState(scores[w - 1], lines.has(w), known && onFile(w))].push(w);
   return out;
 }
 /**
@@ -33,6 +34,9 @@ export function sortSums(scores, lines) {
   const got = scores.filter((v) => typeof v === 'number'), points = got.filter((v) => v !== 0).length;
   return got.length && points <= lines && lines <= got.length ? { games: got.length, zero: got.length - lines } : null;
 }
+/** How many of his games a figure is from, when some of their statistics are missing: { used, of, least }. least: his season is kept as sums, so at least that many. null when nothing is missing. */
+export const coverOf = (used, of, least = false) => (used > 0 && used < of ? Object.freeze({ used, of, least }) : null);
+export const coverWords = (box) => { const c = box?.cover; return c ? `From ${c.least ? 'at least ' : ''}${c.used} of his ${c.of} games. Statistics for the other ${c.of - c.used === 1 ? 'one' : c.of - c.used} are missing.` : null; };
 /** One statistic a game. The only place in the app that divides an NFL statistic by games. box: a player's entry from boxTotals(). read(sums): the amount. null when either isn't known. */
 export function aGame(box, read) {
   const v = box?.games && box.counted ? read(box.counted) : null;

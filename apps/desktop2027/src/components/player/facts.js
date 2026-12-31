@@ -4,6 +4,7 @@ import { liveRead, connected } from '../kit/act.js';
 import { bioOf } from '../../data/player_stats.js';
 import { statisticsBook } from '../../data/statistics_model.js';
 import { savedBox, savedPool, savedGames, savedAllowed, savedSeasons } from '../../data/profile_saved.js';
+import { isShare } from '../../data/shares.js';
 import { allowedBefore } from '../../data/matchups.js';
 import { PLAYER_NEWS_ON } from '../../data/news_switch.js';
 
@@ -34,12 +35,19 @@ function withSaved(read, saved) {
   const extra = new Map(saved.weeks.map((w) => [w.week, w.box])), weeks = read.data.weeks.map((w) => { const b = w.box && extra.get(w.week); return b ? { ...w, box: { ...b, ...Object.fromEntries(Object.entries(w.box).filter(([, v]) => v !== null && v !== undefined)) } } : w; });
   return { ...read, data: { ...read.data, weeks } };
 }
+/** The season's sums: the live ones, with every share from the saved copy. The live answer's team totals leave out the games a player had none in, so they are never used. */
+function withShares(read, make) {
+  if (!usable(read) || read.saved) return read;
+  if (!mixed.has(read.data)) { const saved = make(), mine = new Map(saved && saved.through >= read.data.through ? saved.players.map((q) => [String(q.mfl_id), q.s]) : []);
+    mixed.set(read.data, { ...read.data, players: read.data.players.map((q) => ({ ...q, s: { ...q.s, ...Object.fromEntries(Object.entries(mine.get(String(q.mfl_id)) ?? {}).filter(([k]) => isShare(k))) } })) }); }
+  return { ...read, data: mixed.get(read.data) };
+}
 const mixed = new WeakMap();   // one merged answer for one live answer, so a redraw compares equal
 /** Every read one player's page uses. weeks: the last regular-season week and the last finished week. */
 export function factsFor(p, index, onNews, { whole = false } = {}) {
   const who = { playerId: p.id }, get = (name, args) => ask(name, args, onNews), group = p.pos, book = statisticsBook(), savedWeeks = book ? savedBox(book, index, p) : null;
   const bio = get('playerBio', who), none = { state: 'unavailable' };
-  const pool = (through) => orSaved(get('positionPool', { group, through }), () => savedPool(book, index, group, through), book), liveBox = get('playerBox', who);
+  const pool = (through) => { const make = () => savedPool(book, index, group, through); return withShares(orSaved(get('positionPool', { group, through }), make, book), make); }, liveBox = get('playerBox', who);
   if (usable(liveBox) && !mixed.has(liveBox.data)) mixed.set(liveBox.data, withSaved(liveBox, savedWeeks).data);
   return {
     bio, who: usable(bio) ? bioOf(bio.data) : null, box: usable(liveBox) ? { ...liveBox, data: mixed.get(liveBox.data) } : orSaved(liveBox, () => savedWeeks, book), seasons: get('playerSeasons', who),

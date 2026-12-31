@@ -14,7 +14,8 @@ import { recordedAav } from '../../data/contract_text.js';
 import { dateLabel, timeLabel, snapshotDateLabel, moneyExact, contractType } from '../../format/index.js';
 import { POSITION_WORDS, LOG_COLUMNS, viewColumns, LAST_WEEK, logRows, sumWeeks, sumBoxes, inPool, statRows, signature, nextGames, opponentText, recentForm, payFacts, beside } from '../../data/player_stats.js';
 import { ask, dataOf } from './facts.js';
-import { careerOf, playoffsNow, seasonLine, pointsByTeam } from '../../data/profile_saved.js';
+import { careerOf, playoffsNow, seasonLine, pointsByTeam, savedChances } from '../../data/profile_saved.js';
+import { shareSums } from '../../data/shares.js';
 import { wholeContract, guaranteeYears, changesIn, LOG_SEASON } from '../../data/contract_facts.js';
 import { wholeTrade } from '../../data/whole_trade.js';
 import { askStatistics } from '../../data/statistics_ask.js';
@@ -208,11 +209,12 @@ function statistics(x, all) {
   const wait = waiting(x, pooled, when === 'Playoffs' ? 'weekly statistics' : 'season statistics', when === 'Playoffs' ? 'playerBox' : 'positionPool', when === 'Playoffs' ? undefined : { group: p.pos, through });
   const tools = all ? pickers(PeriodPick(x, 'stats'), SeasonPick(x, 'stats')) : null, options = { tools, cls: all ? 'is-wide' : '' };
   if (!dataOf(pooled)) return Section(title, periodText(x), wait, options);
-  const data = when === 'Playoffs' ? { totals: sumBoxes(pooled.data.weeks.filter((w) => w.week > index.regularThrough).map((w) => w.box)), pool: null } : inPool(pooled.data, p.id);
+  const partOf = (from, to) => savedChances(x.facts.book, index, p, from, to), late = when === 'Playoffs' ? sumBoxes(pooled.data.weeks.filter((w) => w.week > index.regularThrough).map((w) => w.box)) : null;
+  const data = when === 'Playoffs' ? { totals: late && { ...late, ...shareSums(partOf(index.regularThrough + 1, index.through)) }, pool: null } : inPool(pooled.data, p.id);
   if (!data?.totals) return all || p.games ? Section(title, periodText(x), Text('No NFL statistics in these weeks.'), options) : null;
   const rows = statRows(p.pos, data.totals, data.pool, through).filter((r) => r.value !== null || !pooled.saved);
   const from = when === 'Playoffs' ? index.regularThrough + 1 : 1, to = when === PERIODS[0] ? index.regularThrough : index.through;
-  const zone = all && hasRedZone(p.pos) ? RedZone({ book: x.facts.book, season: index.season, from, to, id: p.id, pos: p.pos, attempts: data.totals.rush_att, posOf: (id) => index.byId.get(id)?.pos, ordinal, heading: level + 1 }) : null, blocks = statBlocks(rows, all, zone);
+  const zone = all && hasRedZone(p.pos) ? RedZone({ book: x.facts.book, season: index.season, from, to, id: p.id, pos: p.pos, attempts: data.totals.rush_att, posOf: (id) => index.byId.get(id)?.pos, ordinal, heading: level + 1, partOf: (to_) => partOf(from, to_) }) : null, blocks = statBlocks(rows, all, zone);
   return Section(title, `${periodText(x)}.${data.pool ? ` Ranks are among ${words(p)}.` : ''}`, [wait, when === PERIODS[0] ? source(signature(p.pos, data.totals)) : null, blocks, all && rows.some((r) => r.value === null) ? h('p', { class: 'pp-mu' }, 'A dash is a statistic nobody has for him in these weeks. It isn’t a zero.') : null, all && p.pos === 'PN' ? h('p', { class: 'pp-mu' }, 'Net average is left out until it can match the official figure.') : null,
     all ? InStatistics(x, 'More in Statistics', 'every') : h('button', { type: 'button', class: 'ubtn', on: { click: () => x.tab('Performance') } }, 'All his statistics')], options);
 }
@@ -226,7 +228,7 @@ function pastStatistics(x, y) {
   const line = seasonLine(x.facts.book, x.index, x.p, y), options = { tools: pickers(SeasonPick(x, 'stats')), cls: 'is-wide' }, weeks = weeksText(1, line.index.regularThrough), pos = line.p.pos;
   if (!line.totals) return Section('Statistics', `${y}, ${weeks}`, Text('No NFL statistics that season.'), options);
   const rows = statRows(pos, line.totals, line.pool, line.index.regularThrough).filter((r) => r.value !== null);
-  const zone = hasRedZone(pos) ? RedZone({ book: x.facts.book, season: y, from: 1, to: line.index.regularThrough, id: line.p.id, pos, attempts: line.totals.rush_att, posOf: (id) => line.index.byId.get(id)?.pos, ordinal, heading: level + 1 }) : null;
+  const zone = hasRedZone(pos) ? RedZone({ book: x.facts.book, season: y, from: 1, to: line.index.regularThrough, id: line.p.id, pos, attempts: line.totals.rush_att, posOf: (id) => line.index.byId.get(id)?.pos, ordinal, heading: level + 1, partOf: () => line.chances }) : null;
   return Section('Statistics', `${y}, ${weeks}, for ${line.p.team ?? 'an NFL team that isn’t recorded'}. Ranks are among ${POSITION_WORDS[pos] ?? 'players'} that season.`, [source(signature(pos, line.totals)), statBlocks(rows, true, zone), h('p', { class: 'pp-mu' }, 'NFL statistics for an earlier season cover the UPS regular season as a whole, not single weeks or the playoffs.')], options);
 }
 function source(sig) {

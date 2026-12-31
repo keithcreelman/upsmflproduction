@@ -13,7 +13,7 @@ export const EARLIER_GAMES = 4;
 /**
  * How often each player was used: usage(player) -> { now, change, share, games }, or null when this copy has no box scores.
  * now: carries and targets a game (games.js) over the recent weeks; what counts for a position is opportunities(). change: against his earlier weeks this season.
- * share: his part of his NFL team's targets, over the weeks he has a box score for.
+ * share: his part of his NFL team's targets over the recent weeks, in the games he played (shares.js).
  */
 export function usageOf(book, index) {
   if (!book || book.season !== index.season) return null;
@@ -21,8 +21,8 @@ export function usageOf(book, index) {
   const late = boxTotals(book, index, from, to), early = from > 1 ? boxTotals(book, index, 1, from - 1) : null;
   const each = (box, p) => { const b = box?.byId.get(p.id), value = aGame(b, (t) => opportunities(p.pos, t)); return value === null ? null : { games: b.games, value }; };
   const read = (p) => {
-    const now = each(late, p), before = each(early, p), t = late?.byId.get(p.id)?.totals;
-    return { now: now?.value ?? null, games: now?.games ?? null, change: now && before && before.games >= EARLIER_GAMES ? now.value - before.value : null, share: typeof t?.targets === 'number' && t.team_targets > 0 ? t.targets / t.team_targets : null };
+    const now = each(late, p), before = each(early, p), part = late?.byId.get(p.id)?.chances?.targets?.share ?? null;
+    return { now: now?.value ?? null, games: now?.games ?? null, change: now && before && before.games >= EARLIER_GAMES ? now.value - before.value : null, share: part === null ? null : part / 100 };
   };
   return Object.assign(read, { from, to });
 }

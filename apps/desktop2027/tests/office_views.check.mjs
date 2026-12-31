@@ -1,6 +1,7 @@
 // The roster table's columns and the views an owner keeps: one meaning for each football statistic, nothing missing shown as a zero, Top-12 Weeks, the matchup rank
 // adjusted for who a team has played, the colors it is drawn on, and what saving a view may and may not change. Expected figures are worked out by hand, or come from
 // programs kept apart from this code (December 29, 2026).
+import { sumNames } from '../src/data/shares.js';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -32,14 +33,14 @@ test('one label, one name and one source for each football statistic, whatever t
   const cols = [...Object.values(STATS).map((s) => [s.label, s.name]), ...Object.values(ZONE).map(([label, , name]) => [label, name]), ...Object.values(FIGURES).map((f) => [f.label, f.label])];
   assert.deepEqual(twice(cols.map(([label]) => label)), []); assert.deepEqual(twice(cols.map(([, name]) => name)), []);
   // every field of a box score has a number of its own, so two columns agree only when they read the same thing
-  const fields = [...new Set(Object.values(book.fields).flat())], box = Object.fromEntries(fields.map((k, i) => [k, 1009 + i * i * 37 + i])), value = (s) => (s.amount ? s.amount(box) : s.rate(box));
+  const fields = [...new Set(sumNames(Object.values(book.fields).flat()))], box = Object.fromEntries(fields.map((k, i) => [k, 1009 + i * i * 37 + i])), value = (s) => (s.amount ? s.amount(box) : s.rate(box));
   const got = [...Object.entries(STATS).map(([k, s]) => [k, value(s)]), ...['ypr', 'catchp'].map((k) => [k, FIGURES[k].of({}, box)])]; assert.ok(got.every(([, v]) => Number.isFinite(v)), 'every one reads fields that are saved');
   assert.deepEqual(twice(got.map(([, v]) => v.toFixed(9))), [], 'no two are the same figure under two names');
   for (const key of ['tgt', 'rec', 'rush']) for (const pos of ['all', 'RB', 'WR', 'TE']) onPage(() => assert.equal(formColumns({ index }, pos)[key].label, STATS[key].label, `${key} at ${pos}`));
   assert.deepEqual([STATS.tgt.pos, STATS.rec.pos, STATS.rush.pos], [['RB', 'WR', 'TE'], ['RB', 'WR', 'TE'], ['QB', 'RB', 'WR', 'TE']]);
 });
 test('a position is only offered statistics its saved box scores have', () => {
-  for (const [k, s] of Object.entries(STATS)) for (const pos of s.pos) { const line = Object.fromEntries(book.fields[pos].map((f) => [f, 1])); assert.notEqual(s.amount ? s.amount(line) : s.rate(line), null, `${k} at ${pos}`); }
+  for (const [k, s] of Object.entries(STATS)) for (const pos of s.pos) { const line = Object.fromEntries(sumNames(book.fields[pos]).map((f) => [f, 1])); assert.notEqual(s.amount ? s.amount(line) : s.rate(line), null, `${k} at ${pos}`); }
   for (const list of [PRODUCTION, CHANCES]) for (const [pos, keys] of Object.entries(list)) { assert.deepEqual(twice(keys), [], pos); for (const k of keys) for (const p of pos === 'IDP' ? ['DL', 'LB', 'DB'] : [pos]) assert.ok(posOf(k)?.includes(p), `${k} at ${p}`); }
 });
 test('the list of columns has each one once, in one category, and an old key leads to the one that took its place', () => {

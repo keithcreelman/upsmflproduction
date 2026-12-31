@@ -1,5 +1,6 @@
 // The Statistics section's saved copy and what it works out from it. Expected answers come from three places outside this code: a small made-up season worked out by
 // hand, the raw weekly files the copy was built from (summed separately), and one public answer of today's site about points given up (Dec 24, 2026).
+import {withChances} from './lib/chances.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readPinnedProjection} from '../scripts/lib/hosted_snapshot.mjs';
@@ -14,14 +15,14 @@ const real=readStatistics(APP),index=playerIndex(readPinnedProjection(APP)),posi
 const near=(a,b,at)=>assert.ok(Math.abs(a-b)<0.051,`${at}: ${a} is not ${b}`);
 
 // Two teams, AAA and BBB, and CCC. 2026 has 3 weeks played of 4 (regular season 2). WR 1 plays for AAA, WR 2 for BBB. Groups: WR only.
-const book={schema:1,first:2025,season:2026,groups:['WR'],fields:{WR:['targets','rec','rec_yds']},names:{1:'One Player',2:'Two Player',3:'Gone Player'},
+const book=withChances({schema:1,first:2025,season:2026,groups:['WR'],fields:{WR:['targets','rec','rec_yds']},names:{1:'One Player',2:'Two Player',3:'Gone Player'},
  seasons:{2026:{regular:2,end:4,through:3,players:[[1,[[1,'AAA',8,5,70],[2,'AAA',4]]],[2,[[1,'BBB',10,10,100],[3,'BBB',2,1,9]]]],
    // points given up to WR in each week: [games, WR]
    allowed:{AAA:[[1,20],[0,0],[1,4]],BBB:[[1,12],[1,8],[0,0]],CCC:[[0,0],[1,30],[1,6]]},
    pace:[[1,'AAA','BBB',60,30],[1,'BBB','AAA',70,42],[2,'AAA','CCC',50,20],[2,'CCC','AAA',64,32]],
    games:[[1,'AAA','BBB',10,7],[2,'CCC','BBB',3,6],[3,'CCC','AAA',3,6],[4,'BBB','AAA']]},
   2025:{regular:3,end:4,through:4,players:[[1,0,'AAA',[10,null,14,9],[2,12,8,90]],[3,0,'CCC',[10,20,30],[3,30]],[4,0,null,[5],0]],allowed:{AAA:[[3,60],[1,10]],BBB:[[2,50],[1,40]]},pace:[['AAA',2,120,60],['AAA',2,100,40],['BBB',2,110,66],['BBB',2,130,65]],foes:{AAA:['BBB',null,'BBB'],BBB:['AAA',null,'AAA']}}},
- adp:{2025:{drafts:50,period:'AUG1',rows:[[3,4.5,50,1,9],[1,2.5,48,1,7],[9,8,20,3,30]]}},records:{weeks:[],seasons:[]},teams:{}};
+ adp:{2025:{drafts:50,period:'AUG1',rows:[[3,4.5,50,1,9],[1,2.5,48,1,7],[9,8,20,3,30]]}},records:{weeks:[],seasons:[]},teams:{}},{teams:['AAA','BBB','CCC']});
 const now={season:2026,byId:new Map([['1',{id:'1',name:'One Player',pos:'WR',franchiseId:'0001'}]]),players:[]};
 
 test('saved copy: ranks share places, and an unknown value has none',()=>{
@@ -41,8 +42,8 @@ test('past season: totals stop at that season’s own regular season, and a miss
 const scored=(season,rows)=>({season,byId:new Map(rows.map(([id,...weeks])=>[id,{id,pos:'WR',weeks}]))}),played=scored(2026,[['1',12,4,0],['2',20,null,3]]),earlier=pastIndex(book,2025,now);
 test('football stats: weeks add up, a week with no MFL score isn’t a game, and past seasons don’t guess at part of a season',()=>{
  const both=boxTotals(book,played,1,2),totals={targets:12,rec:5,rec_yds:70};
- assert.deepEqual(both.byId.get('1'),{lines:2,games:2,zero:0,missing:0,unscored:0,team:'AAA',totals,counted:totals});
- assert.deepEqual(both.byId.get('2').totals,{targets:10,rec:10,rec_yds:100});
+ assert.deepEqual(both.byId.get('1'),{lines:2,games:2,zero:0,missing:0,unscored:0,team:'AAA',totals:{...totals,share_targets:20},counted:{...totals,share_targets:20},chances:{targets:{his:12,team:60,share:20}},cover:null},'12 of his team’s 60: a share stands beside his sums');
+ assert.deepEqual(both.byId.get('2').totals,{targets:10,rec:10,rec_yds:100,share_targets:100/3});
  assert.equal(boxTotals(book,played,2,2).byId.has('2'),false);
  assert.equal(boxTotals(book,played,4,4),null);
  assert.deepEqual([boxTotals(book,played,2,4).through,boxTotals(book,played,2,4).weeks],[3,2]);

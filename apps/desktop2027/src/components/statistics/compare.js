@@ -1,5 +1,6 @@
 // Compare inside Statistics, as approved: up to four players over the period being studied, in four sections. The dot marks the highest figure in a row, which is a fact and not a grade.
 // Contract rows are never marked. The same picks are used by Players, the player page and every Statistics table.
+import {covered} from '../kit/cover.js';
 import {followState} from '../../core/view_state.js';
 import {h} from '../../lib/dom.js';
 import {moneyExact,plural} from '../../format/index.js';
@@ -48,7 +49,7 @@ export function Compare({snapshot,full,book,franchiseId,redraw}){
   cells('Top-12 weeks · Top-24 weeks',r=>r.line?.games&&r.line.top12!==null?r.line.top12+' · '+r.line.top24:dash('Not ranked')),row('Median weekly finish',scored('median'),(v,r)=>r.p.pos+Math.round(v),{mark:true,low:true})];
  // receivers and tight ends alone are compared on receiving yards, as approved; with anyone else in the table it is rushing and receiving together
  const catchers=positions.every(p=>['WR','TE'].includes(p)),uses=[...new Map(positions.flatMap(p=>USE[p]??[]).map(c=>[c.key+c.label,c])).values()];
- const opportunity=()=>[head('Opportunity','NFL box score · figures a game are '+GAME_WORDS),...(box?uses.map(c=>row(({'Rush + rec yds':catchers?'Rec yds':c.label})[c.label]??c.name.replace('/G',' per game'),r=>r.box&&(USE[r.p.pos]??[]).some(x=>x.key===c.key&&x.label===c.label)?catchers&&c.key==='u:yds'?r.box.totals.rec_yds??null:c.value(r.box):null,v=>(c.decimals?halfUpText(v,c.decimals):v.toLocaleString('en-US'))+(/%|share/.test(c.label)?'%':''),{mark:c.label!=='INT thrown',sub:c.label==='Tackles'?'solo + assisted':null})):[h('tr',null,h('td',{colspan:list.length+1},'NFL box scores aren’t available here.'))]),
+ const opportunity=()=>[head('Opportunity','NFL box score · figures a game are '+GAME_WORDS),...(box?uses.map((c,i)=>row(({'Rush + rec yds':catchers?'Rec yds':c.label})[c.label]??c.name.replace('/G',' per game'),r=>r.box&&(USE[r.p.pos]??[]).some(x=>x.key===c.key&&x.label===c.label)?catchers&&c.key==='u:yds'?r.box.totals.rec_yds??null:c.value(r.box):null,(v,r)=>covered((c.decimals?halfUpText(v,c.decimals):v.toLocaleString('en-US'))+(/%|share/.test(c.label)?'%':''),i===uses.findIndex(x=>USE[r.p.pos]?.includes(x))?r.box:null),{mark:c.label!=='INT thrown',sub:c.label==='Tackles'?'solo + assisted':null})):[h('tr',null,h('td',{colspan:list.length+1},'NFL box scores aren’t available here.'))]),
   cells('Snap share',()=>stateWord('review')),cells('Snap-based rank or signal',()=>none('withheld'))];
  const money=k=>r=>{const c=contract(r);return !r.p.franchiseId?none('Not on a UPS roster'):c&&c[k]!=null?moneyExact(c[k]):dash('Not recorded');};
  const contracts=()=>[head('Contract','as recorded in MFL'),cells(full.season+' salary',money('currentSalary')),cells('Years left, including '+full.season,r=>contract(r)?String(r.p.contract.remainingYears):dash('No contract')),cells('Contract type',r=>contract(r)?typeWords(contract(r).contractStatus):dash('No contract')),cells('Total contract value (incl. played years)',money('tcv')),
