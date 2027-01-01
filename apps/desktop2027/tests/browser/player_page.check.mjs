@@ -62,8 +62,10 @@ test('Player page: every section in light, dark and high contrast, at desktop, t
   try {
     await Promise.all([['light', 1440], ['dark', 1100], ['hc', 375], ['light', 320]].map(async ([theme, width]) => {
       const { L, page, quick, full, to, clean, done } = await site(browser, { theme, width }), star = L.snapshot.rosters.rows.find((p) => p.franchiseId === ME && p.position === 'RB');
+      const cuts = page.waitForResponse(/cut-window/);   // the page draws once more when it learns whether cuts are open: measure after that, not during it
       await to(`player/${star.playerId}/overview`); await full.locator('.pp-hero h1').waitFor(); await full.getByText('NFL draft: 2021, round 2, pick 5').waitFor(); await full.locator('.pp-ch').waitFor();
       assert.equal(await full.locator('h1').count(), 1); assert.match(await full.locator('.pp-hero').innerText(), /#7/);
+      await (await cuts).finished(); await page.waitForTimeout(200);
       if (width >= 375) assert.deepEqual(await full.getByRole('tab').evaluateAll((l) => l.filter((n) => { const r = n.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1 || document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('[role=tab]') !== n; }).map((n) => n.textContent)), [], 'every section shows and can be pressed'); await page.waitForFunction(() => document.querySelector('.pp-hero .pp-shot img:not(.is-waiting)')); await clean();
       for (const mode of ['Finish', 'UPS team', 'Points']) { await full.getByRole('radio', { name: mode, exact: true }).evaluate((n) => n.scrollIntoView({ block: 'center' })); await choose(full, mode); assert.match(await full.locator('.pp-ch').getAttribute('aria-label'), new RegExp('^' + mode)); }
       for (const [tab, words] of [['Performance', /Statistics[\s\S]*UPS seasons[\s\S]*2025\s+16\s+160\.0\s+RB12\s+10\.0/], ['Game log', /Week by week[\s\S]*UPS team/], ['Contract', /Terms[\s\S]*Contracts from earlier seasons aren’t in this version of the site/], ['Schedule', /Season schedule/], ['History', /One season has no record/]]) {
