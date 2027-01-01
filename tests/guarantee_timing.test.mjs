@@ -1,6 +1,7 @@
 // When a guarantee is fully earned (worker/src/guarantee_timing.js), run on rows priced by the worker's OWN _computeDropPenalty.
 //   node tests/guarantee_timing.test.mjs
 // Contract figures are the 2026-12-06/07 public preview rows of the named players; no team or owner is used.
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

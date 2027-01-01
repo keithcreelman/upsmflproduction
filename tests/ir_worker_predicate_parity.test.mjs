@@ -12,6 +12,7 @@
 // irDesignationEligible body, which desktop/mobile/Roster Workbench all read
 // through — so a future edit to either side that breaks the other fails loud
 // here instead of shipping a client that offers what the worker will refuse.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from "fs";
 import assert from "assert";
 

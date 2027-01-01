@@ -1,5 +1,6 @@
 // Correction DM for a stale §G3 flag (2026-10-25). Offline: injected players, history, recipients and sender.
 //   node tests/lineup_correction.test.mjs
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import { sendLineupCorrectionDm, composeCorrectionDm, displayPlayerName } from '../worker/src/lineup_correction.js';
 
 let pass = 0, fail = 0;

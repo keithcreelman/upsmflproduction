@@ -11,6 +11,7 @@
 // on a bare `shape: "report"` anywhere in the file — the admin route legitimately
 // contains that string too, so a file-wide grep would pass even if the cron
 // reverted to per-team.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from 'fs';
 import assert from 'assert';
 

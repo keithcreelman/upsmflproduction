@@ -1,0 +1,173 @@
+{
+  "about": "MFL's own contract table for each finished season, as it stood when captured. It is the reference for detecting later changes, not a ruling that every value is right: see docs/FINISHED_SEASON_SAFEGUARDS.md. Season files never change after capture; approved corrections go in corrections.jsonl.",
+  "seasons": {
+    "2010": {
+      "league_id": "60671",
+      "captured_at": "2026-12-29T17:53:05Z",
+      "records": 291,
+      "sha256": "c5faff235368fd9b1ee894e603dca32a6da3e9cb8ab1d1b6d0f11deca18e3ecd",
+      "compared_with": {
+        "copy": "MFL archive read by June 5, 2026",
+        "same": 178,
+        "different": 12,
+        "not_in_that_copy": 101
+      }
+    },
+    "2011": {
+      "league_id": "40832",
+      "captured_at": "2026-12-29T17:53:07Z",
+      "records": 467,
+      "sha256": "d9e742fa2325c4ef9ce6469a201a128e1756cc7cad3e53a7d59d8902014f597c",
+      "compared_with": {
+        "copy": "MFL archive read by June 5, 2026",
+        "same": 248,
+        "different": 11,
+        "not_in_that_copy": 208
+      }
+    },
+    "2012": {
+      "league_id": "37227",
+      "captured_at": "2026-12-29T17:53:08Z",
+      "records": 661,
+      "sha256": "658279f25d56348726602b814f1c02f24f9cd19278519727be50ee1196cc088e",
+      "compared_with": "nothing older was found: this capture is the only copy"
+    },
+    "2013": {
+      "league_id": "42721",
+      "captured_at": "2026-12-29T17:53:10Z",
+      "records": 780,
+      "sha256": "40b9c9bd62aaa79f27c3d90b535f75609148dd07fbb6e5752317c3ffe58151a0",
+      "compared_with": "nothing older was found: this capture is the only copy"
+    },
+    "2014": {
+      "league_id": "30590",
+      "captured_at": "2026-12-29T17:53:12Z",
+      "records": 1668,
+      "sha256": "4b212e79e157f1d8334096e8845df3d4283a788ea8a2dd4ffb05a62c7926d2cf",
+      "compared_with": "nothing older was found: this capture is the only copy"
+    },
+    "2015": {
+      "league_id": "29015",
+      "captured_at": "2026-12-29T17:53:14Z",
+      "records": 1470,
+      "sha256": "34c2c8cebb4196b472fef8178b976f3705e8c8c5c27df7541d038bf60bba834f",
+      "compared_with": "nothing older was found: this capture is the only copy"
+    },
+    "2016": {
+      "league_id": "27191",
+      "captured_at": "2026-12-29T17:53:15Z",
+      "records": 2076,
+      "sha256": "c8a450522de7d12e33b3e7aa80917036d04a9182e69d029e396dac01e71b38ff",
+      "compared_with": "nothing older was found: this capture is the only copy"
+    },
+    "2017": {
+      "league_id": "74598",
+      "captured_at": "2026-12-29T17:53:17Z",
+      "records": 601,
+      "sha256": "14ebf24ed133e3e636d0a35429371757a22b94951675a1f879136a8b39f704c5",
+      "compared_with": {
+        "copy": "MFL archive read by June 5, 2026",
+        "same": 400,
+        "different": 4,
+        "not_in_that_copy": 197
+      }
+    },
+    "2018": {
+      "league_id": "74598",
+      "captured_at": "2026-12-29T17:53:19Z",
+      "records": 484,
+      "sha256": "7841bc7154507b04a34a1a094d0057d78bc9e6c436e1ff42dd294bb2744c5bd6",
+      "compared_with": {
+        "copy": "MFL archive read by June 5, 2026",
+        "same": 463,
+        "different": 7,
+        "not_in_that_copy": 14
+      }
+    },
+    "2019": {
+      "league_id": "74598",
+      "captured_at": "2026-12-29T17:53:20Z",
+      "records": 480,
+      "sha256": "6f20288a02b0b8796d62cfe3c714c9809c7fbc225ab8dd50d858c529c9f5d8db",
+      "compared_with": {
+        "copy": "MFL archive read by June 5, 2026",
+        "same": 457,
+        "different": 2,
+        "not_in_that_copy": 21
+      }
+    },
+    "2020": {
+      "league_id": "74598",
+      "captured_at": "2026-12-29T17:53:22Z",
+      "records": 498,
+      "sha256": "861e7851cb489ba275315b1d0b7e1cb17675d738e8e87f102a18dfd218cde7f3",
+      "compared_with": {
+        "copy": "MFL archive read by June 5, 2026",
+        "same": 475,
+        "different": 0,
+        "not_in_that_copy": 23
+      }
+    },
+    "2021": {
+      "league_id": "74598",
+      "captured_at": "2026-12-29T17:53:24Z",
+      "records": 506,
+      "sha256": "9b1fe72415be2446151e3b70888a55fb023dba1b28dc3f5cc34d9cb3279ac286",
+      "compared_with": {
+        "copy": "MFL archive read by June 5, 2026",
+        "same": 501,
+        "different": 1,
+        "not_in_that_copy": 4
+      }
+    },
+    "2022": {
+      "league_id": "74598",
+      "captured_at": "2026-12-29T17:53:25Z",
+      "records": 478,
+      "sha256": "df44a3031e21695e7708ba756f529f1fb9dc2473ccebf84c1c4bf425f2119835",
+      "compared_with": {
+        "copy": "MFL archive read by June 5, 2026",
+        "same": 470,
+        "different": 0,
+        "not_in_that_copy": 8
+      }
+    },
+    "2023": {
+      "league_id": "74598",
+      "captured_at": "2026-12-29T17:53:27Z",
+      "records": 486,
+      "sha256": "0a3af07b8c41957ad00afb25a499de7ec2ba1e49c34186599668ddd61bc165c3",
+      "compared_with": {
+        "copy": "MFL archive read by June 5, 2026",
+        "same": 481,
+        "different": 2,
+        "not_in_that_copy": 3
+      }
+    },
+    "2024": {
+      "league_id": "74598",
+      "captured_at": "2026-12-29T17:53:29Z",
+      "records": 478,
+      "sha256": "90a1f376c256782e2dfb58abdb305496300ad104235e240457e65feeba9c0505",
+      "compared_with": {
+        "copy": "MFL archive read by June 5, 2026",
+        "same": 475,
+        "different": 1,
+        "not_in_that_copy": 2
+      }
+    },
+    "2025": {
+      "league_id": "74598",
+      "captured_at": "2026-12-29T17:53:30Z",
+      "records": 493,
+      "sha256": "3ba0dc53555ee010b57b647ea35d4afb37de0ee7925fb52721d9d4e6c03c0009",
+      "compared_with": {
+        "copy": "MFL archive read by June 5, 2026",
+        "same": 477,
+        "different": 14,
+        "not_in_that_copy": 2
+      },
+      "note": "Captured after player 16187's 2025 record was restored on December 29, 2026 (commissioner approved). The damaged record is not in this baseline."
+    }
+  }
+}

@@ -59,7 +59,8 @@ test("WRITER: a real write is unchanged — dry_run=0, landed=1, MFL's own statu
   const r = await update(env, "&MFL_USER_ID=tok-A");
   t.equal(r.status, 200, r.text.slice(0, 200)); t.equal(mfl.writes("salaries").length, 1);
   const a = auditRows(env)[0];
-  t.equal(a.dry_run, 0); t.equal(a.landed, 1); t.equal(a.import_status, 200); t.equal(a.notes, "import_ok_log_dispatched");
+  t.equal(a.dry_run, 0); t.equal(a.landed, 1); t.equal(a.import_status, 200); t.equal(a.notes, "committed");
+  t.equal(auditRows(env).length, 1); t.equal(a.reason, "manual: no reason given"); t.ok(a.write_id);
   t.equal(a.before_contract_status, "Vet-FAA"); t.equal(a.after_contract_info, "CL 1| TCV 1K| AAV 1K");
   t.equal(FC.isMflConfirmedWrite(a), true);
 });

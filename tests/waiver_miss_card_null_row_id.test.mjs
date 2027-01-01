@@ -11,6 +11,7 @@
 // "POSTED-BUT-NOT-RECORDED... will be reposted every 5 minutes" alarm on
 // every run with a genuine denial. That would have fired on the very first
 // real one, in production, to the commish.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from 'fs';
 import assert from 'assert';
 

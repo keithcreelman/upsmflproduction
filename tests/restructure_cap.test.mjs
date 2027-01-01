@@ -4,6 +4,7 @@
 // Canon line 40: "Restructure limit = 3". Suspended 2026-07-31, reinstated
 // 2026-08-23 after CBP reached 4 — three of them on Nico Collins, the last
 // exactly undoing their own previous restructure.
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import assert from 'assert';
 import { checkRestructureCap, checkRestructureWindow, RESTRUCTURE_MAX_PER_SEASON } from '../worker/src/restructure_cap.js';
 

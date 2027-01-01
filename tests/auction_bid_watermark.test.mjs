@@ -7,6 +7,7 @@
 // keeps the table correct, but D1 bills the ATTEMPT: ~103k writes/day against a
 // 100k free-tier daily limit that Cloudflare enforces from 2026-09-01. The entire
 // write allowance was being spent re-writing rows that already existed.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from 'fs';
 import assert from 'assert';
 

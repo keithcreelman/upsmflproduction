@@ -17,6 +17,7 @@ import {
 } from "./salary_adj_send.js";
 import { handleLineupMatchups } from "./lineup_matchups.js";
 import { mflCookieHeader } from "./mfl_cookie.js";
+import { salaryWriteDeps, openSalaryWrite, refuseFinishedSeason, setDeployment, ensureSalaryChangeLogTable, isTestLeague, authorizationProblem, rowsInPayload, byPlayer } from "./salary_write_guard.js";
 import { isMflUrl, fetchMflOnly, credentialSafeFetch as fetch, mflShardName, mayUseStoredSession, archivedParams, publicLeagueExport } from "./mfl_session_guard.js";
 import { checkWrite, envForRequest, namedTargets, leagueIdsInBody } from "./write_door.js";
 import { RW_BUILT_AT, rosterCacheUrl, rosterCacheState, lastPurge, claimRefresh, releaseRefresh, isRosterWrite, purgeAfterWrite } from "./roster_cache.js";
@@ -2210,7 +2211,12 @@ async function processAuctionPoll(env, opts = {}) {
   if (newlyWonPids.length > 0 && String(env.MFL_COOKIE || "").trim()) {
     for (const pid of newlyWonPids) {
       try {
-        const r = await finalizeEraContracts(env, season, leagueId, { onlyPid: pid });
+        let r = await finalizeEraContracts(env, season, leagueId, { onlyPid: pid });
+        // Stopped before MFL: this runs once per win, so a passing database or season-read failure is tried again here.
+        for (let again = 0; again < 2 && r?.body?.ok === false && ["not_recorded", "season_unknown"].includes(r.body.code); again += 1) {
+          await new Promise((done) => setTimeout(done, 1500));
+          r = await finalizeEraContracts(env, season, leagueId, { onlyPid: pid });
+        }
         if (r?.body?.ok === false) {
           console.warn(`[auction-poll] finalize-era-contract pid=${pid} not ok:`, r.body.error);
         }
@@ -4520,6 +4526,10 @@ async function finalizeEraContracts(env, year, leagueId, opts) {
   const mflCookie = String(env.MFL_COOKIE || "").trim();
   const cookieHeader = mflCookieHeader(mflCookie);
   const importUrl = `https://www48.myfantasyleague.com/${encodeURIComponent(year)}/import?TYPE=salaries&L=${encodeURIComponent(leagueId)}&APPEND=1`;
+  const salaryWrite = await openSalaryWrite(salaryWriteDeps(env, activeSeason), {
+    season: year, leagueId, source: "era-auction-finalize", reason: "Expired rookie auction win: the winning bid becomes the contract.", xml: dataXml, before: rowsToWrite.map((r) => ({ id: r.id, ...r.before })),
+  });
+  if (!salaryWrite.ok) return { status: salaryWrite.http, body: { ok: false, error: salaryWrite.message, code: salaryWrite.code, attempted: rowsToWrite } };
   const importRes = await fetchBounded(importUrl, {
     method: "POST",
     headers: {
@@ -4538,6 +4548,7 @@ async function finalizeEraContracts(env, year, leagueId, opts) {
   const errMatch = /<error>([^<]+)<\/error>/i.exec(importText);
 
   if (!importOk) {
+    await salaryWrite.finish({ status: importRes.status, note: `mfl_did_not_accept: ${errMatch ? errMatch[1] : "no OK"}` });
     return {
       status: 502,
       body: {
@@ -4560,6 +4571,7 @@ async function finalizeEraContracts(env, year, leagueId, opts) {
   for (const p of (Array.isArray(verArr) ? verArr : [verArr])) {
     if (p?.id) verMap[String(p.id)] = p;
   }
+  await salaryWrite.finish({ status: importRes.status, after: Object.keys(verMap).length ? verMap : null });
   const verification = rowsToWrite.map((r) => {
     const a = verMap[r.id] || {};
     return {
@@ -4923,6 +4935,10 @@ async function finalizeFaaContracts(env, year, leagueId, opts) {
   const mflCookie = String(env.MFL_COOKIE || "").trim();
   const cookieHeader = mflCookieHeader(mflCookie);
   const importUrl = `https://www48.myfantasyleague.com/${encodeURIComponent(year)}/import?TYPE=salaries&L=${encodeURIComponent(leagueId)}&APPEND=1`;
+  const salaryWrite = await openSalaryWrite(salaryWriteDeps(env, activeSeason), {
+    season: year, leagueId, source: "faa-auction-finalize", reason: "Free agent auction win: the winning bid becomes the contract.", xml: dataXml, before: rowsToWrite.map((r) => ({ id: r.id, ...r.before })),
+  });
+  if (!salaryWrite.ok) return { status: salaryWrite.http, body: { ok: false, error: salaryWrite.message, code: salaryWrite.code, attempted: rowsToWrite } };
   const importRes = await fetchBounded(importUrl, {
     method: "POST",
     headers: {
@@ -4941,6 +4957,7 @@ async function finalizeFaaContracts(env, year, leagueId, opts) {
   const errMatch = /<error>([^<]+)<\/error>/i.exec(importText);
 
   if (!importOk) {
+    await salaryWrite.finish({ status: importRes.status, note: `mfl_did_not_accept: ${errMatch ? errMatch[1] : "no OK"}` });
     return {
       status: 502,
       body: {
@@ -4963,6 +4980,7 @@ async function finalizeFaaContracts(env, year, leagueId, opts) {
   for (const p of (Array.isArray(verArr) ? verArr : [verArr])) {
     if (p?.id) verMap[String(p.id)] = p;
   }
+  await salaryWrite.finish({ status: importRes.status, after: Object.keys(verMap).length ? verMap : null });
   const verification = rowsToWrite.map((r) => {
     const a = verMap[r.id] || {};
     return {
@@ -5508,6 +5526,10 @@ async function finalizeWaiverContracts(env, year, leagueId, opts) {
   const mflCookie = String(env.MFL_COOKIE || "").trim();
   const cookieHeader = mflCookieHeader(mflCookie);
   const importUrl = `${host}/import?TYPE=salaries&L=${encodeURIComponent(leagueId)}&APPEND=1`;
+  const salaryWrite = await openSalaryWrite(salaryWriteDeps(env, activeSeason), {
+    season: year, leagueId, source: "waiver-contract-finalize", reason: "Waiver or free agent add: the contract MFL left blank.", xml: dataXml, before: rowsToWrite.map((r) => ({ id: r.id, ...r.before })),
+  });
+  if (!salaryWrite.ok) return { status: salaryWrite.http, body: { ok: false, error: salaryWrite.message, code: salaryWrite.code, attempted: rowsToWrite } };
   const importRes = await fetchBounded(importUrl, {
     method: "POST",
     headers: {
@@ -5525,6 +5547,7 @@ async function finalizeWaiverContracts(env, year, leagueId, opts) {
   const importOk = importRes.ok && /<status>OK<\/status>/i.test(importText);
   const errMatch = /<error>([^<]+)<\/error>/i.exec(importText);
   if (!importOk) {
+    await salaryWrite.finish({ status: importRes.status, note: `mfl_did_not_accept: ${errMatch ? errMatch[1] : "no OK"}` });
     return {
       status: 502,
       body: {
@@ -5578,6 +5601,8 @@ async function finalizeWaiverContracts(env, year, leagueId, opts) {
   if (verification.some((v) => !v.ok)) {
     try { await new Promise((res) => setTimeout(res, 1500)); verification = verifyRows(await readVerMap()); } catch (_) { /* keep the first read */ }
   }
+  const readBack = verification.some((v) => v.after.salary || v.after.contractStatus);
+  await salaryWrite.finish({ status: importRes.status, after: readBack ? verification.map((v) => ({ id: v.player_id, ...v.after })) : null });
   for (const r of rowsToWrite) {
     if (r.source !== "fcfs") continue;
     const v = verification.find((x) => x.player_id === r.id) || {};
@@ -7817,6 +7842,7 @@ const upsWorker = {
   // Announcement for each (batched per-team). MFL's salaryAdjustments export
   // is the dedup ledger — runs are idempotent by ups_drop_penalty:{ledger_key}.
   async scheduled(event, env, ctx) {
+    setDeployment(env);
     // #1237: every job below that needs a season runs as the ACTIVE season (activeSeason: the old season until its last
     // week is provably final AND the new league is live), never the calendar. Unresolved → that job is skipped this tick,
     // loudly (the error lands in the job's own catch/log) and runs on the next tick that resolves. Memoized per isolate.
@@ -9219,6 +9245,7 @@ const upsWorker = {
   // Every request runs through handleFetch. A write also clears the stored /roster-workbench copies for its league
   // (roster_cache.js) BEFORE its answer goes back, so the writer's next read is rebuilt rather than served from the copy.
   async fetch(request, env, ctx) {
+    setDeployment(env);
     // the leagues and seasons a write names, read before the handler uses the body (the same reader the write door uses)
     let named = null;
     try { if (isRosterWrite(request.method, new URL(request.url).pathname)) named = await namedTargets(request, new URL(request.url)); } catch (_) { named = null; }
@@ -27246,7 +27273,7 @@ const mflToSleeper = {};
         };
       };
 
-      const importContractUpdateAcq = async ({ leagueId, season, playerId, salary, contractYear, contractStatus, contractInfo }) => {
+      const importContractUpdateAcq = async ({ leagueId, season, playerId, salary, contractYear, contractStatus, contractInfo, before }) => {
         const esc = (s) =>
           String(s == null ? "" : s)
             .replace(/&/g, "&amp;")
@@ -27271,6 +27298,10 @@ const mflToSleeper = {};
           const loc = probe.headers.get("Location") || probe.headers.get("location");
           if (probe.status >= 300 && probe.status < 400 && loc && isMflUrl(loc)) targetImportUrl = loc;
         } catch (_) {}
+        const salaryWrite = await openSalaryWrite(salaryWriteDeps(env, activeSeason), {
+          season, leagueId, source: "rookie-draft-contract", reason: "Rookie draft pick: the contract his draft slot sets.", xml: dataXml, before: before ? [{ id: playerId, ...before }] : null,
+        });
+        if (!salaryWrite.ok) return { ok: false, upstreamStatus: 0, upstreamPreview: salaryWrite.message, targetImportUrl, dataXml, code: salaryWrite.code };
         const resp = await fetch(targetImportUrl, {
           method: "POST",
           headers: {
@@ -27289,6 +27320,7 @@ const mflToSleeper = {};
           !lowered.includes("error") &&
           !lowered.includes("invalid") &&
           !lowered.includes("not authorized");
+        await salaryWrite.finish({ status: resp.status, note: ok ? "accepted_not_read_back" : "mfl_did_not_accept" });
         return {
           ok,
           upstreamStatus: resp.status,
@@ -28466,6 +28498,7 @@ const mflToSleeper = {};
           contractYear: plan.contract_year,
           contractStatus: plan.contract_status,
           contractInfo: plan.contract_info,
+          before: current,
         });
         if (!importRes.ok) {
           return {
@@ -30490,7 +30523,24 @@ const mflToSleeper = {};
         "salaries", "salaryAdj", "franchises", "draftResults", "auctionResults",
         "accounting", "playerScoreAdjustment", "franchiseScoreAdjustment", "calendarEvent",
       ]);
+      // A salaries import names its source, reason and the contract before it (requestOptions.salaryWrite); it is checked and
+      // recorded before it is sent (salary_write_guard.js). → null (not a salaries import) | { refused } | { write }
+      const openSalaryForm = async (season, formFields, requestOptions) => {
+        if (safeStr(formFields && formFields.TYPE) !== "salaries") return null;
+        const why = (requestOptions && requestOptions.salaryWrite) || {};
+        const write = why.opened || await openSalaryWrite(salaryWriteDeps(env, activeSeason), { season, leagueId: formFields.L, xml: formFields.DATA, ...why });   // opened: by a caller that had to know first
+        if (write.ok) return { write };
+        return { refused: { ok: false, requestOk: false, definite_reject: true, not_sent: true, code: write.code, status: 0, text: "", upstreamPreview: write.message, targetImportUrl: "", formFields: { TYPE: "salaries", L: formFields.L }, error: write.message } };
+      };
+      // MFL refused it: the record is closed here. Accepted: the caller closes it with what MFL then shows (result.salaryWrite).
+      const closeSalaryForm = async (opened, result) => {
+        if (!opened) return result;
+        if (!result.requestOk) await opened.write.finish({ status: result.status, note: result.definite_reject ? "mfl_refused" : "no_clear_answer" });
+        return { ...result, salaryWrite: opened.write };
+      };
       const postMflImportForm = async (season, formFields, probeFields, requestOptions = {}) => {
+        const opened = await openSalaryForm(season, formFields, requestOptions);
+        if (opened && opened.refused) return opened.refused;
         const form = new URLSearchParams();
         for (const [k, v] of Object.entries(formFields || {})) {
           if (v == null) continue;
@@ -30550,7 +30600,7 @@ const mflToSleeper = {};
           });
           text = await res.text();
         } catch (e) {
-          return {
+          return closeSalaryForm(opened, {
             ok: false,
             requestOk: false,
             status: 0,
@@ -30559,7 +30609,7 @@ const mflToSleeper = {};
             targetImportUrl: redactApiKeyInUrl(requestUrl),
             formFields: redactSecretsInFormFields(Object.fromEntries(form.entries())),
             error: `fetch_failed: ${e?.message || String(e)}`,
-          };
+          });
         }
         let parsedJson = null;
         try {
@@ -30569,7 +30619,7 @@ const mflToSleeper = {};
         }
         const payloadErr = mflImportErrorFromBody(text, parsedJson);
         const requestOk = isLikelyMflImportSuccess(res, text) && !payloadErr;
-        return {
+        return closeSalaryForm(opened, {
           ok: requestOk,
           requestOk,
           // Did MFL EXPLICITLY refuse, in its own words? Only an error payload
@@ -30585,7 +30635,7 @@ const mflToSleeper = {};
           targetImportUrl: redactApiKeyInUrl(requestUrl),
           formFields: redactSecretsInFormFields(Object.fromEntries(form.entries())),
           error: requestOk ? "" : (payloadErr || `MFL import failed (HTTP ${res.status})`),
-        };
+        });
       };
 
       const resolveMflImportTargetUrlForCookie = async (cookieHeaderOverride, season, probeFields) => {
@@ -30634,6 +30684,8 @@ const mflToSleeper = {};
       };
 
       const postMflImportFormForCookie = async (cookieHeaderOverride, season, formFields, probeFields, requestOptions = {}) => {
+        const opened = await openSalaryForm(season, formFields, requestOptions);
+        if (opened && opened.refused) return opened.refused;
         const form = new URLSearchParams();
         for (const [k, v] of Object.entries(formFields || {})) {
           if (v == null) continue;
@@ -30680,7 +30732,7 @@ const mflToSleeper = {};
           });
           text = await res.text();
         } catch (e) {
-          return {
+          return closeSalaryForm(opened, {
             ok: false,
             requestOk: false,
             status: 0,
@@ -30689,7 +30741,7 @@ const mflToSleeper = {};
             targetImportUrl: redactApiKeyInUrl(requestUrl),
             formFields: redactSecretsInFormFields(Object.fromEntries(form.entries())),
             error: `fetch_failed: ${e?.message || String(e)}`,
-          };
+          });
         }
         let parsedJson = null;
         try {
@@ -30699,7 +30751,7 @@ const mflToSleeper = {};
         }
         const payloadErr = mflImportErrorFromBody(text, parsedJson);
         const requestOk = isLikelyMflImportSuccess(res, text) && !payloadErr;
-        return {
+        return closeSalaryForm(opened, {
           ok: requestOk,
           requestOk,
           // Did MFL EXPLICITLY refuse, in its own words? Only an error payload
@@ -30715,7 +30767,7 @@ const mflToSleeper = {};
           targetImportUrl: redactApiKeyInUrl(requestUrl),
           formFields: redactSecretsInFormFields(Object.fromEntries(form.entries())),
           error: requestOk ? "" : (payloadErr || `MFL import failed (HTTP ${res.status})`),
-        };
+        });
       };
 
       // Carries a session cookie, and its URL can come from a scraped page: MFL only, on every hop (fetchMflOnly).
@@ -37727,6 +37779,7 @@ const mflToSleeper = {};
             extension_trigger_found: extensionTriggerFound,
           };
         }
+        const extensionWrite = (attempt) => ({ salaryWrite: { source: "trade-extension", reason: `Extension agreed in trade ${tradeId || "(no id)"}${attempt}.`, before: beforeSnapshot } });
         let dataXmlUsed = plan.xml;
         let importRes = await postMflImportForm(
           season,
@@ -37736,7 +37789,8 @@ const mflToSleeper = {};
             APPEND: "1",
             DATA: plan.xml,
           },
-          { TYPE: "salaries", L: leagueId, APPEND: "1" }
+          { TYPE: "salaries", L: leagueId, APPEND: "1" },
+          extensionWrite("")
         );
         try {
           console.log(
@@ -37810,6 +37864,7 @@ const mflToSleeper = {};
               if (verificationLocal.ok) break;
             }
           }
+          if (importRes.salaryWrite) await importRes.salaryWrite.finish({ status: importRes.status, after: Object.keys(afterSnapshotLocal).length ? afterSnapshotLocal : null });
           return {
             postSalariesRes: postSalariesResLocal,
             afterSnapshot: afterSnapshotLocal,
@@ -37844,7 +37899,7 @@ const mflToSleeper = {};
               DATA: dataXmlUsed,
             },
             { TYPE: "salaries", L: leagueId, APPEND: "1" },
-            { method: "GET" }
+            { method: "GET", ...extensionWrite(", sent again") }
           );
           try {
             console.log(
@@ -37886,7 +37941,8 @@ const mflToSleeper = {};
               APPEND: "1",
               DATA: plan.xml_without_status,
             },
-            { TYPE: "salaries", L: leagueId, APPEND: "1" }
+            { TYPE: "salaries", L: leagueId, APPEND: "1" },
+            extensionWrite(", sent again without a status")
           );
           try {
             console.log(
@@ -43158,11 +43214,12 @@ const mflToSleeper = {};
         }
 
         const replayImports = [];
-        const runReplayImport = async (step, fields, fallbackGetFields = fields) => {
+        const runReplayImport = async (step, fields, fallbackGetFields = fields, options = {}) => {
           const importRes = await postMflImportForm(
             season,
             fields,
-            fallbackGetFields
+            fallbackGetFields,
+            options
           );
           replayImports.push({
             step,
@@ -43277,6 +43334,17 @@ const mflToSleeper = {};
           });
         }
 
+        // The contracts are checked and recorded before the cap money goes: MFL adds an adjustment each time it is sent, so none goes
+        // out for a trade whose contracts can't.
+        let replayWrite = null;
+        if (extensionXml) {
+          const beforeRes = await mflExportJson(season, leagueId, "salaries", {}, { useCookie: true });
+          replayWrite = await openSalaryWrite(salaryWriteDeps(env, activeSeason), {
+            season, leagueId, xml: extensionXml, source: "trade-extension-replay", reason: `Extension agreed in trade ${safeStr(row.trade_id || tradeId)}, replayed by the commissioner.`,
+            before: beforeRes.ok ? parseSalariesExportByPlayer(beforeRes.data) : null,
+          });
+          if (!replayWrite.ok) return jsonOut(replayWrite.http, { ok: false, error_type: replayWrite.code, error: replayWrite.message });
+        }
         if (salaryAdjXml) {
           await runReplayImport(
             "salary_adjustments",
@@ -43292,15 +43360,18 @@ const mflToSleeper = {};
           );
         }
         if (extensionXml) {
-          await runReplayImport(
+          const sent = await runReplayImport(
             "extensions",
             { TYPE: "salaries", L: leagueId, APPEND: "1", DATA: extensionXml },
-            { TYPE: "salaries", L: leagueId, APPEND: "1" }
+            { TYPE: "salaries", L: leagueId, APPEND: "1" },
+            { salaryWrite: { opened: replayWrite } }
           );
+          replayWrite = sent.salaryWrite || null;
         }
 
         const allPostsOk = replayImports.every((r) => !!r.ok);
         const verifySalaries = await mflExportJson(season, leagueId, "salaries", {}, { useCookie: true });
+        if (replayWrite) await replayWrite.finish({ after: verifySalaries.ok ? parseSalariesExportByPlayer(verifySalaries.data) : null });
         const verifySalaryAdjustments = await mflExportJson(
           season,
           leagueId,
@@ -47560,6 +47631,7 @@ const mflToSleeper = {};
         const annResults = [];
         const annNowIso = new Date().toISOString();
         let annAborted = "";
+        let annStopped = "";
         for (const r of annRows) {
           const pid = safeStr(r.player_id);
           const snap = salaryRowByPid.get(pid);
@@ -47656,13 +47728,21 @@ const mflToSleeper = {};
           const impRes = await postMflImportFormForCookie(
             annCookie, annSeason,
             { TYPE: "salaries", L: annLeagueId, APPEND: "1", DATA: xml },
-            { TYPE: "salaries", L: annLeagueId, APPEND: "1" }
+            { TYPE: "salaries", L: annLeagueId, APPEND: "1" },
+            { salaryWrite: { source: "add-contract-text", reason: "New add: the contract text MFL left at its default. Money, status and years are unchanged.", before: [{ id: pid, ...cur }] } }
           );
+          if (impRes.not_sent) {
+            // Stopped before MFL (salary_write_guard.js). The row stays un-annotated so the next run tries it again; the rest would meet the same answer.
+            annStopped = impRes.code;
+            annResults.push({ id: r.id, player_id: pid, outcome: "not_sent", reason: impRes.code });
+            break;
+          }
           let verified = false;
           let collateral = "";
           if (impRes.requestOk) {
             const vRes = await mflExportJson(annSeason, annLeagueId, "salaries", { PLAYERS: pid }, { useCookie: true });
             const after = vRes.ok ? annSalRow(vRes.data, pid) : null;
+            await impRes.salaryWrite.finish({ status: impRes.status, after: after ? [{ id: pid, ...after }] : null });
             if (after) {
               // The money fields must be BYTE-IDENTICAL to what we read a moment
               // ago. If MFL blanks attributes omitted from an APPEND import, this
@@ -47709,6 +47789,7 @@ const mflToSleeper = {};
           annotated: annResults.filter((x) => x.outcome === "written").length,
           skipped_not_default: annResults.filter((x) => x.outcome === "skipped_not_default").length,
           needs_review: annResults.filter((x) => x.outcome === "needs_review").length,
+          ...(annStopped ? { stopped: annStopped } : {}),
           ...(annAborted ? {
             aborted: true,
             aborted_reason: `A contractInfo-only salaries import changed a money field (${annAborted}). MFL appears to blank attributes omitted from an APPEND import. The batch stopped after that one row — investigate before re-running.`,
@@ -50050,50 +50131,7 @@ const mflToSleeper = {};
       }
 
       // Audit log helpers for salary changes.
-      // Writes one row per player touched by /admin/import-salaries (dry-run
-      // and real) to the D1 `salary_change_log` table when a DB binding is
-      // present, and always console.logs a one-line summary so the change is
-      // visible in Cloudflare Workers real-time logs too.
-      const ensureSalaryChangeLogTable = async (db) => {
-        if (!db) return { ok: false, error: "no_db_binding" };
-        try {
-          await db.exec(
-            "CREATE TABLE IF NOT EXISTS salary_change_log ( " +
-              "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
-              "created_ts TEXT NOT NULL, " +
-              "endpoint TEXT NOT NULL, " +
-              "league_id TEXT, " +
-              "season TEXT, " +
-              "dry_run INTEGER NOT NULL DEFAULT 0, " +
-              "actor_ip TEXT, " +
-              "actor_ua TEXT, " +
-              "actor_had_api_key INTEGER NOT NULL DEFAULT 0, " +
-              "player_id TEXT, " +
-              "before_salary TEXT, " +
-              "before_contract_status TEXT, " +
-              "before_contract_year TEXT, " +
-              "before_contract_info TEXT, " +
-              "after_salary TEXT, " +
-              "after_contract_status TEXT, " +
-              "after_contract_year TEXT, " +
-              "after_contract_info TEXT, " +
-              "intended_salary TEXT, " +
-              "intended_contract_status TEXT, " +
-              "intended_contract_year TEXT, " +
-              "intended_contract_info TEXT, " +
-              "landed INTEGER, " +
-              "import_status INTEGER, " +
-              "notes TEXT " +
-              ");"
-          );
-          await db.exec(
-            "CREATE INDEX IF NOT EXISTS idx_salary_change_log_lookup ON salary_change_log(league_id, season, player_id, created_ts);"
-          );
-          return { ok: true };
-        } catch (e) {
-          return { ok: false, error: `schema_failed: ${e?.message || String(e)}` };
-        }
-      };
+      // A REAL write is recorded by salary_write_guard.js, before it is sent. This records a dry run.
       const logSalaryChangeRow = async (db, row) => {
         try {
           console.log(
@@ -50473,6 +50511,13 @@ const mflToSleeper = {};
         if (!targetSeason) return jsonOut(400, { ok: false, error: "Missing season" });
         if (!leagueId) return jsonOut(400, { ok: false, error: "Missing league_id" });
         if (!rows.length) return jsonOut(400, { ok: false, error: "rows array required" });
+        const reason = safeStr(body?.reason);
+        if (!reason) return jsonOut(400, { ok: false, code: "reason_required", error: "Say why these contracts are changing (reason). Nothing was sent." });
+        const writeDeps = salaryWriteDeps(env, activeSeason);
+        // A finished season is refused here, dry run or not, unless this request carries the commissioner's authorization for it.
+        const authorization = body?.finished_season_authorization || null;
+        const seasonNo = await refuseFinishedSeason(writeDeps, { season: targetSeason, leagueId });
+        if (seasonNo && !(seasonNo.code === "season_finished" && authorization)) return jsonOut(seasonNo.http, { ok: false, code: seasonNo.code, error: seasonNo.message });
 
         // Validate each row
         const valid = [];
@@ -50557,9 +50602,11 @@ const mflToSleeper = {};
               intended_contract_info: r.contractInfo,
               landed: null,
               import_status: null,
-              notes: "dry_run",
+              notes: `dry_run | reason: ${reason}`,
             });
           }
+          const authorizationNote = seasonNo ? authorizationProblem({ authorization, season: targetSeason, reason, rows: rowsInPayload(dataXml), before: preDryRunExportRes?.ok ? byPlayer(preDryRunMap) : null }) : "";
+          if (authorizationNote) return jsonOut(409, { ok: false, dry_run: true, code: "season_finished", error: `${seasonNo.message} DRY RUN: this would be refused: ${authorizationNote}.` });
           return jsonOut(200, {
             ok: true,
             dry_run: true,
@@ -50621,6 +50668,10 @@ const mflToSleeper = {};
         // APPEND=1 — guarantees MFL only updates the rows we send, leaving
         // every other player untouched. See docs/league_context_v1.md MFL
         // Import section for the rule and rationale.
+        const salaryWrite = await openSalaryWrite(writeDeps, {
+          season: targetSeason, leagueId, source: "/admin/import-salaries", reason, xml: dataXml, before: preExportRes.ok ? preMap : null, actor: auditActor, authorization,
+        });
+        if (!salaryWrite.ok) return jsonOut(salaryWrite.http, { ok: false, code: salaryWrite.code, error: salaryWrite.message });
         const importUrl = `https://www48.myfantasyleague.com/${encodeURIComponent(targetSeason)}/import?TYPE=salaries&L=${encodeURIComponent(leagueId)}&APPEND=1`;
         const importFetchRes = await fetch(importUrl, {
           method: "POST",
@@ -50686,39 +50737,13 @@ const mflToSleeper = {};
         });
         const allLanded = verification.every((v) => v.landed);
 
-        // Audit: one row per player actually posted to MFL, with before/after/landed.
-        const nowIso = new Date().toISOString();
-        for (const v of verification) {
-          await logSalaryChangeRow(auditDb, {
-            created_ts: nowIso,
-            endpoint: "/admin/import-salaries",
-            league_id: leagueId,
-            season: targetSeason,
-            dry_run: false,
-            actor_ip: auditActor.ip,
-            actor_ua: auditActor.ua,
-            actor_had_api_key: auditActor.had_api_key,
-            player_id: v.id,
-            before_salary: v.before?.salary,
-            before_contract_status: v.before?.contractStatus,
-            before_contract_year: v.before?.contractYear,
-            before_contract_info: v.before?.contractInfo,
-            after_salary: v.after?.salary,
-            after_contract_status: v.after?.contractStatus,
-            after_contract_year: v.after?.contractYear,
-            after_contract_info: v.after?.contractInfo,
-            intended_salary: v.expected?.salary,
-            intended_contract_status: v.expected?.contractStatus,
-            intended_contract_year: v.expected?.contractYear,
-            intended_contract_info: v.expected?.contractInfo,
-            landed: !!v.landed,
-            import_status: importRes.status,
-            notes: v.landed ? "committed" : "mismatch_or_rejected",
-          });
-        }
+        // What MFL shows now goes on the record opened before the send.
+        const recorded = await salaryWrite.finish({ status: importRes.status, after: postExportRes.ok ? postMap : null });
 
         return jsonOut(importRes.requestOk && allLanded ? 200 : 502, {
           ok: !!(importRes.requestOk && allLanded),
+          write_id: salaryWrite.write_id,
+          outcome_recorded: recorded.ok,
           season: targetSeason,
           league_id: leagueId,
           posted_count: valid.length,
@@ -56953,12 +56978,12 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // (L=74598). If a typo or misconfig ever pointed target at prod,
         // the sync would overwrite real rosters/salaries with whatever
         // the source league looks like at that moment. Reject loudly.
-        const PRODUCTION_LEAGUE_ID = "74598";
-        if (targetLeagueId === PRODUCTION_LEAGUE_ID) {
+        // Only the known test league: a past season's own league id is real UPS history too.
+        if (!isTestLeague(targetLeagueId)) {
           return jsonOut(403, {
             ok: false,
             error: "refused_target_is_production",
-            message: "target_league_id=74598 is the production UPS league. This endpoint refuses to write to production under any circumstance. Use a non-production league_id (e.g. 25625 for test).",
+            message: "This endpoint writes to the test league (25625) only. Every other league id, past seasons included, is refused.",
             target_league_id_received: targetLeagueId,
           });
         }
@@ -57160,8 +57185,10 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           salaryCookieHeader,
           season,
           { TYPE: "salaries", L: targetLeagueId, APPEND: "0", DATA: salaryXml },
-          { TYPE: "salaries", L: targetLeagueId, APPEND: "0" }
+          { TYPE: "salaries", L: targetLeagueId, APPEND: "0" },
+          { salaryWrite: { source: "test-league-sync", reason: "Copy the current contracts into the test league." } }
         );
+        if (salaryImportRes.salaryWrite) await salaryImportRes.salaryWrite.finish({ status: salaryImportRes.status });
         if (!salaryImportRes.requestOk) {
           return jsonOut(502, {
             ok: false,
@@ -62007,6 +62034,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           const p = byId[oxPid];
           return p ? { salary: p.salary, contractYear: p.contractYear, contractStatus: p.contractStatus, contractInfo: p.contractInfo } : null;
         };
+        const oxOpenRecord = (xml, prior) => openSalaryWrite(salaryWriteDeps(env, activeSeason), { season: oxSeason, leagueId: oxLeague, source: "owner-extension", reason: "Extension submitted by the owner.", xml, before: prior ? [{ id: oxPid, ...prior }] : null });
         const oxPostImport = async (xml) => {
           const importUrl = `https://api.myfantasyleague.com/${encodeURIComponent(oxSeason)}/import?TYPE=salaries&L=${encodeURIComponent(oxLeague)}&APPEND=1`;
           let target = importUrl;
@@ -62114,7 +62142,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         }
         // SUBMIT
         const oxFault = String(env.UPS_ENV || "") === "test" && String(env.OWNER_EXT_TEST_FAULTS || "") === "1" ? String(oxBody.test_fault || "") : "";
-        const out = await submitOwnerExtension({ ...oxDeps, review: () => oxReview([String(oxBody.option || "").toLowerCase() === "ext1" ? "1YR" : "2YR"]).catch(() => null), loaded: oxLoaded, threeYear: oxThreeYear, postImport: oxPostImport, fault: oxFault === "lose_mfl_answer" ? oxFault : "" },
+        const out = await submitOwnerExtension({ ...oxDeps, review: () => oxReview([String(oxBody.option || "").toLowerCase() === "ext1" ? "1YR" : "2YR"]).catch(() => null), loaded: oxLoaded, threeYear: oxThreeYear, openRecord: oxOpenRecord, postImport: oxPostImport, fault: oxFault === "lose_mfl_answer" ? oxFault : "" },
           { leagueId: oxLeague, season: oxSeason, franchiseId: oxFid, playerId: oxPid, option: oxBody.option, y2: oxBody.y2, expected: oxBody.expected_contract_info });
         // couldn't be checked, so nothing was sent: what was asked, and when, is kept for the commissioner
         if (out.http === 503) out.body = await keepUncheckedRequest(env, out.body, { leagueId: oxLeague, season: oxSeason, franchiseId: oxFid, playerId: oxPid, kind: "extension", path, body: oxBody, nowMs: oxArrived });
@@ -62231,6 +62259,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           const p = parseSalariesExportByPlayer(await r.json())[omPid];
           return p ? { salary: p.salary, contractYear: p.contractYear, contractStatus: p.contractStatus, contractInfo: p.contractInfo } : null;
         };
+        const omOpenRecord = (xml, prior) => openSalaryWrite(salaryWriteDeps(env, activeSeason), { season: omSeason, leagueId: omLeague, source: "owner-mym", reason: "Multi-year contract submitted by the owner.", xml, before: prior ? [{ id: omPid, ...prior }] : null });
         const omPostImport = async (xml) => {
           const importUrl = `https://api.myfantasyleague.com/${encodeURIComponent(omSeason)}/import?TYPE=salaries&L=${encodeURIComponent(omLeague)}&APPEND=1`;
           let target = importUrl;
@@ -62341,7 +62370,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         if (omRun === undefined) return omOut(503, notSavedAnswer({ ok: false, status: "refused", reason: "store_unavailable", message: "The Mid-Year Multi couldn't be checked, so nothing was changed. Try again in a moment.", enabled: true }));
         if (omRunIsOthers) return omOut(403, { ok: false, status: "refused", reason: "not_your_player", message: "This player isn't on your team.", enabled: true });
         const omFault = String(env.UPS_ENV || "") === "test" && String(env.OWNER_EXT_TEST_FAULTS || "") === "1" ? String(omBody.test_fault || "") : "";
-        const out = await submitOwnerMym({ ...omDeps, review: () => omReview().catch(() => null), postImport: omPostImport, fault: omFault === "lose_mfl_answer" ? omFault : "" },
+        const out = await submitOwnerMym({ ...omDeps, review: () => omReview().catch(() => null), openRecord: omOpenRecord, postImport: omPostImport, fault: omFault === "lose_mfl_answer" ? omFault : "" },
           { leagueId: omLeague, season: omSeason, franchiseId: omFid, playerId: omPid, option: omBody.option, expected: omBody.expected_contract_info });
         if (out.http === 503) out.body = await keepUncheckedRequest(env, out.body, { leagueId: omLeague, season: omSeason, franchiseId: omFid, playerId: omPid, kind: "mym", path, body: omBody, nowMs: omArrived });
         if (out.body.status === "unconfirmed" || out.body.reason === "another_change_sent") await tellCommissioner(omDb, { leagueId: omLeague, playerId: omPid }, Date.now(), (said) => dmCommish(env, said));
@@ -62483,6 +62512,13 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             Object.assign(held.body, { error: said, reason: said, message: said, details: { ...held.body.details, reason: said } });
           }
           return new Response(JSON.stringify(held.body), { status: held.http, headers: { "content-type": "application/json", ...corsHeaders } });
+        }
+
+        // A season that is over: nothing on it changes here, a rehearsal included. (An owner's request above is only kept, never sent.)
+        const contractSeasonNo = await refuseFinishedSeason(salaryWriteDeps(env, activeSeason), { season: year, leagueId });
+        if (contractSeasonNo) {
+          return new Response(JSON.stringify(notRecordedBody({ status: "validation_fail", code: contractSeasonNo.code, message: contractSeasonNo.message, submission_id: "" })),
+            { status: contractSeasonNo.http, headers: { "content-type": "application/json", ...corsHeaders } });
         }
 
         // The same request again (the pages post it a second time when the first answer wasn't a 2xx) gets the first one's answer (contract_send_once.js).
@@ -63439,6 +63475,16 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           const bodyData = `DATA=${encodeURIComponent(dataXml)}`;
 
           let res = null, bodyText = "";
+          const salaryWrite = await openSalaryWrite(salaryWriteDeps(env, activeSeason), {
+            season: year, leagueId, source: path, xml: dataXml, before: preCheck ? [{ ...preCheck, id: playerId }] : null,
+            reason: `${submissionKind({ path, body }) || submissionKindRaw || "hand-written change"}: ${safeStr(body.reason || body.override_reason) || "no reason given"}`,
+            actor: { ip: request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for"), ua: request.headers.get("user-agent"), had_api_key: !!sessionByApiKey },
+          });
+          if (!salaryWrite.ok) {   // nothing was sent, so he can be changed again
+            const no = { http: salaryWrite.http, body: { ok: false, status: "validation_fail", code: salaryWrite.code, error: salaryWrite.message, reason: salaryWrite.message } };
+            await dropClaim(sendDb, sendKey, no);
+            return jsonOut(no.http, no.body);
+          }
           try {
             res = await fetch(targetImportUrl, {
               method: "POST",
@@ -63472,6 +63518,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           const moved = (...fields) => !!preCheck && !!verifyAfter && fields.some((k) => String(preCheck[k] || "") !== String(verifyAfter[k] || ""));
           const termsChanged = moved("contractYear", "contractInfo", "contractStatus"), changed = termsChanged || moved("salary");
           if (verifyAfter !== null) verifyAvailable = true;
+          await salaryWrite.finish({ status: res ? res.status : null, after: verifyAfter ? [{ ...verifyAfter, id: playerId }] : null });
 
           importAttempts.push({
             statusTried: statusCandidate || "(none)",
@@ -64167,7 +64214,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // note that says no MFL request was made. Until then this row hard-coded
         // dry_run=0 and took `landed` from the SIMULATED success above, so every
         // dry run read as a landed change (27 rows, ids 1233–1876, import_status 0).
-        try {
+        // A real send isn't logged here: salary_write_guard.js recorded it before it went out, and what MFL showed after.
+        if (dryRunFlag === 1 || recordOnly) try {
           const auditDb = env.TWB_OUTBOX_DB || env.TWB_DB || env.DB || null;
           await ensureSalaryChangeLogTable(auditDb);
           const isDryRunAudit = dryRunFlag === 1;

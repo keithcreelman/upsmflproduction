@@ -1,5 +1,6 @@
 // The two-row 2027 calendar correction (worker/migrations/manual/2026-12-24_league_events_2027_auction_dates.sql), run on a
 // copy of the live 2027 list as /api/league-events served it on 2026-12-24. Offline.   node --test tests/league_events_2027_auction_dates.test.mjs
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";

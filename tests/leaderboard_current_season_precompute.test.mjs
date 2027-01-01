@@ -9,6 +9,7 @@
 //   2. a precompute hit set a 30-DAY Cache-Control, which for a mutable season
 //      hides every rebuild behind the edge;
 //   3. an unknown freshness stamp read as "fresh" would freeze it silently.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from 'fs';
 import assert from 'assert';
 

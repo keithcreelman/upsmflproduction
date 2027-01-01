@@ -28,7 +28,7 @@ Discovery is explicit and lives in `tests/safe_suite.json`:
 | `tests/*.test.mjs`, `tests/*_test.js` | Node 22.13+ (`node:sqlite`) | `node <file>` from the repo root |
 | `pipelines/**/test_*.py` | Python 3.11+ | `python3 <file>` from the repo root |
 
-Each file runs in its own process; most of these are plain scripts that check and `sys.exit`, so `pytest` and `unittest discover` do not work on them. Do not run `node --test` or `pytest` from the repo root as a substitute: they have no exclusions and no guards. Outside this runner, two current tests still make real MFL reads (see "Known network attempts").
+Each file runs in its own process; most of these are plain scripts that check and `sys.exit`, so `pytest` and `unittest discover` do not work on them. Do not run `node --test` or `pytest` from the repo root as a substitute: they have no exclusions and no guards. Every Node test that loads worker code loads the network block itself, so one started directly can't reach MFL either (`tests/tests_stay_offline.test.mjs` checks that); the runner adds the rest: no secrets, no sign-ins, no network tools.
 
 ## Exclusions are named, never silent
 

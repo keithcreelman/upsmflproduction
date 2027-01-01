@@ -11,6 +11,7 @@
 // and FantasyPros' depth chart is client-rendered. Missing input must report
 // unknown, not zero — "0 starters, all clear" off no data is the fail-open
 // this guards against, and its consequence is forced cuts.
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import {
   splitQbs, checkFranchiseQbs, MAX_ACTIVE_QBS, MAX_STARTING_QBS,
 } from '../worker/src/qb_cap_check.js';

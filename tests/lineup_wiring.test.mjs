@@ -9,6 +9,7 @@
 // used to test that resolver; it now guards that nothing brings the exception back
 // through the wiring. The verdicts themselves are pinned in
 // tests/lineup_compliance.test.mjs §9a.
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import fs from 'fs';
 import * as wiring from '../worker/src/lineup_wiring.js';
 

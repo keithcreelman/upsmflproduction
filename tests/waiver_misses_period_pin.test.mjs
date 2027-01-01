@@ -13,6 +13,7 @@
 // own run, but made replaying ANY past day impossible once a later run
 // occurred, and left the live case dependent on timing rather than provably
 // correct.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from 'fs';
 import assert from 'assert';
 

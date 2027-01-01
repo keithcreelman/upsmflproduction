@@ -13,6 +13,7 @@
 // The subtle one: season_adv_agg (sv) IS used by COL_IDP. Only "special" may
 // drop it. A gate keyed on `=== "offense"` there would blank every idp
 // advanced-stat column while every test that only checks row counts still passed.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from 'fs';
 import assert from 'assert';
 

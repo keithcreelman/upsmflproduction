@@ -16,6 +16,7 @@
 // Keith's six examples: none of it depends on how many players a live snapshot happens to tag,
 // or on what any real player's designation is), and nothing writes.
 //   node tests/injury_status_cross_surface.test.mjs        (PROOF_OUT=<file> writes the table)
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert";

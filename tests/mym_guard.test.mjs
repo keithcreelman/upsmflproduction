@@ -8,6 +8,7 @@
 // used-MYM count REFUSES with a plain message (it used to allow, so an owner with
 // four MYMs could get a fifth through a D1 blip). The 14-day window's D1
 // fallback is unchanged: an unreadable add log still stands aside.
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import {
   checkMymSeasonCap, checkMymWindow, checkMymEligibility, mymSeasonCount,
   MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL,

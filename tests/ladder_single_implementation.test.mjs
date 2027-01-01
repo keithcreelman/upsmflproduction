@@ -6,6 +6,7 @@
 // other. Copies of a rule drift: that is what dropped `Ext:` from nine contracts
 // on 2026-08-22, where one of three writers never received a fix. Both browser
 // copies now READ the rung the worker resolves.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from 'fs';
 import assert from 'assert';
 

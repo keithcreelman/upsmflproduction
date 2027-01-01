@@ -24,6 +24,7 @@
 // separate /api/current-lineup-week fetch inside loadCapPenaltyPreview() is
 // GONE — the "Through Week N" label and the dollar figures now come off the
 // SAME /api/cap-penalty/preview response (payload.earned_through_week).
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import fs from 'fs';
 import assert from 'assert';
 

@@ -25,7 +25,7 @@ if (process.argv[2] === "one") {                                    // ── on
   const onRoster = { ids: ["1", "2", "3", "4", "5"], unclear: [] };
   let live = { salary: "30000", contractYear: "1", contractStatus: "Vet-WW", contractInfo: "CL 1| TCV 30K| AAV 30K" };
   const post = async (xml) => { raw.prepare("INSERT INTO sends (pid) VALUES (?)").run(pid); live = { salary: "30000", contractYear: "3", contractStatus: kind === "mym" ? "Vet-MYM" : "Vet-Ext2", contractInfo: (/contractInfo="([^"]*)"/.exec(xml) || [])[1] }; return { status: 200, text: "<status>OK</status>" }; };
-  const base = { db: d1, nowMs: () => Date.now(), postImport: post, readPlayer: async () => live, readbackWaitsMs: [], recordHistory: async () => {} };
+  const base = { db: d1, nowMs: () => Date.now(), openRecord: async () => ({ ok: true, finish: async () => ({ ok: true }) }), postImport: post, readPlayer: async () => live, readbackWaitsMs: [], recordHistory: async () => {} };
   const run = async () => {
     if (kind === "mym") {
       const rv = { ownerFid: "0004", rosterStatus: "ROSTER", live: { ...live }, isRookie: false, tagged: false, teamCount: 0, week1KickoffUnix: nowS - 100 * 86400, threeYear: onRoster,

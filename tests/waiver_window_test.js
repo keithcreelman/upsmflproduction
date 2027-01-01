@@ -22,6 +22,7 @@
  *
  * Run: node tests/waiver_window_test.js
  */
+require("../scripts/safe_tests/guards/no_network.mjs");
 const fs = require("fs");
 const path = require("path");
 

@@ -12,6 +12,7 @@
 // run that starts MORE than 24 hours after the drop.
 //
 // Fixtures are MFL-shaped transaction rows built from the live 2026 timestamps (no owner text).
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import fs from "fs";
 import assert from "assert";
 import { checkMymWindow } from "../worker/src/mym_guard.js";

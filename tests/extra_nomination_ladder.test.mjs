@@ -14,6 +14,7 @@
 //
 // Runs the real exported functions against a tiny in-memory stand-in for D1,
 // so the SQL shape is exercised rather than mocked away.
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import {
   rule2FineK, rule2OverFineK, rule2OverLabel, rule2Label,
   RULE2_OVER_FINE_K_BY_OFFENSE, NOM_MAX_PER_DAY,

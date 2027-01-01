@@ -220,7 +220,8 @@ def main():
             preview.append(f"- {name[:20]:20} [{status}]\n      {ci!r}\n   -> {new_ci!r}")
 
     rows = [r for r in rows if r["salary"] and r["contractInfo"]]
-    payload = {"season": YEAR, "league_id": LEAGUE, "dry_run": (not a.write), "rows": rows}
+    payload = {"season": YEAR, "league_id": LEAGUE, "dry_run": (not a.write),
+               "reason": "Contract text correction from the reviewed diff (build_contractinfo_fix.py)", "rows": rows}
     open(a.payload, "w").write(json.dumps(payload, indent=2))
     rk = sum(1 for r in rows if "Rookie" in r["contractStatus"])
     print(f"contractInfo normalization: {len(rows)} contracts would change ({rk} rookie, {len(rows)-rk} vet/tag) · {len(skipped)} skipped")

@@ -12,16 +12,17 @@ quiet();
 const realTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (fn, ms, ...args) => realTimeout(fn, Math.min(Number(ms) || 0, 20), ...args);
 const SRC = fs.readFileSync(new URL("../site/m/front_office_extend_owner.js", import.meta.url), "utf8");
-const LG = "74598";
 const ORIG = { id: "15000", salary: "30000", contractYear: "1", contractStatus: "Veteran", contractInfo: "CL 2| TCV 60K| AAV 30K| Y1-30K, Y2-30K| GTD: 45K" };
 
-function setup(envOver) {
+const LEAGUE = "74598";
+function setup(envOver, LG = LEAGUE) {
   const env = makeWorkerEnv({ LEAGUE_ID: LG, YEAR: "2026", OWNER_EXTENSION_LEAGUES: LG, ...(envOver || {}) });
   applyMigrations(env.UPS_MFL_DB, ["0034_extension_submissions.sql", "0037_extension_evidence_grade.sql"]);
   try { env.UPS_MFL_DB.raw.exec("ALTER TABLE ups_extension_submissions ADD COLUMN dry_run INTEGER NOT NULL DEFAULT 0"); } catch (_) { /* present */ }
   const mfl = makeMfl();
   mfl.st.rosters = { "0003": [{ id: "15000", salary: 30000, status: "ROSTER", contractYear: 1, contractStatus: "Veteran", contractInfo: ORIG.contractInfo }] };
   mfl.st.salaries = [{ ...ORIG }];
+  mfl.st.deployedLeague = LG;
   mfl.install();
   const log = [];
   const wf = workerFetch(env, log);
@@ -68,7 +69,7 @@ test("a loaded split built by the page is exactly what the worker writes (FL and
 });
 
 test("a reply lost on the way back (test deployment fault): the page gets no answer, reads status, and finds it applied — one write", async () => {
-  const { mfl, OX, a } = setup({ UPS_ENV: "test", OWNER_EXT_TEST_FAULTS: "1" });
+  const { mfl, OX, a } = setup({ UPS_ENV: "test", OWNER_EXT_TEST_FAULTS: "1" }, "25625");
   const e1 = (await OX.loadOptions(a)).options.find((o) => o.key === "ext1");
   const r = await OX.submit({ ...a, option: "ext1", expected: e1.terms.contract_info, testFault: "lose_reply" });
   t.equal(r.status, "no_answer");
@@ -85,10 +86,10 @@ test("switched off, or an older worker without the route: the page falls back to
   const notFound = async () => ({ status: 404, text: async () => JSON.stringify({ ok: false, error: "not_found" }) });
   const ctx = vm.createContext({ window, fetch: notFound, URLSearchParams, JSON, Math, Number, String, Object, Promise, console });
   vm.runInContext(SRC, ctx);
-  t.equal((await window.UPS_OWNER_EXT.loadOptions({ workerBase: "https://x", leagueId: LG, year: "2026", pid: "1", fid: "3" })).enabled, false);
+  t.equal((await window.UPS_OWNER_EXT.loadOptions({ workerBase: "https://x", leagueId: LEAGUE, year: "2026", pid: "1", fid: "3" })).enabled, false);
   const down = vm.createContext({ window: {}, fetch: async () => { throw new Error("offline"); }, URLSearchParams, JSON, Math, Number, String, Object, Promise, console });
   vm.runInContext(SRC, down);
-  const sub = await down.window.UPS_OWNER_EXT.submit({ workerBase: "https://x", leagueId: LG, year: "2026", pid: "1", fid: "3", option: "ext1", expected: "x" });
+  const sub = await down.window.UPS_OWNER_EXT.submit({ workerBase: "https://x", leagueId: LEAGUE, year: "2026", pid: "1", fid: "3", option: "ext1", expected: "x" });
   t.equal(sub.status, "no_answer", "a network failure is 'no answer', never 'failed, try again'");
 });
 

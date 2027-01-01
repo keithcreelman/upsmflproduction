@@ -18,7 +18,7 @@ quiet();
 const realTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (fn, ms, ...args) => realTimeout(fn, Math.min(Number(ms) || 0, 20), ...args);
 
-const LG = "74598";
+let LG = "74598";   // (one test below is a test deployment, which holds the test league)
 // Gride (0003) holds 15000, a WR in his final year: $30K, AAV $30K. Schedule 1: Ext1 → $40K, Ext2 → $50K.
 const ORIG = { id: "15000", salary: "30000", contractYear: "1", contractStatus: "Veteran", contractInfo: "CL 2| TCV 60K| AAV 30K| Y1-30K, Y2-30K| GTD: 45K" };
 let outbound = [], mode = "", salFail = false, modeOnce = false, salReads429 = 0, salReadsStale = 0, staleSalaries = null;
@@ -31,6 +31,7 @@ function fresh(over) {
   mfl.st.rosters = { "0001": [{ id: "14056", salary: 5000, contractYear: 1, contractStatus: "Veteran", contractInfo: "CL 1|TCV 5K|AAV 5K" }],
     "0003": [{ id: "15000", salary: 30000, status: "ROSTER", contractYear: 1, contractStatus: "Veteran", contractInfo: ORIG.contractInfo }] };
   mfl.st.salaries = [{ ...ORIG }, { id: "14056", salary: "5000", contractYear: "1", contractStatus: "Veteran", contractInfo: "CL 1|TCV 5K|AAV 5K" }];
+  mfl.st.deployedLeague = LG;
   mfl.install();
   const inner = globalThis.fetch;
   mode = ""; modeOnce = false; outbound = []; salReads429 = 0; salReadsStale = 0; staleSalaries = null;
@@ -366,6 +367,29 @@ test("RELEASE REFUSED when MFL already shows the extension: it is applied, not r
   mfl.restore();
 });
 
+test("NOT SENT: when the change can't be recorded, MFL is never asked, the owner is told so in those words even if MFL can't be read, and may try again", async () => {
+  const { env, mfl } = fresh(), db = env.UPS_MFL_DB, prepare = db.prepare.bind(db); let down = true;
+  db.prepare = (sql) => { if (down && /INSERT INTO salary_change_log/.test(sql)) throw new Error("D1_ERROR: simulated"); return prepare(sql); };
+  const e = (await shown(env, "ext1")).terms.contract_info, r = await submit(env, { option: "ext1", expected_contract_info: e });
+  t.deepEqual([r.status, r.json.status, r.json.reason], [503, "refused", "not_recorded"]); t.match(r.json.message, /nothing was sent/); t.equal(salImports().length, 0); t.deepEqual(live(mfl), ORIG);
+  t.equal(db.raw.prepare("SELECT state FROM ups_owner_extension_runs").all().map((x) => x.state).join(), "expired"); t.equal(db.raw.prepare("SELECT value FROM ups_settings WHERE key LIKE 'contract_send:%'").all().filter((x) => JSON.parse(x.value).state === "sending").length, 0, "his place in line is given back");
+  down = false; t.equal((await submit(env, { option: "ext1", expected_contract_info: e })).json.status, "applied"); t.equal(salImports().length, 1);
+  mfl.restore();
+});
+
+test("NOT SENT, and the database stays down: nothing can be tidied up, yet it never reads as sent, and it goes through once the database is back", async () => {
+  const { env, mfl } = fresh(), db = env.UPS_MFL_DB, prepare = db.prepare.bind(db);
+  const e = (await shown(env, "ext1")).terms.contract_info;
+  db.prepare = (sql) => { if (/INSERT INTO salary_change_log/.test(sql)) db.opts.failWrites = true; return prepare(sql); };
+  const r = await submit(env, { option: "ext1", expected_contract_info: e }); t.deepEqual([r.status, r.json.status, r.json.reason], [503, "refused", "not_recorded"]);
+  db.prepare = prepare; db.opts.failWrites = false;
+  t.equal(db.raw.prepare("SELECT state FROM ups_owner_extension_runs").all().map((x) => x.state).join(), "claimed", "never marked as sending");
+  const again = await submit(env, { option: "ext1", expected_contract_info: e }); t.doesNotMatch(again.text, /was sent to MFL/); t.equal(salImports().length, 0);
+  db.raw.prepare("UPDATE ups_owner_extension_runs SET updated_at_utc = '2020-01-01T00:00:00.000Z'").run();
+  t.equal((await submit(env, { option: "ext1", expected_contract_info: e })).json.status, "applied"); t.equal(salImports().length, 1);
+  mfl.restore();
+});
+
 test("MFL ERRORS: an explicit refusal (nothing applied) may be tried again; a server error or an OK that MFL doesn't show yet stays unconfirmed (no automatic resend)", async () => {
   const a = fresh(); mode = "error_4xx"; modeOnce = true;
   const e1 = (await shown(a.env, "ext1")).terms.contract_info;
@@ -489,6 +513,7 @@ test("TEST FAULTS are ignored outside a test deployment; in one, 'lose_mfl_answe
   const p = await submit(prod.env, { option: "ext1", expected_contract_info: e1, test_fault: "lose_mfl_answer" });
   t.equal(p.json.status, "applied", "production ignores the fault");
   prod.mfl.restore();
+  LG = "25625";
   const tst = fresh({ UPS_ENV: "test", OWNER_EXT_TEST_FAULTS: "1" }); mode = "ok";
   const e2 = (await shown(tst.env, "ext1")).terms.contract_info;
   const r = await submit(tst.env, { option: "ext1", expected_contract_info: e2, test_fault: "lose_mfl_answer" });
@@ -500,6 +525,7 @@ test("TEST FAULTS are ignored outside a test deployment; in one, 'lose_mfl_answe
   t.equal(lr.status, 504, "the reply is dropped");
   t.equal((await statusOf(tst.env)).json.status, "applied"); t.equal(salImports().length, 1);
   tst.mfl.restore();
+  LG = "74598";
 });
 
 test("CONTAINMENT UNCHANGED: the old contract route still turns an owner's extension into a receipt, even where owner extensions are on", async () => {

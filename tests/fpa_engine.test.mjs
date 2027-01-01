@@ -4,6 +4,7 @@
 // cases real data can't pin down (a traded player, MFL's repeated last week, a failed read).
 //   node tests/fpa_engine.test.mjs
 // Replaces fpa_games_played_denominator.test.mjs, which regex-matched the old route.
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import fs from "fs";
 import assert from "assert";
 import * as F from "../worker/src/fpa_engine.js";

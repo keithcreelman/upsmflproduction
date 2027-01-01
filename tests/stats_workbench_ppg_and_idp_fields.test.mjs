@@ -8,6 +8,7 @@
 //      but never selected them into the API response, so the "Cmp Allow" /
 //      "Yds Allow" columns rendered as a permanent wall of "--".
 //   node tests/stats_workbench_ppg_and_idp_fields.test.mjs
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from "fs";
 import assert from "assert";
 

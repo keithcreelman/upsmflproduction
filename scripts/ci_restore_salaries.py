@@ -13,12 +13,14 @@ WHY THIS EXISTS
     and reported success while 502 others sat empty. So the post-write check
     here is a COUNT, not a spot-check.
 
-Usage:  ci_restore_salaries.py <payload.json> [--apply]
-        Default is dry-run. Nothing is written without --apply.
+Usage:  ci_restore_salaries.py <payload.json> [--apply --reason="why"]
+        Default is dry-run. Nothing is written without --apply and a reason.
 """
-import json, os, sys, urllib.parse, urllib.request
+import json, os, sys, urllib.error, urllib.parse, urllib.request
 
 LEAGUE, SEASON = "74598", "2026"
+WORKER = "https://upsmflproduction.keith-creelman.workers.dev"
+BATCH = 100
 FIELDS = ("salary", "contractYear", "contractStatus", "contractInfo")
 # A CATASTROPHE floor, not an assertion about roster size. It was 500 on
 # 2026-08-22 when the league carried 503; a day of ordinary cuts took it to 492
@@ -28,11 +30,6 @@ FIELDS = ("salary", "contractYear", "contractStatus", "contractInfo")
 # normal churn never trips it, high enough to catch a truncated read.
 MIN_ROWS = 400
 MAX_UNCORROBORATED = 10 # rows the independent snapshot could not confirm
-
-
-def esc(v):
-    return (str(v).replace("&", "&amp;").replace('"', "&quot;")
-            .replace("<", "&lt;").replace(">", "&gt;"))
 
 
 def complete_rows(players):
@@ -48,7 +45,7 @@ def read_live():
     return lu["player"] if isinstance(lu, dict) else [x for u in lu for x in u.get("player", [])]
 
 
-def main(path, apply):
+def main(path, apply, reason=""):
     payload = json.load(open(path))
     rows = payload["rows"]
 
@@ -88,27 +85,37 @@ def main(path, apply):
         print("NO-OP: live table already matches the payload exactly. Not writing.")
         return 0
 
-    body = "\n".join(
-        f'    <player id="{esc(r["id"])}" salary="{esc(r["salary"])}" '
-        f'contractStatus="{esc(r["contractStatus"])}" contractYear="{esc(r["contractYear"])}" '
-        f'contractInfo="{esc(r["contractInfo"])}" />' for r in rows)
-    xml = f'<salaries>\n  <leagueUnit unit="LEAGUE">\n{body}\n  </leagueUnit>\n</salaries>'
-    print(f"XML         : {len(xml)} bytes, {xml.count('<player ')} <player> elements")
-    print("SAMPLE      : " + body.strip().splitlines()[0].strip())
+    print(f"TO SEND     : {len(diff)} rows (rows that already match are not sent)")
 
     if not apply:
         print("\nDRY RUN — nothing written. Re-run with --apply.")
         return 0
 
+    if not reason.strip():
+        print("REFUSE: say why with --reason; it goes on the record of every row."); return 2
+    if os.path.basename(sys.argv[0] or "").startswith("test_") or "unittest" in (sys.argv[0] or "") or "pytest" in sys.modules:
+        raise RuntimeError("refused: a test tried to write to the real UPS league")
     key = os.environ.get("COMMISH_API_KEY", "")
     if not key:
         print("REFUSE: COMMISH_API_KEY not set."); return 2
-    data = urllib.parse.urlencode(
-        {"TYPE": "salaries", "L": LEAGUE, "APIKEY": key, "DATA": xml}).encode()
-    req = urllib.request.Request(
-        f"https://www48.myfantasyleague.com/{SEASON}/import", data=data)
-    resp = urllib.request.urlopen(req, timeout=120).read().decode("utf-8", "replace")
-    print("\nMFL RESPONSE:", resp.strip()[:400])
+    # Through the worker, never straight to MFL: it adds rows instead of replacing the table, refuses a finished season,
+    # and records every row (who, why, before, after) in salary_change_log before it is sent. In parts, so one failure stops the rest.
+    for n in range(0, len(diff), BATCH):
+        part = diff[n:n + BATCH]
+        body = {"season": SEASON, "league_id": LEAGUE, "dry_run": False, "reason": reason,
+                "rows": [{"id": str(r["id"]), **{f: str(r[f]) for f in FIELDS}} for r in part]}
+        req = urllib.request.Request(
+            f"{WORKER}/admin/import-salaries?L={LEAGUE}&YEAR={SEASON}&APIKEY={urllib.parse.quote(key)}",
+            data=json.dumps(body).encode(), method="POST",
+            headers={"Content-Type": "application/json", "User-Agent": "ups-restore"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                out = json.loads(r.read().decode())
+        except urllib.error.HTTPError as e:
+            out = json.loads(e.read().decode() or "{}")
+        print(f"ROWS {n + 1}-{n + len(part)}: ok={out.get('ok')} landed={out.get('landed_count')} record={out.get('write_id')}")
+        if not out.get("ok"):
+            print(f"STOPPED: {out.get('error') or out.get('code') or 'not every row landed'}. Later rows were not sent."); return 1
 
     # ---- post-write verification: COUNT, never a spot-check ----
     after_ok = complete_rows(read_live())
@@ -121,4 +128,5 @@ def main(path, apply):
 
 if __name__ == "__main__":
     a = [x for x in sys.argv[1:] if not x.startswith("--")]
-    sys.exit(main(a[0], "--apply" in sys.argv))
+    why = next((x.split("=", 1)[1] for x in sys.argv[1:] if x.startswith("--reason=")), "")
+    sys.exit(main(a[0], "--apply" in sys.argv, why))

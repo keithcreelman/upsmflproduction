@@ -10,6 +10,7 @@
 //
 // Nothing about the query looked wrong. The only visible symptom was the cost,
 // and the in-file comments attributed it to a different (already-fixed) cause.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from 'fs';
 import assert from 'assert';
 

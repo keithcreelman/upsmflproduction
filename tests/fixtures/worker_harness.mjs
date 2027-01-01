@@ -9,6 +9,7 @@
 //   * MFL's documented tradeResponse rule: `revoke` only by the originator, `accept`/`reject`
 //     only by the target, and only while the trade is pending
 //   * pendingTrades is scoped to the cookie's franchise (an owner never sees other teams' offers)
+import "../../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import { makeD1, applyMigrations, THREE_WAY_MIGRATIONS, CHARGE_MIGRATIONS } from "./d1_sqlite.mjs";
 await import("./register_md_loader.mjs");
 const worker = (await import("../../worker/src/index.js")).default;
@@ -113,8 +114,8 @@ export function makeMfl(opts) {
           const m = /MFL_USER_ID=([^;]+)/.exec(cookie); const tok = m ? decodeURIComponent(m[1]) : "";
           if (st.otherLeague[tok]) return json({ leagues: { league: [{ league_id: st.otherLeague[tok].league, franchise_id: st.otherLeague[tok].fid, name: "Other" }] } });
           if (opts.myleaguesDown) return json({ error: "down" }, 503);
-          if (tok === "tok-commish") return json({ leagues: { league: [{ league_id: LEAGUE, franchise_id: "0000", name: "UPS" }] } });
-          if (st.tokens[tok]) return json({ leagues: { league: [{ league_id: LEAGUE, franchise_id: st.tokens[tok], name: "UPS" }] } });
+          if (tok === "tok-commish") return json({ leagues: { league: [{ league_id: st.deployedLeague || LEAGUE, franchise_id: "0000", name: "UPS" }] } });
+          if (st.tokens[tok]) return json({ leagues: { league: [{ league_id: st.deployedLeague || LEAGUE, franchise_id: st.tokens[tok], name: "UPS" }] } });
           return json({ error: "Invalid login" }, 401);
         }
         // Only a commissioner credential sees owner e-mails (the worker's own "am I commissioner?" probe relies on it).

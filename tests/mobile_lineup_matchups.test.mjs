@@ -8,6 +8,7 @@
 // a failure says so and can be retried, Week 1's last-season ranks are labeled, "Next"
 // shows byes, the line is a real button, and nothing here ever writes.
 //   node tests/mobile_lineup_matchups.test.mjs
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from "node:fs";
 import vm from "node:vm";
 import assert from "node:assert";

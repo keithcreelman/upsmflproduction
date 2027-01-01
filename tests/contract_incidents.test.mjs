@@ -120,7 +120,7 @@ test("a message that failed, never finished or was never started goes out with t
 });
 
 test("the salary import: a player with one waiting stops it, by name; the commissioner can go over it with a reason, which is kept, and it stays open", async () => {
-  const row = (id) => ({ player_id: id, salary: "5000", contractStatus: "Vet-FAA", contractYear: "1", contractInfo: "CL 1|TCV 5K|AAV 5K" }), go = (W, ids, more) => { W.lose = async (send) => { await send(); return new Response("<status>OK</status>"); }; return callWorker(W.env, "POST", `/admin/import-salaries?${KEY}`, { body: { season: "2026", league_id: "74598", rows: ids.map(row), ...more } }); };
+  const row = (id) => ({ player_id: id, salary: "5000", contractStatus: "Vet-FAA", contractYear: "1", contractInfo: "CL 1|TCV 5K|AAV 5K" }), go = (W, ids, more) => { W.lose = async (send) => { await send(); return new Response("<status>OK</status>"); }; return callWorker(W.env, "POST", `/admin/import-salaries?${KEY}`, { body: { season: "2026", league_id: "74598", reason: "a test", rows: ids.map(row), ...more } }); };
   const none = world(); t.equal((await go(none, ["14056", "15000"])).status, 200, "none waiting: as before"); t.equal(none.sent(), 1); const W = world();
   await lost(W); let n = W.sent(); t.equal((await go(W, ["14056"])).status, 200, "another player"); t.equal(W.sent(), n += 1);
   const no = await go(W, ["14056", "15000"]); t.deepEqual([no.status, no.json.error, no.json.players.map((p) => [p.player_id, p.contract]), W.sent()], [409, "contract_not_settled", [["15000", "Contract change"]], n]); t.match(no.json.message, /override_unsettled/);

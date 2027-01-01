@@ -4,6 +4,7 @@
 // 2017–2020-style league (16 weeks, playoffs 14–16). Expected values are worked out here
 // from the raw MFL schedule, never by the engine under test.
 //   node tests/sched_engine.test.mjs
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import fs from "fs";
 import assert from "assert";
 import * as F from "../worker/src/fpa_engine.js";

@@ -15,6 +15,7 @@
 // were the two missing. nfl_team_vegas_weekly already had all 32 teams
 // scheduled for week 3 (the NFL schedule is known before kickoff), so
 // teams_expected=32 is real, not assumed.
+import "../scripts/safe_tests/guards/no_network.mjs";   // a test reaches this computer only, however it was started
 import assert from "assert";
 import { computeWeekComplete, computeFinalizedThroughWeek, shouldSkipRebuild, computeMflScoresFingerprint } from "../worker/src/leaderboard_coverage.js";
 

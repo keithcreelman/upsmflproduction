@@ -26,6 +26,7 @@
 //
 // So these are REGRESSION GUARDS, not feature tests. If a trade ever starts
 // producing an entry in this map, something re-introduced the overcharge.
+import "../scripts/safe_tests/guards/no_network.mjs";
 import fs from 'fs';
 const src=fs.readFileSync('worker/src/index.js','utf8');
 const grab=(s,e)=>{const i=src.indexOf(s);const j=src.indexOf(e,i);return src.slice(i,j+e.length);};
