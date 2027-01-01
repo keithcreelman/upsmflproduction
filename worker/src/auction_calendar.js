@@ -295,8 +295,10 @@ export const REMINDER_FIELD_MAP = {
 };
 
 // Build the `overrides` argument for deadlineReminderCatalogForSeason(season, …)
-// from the stored calendar config. Returns {} when nothing applies, which makes
-// the caller fall back to the hardcoded DEADLINE_REMINDER_CALENDAR wholesale.
+// from the stored calendar config. Returns {} when nothing applies. For a season
+// with a hardcoded DEADLINE_REMINDER_CALENDAR row (2026) the caller then uses that
+// row wholesale; for any other season the events have no date and send nothing
+// (the worker also ignores any date outside the requested season's year).
 //
 // SEASON GUARD: the ups_settings row holds exactly ONE season and is not keyed by
 // it, so applying a 2026 config to a 2027 sweep would silently send reminders for
