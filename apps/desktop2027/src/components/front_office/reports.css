@@ -179,6 +179,14 @@
  .rp-next.is-open :is(.rp-warn,.rp-acct){display:block}
  .rp-nxline{display:block}
 }
+/* Next season's room on a phone is its cap line: one light strip over the controls, as on the Overview (approved January 1) */
+@media (width < 600px){
+ .rp-report .rp-top>.rp-next{margin:0;padding:var(--ups-space-2) var(--ups-space-4);background:var(--ups-color-surface-chip);border-block-end:var(--ups-border-width-hairline) solid var(--ups-color-border-control)}
+ .rp-next .rp-nxline{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:var(--ups-space-4);margin:0;line-height:var(--ups-lh-tight)}
+ .rp-nxline>span>b{font-family:var(--ups-font-display);font-size:var(--ups-size-dek)}
+ .rp-nxline>small{grid-column:1;color:var(--ups-color-text-secondary);font-size:var(--ups-size-caption)}
+ .rp-nxline>.ubtn{grid-column:2;grid-row:1 / span 2;min-width:var(--ups-office-touch);min-height:var(--ups-office-touch);border:0;background:none;color:var(--ups-color-accent-interactive);font-weight:var(--ups-weight-semibold)}
+}
 @media (width >= 600px){.rp-nxline{display:none}}
 
 /* Compact: the same two lines in less room */
@@ -220,7 +228,7 @@
  .rp-lk,.rp-cols li>button,.rp-panel button{min-height:var(--ups-office-touch)}
 }
 @media (width < 360px){
- .rp-results table.dt.is-list.is-list.is-list tr.dt-group{justify-content:flex-end}
+ .rp-results table.dt.is-list.is-list.is-list tr.dt-group{justify-content:flex-end;row-gap:0}
  .rp-results table.dt.is-list.is-list.is-list tr.dt-group>th{flex-basis:100%}
  .rp-bar1 .rp-pick>#rp-view{inline-size:calc(var(--ups-space-11) * 2)}
  .rp-tbar>.fo-view>.pl-menu-button strong{white-space:normal;line-height:var(--ups-lh-tight)}

@@ -9,6 +9,7 @@ import { actionInText } from './action_tag.js';
 import { roomBasis } from '../../data/cap_room.js';
 import { sub, planStatus } from '../../data/planner.js';
 import { Reconcile } from './reconcile.js';
+import { isPhone } from '../../core/screen_size.js';
 
 const OPEN = 'office.head';
 /** Closed until somebody opens it: the line above already has the room and the limits. What was chosen is remembered. */
@@ -50,7 +51,7 @@ const SHORT_KIND = { [roomBasis(1)]: 'projected' };
 const kindWords = (kind) => (SHORT_KIND[kind] ? [h('span', { class: 'is-long' }, kind), h('span', { class: 'is-short' }, SHORT_KIND[kind])] : kind);
 /** planning: on Decisions & Cap Plan, whose own strip has every figure with the plan counted, so none is said twice.
  *  The figures are what the team is committed to today. A plan that changes next season's room has a figure of its own beside them, never in their place. Pressing a figure shows how it adds up. */
-export function CapHead(d, { planning = false } = {}) {
+export function CapHead(d, { planning = false, report = null } = {}) {
   const { team, x, none, book } = d, open = isOpen(), n = d.counted(book.plan).moves.length, limits = limitsToday(d), warn = warningOf(d, limits), next = closingNext(d), charges = sectionHref(AREA, 'Adjustments & Penalties'), flip = () => { store.set(OPEN, !open); d.draw(); };
   const differs = n > 0 && words(x.room[1]) !== words(none.room[1]), inside = (value, label, kind) => [h('b', null, Amount(value)), h('small', null, label, h('span', { class: 'fo-kind' }, ' · ', kindWords(kind)))];
   const figure = (value, year, k) => h('button', { type: 'button', class: 'fo-fig fo-count-link', 'data-fk': `fo-fig-${k}`, 'aria-expanded': String(open), 'aria-controls': open ? 'fo-cap' : null, on: { click: flip } }, inside(value, [String(year), h('span', { class: 'is-long' }, ' room')], roomKind(d, k)), h('span', { class: 'sr-only' }, '. How it adds up'));
@@ -58,13 +59,25 @@ export function CapHead(d, { planning = false } = {}) {
   const bar = h('div', { class: 'fo-bar ondark' }, h('h1', { id: 'ups-h1', tabindex: '-1' }, d.teamOf(d.me)), ...(planning ? [] : d.shown.slice(0, 2)).map((k) => figure(k === d.E.cur && team.cap.room === null ? [null, null] : none.room[k], d.Y[k], k)),
     differs && !planning ? h('a', { class: 'fo-fig is-plan', href: planHref('plan') }, h('b', null, Amount(x.room[1])), h('small', null, `with “${book.plan.n}”`, tagCounted(x) ? h('span', { class: 'is-long' }, ', tag estimated') : null)) : null, warn ? h('a', { class: `fo-alert${warn.startsWith('Plan: ') && d.statusOf(book.plan)?.key === 'unknown' ? ' is-soft' : ''}`, href: planHref('plan'), 'aria-label': warn }, h('i', { 'aria-hidden': 'true' }, '!'), h('span', null, warn)) : null,
     h('span', { class: 'fo-gap' }), next.length ? Go(`Next: ${actionInText(next[0].kind)} closes ${brief(next[0].closes, d.now)}`, planHref('plan'), 'fo-nm fo-bar-next') : null, toggle);
-  const line = Standing(d, limits); if (!open) return [bar, line];
-  const bad = limits.filter((l) => l[2] === 'bad'), full = limits.filter((l) => l[2] === 'full' && l[3]), cap = team.cap, signed = none.base[1], charged = none.booked[1] ?? [0, null];
-  return [bar, line, h('div', { class: 'fo-cap', id: 'fo-cap' },
-    h('div', null, h('b', { class: 'fo-cap-t' }, 'Limits today'), bad.length ? h('ul', { class: 'fo-bad' }, bad.map((l) => h('li', null, `${l[0]}: ${l[3] || l[1]}`))) : h('p', null, `All met.${full.length ? ` ${full.map((l) => l[3]).join(' ')}` : ''}`),
-      h('details', { class: 'fo-how' }, h('summary', null, 'Every limit'), h('table', { class: 'fo-t fo-limits' }, h('caption', { class: 'sr-only' }, 'Every limit today'), h('tbody', null, limits.map((l) => h('tr', null, h('th', { scope: 'row', class: 'l' }, l[0]), h('td', { class: 'l' }, l[1], l[4] ? small(l[4]) : null))))))),
-    h('div', null, h('b', { class: 'fo-cap-t' }, `${team.season} cap, confirmed`), StackBar([['c1', share(cap.active)], ['c3', share(cap.ir)], ['c2', share(cap.adjustments)]], 'fo-stack'),
-      h('small', null, key('k1', `Active ${words(cap.active ?? [null, null])}`), key('k3', `IR ${words(cap.ir ?? [null, null])}`), key('k2', Go(`Penalties and trades ${words(cap.adjustments ?? [null, null])}`, charges)))),
-    d.E.cur ? null : h('div', null, h('b', { class: 'fo-cap-t' }, `${d.next} cap, already committed`), StackBar([['c1', share(lo(signed))], ['c2', share(lo(charged))]], 'fo-stack'),
-      h('small', null, key('k1', `Signed ${words(signed)}`), key('k2', Go(hi(charged) === null && !lo(charged) ? 'Penalties not known yet' : `Penalties ${words(charged)}`, charges)), h('span', null, `Rookies are estimated at ${words(none.rook)} more, not counted here.`), differs ? h('span', null, `“${book.plan.n}”: ${changeWords(sub(x.room[1], none.room[1]))}.`) : null))), Reconcile(team)];
+  const line = Standing(d, limits), panel = () => {
+    const bad = limits.filter((l) => l[2] === 'bad'), full = limits.filter((l) => l[2] === 'full' && l[3]), cap = team.cap, signed = none.base[1], charged = none.booked[1] ?? [0, null];
+    return [h('div', { class: 'fo-cap', id: 'fo-cap' },
+      h('div', null, h('b', { class: 'fo-cap-t' }, 'Limits today'), bad.length ? h('ul', { class: 'fo-bad' }, bad.map((l) => h('li', null, `${l[0]}: ${l[3] || l[1]}`))) : h('p', null, `All met.${full.length ? ` ${full.map((l) => l[3]).join(' ')}` : ''}`),
+        h('details', { class: 'fo-how' }, h('summary', null, 'Every limit'), h('table', { class: 'fo-t fo-limits' }, h('caption', { class: 'sr-only' }, 'Every limit today'), h('tbody', null, limits.map((l) => h('tr', null, h('th', { scope: 'row', class: 'l' }, l[0]), h('td', { class: 'l' }, l[1], l[4] ? small(l[4]) : null))))))),
+      h('div', null, h('b', { class: 'fo-cap-t' }, `${team.season} cap, confirmed`), StackBar([['c1', share(cap.active)], ['c3', share(cap.ir)], ['c2', share(cap.adjustments)]], 'fo-stack'),
+        h('small', null, key('k1', `Active ${words(cap.active ?? [null, null])}`), key('k3', `IR ${words(cap.ir ?? [null, null])}`), key('k2', Go(`Penalties and trades ${words(cap.adjustments ?? [null, null])}`, charges)))),
+      d.E.cur ? null : h('div', null, h('b', { class: 'fo-cap-t' }, `${d.next} cap, already committed`), StackBar([['c1', share(lo(signed))], ['c2', share(lo(charged))]], 'fo-stack'),
+        h('small', null, key('k1', `Signed ${words(signed)}`), key('k2', Go(hi(charged) === null && !lo(charged) ? 'Penalties not known yet' : `Penalties ${words(charged)}`, charges)), h('span', null, `Rookies are estimated at ${words(none.rook)} more, not counted here.`), differs ? h('span', null, `“${book.plan.n}”: ${changeWords(sub(x.room[1], none.room[1]))}.`) : null))), Reconcile(team)];
+  };
+  // On a phone (approved January 1) one line stands only where the room decides something: over the Overview, and on any page when the plan or a limit needs saying.
+  // Next Season says its own room, and the Cap Plan has its figures. The line scrolls away with the page.
+  if (isPhone()) {
+    const lined = !planning && (report === null || report === 'over'), name = h('h1', { id: 'ups-h1', tabindex: '-1', class: 'sr-only' }, d.teamOf(d.me));
+    const alert = warn ? h('a', { class: 'fo-alert', href: planHref('plan'), 'aria-label': warn }, h('i', { 'aria-hidden': 'true' }, '!'), h('span', null, warn)) : null;
+    if (!lined && !alert) return [name];
+    const room = (k) => h('button', { type: 'button', class: 'fo-fig fo-count-link', 'data-fk': `fo-fig-${k}`, 'aria-expanded': String(open), 'aria-controls': open ? 'fo-cap' : null, on: { click: flip } }, h('span', null, `${d.Y[k]} room `, h('b', null, Amount(k === d.E.cur && team.cap.room === null ? [null, null] : none.room[k]))), h('small', null, roomKind(d, k)), h('span', { class: 'sr-only' }, '. How it adds up'));
+    const strip = h('div', { class: `fo-bar is-line${lined ? '' : ' is-warn'}` }, name, ...(lined ? d.shown.slice(0, 2).map(room) : []), alert, button([open ? 'Close' : 'Details', h('span', { class: 'sr-only' }, ', cap breakdown and every limit')], flip, { fk: 'fo-more', expanded: open, controls: open ? 'fo-cap' : null, variant: 'fo-details' }));
+    return open ? [strip, ...panel()] : [strip];
+  }
+  return open ? [bar, line, ...panel()] : [bar, line];
 }

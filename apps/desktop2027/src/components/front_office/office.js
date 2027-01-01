@@ -20,7 +20,8 @@ import { DecisionsTab, PlanSheet, planPage } from './decisions_page.js';
 import { AdjustmentsTab } from './adjustments_tab.js';
 import { ActivityTab } from './activity_tab.js';
 import { Outcomes } from './outcomes.js';
-import { setPagesBeside } from './reports.js';
+import { setPagesBeside, reportOn } from './reports.js';
+import { phoneSize } from '../../core/screen_size.js';
 import './effect.js';   // what a move comes to, for every confirmation in the app
 
 export { AREA };
@@ -38,7 +39,7 @@ export function FrontOffice(snapshot, franchise) {
   // pages that show nothing of the plan aren't drawn again when it changes
   const showsPlan = planning || roster;
   const limits = () => (at === 'compare' ? TagNote('p', 'muted cap fo-limits') : null);
-  const drawHead = () => keepPlace(head, null, () => head.replaceChildren(...CapHead(d, { planning }).filter(Boolean)));
+  const drawHead = () => keepPlace(head, null, () => head.replaceChildren(...CapHead(d, { planning, report: roster ? reportOn()?.report ?? null : 'none' }).filter(Boolean)));
   const drawBody = () => keepPlace(body, null, () => body.replaceChildren(...[title, limits(), draw()].flat(5).filter(Boolean)), () => page.querySelector('#ups-h1'));
   // on a phone the page picker and the report's name share one row (reports.css)
   const share = () => { if (roster) body.querySelector('.rp-tbar')?.prepend(jump); };
@@ -53,12 +54,14 @@ export function FrontOffice(snapshot, franchise) {
   const moves = PlanMoves(page, () => d, { fill: PlanSheet });
   // a choice that opens or closes while the page is open changes it at that minute
   const windows = watchWindows({ get: () => d, refresh: () => refresh(), on: () => page.isConnected || (stop(), false) }), looked = () => { if (document.visibilityState !== 'hidden') windows.check(); };
+  // turned sideways, the line over the page is drawn for the width it now has
+  const narrow = phoneSize(), turned = () => { if (page.isConnected) drawHead(); }; narrow?.addEventListener?.('change', turned);
   drawHead(); drawBody(); share(); moves.draw(); follow(); windows.set(); document.addEventListener('visibilitychange', looked);
 
   const keys = (e) => { if (!page.isConnected) return stop(); if (!(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== 'z' || typing(e.target)) return; if (!(e.shiftKey ? d.book.canRedo : d.book.canUndo)) return; e.preventDefault(); (e.shiftKey ? d.redo : d.undo)(); };
   // a send that starts, is confirmed or can't be confirmed changes what this page may offer
   const offSends = onPending(() => (page.isConnected ? refresh() : stop()));
-  const stop = () => { off(); offSends(); windows.stop(); document.removeEventListener('keydown', keys); document.removeEventListener('visibilitychange', looked); }; document.addEventListener('keydown', keys);
+  const stop = () => { off(); offSends(); windows.stop(); narrow?.removeEventListener?.('change', turned); document.removeEventListener('keydown', keys); document.removeEventListener('visibilitychange', looked); }; document.addEventListener('keydown', keys);
   // the league's own charges, prices and counts, when this copy can ask; each changes what a plan comes to
   let waiting = false; const news = () => { if (waiting) return; waiting = true; queueMicrotask(() => { waiting = false; if (page.isConnected) refresh(); }); };
   const asks = ['nextSeason', 'midYear', 'cutPrices']; if (d.team.season > TAXI.trackedFrom) asks.push('taxiCallups');   // earlier seasons' call-ups

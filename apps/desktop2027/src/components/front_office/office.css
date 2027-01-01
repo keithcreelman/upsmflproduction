@@ -406,3 +406,15 @@ section.fo-group.is-now { --c:var(--ups-color-text-primary); } section.fo-group.
   .fo-contracts table.is-one.on-brief :is([data-column="qepa"],[data-column="qcpoe"],[data-column="ropp"],[data-column="ypt"],[data-column="cepa"]) .mx-proj { display:inline-grid; justify-items:start; } .fo-contracts table.is-one.on-brief :is([data-column="qepa"],[data-column="qcpoe"],[data-column="ropp"],[data-column="ypt"],[data-column="cepa"]) .mx-proj small { margin-inline-start:0; }
 }
 @media (width < 360px) { .tbar { grid-template-columns:repeat(12,minmax(0,1fr)); } .tbar > .fo-view,.tbar > .fo-subs { grid-column:span 6; } .tbar > #fo-pos-pick { grid-column:span 5; padding-inline:var(--ups-space-2); } .tbar > .fo-more-filters { grid-column:span 3; } .tbar > [data-fk="fo-columns"] { grid-column:span 4; } .tbar > .ubtn { padding-inline:var(--ups-space-1); } }
+/* A phone's cap line (approved January 1): one light line that scrolls away with the page, each figure saying its season and how sure it is. */
+@media (width < 600px) {
+  .fo-real .fo-bar.is-line { position:static; height:auto; min-height:var(--ups-office-touch); flex-wrap:nowrap; align-items:center; gap:var(--ups-space-2) var(--ups-space-6); padding-block:var(--ups-space-2); white-space:normal; background:var(--ups-color-surface-chip); color:var(--ups-color-text-primary); border-block-end:var(--ups-border-width-hairline) solid var(--ups-color-border-control); }
+  .fo-real .fo-bar.is-line .fo-fig { display:block; flex:0 1 auto; min-width:0; min-height:var(--ups-office-touch); padding:0; border:0; background:none; color:var(--ups-color-text-primary); font:inherit; font-size:var(--ups-size-small); line-height:var(--ups-lh-tight); text-align:start; text-decoration:none; white-space:normal; cursor:pointer; }
+  .fo-real .fo-bar.is-line .fo-fig b { font-size:var(--ups-size-dek); text-decoration:underline dotted var(--ups-color-border-control); text-underline-offset:var(--ups-space-1); }
+  .fo-real .fo-bar.is-line .fo-fig small { display:block; margin:0; color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); }
+  .fo-real .fo-bar.is-line .fo-alert { flex:none; margin-inline-start:auto; min-width:var(--ups-office-touch); min-height:var(--ups-office-touch); justify-content:center; color:var(--ups-color-text-primary); }
+  .fo-real .fo-bar.is-line.is-warn .fo-alert { flex:1 1 auto; justify-content:flex-start; margin:0; }
+  .fo-real .fo-bar.is-line.is-warn .fo-alert span { display:inline; }
+  .fo-real .fo-bar.is-line > .ubtn.fo-details { flex:none; margin-inline-start:auto; min-width:var(--ups-office-touch); min-height:var(--ups-office-touch); padding-inline:var(--ups-space-2); border:0; background:none; color:var(--ups-color-accent-interactive); font-weight:var(--ups-weight-semibold); }
+  .fo-real .fo-bar.is-line > .fo-alert + .ubtn.fo-details { margin-inline-start:0; }
+}

@@ -41,3 +41,28 @@ test('a phone’s report rows name their figures, keep the main one whatever the
     }
   } finally { await browser.close(); server.close(); server.closeAllConnections?.(); }
 });
+
+test('a phone: one cap line where the room decides something, and three seasons with each figure saying what it is', { skip: !tools }, async () => {
+  const browser = await tools.pw.webkit.launch(), L = simLeague(); L.off = true; const server = simSite(L); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await context.newPage(), errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.setDefaultTimeout(8000);
+    await page.clock.install({ time: L.now }); await signInAs(page, base, SIGN_IN); await page.waitForFunction(() => window.__upsReady === true);
+    const go = async (h) => { await page.evaluate((x) => { location.hash = '#/' + x; }, h); await page.locator('#ups-h1').waitFor({ state: 'attached' }); };
+    const report = async (name) => { await page.locator('[data-fk="fo-view"]').first().click(); await page.locator('.pl-menu-item').filter({ hasText: name }).first().click(); await page.locator('.rp-results tbody tr:not(.dt-group)').first().waitFor(); };
+    const figures = () => page.locator('.fo-head .fo-fig:visible').count();
+    await go('front-office'); await report('Overview');
+    const line = await page.locator('.fo-head .fo-bar.is-line').innerText(); assert.match(line, /\d{4} room/); assert.match(line, /confirmed/); assert.match(line, /projected|ceiling|at most|only if/i); assert.equal(await figures(), 2);
+    assert.equal(await page.locator('.fo-head .fo-bar.is-line').evaluate((e) => getComputedStyle(e).position), 'static', 'it scrolls away with the page');
+    for (const name of ['Contracts & Cuts', 'Performance', 'Matchups & Projections']) { await report(name); assert.equal(await figures(), 0, name); }
+    await report('Next Season'); assert.equal(await figures(), 0); assert.match(await page.locator('.rp-nxline').innerText(), /\d{4} room/);
+    for (const h of ['front-office/adjustments-and-penalties', 'front-office/activity-and-history']) { await go(h); assert.equal(await figures(), 0, h); }
+    await go('front-office/decisions-and-cap-plan'); const years = page.locator('.sc-years > .fo-yr'); await years.first().waitFor({ state: 'attached' });
+    assert.equal(await figures(), 0, 'the plan has its own figures');
+    const shown = () => years.evaluateAll((l) => l.filter((e) => e.getBoundingClientRect().height).map((e) => e.innerText.replace(/\s+/g, ' ')));
+    const first = await shown(); assert.equal(first.length, 2, `two beside next season: ${first}`); for (const s of first) assert.match(s, /^\d{4} .*room, \w+/, 'each says what it is');
+    const y0 = Number(first[0].slice(0, 4)); assert.equal(Number(first[1].slice(0, 4)), y0 + 2, `three seasons running from ${y0}`);
+    const more = page.locator('[data-fk="sc-years"]'); if (await more.count()) { assert.match(await more.innerText(), /^Show \d{4}/); await more.click(); assert.equal((await shown()).length, await years.count()); }
+    await page.setViewportSize({ width: 1024, height: 800 }); await go('front-office'); await report('Overview'); await page.locator('.fo-head .fo-bar.ondark').waitFor(); assert.equal(await page.locator('.fo-bar.is-line').count(), 0, 'from 600 px the bar is as before');
+    assert.deepEqual(errors, []); await context.close();
+  } finally { await browser.close(); server.close(); server.closeAllConnections?.(); }
+});

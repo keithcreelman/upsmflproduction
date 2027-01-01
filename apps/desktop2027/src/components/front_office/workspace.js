@@ -11,6 +11,8 @@ import { UndoRedo, planName } from './plan_panel.js';
 import { SaveAs } from './scenarios.js';
 import { openStarts } from './plan_board.js';
 import { Amount, Go, button, small, say, words, lo, shortWords, countWords, midway, planHref, tagTotals, LIM, CAP } from './desk.js';
+import { isPhone } from '../../core/screen_size.js';
+import { roomKind } from './cap_head.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), later = (sel) => setTimeout(() => $(sel)?.focus());
 const FULL = 'Eight plans is the most. Delete one first.';
@@ -64,8 +66,10 @@ export function Figures(d, rows) {
     h('div', { class: 'sc-fig is-left' }, h('span', { class: 'fo-yr-y' }, 'Left to spend'), h('b', { class: / over$/.test(words(left)) ? 'fo-over' : null }, Amount(left)), small(`after rookies${x.buy[1] ? ' and planned auction' : ''}`, same(left, leftWas) ? null : h('span', { class: 'is-long' }, `, ${shortWords(leftWas)} without it`))),
     h('div', { class: 'sc-fig' }, h('span', { class: 'fo-yr-y' }, 'Players'), h('b', null, String(x.n)), small(x.need ? `${x.need} more to reach ${LIM.min}` : `need ${LIM.min} to ${LIM.max}`, x.unplaced ? `, ${plural(x.unplaced, 'pick')} not placed` : '')),
     h('div', { class: 'sc-fig' }, h('span', { class: 'fo-yr-y' }, 'Starting spots'), h('b', null, `${x.lineup.filled} of 18`), small(starts.length ? `find ${starts.join(', ')}` : 'all can be filled'))];
-  const others = d.shown.filter((i) => i !== 1).map((i) => h('button', { ...press(i), class: `fo-yr${moved(i) ? ' is-plan' : ''}` }, h('span', { class: 'fo-yr-y' }, `${d.Y[i]}`), h('b', null, Amount(room(i))), small(moved(i) ? `was ${shortWords(was(i))}` : over(i) ? 'over the limit' : 'room'), how));
-  return h('section', { class: 'fo-yrs sc-figs', 'aria-label': `“${name}” in figures` }, h('div', { class: 'sc-main' }, main), h('div', { class: `sc-years${d.view.years ? ' is-open' : ''}` }, button('Other seasons', () => d.show({ years: !d.view.years }), { variant: 'sc-more', expanded: !!d.view.years, fk: 'sc-years' }), others), k === null || !d.shown.includes(k) ? null : How(d, rows, k));
+  // A phone shows three seasons from the one being played and rolls on with the league year; a later one is a press away, and stays in sight if the plan changes it or it is over the limit
+  const away = isPhone() ? d.shown.slice(3).filter((i) => !moved(i) && !over(i)) : [], more = !isPhone() ? 'Other seasons' : away.length ? `${d.view.years ? 'Hide' : 'Show'} ${away.map((i) => d.Y[i]).join(' and ')}` : null;
+  const others = d.shown.filter((i) => i !== 1).map((i) => h('button', { ...press(i), class: `fo-yr${moved(i) ? ' is-plan' : ''}${away.includes(i) ? ' is-later' : ''}` }, h('span', { class: 'fo-yr-y' }, `${d.Y[i]}`), h('b', null, Amount(room(i))), small(moved(i) ? `was ${shortWords(was(i))}` : over(i) ? 'over the limit' : isPhone() ? `room, ${roomKind(d, i)}` : 'room'), how));
+  return h('section', { class: 'fo-yrs sc-figs', 'aria-label': `“${name}” in figures` }, h('div', { class: 'sc-main' }, main), h('div', { class: `sc-years${d.view.years ? ' is-open' : ''}` }, more ? button(more, () => d.show({ years: !d.view.years }), { variant: 'sc-more', expanded: !!d.view.years, fk: 'sc-years' }) : null, others), k === null || !d.shown.includes(k) ? null : How(d, rows, k));
 }
 /** One season line by line, with what the money left has to cover. */
 function How(d, rows, k) {

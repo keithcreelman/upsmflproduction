@@ -153,3 +153,15 @@ button.pb-way:focus-visible { outline:var(--ups-focus-width) solid var(--ups-col
   .pb td.is-none { display:none; } .pb td[data-label]::before { content:attr(data-label); display:block; padding-top:var(--ups-space-4); color:var(--ups-color-text-secondary); font-size:var(--ups-size-small); font-weight:var(--ups-weight-bold); } .pb td.is-wide { padding-top:var(--ups-space-3); } .pb-p { min-height:var(--ups-space-9); } .pb-p .fo-nm { min-height:var(--ups-office-touch); } .pb-p.is-planned { padding-block:0; } button.pb-way { min-height:var(--ups-space-9); } .pb-gone > summary { min-height:var(--ups-office-touch); align-content:center; }
   .wy { grid-template-columns:minmax(0,1fr); gap:var(--ups-space-3); } .wy .dc-go .ubtn { flex:1 1 0; } .pb-key a { min-height:var(--ups-office-touch); align-content:center; }
 }
+/* Three seasons on a phone, rolling on with the league year; the ones after are a press away (approved January 1). */
+.fo-window { display:contents; }
+.fo-window > .fo-later { display:none; }
+@media (width < 600px) {
+  .sc-figs .sc-years.sc-years:not(.is-open) > .fo-yr.fo-yr:not(.is-later) { display:flex; }
+  /* each season says what its figure is and how sure: never a bare amount */
+  .sc-figs .sc-years.sc-years small { display:inline; order:-1; color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); }
+  .sc-figs .sc-years.sc-years .fo-yr-y { order:-2; }
+  .fo-window { display:block; }
+  .fo-window .fo-later { display:inline-flex; min-height:var(--ups-office-touch); }
+  .fo-window > :not(.show-later) .is-later { display:none; }
+}

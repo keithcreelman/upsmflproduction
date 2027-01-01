@@ -6,6 +6,7 @@ import { sectionHref } from '../kit/kit.js';
 import { moneyExact, plural } from '../../format/index.js';
 import { R1, neg } from '../../data/planner.js';
 import { AREA, Go, Amount, words, known, lo, usd, howMany, button, select, small, table, LIM, CAP, tagTotals } from './desk.js';
+import { isPhone } from '../../core/screen_size.js';
 
 const charges = () => sectionHref(AREA, 'Adjustments & Penalties');
 
@@ -22,7 +23,14 @@ export const PickRows = (d) => d.x.picks.map((p) => {
 // ---------- three seasons ----------
 export const cell = (v) => (v === null || v === undefined ? h('span', { class: 'muted' }, '–') : typeof v === 'string' ? small(v) : Amount(v));
 /** Rows of a season table: [label, four values, class] or { group, note }. */
-export const seasonTable = (d, caption, rows, first = 'Cap by season') => table(caption, [[first, 'l'], ...d.shown.map((k) => String(d.Y[k]))], rows.map((r) => (r.group ? { class: 'fo-group', cells: [[h('b', null, r.group), ' ', small(r.note)], ...d.shown.map(() => '')] } : { class: r[2] ?? null, cells: [r[0], ...d.shown.map((k) => cell(r[1][k]))] })), { cls: 'fo-ol' });
+const wholeSeasonTable = (d, caption, rows, first) => table(caption, [[first, 'l'], ...d.shown.map((k) => String(d.Y[k]))], rows.map((r) => (r.group ? { class: 'fo-group', cells: [[h('b', null, r.group), ' ', small(r.note)], ...d.shown.map(() => '')] } : { class: r[2] ?? null, cells: [r[0], ...d.shown.map((k) => cell(r[1][k]))] })), { cls: 'fo-ol' });
+/** Cap by season. On a phone it opens on three seasons from the one being played; the ones after are a press away, and nothing in them is left out of any total. */
+export const seasonTable = (d, caption, rows, first = 'Cap by season') => {
+  const node = wholeSeasonTable(d, caption, rows, first), away = isPhone() ? d.shown.slice(3) : []; if (!away.length) return node;
+  node.querySelectorAll('tr > :nth-child(n+5)').forEach((c) => c.classList.add('is-later'));
+  const words_ = away.map((k) => d.Y[k]).join(' and '), more = button(`Show ${words_}`, () => { const open = node.classList.toggle('show-later'); more.textContent = `${open ? 'Hide' : 'Show'} ${words_}`; more.setAttribute('aria-expanded', String(open)); }, { variant: 'sm fo-later', expanded: false });
+  return h('div', { class: 'fo-window' }, node, more);
+};
 const orNone = (v) => (known(v) && v === 0 ? null : v);
 export function outlookRows(d) {
   const { x, team, next, book } = d, { cap } = team, dash = [null, null, null, null], moves = book.plan.moves.length, guess = (y) => book.plan.cap[y] !== undefined && book.plan.cap[y] !== CAP;
