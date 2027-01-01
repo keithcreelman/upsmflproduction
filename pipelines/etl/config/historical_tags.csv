@@ -1,0 +1,93 @@
+season,franchise_id,franchise_name,player_id,player_name,pos,tag_salary,evidence
+2026,0001,L.A. Looks,15287,"St. Brown, Amon-Ra",WR,51000,"MFL contract status Tag, loaded May 21; no request on file"
+2026,0001,L.A. Looks,15001,"Curl, Kamren",DB,4000,"MFL contract status Tag, loaded May 21; no request on file"
+2026,0003,Gride,15253,"Etienne, Travis",RB,19000,Request on file May 21; MFL contract status Tag
+2026,0004,Pure Greatness,13198,"Garrett, Myles",DL,10000,Request on file May 16; MFL contract status Tag
+2026,0005,HammerTime 🔨 ⏰,15256,"Williams, Javonte",RB,30000,Request on file May 21; MFL contract status Tag
+2026,0006,The Long Haulers,15237,"Lawrence, Trevor",QB,37000,Request on file Mar 22; MFL contract status Tag
+2026,0006,The Long Haulers,16241,"Witherspoon, Devon",DB,3000,MFL contract status Tag from May 14; no request on file
+2026,0007,Sex Manther,13130,"McCaffrey, Christian",RB,62000,Request on file Mar 12; MFL contract status Tag; dropped Jul 19 before the auction
+2026,0009,C-Town Chivalry,15762,"Pickens, George",WR,51000,"MFL contract status Tag, loaded May 21; no request on file; dropped Jul 22 before the auction"
+2026,0010,Blake Bombers,12616,"Brissett, Jacoby",QB,16000,Request on file Apr 13; MFL contract status Tag; dropped Jul 11 before the auction
+2025,0001,L.A. Looks,14777,"Burrow, Joe",QB,46000,Request on file; MFL Week 1 status Tag
+2025,0001,L.A. Looks,15365,"Moehrig, Trevon",DB,3000,Request on file; MFL Week 1 status Tag
+2025,0002,CBP,14802,"Taylor, Jonathan",RB,38000,Request on file; MFL Week 1 status Tag
+2025,0003,Gride,14249,"Van Ginkel, Andrew",DL,7000,Request on file; MFL Week 1 status Tag
+2025,0005,HammerTime 🔨 ⏰,14073,"Jacobs, Josh",RB,50000,Request on file; MFL Week 1 status Tag
+2025,0006,The Long Haulers,13700,"Landry, Harold",DL,3000,Request on file; MFL Week 1 status Tag
+2025,0006,The Long Haulers,13595,"Rudolph, Mason",QB,17000,"Request on file; loaded to the tagging team on MFL 2025-05-22, dropped 2025-06-06"
+2025,0007,Sex Manther,14893,"Baun, Zack",LB,5000,Request on file; MFL Week 1 status Tag
+2025,0008,Real Deal Creel,13593,"Jackson, Lamar",QB,46000,Request on file; MFL Week 1 status Tag
+2025,0009,C-Town Chivalry,13589,"Allen, Josh",QB,46000,Request on file; MFL Week 1 status Tag
+2025,0010,Blake Bombers,13604,"Barkley, Saquon",RB,61000,Request on file; MFL Week 1 status Tag
+2024,0001,Ulterior Warrior,14225,"Crosby, Maxx",DL,6000,MFL tag auction 2024-05-19
+2024,0001,Ulterior Warrior,11150,"Smith, Geno",QB,17000,MFL tag auction 2024-05-19
+2024,0002,CBP,12620,"Prescott, Dak",QB,50000,MFL tag auction 2024-05-17
+2024,0004,Pure Greatness,14102,"Metcalf, DK",WR,33000,MFL tag auction 2024-05-21; won by 0001
+2024,0005,HammerTime 🔨 ⏰,12221,"Hunter, Danielle",DL,6000,MFL tag auction 2024-05-16
+2024,0005,HammerTime 🔨 ⏰,13131,"Mixon, Joe",RB,45000,MFL tag auction 2024-05-16
+2024,0006,The Long Haulers,14921,"Dugger, Kyle",DB,5000,MFL tag auction 2024-05-18
+2024,0006,The Long Haulers,14798,"Moss, Zack",RB,12000,MFL tag auction 2024-05-18
+2024,0008,Real Deal Creel,13737,"Bates, Jessie",DB,5000,MFL tag auction 2024-05-18
+2024,0008,Real Deal Creel,14797,"Swift, D'Andre",RB,23000,MFL tag auction 2024-05-16
+2024,0011,Cleon Ca$h,13164,"Kupp, Cooper",WR,46000,MFL tag auction 2024-05-23
+2023,0001,Ulterior Warrior,11675,"Adams, Davante",WR,72000,MFL tag auction 2023-05-14
+2023,0002,CBP,12801,"Hill, Tyreek",WR,51000,MFL tag auction 2023-05-13
+2023,0002,CBP,14956,"Sneed, L'Jarius",DB,3000,MFL tag auction 2023-05-13
+2023,0005,HammerTime 🔨 ⏰,12186,"Diggs, Stefon",WR,58000,MFL tag auction 2023-05-13
+2023,0006,The Main Event Mafia,12625,"Elliott, Ezekiel",RB,64000,MFL tag auction 2023-05-16
+2023,0006,The Main Event Mafia,12767,"Simmons, Justin",DB,3000,MFL tag auction 2023-05-16
+2023,0007,Sex Manther,15850,"Pitre, Jalen",DB,4000,MFL tag auction 2023-05-14; won by 0008
+2023,0008,Real Deal Creel,13319,"Jones, Aaron",RB,41000,MFL tag auction 2023-05-13
+2023,0009,C-Town Chivalry,13404,"Ekeler, Austin",RB,63000,MFL tag auction 2023-05-13
+2023,0010,Blake Bombers,13189,"Engram, Evan",TE,17000,MFL tag auction 2023-05-13
+2023,0010,Blake Bombers,15452,"Hufanga, Talanoa",DB,3000,MFL tag auction 2023-05-13
+2022,0001,Ulterior Warrior,13198,"Garrett, Myles",DL,11000,MFL tag auction 2022-05-09
+2022,0001,Ulterior Warrior,12151,"Gordon, Melvin",RB,16000,MFL tag auction 2022-05-09
+2022,0002,DBCA,13131,"Mixon, Joe",RB,51000,MFL tag auction 2022-05-08
+2022,0002,DBCA,13214,"Watt, T.J.",LB,11000,MFL tag auction 2022-05-08; won by 0011
+2022,0005,HammerTime 🔨 ⏰,9902,"Gronkowski, Rob",TE,5000,MFL tag auction 2022-05-10
+2022,0006,Good in Da Hood,13714,"James, Derwin",DB,6000,MFL tag auction 2022-05-09
+2022,0008,#BLM,13608,"Penny, Rashaad",RB,16000,MFL tag auction 2022-05-08
+2022,0012,Hawks,13163,"Godwin, Chris",WR,43000,MFL tag auction 2022-05-08
+2021,0001,Ulterior Warrior,13404,"Ekeler, Austin",RB,61000,MFL tag auction 2021-06-05; won by 0008
+2021,0001,Ulterior Warrior,11707,"Tuitt, Stephon",DL,5000,MFL tag auction 2021-06-05
+2021,0005,Run CMC,11678,"Robinson, Allen",WR,50000,MFL tag auction 2021-06-05
+2021,0005,Run CMC,13832,"Sanders, Jason",PK,2000,MFL tag auction 2021-06-05
+2021,0006,Good in Da Hood,12164,"Davis, Mike",RB,35000,MFL tag auction 2021-06-05; won by 0005
+2021,0006,Good in Da Hood,13403,"Koo, Younghoe",PK,2000,MFL tag auction 2021-06-05
+2021,0007,Sex Manther,14912,"Blankenship, Rodrigo",PK,2000,MFL tag auction 2021-06-05
+2021,0008,#BLM,13354,"Butker, Harrison",PK,3000,MFL tag auction 2021-06-05
+2021,0008,#BLM,11671,"Evans, Mike",WR,59000,MFL tag auction 2021-06-05
+2021,0009,C-Town Chivalry,11232,"Hopkins, DeAndre",WR,70000,MFL tag auction 2021-06-05
+2020,0002,The Bash Bros,13214,"Watt, T.J.",LB,8000,MFL tag auction 2020-05-21
+2020,0003,Gride,13354,"Butker, Harrison",PK,3000,MFL tag auction 2020-05-21
+2020,0007,Sex Manther,13404,"Ekeler, Austin",RB,42000,MFL tag auction 2020-05-21
+2020,0007,Sex Manther,12620,"Prescott, Dak",QB,15000,MFL tag auction 2020-05-21
+2020,0008,#BLM,12447,"Mostert, Raheem",RB,38000,MFL tag auction 2020-05-21
+2020,0010,Blake Bombers,12151,"Gordon, Melvin",RB,42000,MFL tag auction 2020-05-21
+2020,0010,Blake Bombers,12678,"Higbee, Tyler",TE,19000,MFL tag auction 2020-05-21
+2020,0011,Cleon Ca$h,13251,"Baker, Budda",DB,12000,MFL tag auction 2020-05-21
+2019,0001,Ulterior Warrior,11660,"Freeman, Devonta",RB,34000,MFL tag auction 2019-05-05
+2019,0002,The Bash Bros,9051,"Campbell, Calais",DL,9000,MFL tag auction 2019-05-05
+2019,0002,The Bash Bros,10261,"Green, A.J.",WR,71000,MFL tag auction 2019-05-05
+2019,0005,Run CMC,12688,"Buckner, DeForest",DL,9000,MFL tag auction 2019-05-05
+2019,0005,Run CMC,12788,"Martinez, Blake",LB,10000,MFL tag auction 2019-05-05
+2019,0008,#BLM,10271,"Jones, Julio",WR,76000,MFL tag auction 2019-05-05
+2019,0008,#BLM,10272,"Watt, J.J.",DL,17000,MFL tag auction 2019-05-05
+2019,0010,Blake Bombers,9662,"Edelman, Julian",WR,54000,MFL tag auction 2019-05-05
+2018,0001,Ulterior Warrior,11247,"Ertz, Zach",TE,30000,Request on file; MFL tag auction 2018-05-06
+2018,0001,Ulterior Warrior,10261,"Green, A.J.",WR,70000,Request on file; MFL tag auction 2018-05-06
+2018,0002,The Bash Bros,9925,"Graham, Jimmy",TE,30000,Request on file; MFL tag auction 2018-05-06
+2018,0005,C'mon Son,10700,"Cousins, Kirk",QB,28000,Request on file; MFL tag auction 2018-05-06
+2018,0007,Sex Manther,11757,"Donald, Aaron",DL,7000,Request on file; MFL tag auction 2018-05-06
+2018,0008,Gordon Is The New Blackmon,11382,"Hyde, Micah",DB,3000,Request on file; MFL tag auction 2018-05-06
+2018,0010,Blake Bombers,9448,"McCoy, LeSean",RB,55000,Request on file; MFL tag auction 2018-05-06
+2017,0001,Ulterior Warrior,9988,"Brown, Antonio",WR,80000,Request on file; tag auction won by franchise 0008 2017-05-15 at $80000
+2017,0001,Ulterior Warrior,8687,"Olsen, Greg",TE,26000,Request on file; MFL contract text UW Tag '17
+2017,0005,C'mon Son,9044,"Bennett, Martellus",TE,32000,Request on file; cut 2017-07-21 before the auction
+2017,0006,Good in Da Hood,9448,"McCoy, LeSean",RB,54000,Request on file; MFL status F-Tag
+2017,0007,Sex Manther,9902,"Gronkowski, Rob",TE,61000,Request on file; MFL contract text Manther FTag '17
+2017,0008,Gordon Is The New Blackmon,9662,"Edelman, Julian",WR,48000,Request on file; MFL contract text T-Tag Gordon '17
+2017,0009,C-Town Chivalry,12250,"Collins, Landon",DB,5000,Request on file; MFL status T-Tag
+2017,0009,C-Town Chivalry,10695,"Luck, Andrew",QB,41000,Request on file; MFL contract text C-Town F-Tag '17

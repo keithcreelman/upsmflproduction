@@ -9918,6 +9918,7 @@
           source_season: safeStr(r.season || r.year)
         };
       }).filter(function (r) { return r.player_id && r.franchise_id; });
+      const tagCycle = safeStr((trackingPayload && trackingPayload.meta && trackingPayload.meta.tracking_for_season) || SEASON);
       const submissions = subsRaw.map(function (raw) {
         const r = raw || {};
         return {
@@ -9925,9 +9926,11 @@
           player_id: safeStr(r.player_id || r.id).replace(/\D/g, ""),
           side: safeStr(r.side || r.tag_side || "OFFENSE").toUpperCase(),
           tag_salary: safeInt(r.tag_salary, 0),
-          submitted_at_utc: safeStr(r.submitted_at_utc || r.submitted_at)
+          submitted_at_utc: safeStr(r.submitted_at_utc || r.submitted_at),
+          season: safeStr(r.season || r.year)
         };
-      }).filter(function (r) { return r.player_id && r.franchise_id; });
+        // The file also lists past seasons. A tag from one must never read as submitted for this one.
+      }).filter(function (r) { return r.player_id && r.franchise_id && (!r.season || r.season === tagCycle); });
       STATE.tagData = {
         rows: rows,
         meta: trackingPayload && trackingPayload.meta ? trackingPayload.meta : {},
