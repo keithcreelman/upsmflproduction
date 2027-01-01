@@ -1,6 +1,7 @@
 // Every OFFLINE test of apps/desktop2027 (no browser, no server, no network). The repo safe runner reaches this through
 // tests/desktop2027_f0.test.mjs. The browser tests (tests/browser/*.check.mjs) need Playwright and are run by scripts/test_all.mjs.
 import './all_listed.check.mjs';
+import './cut_window.check.mjs';
 import './deploy_guard.check.mjs';
 import './format.check.mjs';
 import './format_f0.check.mjs';

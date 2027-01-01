@@ -24,12 +24,11 @@ import { viewState } from '../../core/view_state.js';
 /** A shared heading covers only the columns that are showing, and goes when none of its columns are. */
 export const joinGroups = (table, gone) => table.querySelectorAll('tr.grp > [data-of]').forEach((cell) => { const n = cell.dataset.of.split(' ').filter((k) => !gone.has(k)).length; cell.hidden = n === 0; if (n) cell.colSpan = n; });
 // One column with several figures (R-18, approved January 1, 2027): its heading sorts by the first, and a small arrow beside it lists the others. Escape, a click
-// elsewhere, a scroll or a choice closes the list, and the keyboard goes back to the arrow.
+// elsewhere or a choice closes the list, and the keyboard goes back to the arrow.
 let openList = null;
 const shutList = (focus = false) => { const m = openList; if (!m) return; openList = null; m.list.hidden = true; m.button.setAttribute('aria-expanded', 'false'); if (focus) m.button.focus(); };
 globalThis.document?.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !openList) return; e.stopImmediatePropagation(); e.preventDefault(); shutList(true); }, true);
 globalThis.document?.addEventListener('click', (e) => { if (openList && !e.composedPath().includes(openList.node)) shutList(); }, true);
-globalThis.addEventListener?.('scroll', () => shutList(), true);
 /** Puts the keyboard back on what sorts by `key` under root: its button, or the arrow of the closed list that holds it. */
 export function focusSort(root, key) { const b = root.querySelector(`.sortbtn[data-k="${CSS.escape(key)}"]`), list = b?.closest('.dt-list'); (list?.hidden ? list.parentElement.querySelector('.dt-pick') : b)?.focus({ preventScroll: true }); }
 export function DataTable({ caption, region, columns, rows, sort, first, onSort, mineKey, rowClass, expand, foot, definitions, grouping, tableClass, phoneRows, phoneMore = null, sortMenu = true }) {
@@ -125,8 +124,6 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
     const list = h('span', { class: 'dt-list', role: 'group', 'aria-label': `Sort ${typeof c.label === 'string' ? c.label : ''} by`, hidden: true }, others.map((f) => press(f.key, named(f))));
     const arrow = h('button', { type: 'button', class: 'dt-pick', 'aria-expanded': 'false', 'aria-label': `Sort ${typeof c.label === 'string' ? c.label : ''} by another figure`, on: { click: () => {
       const was = openList?.list === list; shutList(); if (was) return; list.hidden = false; arrow.setAttribute('aria-expanded', 'true'); openList = { node: box, list, button: arrow };
-      // placed on the page, not in the table, so a table that scrolls sideways never cuts it off
-      const at = arrow.getBoundingClientRect(), wide = list.offsetWidth; list.style.top = `${at.bottom}px`; list.style.left = `${Math.max(0, Math.min(at.left, innerWidth - wide))}px`;
     } } }, h('span', { 'aria-hidden': 'true' }, '▾'));
     const on = others.find((f) => f.key === s?.key), box = h('span', { class: 'dt-figs' }, h('span', { class: 'dt-head' }, first, arrow, list), on ? h('small', { class: 'dt-by' }, `by ${on.name}`, mark()) : null);
     return box;

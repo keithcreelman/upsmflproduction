@@ -35,7 +35,7 @@ const showing = (page, at) => page.locator(at).first().evaluate((t, keys) => key
 const cellOf = (page, at, id, key) => page.locator(at).locator('tr', { has: page.locator('td,th').filter({ hasText: index.byId.get(id).name }) }).locator(`[data-column="${key}"]`).first().innerText();
 
 test('Front Office: Performance shows all three together at every width, and says Provisional for a quarterback', { skip: !tools }, async () => {
-  const three = /^\d+\.\d( [A-Z]{2}\d+)? [+−]\d+\.\d vs\. xFP comparable \d+\.\d$/;
+  const three = /^\d+\.\d( [A-Z]{2}\d+)? [+−]\d+\.\d vs\. xFP \d+\.\d comparable$/;
   await Promise.all([['light', 1440], ['dark', 1100], ['hc', 900]].map(async ([theme, width]) => {
     const page = await open('front-office/roster', { width, theme }); await efficiency(page, 'QB'); assert.match(await xfOf(page, starter('QB').id), three, width); assert.match(await page.locator('.rp-results thead [data-column="xf"]').first().innerText(), /Provisional/);
     for (const pos of ['RB', 'WR', 'TE']) { await efficiency(page, pos); assert.match(await xfOf(page, starter(pos).id), three, `${pos} ${width}`); assert.doesNotMatch(await page.locator('.rp-results thead [data-column="xf"]').first().innerText(), /Provisional|Suspended/); } assert.match(await xfOf(page, starter('TE').id), /\+0\.5/);
@@ -133,6 +133,6 @@ test('a table of quarterbacks says Provisional once, and a mixed table on each q
   await Promise.all([1440, 375].map(async (width) => {
     const page = await open('front-office/roster', { width }), seen = () => page.locator('.rp-results').evaluate((t) => { const walk = document.createTreeWalker(t, NodeFilter.SHOW_TEXT); let n = 0; while (walk.nextNode()) { const e = walk.currentNode.parentElement; if (/Provisional/.test(walk.currentNode.data) && e.getClientRects().length && e.getBoundingClientRect().width > 2) n++; } return n; });
     await mixed(page); const mine = index.players.filter((p) => p.pos === 'QB' && p.franchiseId === ME && p.games).length; assert.equal(await seen(), mine, `${width}: each quarterback in a mixed table`);
-    await R.position(page, 'QB'); if (width < 768) assert.match(await page.locator(XF).first().getAttribute('data-label'), /Provisional/, 'a phone has no headings, so it is in the name over each figure'); else assert.equal(await seen(), 1, `${width}: once`); await shut(page);
+    await R.position(page, 'QB'); assert.equal(await seen(), 1, `${width}: once`); if (width < 768) assert.equal(await page.locator('.dt-said').innerText(), 'QB xFP is Provisional.', 'a phone has no headings, so it is said once over the list'); await shut(page);
   }));
 });

@@ -1,5 +1,5 @@
 // May a team cut right now? The league server keeps the one answer (GET /api/cut-window) and this app repeats it: cuts close when Week 17's last game is final and reopen
-// only when the commissioner confirms contract rollover (Keith, December 31, 2026). Planning a cut never depends on it.
+// only when the commissioner confirms contract rollover (ruled December 31, 2026). Planning a cut never depends on it.
 //   open: nothing to say.   closed or unknown: the server's own title and message, in place of the ways to cut now.
 //   A failed read, or a server without the route: the app doesn't block, and the server decides.
 //   A copy that reads nothing live can't ask, so once its last finished week is Week 17 it says cuts are closed and never offers one from old data.
