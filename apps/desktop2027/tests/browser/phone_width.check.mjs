@@ -18,7 +18,9 @@ for (const engine of ['webkit', 'chromium']) {
         const context = await browser.newContext({ viewport: { width, height: 844 } }), page = await context.newPage(); await page.clock.install({ time: L.now });
         await signInAs(page, base, SIGN_IN); await page.waitForFunction(() => window.__upsReady === true);
         const look = async (name) => { await page.waitForTimeout(400); const w = await wrong(page); if (w.over || w.thin.length) bad.push({ width, name, ...w }); };
-        for (const route of ROUTES) { await page.evaluate((r) => { location.hash = '#/' + r; }, route); await look(route); }
+        // every press target on Home, Front Office and Game Day is a thumb each way; a player's name written as a link keeps its line
+        const thumbs = async (name) => { for (const small of await page.locator('#ups-main :is(button, select, summary, a.btn):not(.fo-player):not(.fo-nm):visible').evaluateAll((list) => list.filter((e) => { const b = e.getBoundingClientRect(); return getComputedStyle(e).display !== 'inline' && (b.width < 43.5 || b.height < 43.5); }).map((e) => `${e.className || e.tagName} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`))) bad.push({ width, name, small }); };
+        for (const route of ROUTES) { await page.evaluate((r) => { location.hash = '#/' + r; }, route); await look(route); if (route === 'home' || route.startsWith('front-office/') || route.startsWith('game-day')) await thumbs(route); }
         // Game Day's menus are full height too: WebKit leaves a native menu small unless it is given one
         for (const route of ROUTES.filter((r) => r.startsWith('game-day'))) {
           await page.evaluate((r) => { location.hash = '#/' + r; }, route); await page.waitForTimeout(400);
@@ -27,6 +29,7 @@ for (const engine of ['webkit', 'chromium']) {
         await page.evaluate(() => { location.hash = '#/front-office'; });
         for (const report of REPORTS) {
           await page.locator('[data-fk="fo-view"]').first().click(); await page.locator('.pl-menu-item').filter({ hasText: report }).first().click(); await look(report);
+          await thumbs(report);
           for (const control of await page.locator('.rp-tbar :is(#fo-view, #rp-pos, #rp-view, #mx-week, #rp-psort, .rp-more):visible').all()) {
             const box = await control.boundingBox(); if (box.width < 44 || box.height < 44) bad.push({ width, name: report, control: await control.getAttribute('id'), box: [Math.round(box.width), Math.round(box.height)] });
           }

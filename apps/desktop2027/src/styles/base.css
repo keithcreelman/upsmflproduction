@@ -142,3 +142,11 @@ a:hover { text-decoration: underline; }
 
 /* On a phone a menu's longest choice must not widen the page (iPhone engine): the closed menu shows its own width and no more. */
 @media (width < 600px){ select{overflow:clip} }
+/* A phone: every press target is at least a thumb (approved January 1). WebKit keeps a native menu small unless it is given a height.
+   Player names written as links keep their line: they are text. */
+@media (width < 600px) {
+  #ups-main select { height: calc(var(--ups-space-10) + var(--ups-space-2)); }
+  #ups-main :is(.dt-group-toggle, .pb-way, .rp-lk) { min-width: calc(var(--ups-space-10) + var(--ups-space-2)); min-height: calc(var(--ups-space-10) + var(--ups-space-2)); }
+  #ups-main .home-page a.ulink { min-width: calc(var(--ups-space-10) + var(--ups-space-2)); }
+  #ups-main .h-more > summary { min-height: calc(var(--ups-space-10) + var(--ups-space-2)); padding-block: var(--ups-space-5); }
+}
