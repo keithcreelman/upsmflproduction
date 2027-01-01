@@ -689,7 +689,7 @@ Front Office v2 Contracts sub-tab and Cap Planning view, mobile PWA, Lite Mode).
 - **Penalty timing (3 buckets — unchanged):**
   - Penalty incurred **before Roster Lock Date** (i.e., offseason early) → applies to **current season** cap.
   - Penalty incurred **from auction start through end of season** → applies to **following season** cap.
-  - Penalty incurred **after end of season but before next Roster Lock Date** → applies to **current season** cap (same as bucket 1).
+  - Penalty incurred **after cuts reopen at contract rollover but before next Roster Lock Date** → applies to **current season** cap (same as bucket 1). There are no cuts between the end of the season and that reopening (Section 3 §B, January).
   - **Enforcement (added 2026-08-08).** Until this date nothing in the code decided *which cap year* a penalty landed on — `_computeDropPenalty` answered only "how much", so **every** penalty hit the season it was computed in. That put The Long Haulers' 2026-08-08 drops (Konata Mumpfield, KeAndre Lambert-Smith, $1K each) on the 2026 cap instead of 2027. The boundary instant is now resolved from the commish-maintained League Calendar (`ups_settings 'auction_calendar'` → `faa_open_at`) by `_faaAuctionStartUnix`, and the bucket by `_dropPenaltyCapSeason` (`worker/src/index.js`). A **next-season** penalty is **ledger-only** — `ups_drop_events.applies_to_season` (migration 0125), never written to the current season's MFL cap — exactly like the §F RULE 2 next-season fine below. **No fail-open:** if the auction start or the drop timestamp cannot be resolved, `POST /admin/drops/post-mfl` refuses the row rather than defaulting to the current season. Read-only preview: `GET /admin/drops/cap-season-preview`.
 - **Confirmed example (offseason cut — unchanged by the rule):** player on 3-year, $30K/yr Veteran contract (TCV $90K), cut March of Year 2 (offseason):
   - Year 1 fully earned at rollover → $30K earned, no penalty contribution from Y1.
@@ -1402,7 +1402,8 @@ The local SQLite `auction` table (`mfl_database.db`) records every winning bid b
 ### January 2026 → Off-season
 - **Fantasy playoffs end** late Dec 2025 / early Jan 2026 (variable — depends on when NFL final week ends; some years runs into early January).
 - League standings settled. Toilet Bowl + Hawktuah Bowl results determined the 2026 rookie draft order.
-- **No drops allowed** in offseason. **Trade window open.**
+- **No cuts from the end of the season until contracts roll over (Keith, 2026-12-25 and 2026-12-31).** Cuts close when the last game of UPS Championship Week (Week 17) is final. They reopen only when the commissioner confirms that contract rollover is complete and reopens them, not on a set date and not when MFL opens the new league. This covers every way a player is cut: a cut on its own, and a drop in a trade, a waiver claim or a free-agent add. There are no exceptions. Owners can still plan cuts.
+- **Trade window open.**
 
 ### February 2026 → Off-season
 - Trade activity peaks as owners plan offseason moves.
@@ -1519,14 +1520,14 @@ The `(TCV × 75%) − Earned` cap penalty formula applies to the cap of one spec
 
 | Cut Window | Hits Which Season's Cap |
 |---|---|
-| **Bucket 1:** After fantasy-season end (post-Dec/Jan) → through Roster Lock Date (Wed before FA Auction) | **Upcoming season** (the season starting that fall) |
+| **Bucket 1:** After the commissioner confirms contract rollover and reopens cuts → through Roster Lock Date (Wed before FA Auction) | **Upcoming season** (the season starting that fall) |
 | **Bucket 2:** FA Auction start → end of fantasy season | **Following season** (the one AFTER the active season) |
 | **Bucket 3:** Same as Bucket 1, post-roll-forward | **Current/upcoming season** (the one starting that fall) |
 
 **Worked examples:**
 - Cut Player A (TCV $90K, $30K Y1 already 100% earned at March rollover) on **Mar 15, 2026** → penalty $37.5K hits **2026 cap** (bucket 1).
 - Cut Player B mid-October 2026 → penalty hits **2027 cap** (bucket 2 — the auction-start trigger has already happened in late July 2026).
-- Cut Player C on Jan 5, 2027 (post-Week 17, before March 2027 rollover) → penalty hits **2027 cap** (bucket 1/3 — the season starting that fall).
+- Cut Player C on Jan 5, 2027 (after Week 17, before contracts roll over) → **not allowed.** Cuts are closed until the commissioner confirms rollover and reopens them. Cut after that and before the Roster Lock Date, the penalty hits **2027 cap** (bucket 1).
 
 **The rule of thumb:** during the offseason between roll-forward and the next FA Auction, penalties hit the upcoming season. From auction start through season end, penalties roll into the next year.
 
@@ -2198,7 +2199,7 @@ Salary Earned (year's actual salary basis)
 | FA Auction + pre-Week-1 signings (BBID, FCFS) | **17** | Full season available |
 | Mid-season signing in Week W (W ≥ 1) — BBID / FCFS | **18 − W** | Weeks W through 17, inclusive |
 | **Acquired by trade** | **whatever the contract already had** | 17 if it started at auction, 18 − W if it started on waivers in Week W. The clock keeps running through the trade. |
-| Pre-rollover offseason cut | **N/A — 100% earned at rollover** | Prior year is sunk |
+| Offseason cut (only after rollover) | **N/A — 100% earned at rollover** | Prior year is sunk |
 
 **Worked rates:**
 - Auction acquisition, dropped after **Week 9** completes: 9/17 = ~53% of year's actual salary earned.
