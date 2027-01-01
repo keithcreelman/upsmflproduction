@@ -63,7 +63,7 @@ import { homeFacts } from './components/home/home_league.js';
 import { AlertsPanel as LeagueAlerts, alertsFor } from './components/home/alert_list.js';
 import { Page } from './screens/shared.js';
 import { StatePanel } from './components/state/state.js';
-import { askLeague, askTagLimits, setLive } from './components/kit/act.js';
+import { askLeague, askTagLimits, setLive, onCutChange } from './components/kit/act.js';
 import { markSlides } from './components/kit/slide.js';
 import { SAVED_ITEMS_ENABLED, ALERTS_SAVED_ENABLED } from './live/saved_switch.js';
 import { LIVE_CONFIG } from './live/config.js';
@@ -391,6 +391,7 @@ async function start() {
   watchPage(els.main);
   const again = startRouter(onRoute);
   onCommissioner(() => { pop.close(false); if (location.hash.startsWith('#/commissioner')) again(); else if (current.screen) renderChrome(); });
+  onCutChange((asked) => { if (current.screen && location.hash === asked) redrawSoon(); });   // cuts closed or reopened while the page was open
   if (live.connected) {
     let was = '';
     live.session.subscribe((s) => { if (s.signedIn && was !== s.fid) { was = s.fid; askLeague(s.fid, 'nextSeason', {}, redrawSoon); const back = store.get('returnTo'); store.remove('returnTo'); S.stopLooking(s.fid); announce('signed-in', sessionLine(s)); if (typeof back?.route === 'string' && /^#\/[a-z0-9/-]+$/.test(back.route) && Date.now() - back.at < 60 * 60000 && /^#?\/?(?:home)?$/.test(location.hash)) location.hash = back.route; } else if (!s.signedIn) was = ''; if (s.state === 'ended' || s.state === 'check_failed') toast(s.state === 'ended' ? { title: 'Not signed in', body: s.why, kind: 'warn' } : { title: 'Couldn’t check your sign-in', body: 'You may still be signed in. Try again in a few minutes.', kind: 'warn' }); });

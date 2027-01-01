@@ -100,7 +100,7 @@ export function createReads({ phone, now = Date.now }) {
     if (r.data == null) return Object.freeze(r.failed && !r.loading ? { ...base, state: r.failed.state, why: r.failed.why } : { ...base, state: 'loading', updating: r.loading });
     const old = now() - r.readAt > MAX_AGE[name];
     const why = r.outdated ? 'Something was just sent, so this needs to be read again.' : r.failed ? 'The last update didn’t load, so this is an earlier copy.' : old ? 'This may be out of date.' : r.gaps || '';
-    return Object.freeze({ ...base, state: r.failed || old || r.outdated ? 'stale' : 'ready', data: r.data, readAt: onLeagueClock(r.readAt), why, updating: !!r.loading });
+    return Object.freeze({ ...base, state: r.failed || old || r.outdated ? 'stale' : 'ready', data: r.data, readAt: onLeagueClock(r.readAt), why, updating: !!r.loading, ...(r.failed ? { failed: true } : {}) });
   }
 
   // one result for one read: an earlier copy is kept, with its own time, when the new answer is no use

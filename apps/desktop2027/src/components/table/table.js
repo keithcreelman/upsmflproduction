@@ -26,9 +26,11 @@ export const joinGroups = (table, gone) => table.querySelectorAll('tr.grp > [dat
 // One column with several figures (R-18, approved January 1, 2027): its heading sorts by the first, and a small arrow beside it lists the others. Escape, a click
 // elsewhere or a choice closes the list, and the keyboard goes back to the arrow.
 let openList = null;
-const shutList = (focus = false) => { const m = openList; if (!m) return; openList = null; m.list.hidden = true; m.button.setAttribute('aria-expanded', 'false'); if (focus) m.button.focus(); };
+const shutList = (focus = false) => { const m = openList; if (!m) return; openList = null; m.list.hidden = true; m.button.setAttribute('aria-expanded', 'false'); if (focus) m.button.focus({ preventScroll: true }); };
+const TAKES_FOCUS = 'a[href], button, input, select, textarea, summary, label, [tabindex]:not([tabindex="-1"])';
 globalThis.document?.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !openList) return; e.stopImmediatePropagation(); e.preventDefault(); shutList(true); }, true);
-globalThis.document?.addEventListener('click', (e) => { if (openList && !e.composedPath().includes(openList.node)) shutList(); }, true);
+// a click on another control keeps the keyboard there; a click on nothing in particular hands it back to the arrow
+globalThis.document?.addEventListener('click', (e) => { const path = e.composedPath(); if (openList && !path.includes(openList.node)) shutList(!path.some((n) => n.matches?.(TAKES_FOCUS))); }, true);
 /** Puts the keyboard back on what sorts by `key` under root: its button, or the arrow of the closed list that holds it. */
 export function focusSort(root, key) { const b = root.querySelector(`.sortbtn[data-k="${CSS.escape(key)}"]`), list = b?.closest('.dt-list'); (list?.hidden ? list.parentElement.querySelector('.dt-pick') : b)?.focus({ preventScroll: true }); }
 export function DataTable({ caption, region, columns, rows, sort, first, onSort, mineKey, rowClass, expand, foot, definitions, grouping, tableClass, phoneRows, phoneMore = null, sortMenu = true }) {

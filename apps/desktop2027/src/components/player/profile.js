@@ -22,7 +22,7 @@ import { leagueNow } from '../../live/league_clock.js';
 import { dateLabel, moneyExact } from '../../format/index.js';
 import { Page } from '../../screens/shared.js';
 import { sectionSlug, sectionHref } from '../kit/kit.js';
-import { startAction, canStart, actionNote } from '../kit/act.js';
+import { startAction, canStart, actionNote, askCutWindow, onCutChange } from '../kit/act.js';
 import { starts } from '../front_office/starts.js';
 import { AcquireButton, addsLine, watchAdds } from '../market/add.js';
 import { viewHref, tradeHref } from '../market/trade_math.js';
@@ -78,6 +78,7 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
   const news = () => { if (queued) return; queued = true; setTimeout(() => { queued = false; if (root.isConnected) redraw(); }, 40); };
   const scroller = () => (full ? null : root);
   const redraw = () => keepPlace(root, scroller(), draw);
+  onCutChange(() => redraw(), root);   // the Actions menu never keeps offering a cut that has closed
   function go(href) { leave?.('go'); if (location.hash === href) { history.replaceState(null, ''); dispatchEvent(new HashChangeEvent('hashchange')); } else location.hash = href; }
   async function start(b, opener) {
     const before = LOCAL_STANDINGS, dialog = await startAction({ id: b.id, args: b.args, estimate: b.estimate, opener }); if (!dialog) return;
@@ -88,6 +89,7 @@ function ProfileView({ kind, id, tab = null, snapshot, neighbors, tools, onTab, 
     drawnAgain(root); const league = snap(), index = playerIndex(league), p = index?.byId.get(v.id);
     if (!p) return root.replaceChildren(h('div', { class: 'pp-sheet' }, StatePanel({ kind: 'unavailable', title: 'This player isn’t in the league data right now.' })));
     const tab_ = current(), facts = factsFor(p, index, news, { whole: view.period === 'All weeks' }), bio = facts.who;
+    askCutWindow();
     const row = p.franchiseId && league.contracts ? officeTeam(league, p.franchiseId).rows.find((r) => r.id === p.id) : null;
     const x = { p, index, snapshot: league, me: me(), view, facts, full, redraw, start, tab: (t) => choose(t, true), open: openAnother, starts: (r, a) => spelled(r, a, index.contractSeason), leave: go,
       compareTop: (others) => { const picks = comparison(me()); picks.clear(); [p, ...others].forEach((q) => picks.add(q.id)); go(sectionHref('players', 'Compare')); } };

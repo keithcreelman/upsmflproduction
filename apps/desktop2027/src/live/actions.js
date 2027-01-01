@@ -83,8 +83,12 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
   const leagueSays = async (name, args, what) => { const r = await phone.answers.ask(name, args); return r.state === 'ok' ? r.data : r.state === 'absent' ? null : stop(`${what[0].toUpperCase()}${what.slice(1)} didn’t load. Try again.`); };
   /** When the page had worked out something else, the review says so. */
   const differs = (own, league) => (Number.isInteger(own) && own >= 0 && own !== league ? [`This site had worked out ${money(own)}. The league’s price is the one used.`] : []);
-  /** Closed or unsure: nothing with a cut goes to review, and the server's own words say why. No answer: the server decides. */
-  const cutsOpen = async () => { const said = (await reads.load('cutWindow').catch(() => null))?.data; if (said && said.state !== 'open') stop(said.sentence); };
+  /** Closed or unsure: nothing with a cut goes to review, and the server's own words say why. No answer: nothing with a cut goes either (the server still decides on what is sent). */
+  const cutsOpen = async () => {
+    const r = await reads.load('cutWindow').catch(() => null), said = r?.data;
+    if (said && said.state !== 'open') stop(said.sentence);
+    if (!said || r.state !== 'ready') stop('This can’t be sent now: whether cuts are open couldn’t be checked. Try again. You can still plan it.');
+  };
   const cutPrices = async (S) => { const said = await leagueSays('cutPrices', {}, 'the cut price'); if (said) { S.penalty = penaltyFrom(said); S.leaguePrices = true; } else S.penalty = usable(await loader.loadPenalty(), '/api/cap-penalty/preview', 'the cut price'); await settle(S); };
   /** Players whose call-ups the league and this build's saved record count differently. A price that rests on the count isn't given for them, the league's included. */
   const settle = async (S) => {

@@ -63,7 +63,7 @@ export function officeTeam(league,franchiseId){
  const read=snapshot.live?.teams??Date.parse(snapshot.sourceCommitUtc),minute=Math.floor(nowOr(read)/60000);
  const said=leagueWide('taxiCallups')?.history??null;   // the league's own count of finished seasons, read since
  const locks=tagAnswer(snapshot.season);   // who is under a tag's limits, as the league has it
- const window_=leagueWide('cutWindow');   // whether anyone may cut now
+ const window_=cutStop();   // whether anyone may cut now
  if(cache.get(snapshot)?.minute!==minute||cache.get(snapshot).said!==said||cache.get(snapshot).locks!==locks||cache.get(snapshot).cuts!==window_)cache.set(snapshot,{minute,said,locks,cuts:window_,teams:new Map()});
  const made=cache.get(snapshot).teams;
  // his weekly statistics settle which NFL team he was on: once they have been read, the count is made again
@@ -101,7 +101,7 @@ function build(s,franchiseId,said){
   const last=priced.cost===null&&taxi===null&&status==='active'&&seat.eligible===true&&seat.most===TAXI.callups&&completed!==null&&completed<SEASON_WEEKS?cutCost(c,{completedWeeks:completed,startWeek:startWeeks?.get(r.playerId),taxi:false}).cost:null;
   const cut=last?{...priced,either:last,why:'He has used all three call-ups. Cutting him is free until Week '+(completed+1)+' counts. If he is active for it and his NFL team plays, he can’t go back to the taxi squad, and the penalty is '+moneyExact(last)+'.'}:priced;
   const ended=!c&&Boolean(s.contracts?.ended?.includes(r.playerId));   // his contract is over, which is not the same as one nobody can read
-  const row={seasonOver:completed===SEASON_WEEKS,id:r.playerId,ended,name:playerName({name:r.name,id:r.playerId}),pos,rawPos:r.position,status,group:GROUPS[GROUP_OF[pos]]??NO_POSITION,contract:c,words:ended?'Contract ended with '+(season-1):contractText(c),kind:c?contractType(c.contractStatus).label:null,
+  const row={seasonOver:completed===SEASON_WEEKS||(scored!==null&&scored>=SEASON_WEEKS),id:r.playerId,ended,name:playerName({name:r.name,id:r.playerId}),pos,rawPos:r.position,status,group:GROUPS[GROUP_OF[pos]]??NO_POSITION,contract:c,words:ended?'Contract ended with '+(season-1):contractText(c),kind:c?contractType(c.contractStatus).label:null,
    end:c?season+c.remainingYears-1:null,finalYear:c?.remainingYears===1,years,counts:!c?(ended?0:null):status==='taxi'?0:status==='ir'?c.currentSalary/2:c.currentSalary,
    player:info,points:info?.points??null,ppg:info?.ppg??null,rank:info?.pointsRank??null,injury:info?.injury??null,pick,taxi:{...seat,weeks:weeksActive,unsure},pickup,joined,franchiseId,
    // The league's own price and charge season, from the moment they are read: a page that is already open only has to draw again.

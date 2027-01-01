@@ -11,6 +11,7 @@ import { acceptOver } from './accept_over.js';
 import { openSignIn } from '../league/sign_in.js';
 import { LEAGUE } from '../../data/league_now.js';
 import { setLeagueAnswers } from '../../data/league_answers.js';
+import { cutStop, setCutReading } from '../../data/cut_window.js';
 import { setWhose, whose, whoseChanged } from '../../core/whose.js';
 import { capRoom } from '../../data/cap_room.js';
 import { nowOr } from '../../data/today.js';
@@ -21,7 +22,7 @@ import { HAS_TERMS, changedTerms } from './terms_changed.js';
 let live = null, reread = null;
 /** l: the page's live session. again: reads the league again and redraws the pages; asked after every send. */
 export const setLive = (l, again = null) => {
-  live = l; reread = again; setLeagueAnswers(l && l.connected ? held : null);
+  live = l; reread = again; setLeagueAnswers(l && l.connected ? held : null); setCutReading(l && l.connected ? () => heldRead('cutWindow') : null);
   setWhose(l?.connected ? () => { const s = l.session.current(); return s.signedIn ? s.fid : ''; } : null); if (l?.connected) l.session.subscribe?.(whoseChanged);
 };
 /** What was already read under that name, without asking. */
@@ -45,12 +46,33 @@ export function askLeague(franchiseId, name, args, then) {
   const before = held(name, args);
   liveRead(name, args).then((r) => { if (r?.data && r.data !== before && r.data.franchiseId === franchiseId) then(r.data); });
 }
-const CUTS_AGAIN_MS = 60 * 1000; let cutsAsked = -Infinity;
-/** Asks whether cuts are open, with nobody signed in. then(): the answer has changed. No answer changes nothing: the server decides when a cut is sent. */
-export function askCutWindow(then) {
-  if (!connected() || Date.now() - cutsAsked < CUTS_AGAIN_MS) return; cutsAsked = Date.now();
-  const before = heldRead('cutWindow')?.data;
-  liveRead('cutWindow').then((r) => { if (r?.data && r.data !== before) then(); });
+// Whether cuts are open, kept true on a page that stays open: asked when a page that offers a cut is drawn, again each minute there and when the tab is shown
+// again. Whoever listens is told only when what would be said about cutting has changed. Until an answer is in, cuts are on hold (data/cut_window.js).
+const CUTS_EVERY_MS = 60 * 1000, CUTS_RETRY_MS = 15 * 1000, cutListeners = new Set();
+let cutsAsked = -Infinity, cutsAt = '', cutsSaid, cutsWatched = false;
+/** fn(page): what can be said about cutting changed; page is the address that last asked. With a node, the listener is dropped once that node has left the page. */
+export function onCutChange(fn, node = null) {
+  for (const one of cutListeners) if (one.node && one.shown && !one.node.isConnected) cutListeners.delete(one);
+  cutListeners.add({ fn, node, shown: false });
+}
+function readCuts(drawn) {
+  cutsAsked = Date.now();
+  liveRead('cutWindow').then(() => {
+    const says = cutStop(); if (says === drawn && says === cutsSaid) return; cutsSaid = says;
+    for (const one of cutListeners) { if (one.node && !one.node.isConnected) continue; one.shown = true; one.fn(cutsAt); }
+  });
+}
+function watchCuts() {
+  if (cutsWatched || typeof document === 'undefined') return; cutsWatched = true;
+  const look = () => { if (!document.hidden && connected() && (location.hash === cutsAt || document.querySelector('.pp'))) readCuts(cutStop()); };
+  setInterval(look, CUTS_EVERY_MS); document.addEventListener('visibilitychange', look);
+}
+/** Asks whether cuts are open, with nobody signed in. */
+export function askCutWindow() {
+  if (!connected()) return; watchCuts(); cutsAt = typeof location === 'undefined' ? '' : location.hash;
+  const read = heldRead('cutWindow'), missed = read?.failed || read?.state === 'failed' || read?.state === 'unavailable';
+  if (missed && Date.now() - cutsAsked < CUTS_RETRY_MS) return;   // a miss isn't asked again on every redraw
+  const drawn = cutStop(); cutsSaid ??= drawn; readCuts(drawn);
 }
 const LOCKS_AGAIN_MS = 2 * 60 * 1000, LOCKS_OLD_MS = 15 * 60 * 1000; let locksAsked = -Infinity, lastNote = null;
 /** Asks who is under a tag's limits, for every team and with nobody signed in. then(): who is held, or why, has changed. The note about the reading itself changes where it

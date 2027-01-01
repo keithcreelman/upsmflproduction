@@ -57,8 +57,9 @@ export function executeOf(d, r, o, move = o.move) {
   if (r.franchiseId !== d.me || notMine(d)) return { why: 'Only this team’s owner can do this.' };
   if (wait) return { why: `“${wait.title}” is pending. MFL has to show how it ended first.` };
   if (!o.ok) return { why: o.why };
-  if (o.k === 'cut' && move.at === 'end' && d.E.cur) return { why: cutStop() ?? 'Contracts have rolled over, so this needs a new choice. Take it out of the plan, or use Cut now.' };
-  if (o.k === 'cut' && move.at === 'end') return { why: cutStop() ?? `This opens when contracts roll over to ${d.next}. To cut today, use Cut now.` };
+  const over = d.team.rows.some((r) => r.seasonOver);
+  if (o.k === 'cut' && move.at === 'end' && d.E.cur) return { why: cutStop(over) ?? 'Contracts have rolled over, so this needs a new choice. Take it out of the plan, or use Cut now.' };
+  if (o.k === 'cut' && move.at === 'end') return { why: cutStop(over) ?? `This opens when contracts roll over to ${d.next}. To cut today, use Cut now.` };
   if (o.before.length) return { why: `The ${o.before.some((m) => m.k === 'mym') ? 'MYM' : 'extension'} in your plan has to be completed first.` };
   if (!a) return { why: 'This can’t be done today.' };
   if (a.state === 'closed') return { why: a.detail };

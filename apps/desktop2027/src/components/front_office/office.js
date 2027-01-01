@@ -61,7 +61,7 @@ export function FrontOffice(snapshot, franchise) {
   let waiting = false; const news = () => { if (waiting) return; waiting = true; queueMicrotask(() => { waiting = false; if (page.isConnected) refresh(); }); };
   const asks = ['nextSeason', 'midYear', 'cutPrices']; if (d.team.season > TAXI.trackedFrom) asks.push('taxiCallups');   // earlier seasons' call-ups
   for (const name of asks) askLeague(me, name, {}, news);
-  askCutWindow(news);   // whether anyone may cut now
+  askCutWindow();   // whether anyone may cut now
   // which NFL team he was on in a week without points: his weekly statistics say, asked only for the players whose call-up count waits on it
   for (const r of d.team.rows) if (r.taxi.reason === 'team_that_week') liveRead('playerBox', { playerId: r.id }).then((a) => { if (a?.data) news(); });
   return page;
