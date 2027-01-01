@@ -34,7 +34,7 @@ import { SplitKey } from '../player/split.js';
 import { cutStop } from '../../data/cut_window.js';
 // Under 600 px the controls are the approved phone row (January 1): report, view or week, position; then the sort, in words, and Filters. The other Front Office
 // pages are in the report's menu there, where the page picker used to stand.
-const narrow = globalThis.matchMedia?.('(width < 600px)') ?? null, phone = () => Boolean(narrow?.matches);
+const PHONE_UNDER = 600, narrow = globalThis.matchMedia?.('(width < ' + PHONE_UNDER + 'px)') ?? null, phone = () => Boolean(narrow?.matches);
 const SHORT_NAME = { 'Roster Overview': 'Overview', 'Matchups & Projections': 'Matchups' };
 let pagesBeside = [], drawAgain = null;
 narrow?.addEventListener?.('change', () => drawAgain?.());

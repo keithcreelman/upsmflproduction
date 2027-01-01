@@ -154,7 +154,7 @@
  .rp-bar1>.rp-pick{order:1;flex:0 0 auto;flex-wrap:nowrap}
  .rp-bar1>.rp-pick:has(#rp-pos){order:2}
  .rp-bar1>label{order:1;flex:0 0 auto}
- .rp-bar1>label>span{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .rp-bar1>label>span{position:absolute;inline-size:var(--ups-border-width-hairline);block-size:var(--ups-border-width-hairline);overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  /* a set width: the iPhone engine sizes a menu by its longest choice and leaves the report's name no room */
  .rp-bar1 .rp-pick>.field,.rp-bar1>label>.field{inline-size:calc(var(--ups-space-11) * 2.25);min-inline-size:0}
  .rp-bar1 .rp-pick>#rp-pos{inline-size:calc(var(--ups-space-11) * 1.5)}
