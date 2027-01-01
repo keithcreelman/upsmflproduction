@@ -89,7 +89,24 @@ def pad_fid(fid):
     return s.rjust(4, "0")[:4]
 
 
-def build_sql(season, league_id, server, league_obj):
+def held_owner_changes(rows, recorded, accept=()):
+    """Franchise ids whose MFL owner today differs from the owner already recorded for this season.
+
+    The sync keeps the recorded owner for these (canon docs/league_context_v1.md §D.2: the
+    season-record owner is the auction-of-record owner; a takeover never takes over the takeover
+    season's record, e.g. Lima keeps 2024). recorded = {franchise_id: owner_name} from D1.
+    A blank recorded owner is filled, never held; an id in accept is a ruled change, never held.
+    Returns ids only: owner names are private and Actions logs on this repo are public."""
+    held = []
+    for (_s, fid, owner, *_rest) in rows:
+        before = (recorded.get(fid) or "").strip()
+        after = (owner or "").strip()
+        if before and after and before != after and fid not in accept:
+            held.append(fid)
+    return held
+
+
+def build_sql(season, league_id, server, league_obj, accept=()):
     lg = league_obj.get("league", {}) or {}
     franchises = as_list((lg.get("franchises") or {}).get("franchise"))
 
@@ -109,13 +126,21 @@ def build_sql(season, league_id, server, league_obj):
     stmts = []
     # src_franchises — upsert per (season, franchise_id)
     for (s, fid, owner, team, div, logo) in rows:
+        if fid in accept:
+            # A ruled owner change (--accept-owner-change): MFL's owner replaces the recorded one.
+            # A cookie-less run (owner NULL) still never wipes it.
+            owner_set = "owner_name=COALESCE(excluded.owner_name, src_franchises.owner_name), "
+        else:
+            # Once a season's owner is recorded it is kept: MFL's pull-time owner only fills a blank.
+            # A mid-season takeover must not rewrite the season record (canon §D.2), and a
+            # cookie-less run (owner NULL) never wipes it.
+            owner_set = ("owner_name=CASE WHEN TRIM(COALESCE(src_franchises.owner_name, '')) = '' "
+                         "THEN excluded.owner_name ELSE src_franchises.owner_name END, ")
         stmts.append(
             "INSERT INTO src_franchises (season, franchise_id, owner_name, team_name, division, logo) "
             f"VALUES ({s}, {sql_str(fid)}, {sql_str(owner)}, {sql_str(team)}, {sql_str(div)}, {sql_str(logo)}) "
             "ON CONFLICT(season, franchise_id) DO UPDATE SET "
-            # Preserve an existing owner if this run had no cookie (owner_name NULL),
-            # so a cookie-less run never wipes good owner data.
-            "owner_name=COALESCE(excluded.owner_name, src_franchises.owner_name), "
+            + owner_set +
             "team_name=excluded.team_name, division=excluded.division, logo=excluded.logo;"
         )
 
@@ -141,6 +166,31 @@ def build_sql(season, league_id, server, league_obj):
     return rows, stmts
 
 
+def read_recorded_owners(season, db):
+    """{franchise_id: owner_name} already recorded for the season (one PK-prefix read, <= 16 rows)."""
+    cmd = ["npx", "wrangler", "d1", "execute", db, "--remote", "--json", "--command",
+           f"SELECT franchise_id, owner_name FROM src_franchises WHERE season = {int(season)};"]
+    out = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+    data = json.loads(out)
+    res = data[0]["results"] if isinstance(data, list) else data["results"]
+    return {r["franchise_id"]: r["owner_name"] for r in res}
+
+
+def report_held_owner_changes(season, rows, db, accept):
+    """Say which franchises' owner changes the guard held. The SQL guard holds them either way;
+    this read only makes the hold visible, so a failed read is reported, never a reason to write."""
+    try:
+        recorded = read_recorded_owners(season, db)
+    except Exception as e:  # noqa: BLE001 - visibility only
+        print(f"::warning::[config-sync] could not read recorded owners to compare ({type(e).__name__}); "
+              "recorded owners are still kept", file=sys.stderr)
+        return
+    for fid in held_owner_changes(rows, recorded, accept):
+        print(f"::warning::[config-sync] season {season} franchise {fid}: MFL's owner differs from the "
+              "recorded season owner; kept the recorded owner. If ownership changed, bring the takeover "
+              "to Keith; apply a ruled change with --accept-owner-change and --ruling.", file=sys.stderr)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--season", default=None, help="UPS season year; default = computed active season (rolls at ~Week 18 kickoff, not Jan 1)")
@@ -149,20 +199,32 @@ def main():
     ap.add_argument("--db", default="ups-mfl-db")
     ap.add_argument("--from-file", default=None, help="read league JSON from a file instead of fetching")
     ap.add_argument("--dry-run", action="store_true", help="print SQL, do not touch D1")
+    ap.add_argument("--accept-owner-change", action="append", default=[], metavar="FID",
+                    help="let MFL's owner replace the recorded season owner for this franchise id "
+                         "(repeatable; manual runs only, after Keith's ruling; needs --ruling)")
+    ap.add_argument("--ruling", default=None, help="where Keith ruled the accepted owner change (issue comment URL)")
     args = ap.parse_args()
     season = args.season or str(active_season())
+    accept = {pad_fid(f) for f in args.accept_owner_change}
+    if accept and not (args.ruling or "").strip():
+        print("[config-sync] --accept-owner-change needs --ruling (where Keith ruled it) — aborting", file=sys.stderr)
+        sys.exit(2)
 
     if args.from_file:
         league_obj = json.load(open(args.from_file))
     else:
         league_obj = fetch_league(season, args.league_id, args.server)
 
-    rows, stmts = build_sql(season, args.league_id, args.server, league_obj)
+    rows, stmts = build_sql(season, args.league_id, args.server, league_obj, accept)
     owners = sum(1 for r in rows if r[2])
     print(f"[config-sync] season={season} franchises={len(rows)} with_owner={owners}", file=sys.stderr)
     if not rows:
         print("[config-sync] no franchises parsed — aborting (won't wipe D1)", file=sys.stderr)
         sys.exit(2)
+    if accept:
+        print(f"[config-sync] accepting MFL owner for {sorted(accept)} per ruling {args.ruling}", file=sys.stderr)
+    if not args.dry_run:
+        report_held_owner_changes(season, rows, args.db, accept)
 
     sql = "\n".join(stmts) + "\n"
     if args.dry_run:
