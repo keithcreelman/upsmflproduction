@@ -48,6 +48,8 @@ export const ADMIN_ROUTES = {
   "/admin/contract-incidents/resolve": ["POST"],
   "/admin/contract-revert": ["POST"],
   "/admin/contract-submissions": ["GET"],
+  "/admin/cuts/close": ["POST"],
+  "/admin/cuts/reopen": ["GET","POST"],
   "/admin/d1-status": ["GET"],
   "/admin/deadline-reminders/run": ["POST"],
   "/admin/deadline-reminders/test-discord": ["POST"],

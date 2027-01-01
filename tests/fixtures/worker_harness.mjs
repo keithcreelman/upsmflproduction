@@ -125,7 +125,7 @@ export function makeMfl(opts) {
         { const yr = (/\/(\d{4})\/export/.exec(url.pathname) || [])[1]; if (yr && st.exportFailByYear && st.exportFailByYear[yr] && st.exportFailByYear[yr][type]) return json({ error: "MFL boom" }, st.exportFailByYear[yr][type]); }
         if (st.exportFail && st.exportFail[type]) return json({ error: "MFL boom" }, st.exportFail[type]);
         if (st.exportBody && Object.prototype.hasOwnProperty.call(st.exportBody, type)) return json(st.exportBody[type]);
-        if (type === "league") { const seeEmail = /COMMISH-COOKIE/.test(cookie) || /tok-commish/.test(cookie); return json({ league: { salaryCapAmount: "300000", ...(st.league || {}), franchises: { franchise: Object.entries(NAMES).map(([id, name]) => ({ id, name, abbrev: ABBREVS[id] || name, ...(seeEmail ? { email: `${id}@ups.test` } : {}) })) } } }); }
+        if (type === "league") { const seeEmail = /COMMISH-COOKIE/.test(cookie) || /tok-commish/.test(cookie); return json({ league: { id: LEAGUE, salaryCapAmount: "300000", endWeek: "17", ...(st.league || {}), franchises: { franchise: Object.entries(NAMES).map(([id, name]) => ({ id, name, abbrev: ABBREVS[id] || name, ...(seeEmail ? { email: `${id}@ups.test` } : {}) })) } } }); }
         if (type === "salaries") return json({ salaries: { leagueUnit: { player: st.salaries || [] } } });
         if (type === "pendingTrades") {
           const who = franchiseOf(cookie, params);
@@ -153,6 +153,8 @@ export function makeMfl(opts) {
           const pos = st.positions || DEFAULT_POSITIONS;   // st.draftYears = { id: 2024 } serves an NFL draft year (the rookie-contract display fallback reads it)
           return json({ players: { player: Object.entries(pos).filter(([id]) => !want.length || want.includes(id)).map(([id, position]) => ({ id, position, name: `P${id}, Test`, team: "TST", ...(st.draftYears && st.draftYears[id] ? { draft_year: String(st.draftYears[id]) } : {}) })) } });
         }
+        // The league's last week, for cut_window.js: still to be played, unless a test sets st.lastWeek to its own matchups.
+        if (type === "nflSchedule" && params.get("W") === "17") return json({ nflSchedule: { week: "17", matchup: st.lastWeek || [{ kickoff: String(Math.floor(Date.now() / 1000) + 86400), gameSecondsRemaining: "3600", team: [{ id: "BUF", hasPossession: "0" }, { id: "MIA", hasPossession: "0" }] }] } });
         return json({});
       }
       // ── imports (writes) ──

@@ -43,6 +43,7 @@ import { getFeatureFlag } from "./feature_flags.js";
 import { EXEC, makeLedger, LEDGER_DDL, franchiseHasUnresolvedDropSequence, findExecutedTrade } from "./trade_execution.js";
 import { evaluateCapAcknowledgment } from "./trade_cap_ack.js";
 import { makeConditionalDropStore } from "./trade_conditional_drops.js";
+import { cutRefusal, cutWindow } from "./cut_window.js";
 import { loadedContractsPermitsWrite } from "./trade_cap_authority.js";
 import { checkForfeitedPicks, movementsToTokens } from "./lineup_forfeits.js";
 import { resolveLoadedStatus } from "./contract_classification.js";
@@ -1254,6 +1255,14 @@ export async function executeDropFirstDeal(env, ctx, id) {
     // real capGate2Way (satisfied implies validCount >= required > 0), but never assume; treat
     // as held rather than silently doing nothing.
     return { ok: false, blocked: true, kind: "no_drop_steps_derived" };
+  }
+
+  // A trade's drop is a cut: none while cuts are closed (cut_window.js). Asked before anything is claimed or recorded, so the
+  // trade stays exactly as it was and can go on once cuts reopen. The drop route asks again for each one.
+  const cuts = await cutWindow({ season: row.season, leagueId: row.league_id, nowMs: Date.now(), db: env.UPS_MFL_DB });
+  if (cuts.state !== "open") {
+    await notifyCommish(env, `🛑 2-way trade ${id} is on hold, because it needs a cut. ${cutRefusal(cuts).message}`);
+    return { ok: false, blocked: true, kind: "cuts_closed", message: cutRefusal(cuts).message };
   }
 
   const ledger = ledgerFor(env);

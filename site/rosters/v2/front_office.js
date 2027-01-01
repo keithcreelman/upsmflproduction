@@ -5577,6 +5577,23 @@
       </div>`;
   }
 
+  // Offseason cuts: when cuts are closed, the Drop button becomes the reason, in the server's own words (worker cut_window.js; every app shows
+  // the same ones). If the status can't be loaded the button stays, and the server still refuses the cut.
+  function gateCutWindowFO(body) {
+    if (!body.querySelector("[data-action='drop']")) return;
+    fetch(apiUrl("/api/cut-window"), { credentials: "omit", cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (w) {
+      if (!w || w.ok !== true || (w.state !== "closed" && w.state !== "unknown") || !w.message) return;
+      $$("[data-action='drop']", body).forEach(function (live) {
+        var note = document.createElement("div"), row = live.closest(".fo-action-row") || live;   // its own line: the reason is too long to sit beside buttons
+        note.className = "fo-era-lock fo-cuts-closed";
+        note.setAttribute("style", "margin:8px 0;padding:8px 10px;border-radius:6px;background:rgba(255,184,107,0.14);border:1px solid rgba(255,184,107,0.34);color:#e6a85e;font-size:12px;line-height:1.4;");
+        note.textContent = "🔒 " + w.title + ". " + w.message;
+        row.parentNode.insertBefore(note, row.nextSibling);
+        live.parentNode.removeChild(live);
+      });
+    }).catch(function () { /* the server still refuses it */ });
+  }
+
   // ERA forced retention (§A3): mirror of the mobile player-sheet gate. A
   // player won in the CURRENT Expired Rookie Auction can't be cut until the FA
   // Auction closes; the worker blocks the real drop, so we hide the Drop button
@@ -5641,6 +5658,7 @@
       btn.addEventListener("click", function () { submitRosterMove("drop_player", p); });
     });
     gateEraRetentionDropFO(body, p);
+    gateCutWindowFO(body);
     $$("[data-action='activate-ir']", body).forEach(function (btn) {
       btn.addEventListener("click", function () { submitRosterMove("activate_ir", p); });
     });
