@@ -91,13 +91,6 @@
  #ups-app:not(.is-docked) .rp-results table.dt thead th{top:0}
 }
 @media (width < 600px){
- .rp-bar1>*,.rp-order,.rp-pick{max-width:100%}
- /* two controls to a row, and an odd one alone takes the row */
- .rp-bar1{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:1 1 100%;gap:var(--ups-space-3)}
- .rp-bar1>:is(.rp-rest,.rp-chips),.rp-bar1>:has(#mx-week){grid-column:1 / -1}
- .rp-bar1>:has(#mx-week){flex-wrap:nowrap}
- .rp-bar1>:is(.rp-pick,.rp-order),.rp-bar1>.rp-more,.rp-bar1>:is(.rp-pick,.rp-order)>.field,.rp-bar1>.field{inline-size:100%}
- .rp-bar1 .field{min-width:0}
  .rp-lk,.rp-cols li>button,.rp-panel button,.rp-bar1 button{min-height:var(--ups-office-touch)}
  .rp-cols li>span{min-width:16ch}
  .rp-said,.rp-foot,.rp-next,.rp-panels,.rp-pos{padding-inline:var(--ups-space-4)}
@@ -130,17 +123,6 @@
  .rp-bar1>:is(.rp-order,.rp-rest,.rp-chips){order:1}
 }
 @media (width < 600px){
- .rp-tbar>.fo-jump{display:block;flex:1 1 0;min-width:0;padding:0}
- .rp-tbar>.fo-jump .field{inline-size:100%}
- .rp-tbar>.fo-view{flex:1 1 0;min-width:0}
- .rp-tbar>.fo-view>.pl-menu-button{inline-size:100%;justify-content:center}
- .rp-bar1{display:flex;flex-wrap:wrap}
- .rp-bar1>:is(.rp-pick),.rp-bar1>.rp-more{flex:1 1 0;min-width:0;inline-size:auto}
- .rp-bar1>:is(.rp-rest,.rp-chips,.rp-order){flex:1 1 100%}
- .rp-bar1>:has(#mx-week){flex:1 1 60%;min-width:0}
- .rp-bar1>:has(#mx-week) .field{min-width:0;inline-size:100%}
- .rp-bar1>:has(#mx-week){overflow:hidden}
- #mx-week{flex:1 1 0}
  .rp-said .rp-x{display:none}
  .rp-said.is-about span.rp-x{display:inline}
  .rp-said.is-about p.rp-x{display:block}
@@ -154,4 +136,42 @@
 
 /* Compact: the same two lines in less room */
 [data-ups-density="compact"] .rp-report .rp-table td{padding-block:0;line-height:var(--ups-lh-tight)}
-@media (width < 600px){ .rp-bar1>.rp-pick:first-child{flex:1.4 1 0} .rp-bar1>.rp-more{flex:0 0 auto} .rp-key,.rp-key .split-legend{font-size:var(--ups-size-caption)} }
+@media (width < 600px){ .rp-key,.rp-key .split-legend{font-size:var(--ups-size-caption)} }
+
+/* The phone row (approved January 1): report, view or week, position on one row; the order in words and Filters on the next. Every control is 44 px or more. */
+.rp-psort,.rp-bypos{display:none}
+@media (width < 600px){
+ .rp-report .rp-tbar{align-items:stretch;gap:var(--ups-space-3)}
+ .rp-tbar>.fo-jump,.rp-tbar .rp-order,.rp-said .rp-sortsaid{display:none}
+ .rp-said .rp-bypos{display:inline}
+ .rp-tbar>.rp-bar1{display:contents}
+ .rp-tbar::after{content:'';order:3;flex-basis:100%;block-size:0;margin-block-start:calc(-1 * var(--ups-space-3))}
+ .rp-tbar .field,.rp-tbar .pl-menu-button,.rp-tbar .ubtn{min-block-size:var(--ups-office-touch)}
+ .rp-report .rp-tbar select.field{height:var(--ups-office-touch)}
+ .rp-report .rp-tbar>.fo-view.fo-view.fo-view{order:0;flex:1 1 0;min-width:0}
+ .rp-tbar>.fo-view>.pl-menu-button{inline-size:100%;justify-content:center;padding-inline:var(--ups-space-4);font-size:var(--ups-size-small);background:var(--ups-color-surface-header);color:var(--ups-color-text-header-primary);border-color:var(--ups-color-surface-header)}
+ .rp-tbar>.fo-view>.pl-menu-button strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .rp-bar1>.rp-pick{order:1;flex:0 0 auto;flex-wrap:nowrap}
+ .rp-bar1>.rp-pick:has(#rp-pos){order:2}
+ .rp-bar1>label{order:1;flex:0 0 auto}
+ .rp-bar1>label>span{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ /* a set width: the iPhone engine sizes a menu by its longest choice and leaves the report's name no room */
+ .rp-bar1 .rp-pick>.field,.rp-bar1>label>.field{inline-size:calc(var(--ups-space-11) * 2.25);min-inline-size:0}
+ .rp-bar1 .rp-pick>#rp-pos{inline-size:calc(var(--ups-space-11) * 1.5)}
+ /* Matchups: the week stands in the row, and which view of it is under Filters */
+ .rp-bar1.is-mat:not(.is-more)>.rp-pick:has(#rp-view){display:none}
+ .rp-bar1.is-mat>.rp-pick:has(#rp-view){order:6;flex:1 1 100%}
+ .rp-bar1.is-mat>.rp-pick:has(#rp-view)>.field{inline-size:100%}
+ .rp-bar1>.rp-psort{display:block;order:4;flex:1 1 0;min-width:0}
+ .rp-psort>.pl-menu-button{inline-size:100%;justify-content:flex-start;text-align:start}
+ .rp-psort>.pl-menu-button>span:first-child{color:var(--ups-color-text-secondary)}
+ .rp-psort>.pl-menu-button>strong{min-width:0;flex:0 1 auto;white-space:normal;line-height:var(--ups-lh-tight)}
+ .rp-bar1>.rp-more{order:5;flex:0 0 auto}
+ .rp-bar1>:is(.rp-rest,.rp-chips){order:7;flex:1 1 100%}
+ .rp-rest .field{max-inline-size:100%;min-inline-size:0}
+ .rp-lk,.rp-cols li>button,.rp-panel button{min-height:var(--ups-office-touch)}
+}
+@media (width < 360px){
+ .rp-bar1 .rp-pick>.field,.rp-bar1>label>.field{inline-size:calc(var(--ups-space-11) * 1.85)}
+ .rp-bar1 .rp-pick>#rp-pos{inline-size:calc(var(--ups-space-11) * 1.3)}
+}

@@ -139,3 +139,6 @@ a:hover { text-decoration: underline; }
   table.dt thead th, table.dt .id, table.dt .id0 { position: static; }
   .capfig, figure, tr, .w-panel { break-inside: avoid; }
 }
+
+/* On a phone a menu's longest choice must not widen the page (iPhone engine): the closed menu shows its own width and no more. */
+@media (width < 600px){ select{overflow:clip} }

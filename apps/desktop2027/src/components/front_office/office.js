@@ -20,6 +20,7 @@ import { DecisionsTab, PlanSheet, planPage } from './decisions_page.js';
 import { AdjustmentsTab } from './adjustments_tab.js';
 import { ActivityTab } from './activity_tab.js';
 import { Outcomes } from './outcomes.js';
+import { setPagesBeside } from './reports.js';
 import './effect.js';   // what a move comes to, for every confirmation in the app
 
 export { AREA };
@@ -30,6 +31,7 @@ const typing = (n) => /^(INPUT|SELECT|TEXTAREA)$/.test(n?.tagName);
 export function FrontOffice(snapshot, franchise) {
   const active = sectionFrom(SECTIONS), planning = active === PLAN, at = planning ? planPage() : null, me = franchise.id, chose = () => `${whose()}|${me}`;
   const roster = active === SECTIONS[0], head = h('div', { class: 'fo-head' }), body = h('div', { class: 'fo-body' }), title = h('h2', { id: 'fo-panel-title', class: 'sr-only' }, active);
+  setPagesBeside(SECTIONS.filter((s) => s !== active).map((s) => [s, sectionHref(AREA, s)]));
   const desk = () => openDesk(snapshot, officeTeam(snapshot, me), () => refresh());
   let d = desk(); if (roster) viewAsked(d);
   const draw = { [SECTIONS[0]]: () => RosterTab(d), [PLAN]: () => DecisionsTab(d, at, { openMoves: (node) => moves.open(node), selected: picked.get(chose()), onSelect: (id) => picked.set(chose(), id) }), [SECTIONS[2]]: () => AdjustmentsTab(d), [SECTIONS[3]]: () => [Outcomes(d), ActivityTab(d)] }[active];
