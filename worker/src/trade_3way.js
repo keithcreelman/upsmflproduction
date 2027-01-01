@@ -30,7 +30,7 @@
 import { dmAll, resolveDiscordUserIds } from "./trade_dm.js";
 import { getFeatureFlag } from "./feature_flags.js";
 import { buildCanonical3Way, decideCancel, decideAdminCancel, ADMIN_CANCEL_BASIS, canView } from "./trade_3way_model.js";
-import { makeLedger, EXEC, findExecutedTrade, isMflExecuted, franchiseHasUnresolvedDropSequence } from "./trade_execution.js";
+import { makeLedger, EXEC, findExecutedTrade, isMflExecuted, franchiseHasUnresolvedDropSequence, classifyMflAnswer, pendingTradeRows, matchingPendingOffers, mflRequest, mflReadJson, MFL_WRITE_MS } from "./trade_execution.js";
 import { makeCapAckStore, capAckSignature, evaluateCapAcknowledgment } from "./trade_cap_ack.js";
 import { makeConditionalDropStore } from "./trade_conditional_drops.js";
 import { checkForfeitedPicks, movementsToTokens } from "./lineup_forfeits.js";
@@ -91,7 +91,11 @@ export function toMflAsset(a) {
 // Propose + accept a 2-party trade server-side with env.MFL_APIKEY (the commish
 // can do both sides). Standalone parallel of /api/trade/process (index.js:11878)
 // so it's callable from the ctx.waitUntil execution context (no request-scoped
-// closures). Returns { ok, tradeId, step, error }.
+// closures). Returns { ok, tradeId, step, error, outcome }. On a failure `outcome` is the one thing a caller may act on:
+//   "not_moved"  proven: nothing was accepted (refused before or at the accept, lockout, or stopped before any accept was sent)
+//   "unclear"    the accept WAS sent and MFL gave no clear answer: it may have gone through. Never report it as "nothing moved",
+//                never send it again; ask MFL's trade log (findTradeInMflLog) and otherwise hand it to the commissioner.
+// `attemptedAtUnix` (set once the accept is sent) anchors that log check to this attempt.
 // Exported (2026-09-29) so worker/src/trade_2way.js can reuse this exact primitive for staged
 // 2-way trade execution -- it is already a pure 2-party helper with zero 3-way-specific
 // knowledge; the caller owns all state-machine/ledger bookkeeping around it. See that
@@ -108,13 +112,13 @@ export async function executeCommishTwoPartyTrade(env, { leagueId, year, fromFid
   const apiKey = safeStr(env.MFL_APIKEY);
   const cookieRaw = safeStr(env.MFLTEST_COMMISHCOOKIE || env.MFL_COOKIE);
   const cookie = mflCookieHeader(cookieRaw);
-  if (cookieAuth ? !cookie : !apiKey) return { ok: false, step: "config", error: cookieAuth ? "MFL_COOKIE missing" : "MFL_APIKEY missing" };
+  if (cookieAuth ? !cookie : !apiKey) return { ok: false, step: "config", outcome: "not_moved", error: cookieAuth ? "MFL_COOKIE missing" : "MFL_APIKEY missing" };
   const keyQs = cookieAuth ? "" : `&APIKEY=${encodeURIComponent(apiKey)}`;
   const authHeaders = cookieAuth ? { Cookie: cookie } : {};
   const asMfl = mflTokens ? (t) => safeStr(t) : toMflAsset;
   const giveMfl = (give || []).map(asMfl).filter(Boolean).join(",");
   const receiveMfl = (receive || []).map(asMfl).filter(Boolean).join(",");
-  if (!giveMfl && !receiveMfl) return { ok: false, step: "validate", error: "empty leg" };
+  if (!giveMfl && !receiveMfl) return { ok: false, step: "validate", outcome: "not_moved", error: "empty leg" };
   // BACKSTOP — §G3: a pick forfeited as a lineup-violation penalty can't be traded (Keith 2026-10-11). Every staged 2-way trade, drop-first trade and
   // 3-way leg passes here right before MFL. The gates above refuse earlier;
   // this only fires if something reached execution around them.
@@ -124,7 +128,7 @@ export async function executeCommishTwoPartyTrade(env, { leagueId, year, fromFid
     const exempt = forfeit.code === "pick_forfeited" && returnForfeited && (forfeit.violations || []).length > 0 &&
       (forfeit.violations || []).every((v) => v.canonical === returnForfeited.canonical &&
         padFid(v.forfeited_by) === padFid(returnForfeited.toFid) && padFid(toFid) === padFid(returnForfeited.toFid) && padFid(v.sender) === padFid(fromFid));
-    if (!exempt) return { ok: false, step: "pick_forfeited", error: forfeit.message, violations: forfeit.violations || [] };
+    if (!exempt) return { ok: false, step: "pick_forfeited", outcome: "not_moved", error: forfeit.message, violations: forfeit.violations || [] };
   }
 
   // Step 1 — propose as fromFid
@@ -137,53 +141,50 @@ export async function executeCommishTwoPartyTrade(env, { leagueId, year, fromFid
   proposeForm.set("COMMENTS", `${commentTag} ${safeStr(comments)}`.trim());
   let proposeResp = "", proposeStatus = 0;
   try {
-    const r = await fetch(proposeUrl, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "upsmflproduction-worker", ...authHeaders }, body: proposeForm.toString() });
-    proposeStatus = r.status; proposeResp = await r.text();
-  } catch (e) { return { ok: false, step: "propose", error: `fetch failed: ${e?.message || e}` }; }
+    const r = await mflRequest(proposeUrl, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "upsmflproduction-worker", ...authHeaders }, body: proposeForm.toString() }, MFL_WRITE_MS);
+    proposeStatus = r.status; proposeResp = r.text;
+  } catch (e) { return { ok: false, step: "propose", outcome: "not_moved", offer_may_remain: true, error: `fetch failed: ${e?.message || e}` }; }   // an offer moves nothing by itself, but it may be waiting in MFL
   // MFL's commissioner "lockout" disables acting-as-a-franchise (impersonation),
   // which is exactly how the bot proposes/accepts. It returns 200 with an error
   // body "Commissioner can not impersonate another franchise with lockout on."
   // Surface it as its OWN step so the caller can tell the commish to toggle it,
   // rather than mislabeling it as a generic propose/no-trade-id failure.
   if (/impersonate[^.]*lockout|lockout[^.]*impersonate/i.test(proposeResp)) {
-    return { ok: false, step: "lockout", error: "MFL commissioner lockout is ON — the bot can't act on a franchise's behalf while it's on. Turn lockout OFF in MFL, then retry; turn it back on after.", mfl_status: proposeStatus };
+    return { ok: false, step: "lockout", outcome: "not_moved", error: "MFL commissioner lockout is ON — the bot can't act on a franchise's behalf while it's on. Turn lockout OFF in MFL, then retry; turn it back on after.", mfl_status: proposeStatus };
   }
   // IDEMPOTENCY: MFL rejects an identical re-propose with "Duplicate trade
   // offer" — which means the offer ALREADY EXISTS (e.g. a prior run created it
   // but couldn't read the id back because the pendingTrades lookup was blocked
   // by lockout, orphaning it). Don't fail: fall through to the pendingTrades
-  // lookup below, find the existing offer, and accept it. This makes a retry
-  // safe — it picks up its own orphan instead of stacking duplicates.
+  // lookup below, which accepts an existing offer only if its terms are exactly
+  // these. This makes a retry safe — it picks up its own orphan instead of
+  // stacking duplicates.
   const proposeDuplicate = /duplicate trade offer/i.test(proposeResp);
   if (!proposeDuplicate && !(proposeStatus >= 200 && proposeStatus < 300 && !/error/i.test(proposeResp))) {
-    return { ok: false, step: "propose", error: safeStr(proposeResp).slice(0, 300), mfl_status: proposeStatus };
+    return { ok: false, step: "propose", outcome: "not_moved", offer_may_remain: classifyMflAnswer(proposeStatus, proposeResp) !== "refused", error: safeStr(proposeResp).slice(0, 300), mfl_status: proposeStatus };
   }
 
-  // Extract trade_id (from the response, else pendingTrades for fromFid). On a
-  // duplicate the response has no id, so the pendingTrades lookup is the path.
-  let tradeId = "";
-  for (const re of [/TradeID[^\d]*(\d{4,})/i, /trade[_ -]?id[^\d]*(\d{4,})/i, /"id"\s*:\s*"?(\d{4,})"?/i, /\bid\s*=\s*"?(\d{4,})"?/i]) {
-    const m = proposeResp.match(re); if (m && m[1]) { tradeId = m[1]; break; }
+  // Which offer do we accept? Only one we have READ in MFL's pending list and that is exactly this trade: same two teams, same direction, same
+  // players, picks and money on both sides. "The first offer between these teams" is not that: two teams can have several offers open at once.
+  // MFL's answer may name the id it created; that id still has to be in the list with these exact terms.
+  let namedId = "";
+  if (!proposeDuplicate) {
+    for (const re of [/TradeID[^\d]*(\d{4,})/i, /trade[_ -]?id[^\d]*(\d{4,})/i, /"id"\s*:\s*"?(\d{4,})"?/i, /\bid\s*=\s*"?(\d{4,})"?/i]) {
+      const m = proposeResp.match(re); if (m && m[1]) { namedId = m[1]; break; }
+    }
   }
-  if (!tradeId) {
-    try {
-      const u = `https://www48.myfantasyleague.com/${year}/export?TYPE=pendingTrades&L=${leagueId}&FRANCHISE_ID=${padFid(fromFid)}${keyQs}&JSON=1`;
-      const r = await fetch(u, { headers: { "User-Agent": "upsmflproduction-worker", Accept: "application/json", ...authHeaders } });
-      const j = await r.json().catch(() => null);
-      const root = (j && (j.pendingTrades || j.pendingtrades)) || {};
-      let arr = root.pendingTrade || root.pendingtrade || root.trade || root.trades || [];
-      if (!Array.isArray(arr)) arr = arr ? [arr] : [];
-      // newest matching offer from->to
-      for (const t of arr) {
-        const tf = padFid(t?.offeringteam || t?.franchise_id || t?.offering_franchise);
-        const tt = padFid(t?.offeredto || t?.to_franchise);
-        if ((!tf || tf === padFid(fromFid)) && (!tt || tt === padFid(toFid))) {
-          const id = digits(t?.trade_id || t?.id); if (id) { tradeId = id; break; }
-        }
-      }
-    } catch (_) {}
+  const stop = (step, error) => ({ ok: false, step, outcome: "not_moved", offer_may_remain: true, error });
+  let matches = null;
+  for (const wait of [0, 1000, 2000]) {   // the offer we just made can take a moment to be listed
+    if (wait) await sleep(wait);
+    const rows = await readPendingOffers({ leagueId, year, fid: fromFid, keyQs, authHeaders });
+    if (rows) matches = matchingPendingOffers(rows, { from: fromFid, to: toFid, give: giveMfl, receive: receiveMfl });
+    if (matches && matches.length) break;
   }
-  if (!tradeId) return { ok: false, step: "extract_trade_id", error: "no trade_id from propose or pendingTrades" };
+  if (!matches) return stop("offer_unreadable", "MFL's list of pending offers could not be read, so no offer was accepted. Review the pending offers in MFL.");
+  if (!matches.length) return stop("offer_not_found", "No pending offer in MFL has exactly these teams, players, picks and money, so none was accepted. Review the pending offers in MFL.");
+  if (matches.length > 1 && !matches.includes(namedId)) return stop("offer_ambiguous", `${matches.length} pending offers in MFL match this trade (${matches.join(", ")}), so none was accepted. Review the pending offers in MFL.`);
+  const tradeId = matches.includes(namedId) ? namedId : matches[0];
 
   // Step 2 — accept on behalf of toFid
   const acceptUrl = `https://www48.myfantasyleague.com/${year}/import?TYPE=tradeResponse&L=${leagueId}${keyQs}&JSON=1`;
@@ -193,17 +194,62 @@ export async function executeCommishTwoPartyTrade(env, { leagueId, year, fromFid
   acceptForm.set("FRANCHISE_ID", padFid(toFid));
   acceptForm.set("COMMENTS", commentTag);
   let acceptResp = "", acceptStatus = 0;
+  const attemptedAtUnix = Math.floor(Date.now() / 1000);
+  const unclear = (error) => ({ ok: false, step: "accept", outcome: "unclear", tradeId, attemptedAtUnix, error, mfl_status: acceptStatus });
   try {
-    const r = await fetch(acceptUrl, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "upsmflproduction-worker", ...authHeaders }, body: acceptForm.toString() });
-    acceptStatus = r.status; acceptResp = await r.text();
-  } catch (e) { return { ok: false, step: "accept", tradeId, error: `fetch failed: ${e?.message || e}` }; }
+    const r = await mflRequest(acceptUrl, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "upsmflproduction-worker", ...authHeaders }, body: acceptForm.toString() }, MFL_WRITE_MS);
+    acceptStatus = r.status; acceptResp = r.text;
+  } catch (e) { return unclear(`no answer from MFL: ${e?.message || e}`); }
   if (/impersonate[^.]*lockout|lockout[^.]*impersonate/i.test(acceptResp)) {
-    return { ok: false, step: "lockout", tradeId, error: "MFL commissioner lockout is ON — the bot can't accept on a franchise's behalf while it's on. Turn lockout OFF in MFL, then retry.", mfl_status: acceptStatus };
+    return { ok: false, step: "lockout", outcome: "not_moved", offer_may_remain: true, tradeId, attemptedAtUnix, error: "MFL commissioner lockout is ON — the bot can't accept on a franchise's behalf while it's on. Turn lockout OFF in MFL, then retry.", mfl_status: acceptStatus };
   }
-  if (!(acceptStatus >= 200 && acceptStatus < 300 && !/error/i.test(acceptResp))) {
-    return { ok: false, step: "accept", tradeId, error: safeStr(acceptResp).slice(0, 300), mfl_status: acceptStatus };
+  const said = classifyMflAnswer(acceptStatus, acceptResp);
+  if (said === "ok") return { ok: true, tradeId, attemptedAtUnix };
+  if (said === "refused") return { ok: false, step: "accept", outcome: "not_moved", offer_may_remain: true, tradeId, attemptedAtUnix, error: safeStr(acceptResp).slice(0, 300), mfl_status: acceptStatus };
+  return unclear(`MFL's answer was not clear (HTTP ${acceptStatus}): ${safeStr(acceptResp).slice(0, 200) || "empty"}`);
+}
+
+// The offers MFL lists for one team (null = could not be read). Never cached.
+async function readPendingOffers({ leagueId, year, fid, keyQs, authHeaders }) {
+  try {
+    const u = `https://www48.myfantasyleague.com/${year}/export?TYPE=pendingTrades&L=${leagueId}&FRANCHISE_ID=${padFid(fid)}${keyQs}&JSON=1`;
+    const r = await mflReadJson(u, authHeaders);
+    return r.status >= 200 && r.status < 300 ? pendingTradeRows(r.json) : null;
+  } catch (_) { return null; }
+}
+
+/** When to look in MFL's trade log after an unclear answer (milliseconds between looks). */
+export const UNCLEAR_LOOKS = [0, 1500, 2500];
+/**
+ * Ask MFL's own trade log whether a trade executed, at or after `sinceUnix`. Reads only; never sends anything. Looks again after each of `waits`
+ * (milliseconds) because the log can lag. Returns the log row, or null. Null means "not seen", NEVER "did not happen".
+ * `give` / `receive` are builder tokens, or MFL tokens with `mflTokens`. `until` (ms clock): no look that would start after it.
+ */
+export async function findTradeInMflLog(env, { leagueId, year, fromFid, toFid, give, receive, sinceUnix, mflTokens = false, waits = [0], until = 0 }) {
+  const asMfl = mflTokens ? (t) => safeStr(t) : toMflAsset;
+  const spec = { from: fromFid, to: toFid, give: (give || []).map(asMfl), receive: (receive || []).map(asMfl), sinceUnix: (Number(sinceUnix) || Math.floor(Date.now() / 1000)) - 120 };
+  for (const wait of waits) {
+    if (until && Date.now() + wait > until) break;
+    if (wait) await sleep(wait);
+    const hit = findExecutedTrade(await readTradeLog(env, leagueId, year), spec);
+    if (hit) return hit;
   }
-  return { ok: true, tradeId };
+  return null;
+}
+/**
+ * Before the commissioner's one-click "process this trade" runs: is this exact trade already in MFL's log since `sinceUnix`? `readable:false` means
+ * the log could not be read (never treat that as "no").
+ */
+export async function tradeAlreadyInMflLog(env, { leagueId, year, fromFid, toFid, give, receive, sinceUnix }) {
+  const log = await readTradeLog(env, leagueId, year);
+  if (!log || typeof log !== "object" || log.error || log.transactions === undefined) return { readable: false, hit: null };
+  return { readable: true, hit: findExecutedTrade(log, { from: fromFid, to: toFid, give: (give || []).map(toMflAsset), receive: (receive || []).map(toMflAsset), sinceUnix }) };
+}
+async function readTradeLog(env, leagueId, year) {
+  try {
+    const u = `https://www48.myfantasyleague.com/${year}/export?TYPE=transactions&L=${leagueId}&TRANS_TYPE=TRADE&APIKEY=${encodeURIComponent(safeStr(env.MFL_APIKEY))}&JSON=1`;
+    return (await mflReadJson(u)).json;
+  } catch (_) { return null; }
 }
 
 // Best-effort: does franchise `fid` currently own all the player ids in `tokens`?
@@ -215,8 +261,7 @@ async function rosterOwnsPlayers(env, leagueId, year, fid, tokens) {
   try {
     const apiKey = safeStr(env.MFL_APIKEY);
     const u = `https://www48.myfantasyleague.com/${year}/export?TYPE=rosters&L=${leagueId}&FRANCHISE=${padFid(fid)}&APIKEY=${encodeURIComponent(apiKey)}&JSON=1`;
-    const r = await fetch(u, { headers: { "User-Agent": "upsmflproduction-worker", Accept: "application/json" } });
-    const j = await r.json().catch(() => null);
+    const j = (await mflReadJson(u)).json;
     let franchises = j?.rosters?.franchise || [];
     if (!Array.isArray(franchises)) franchises = franchises ? [franchises] : [];
     const f = franchises.find((x) => padFid(x?.id) === padFid(fid)) || franchises[0];
@@ -1028,15 +1073,44 @@ export async function handle3WayButton(interaction, env, ctx, deps) {
   return ephemeral(`You're in. Waiting on ${teamLabel(fresh, waitingFid)} to accept.${heads}`);
 }
 
-// Did this leg (a commissioner-run 2-party trade) actually execute in MFL? Read from MFL's trade ledger — never assumed from a response.
-async function legExecuted(env, leagueId, year, leg, row) {
+// Ask MFL's trade log about a leg we sent (never assumed from a response). An unclear answer gets a few looks; a clear refusal gets one.
+async function findLeg(env, leagueId, year, leg, r, until) {
+  return await findTradeInMflLog(env, { leagueId, year, fromFid: leg.fromFid, toFid: leg.toFid, give: leg.give, receive: leg.receive, sinceUnix: r.attemptedAtUnix, waits: r.outcome === "unclear" ? UNCLEAR_LOOKS : [0], until });
+}
+
+/**
+ * After every leg was accepted: does MFL itself show the finished trade for EVERY franchise in it? Reads only. A leg counts as seen when MFL's
+ * trade log lists it with exactly these assets, or when every player in it is on the roster he should end on (MFL applies a trade whole, so its
+ * picks and money went with him; a leg with no player can only be seen in the log). A franchise is confirmed when all of its legs are seen.
+ * @param legs [{ label, fromFid, toFid, give, receive, sinceUnix, seen }]
+ */
+async function verifyFranchises(env, { leagueId, year, legs, movements, fids, until }) {
+  const endsOn = new Map();
+  for (const m of movements) for (const t of m.asset_tokens || []) if (safeStr(t).startsWith("P_")) endsOn.set(digits(t), padFid(m.to));
+  for (const wait of [0, 1500, 2000, 2500]) {
+    if (wait && Date.now() + wait > until) break;
+    if (wait) await sleep(wait);
+    const [log, holders] = await Promise.all([readTradeLog(env, leagueId, year), readHolders(env, leagueId, year)]);
+    for (const leg of legs) {
+      if (leg.seen) continue;
+      const hit = findExecutedTrade(log, { from: leg.fromFid, to: leg.toFid, give: leg.give.map(toMflAsset), receive: leg.receive.map(toMflAsset), sinceUnix: leg.sinceUnix - 120 });
+      const pids = [...leg.give, ...leg.receive].map(safeStr).filter((t) => t.startsWith("P_")).map(digits);
+      if (hit) leg.seen = "trade_log";
+      else if (holders && pids.length && pids.every((p) => endsOn.has(p) && holders.get(p) === endsOn.get(p))) leg.seen = "rosters";
+    }
+    if (legs.every((l) => l.seen)) break;
+  }
+  const franchises = fids.map((fid) => ({ fid, ok: legs.filter((l) => padFid(l.fromFid) === fid || padFid(l.toFid) === fid).every((l) => l.seen) }));
+  return { ok: legs.every((l) => l.seen), franchises, legs: legs.map((l) => ({ label: l.label, seen: l.seen || "" })) };
+}
+// player id -> the franchise MFL's rosters list him on now (null = could not be read)
+async function readHolders(env, leagueId, year) {
   try {
-    const u = `https://www48.myfantasyleague.com/${year}/export?TYPE=transactions&L=${leagueId}&TRANS_TYPE=TRADE&APIKEY=${encodeURIComponent(safeStr(env.MFL_APIKEY))}&JSON=1`;
-    const r = await fetch(u, { headers: { "User-Agent": "upsmflproduction-worker", Accept: "application/json" } });
-    const j = await r.json().catch(() => null);
-    if (!j) return null;
-    const since = Math.floor(Date.parse(safeStr(row.updated_at_utc) || safeStr(row.created_at_utc)) / 1000) - 3600;
-    return findExecutedTrade(j, { from: leg.fromFid, to: leg.toFid, give: (leg.give || []).map((x) => toMflAsset(x)), receive: (leg.receive || []).map((x) => toMflAsset(x)), sinceUnix: since });
+    const u = `https://www48.myfantasyleague.com/${year}/export?TYPE=rosters&L=${leagueId}&APIKEY=${encodeURIComponent(safeStr(env.MFL_APIKEY))}&JSON=1`;
+    const j = (await mflReadJson(u)).json;
+    const list = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+    if (!j || !j.rosters) return null;
+    return new Map(list(j.rosters.franchise).flatMap((f) => list(f?.player).map((p) => [digits(p?.id), padFid(f?.id)])));
   } catch (_) { return null; }
 }
 
@@ -1054,7 +1128,7 @@ export async function retry3WayPostProcessing(env, id, { force } = {}) {
   const led = await ledger.read(key);
   if (!led || !isMflExecuted(led.state)) return { ok: false, http: 409, code: "not_executed", message: "MFL has not executed this trade; there is nothing to retry (use recheck/reconcile).", state: led ? led.state : null };
   if (led.state === EXEC.COMPLETED) return { ok: true, http: 200, code: "already_completed", message: "Nothing to retry — post-processing is complete.", state: led.state };
-  if (led.failed_step && led.failed_step !== "extensions") return { ok: false, http: 409, code: "legs_need_manual_fix", message: `This trade only partly executed (${led.failed_step}). It needs a manual fix in MFL; post-processing cannot be retried.`, state: led.state };
+  if (led.failed_step && led.failed_step !== "extensions") return { ok: false, http: 409, code: "legs_need_manual_fix", message: `${/_unconfirmed$/.test(led.failed_step) ? "MFL never confirmed whether this trade went through" : led.failed_step === "verify_franchises" ? "MFL accepted this trade, but it was not seen on every team" : "This trade only partly executed"} (${led.failed_step}). It needs a manual check in MFL; post-processing cannot be retried.`, state: led.state };
   const prev = (led.steps && led.steps.extensions) || {};
   if (prev.request_ok && !prev.ok && !force) return { ok: false, http: 409, code: "manual_verification_required", message: "An earlier extension attempt reached MFL but could not be verified. Check the player's contract in MFL first; retrying blind could extend it twice. Pass force=1 only after confirming it did NOT apply.", state: led.state };
   const claim = await ledger.claimResume(key, new Date(Date.now() - 120000).toISOString());
@@ -1173,14 +1247,29 @@ export async function select3WayLoadedContractDrops(env, id, viewer, playerIds) 
   return { ok: false, http: 410, code: "loaded_contract_drops_removed", message: "Selecting a conditional drop inside a trade is no longer available. Revise the deal, or make a separate roster move first, then try again." };
 }
 
+// Added to a "nothing moved" message when our unaccepted offer may still be listed in MFL.
+export const OFFER_MAY_REMAIN = " An offer for it may still be listed in MFL: please don't accept it there until the commissioner has looked.";
+// A trade that needs a person always tells the commissioner directly, whether or not they are one of the teams in it.
+async function notifyCommish(env, content) {
+  try { await dmAll(env, safeStr(env.COMMISH_DISCORD_USER_ID), { content: safeStr(content).slice(0, 1990) }); } catch (_) { /* the ledger and the row already carry it */ }
+}
+
 // ───────────────────── execute the chained 2-party trades ───────────────────
 // Clean cycle -> 2-trade HUB (A holds the pass-through between legs). Otherwise
 // -> PAIRWISE, one MFL trade per team-pair. Ordered, verified between legs, and
 // all-or-nothing with a CRITICAL commish alert on partial failure. DRY-RUN
 // unless TRADE_3WAY_EXECUTE=1.
+// Has this trade already been sent (or may it have been)? Asked before any gate runs, because a gate's block tells the owners "nothing has moved"
+// and puts the trade back to collecting. An unreadable ledger answers null here; `acquire` is still the lock, and it refuses when it can't be written.
+async function alreadySentState(env, row) {
+  try { const l = await ledgerFor(env).read(lkey(row)); return l && l.state && l.state !== EXEC.NOT_EXECUTED && l.state !== EXEC.BLOCKED_CAP ? l.state : null; } catch (_) { return null; }
+}
 export async function execute3Way(env, id) {
+  const startedAt = Date.now();
   const row = await getRow(env, id);
   if (!row || safeStr(row.status) !== "executing") return { skipped: "not_executing" };
+  const sentState = await alreadySentState(env, row);
+  if (sentState) return { skipped: "execution_not_acquirable", state: sentState };
   const leagueId = safeStr(row.league_id), year = safeStr(row.season);
   const A = padFid(row.initiator_fid), B = padFid(row.team_b_fid), C = padFid(row.team_c_fid);
   // Cap money rides as a BlindBid$ (BB_) token on each movement's giving side.
@@ -1281,8 +1370,12 @@ export async function execute3Way(env, id) {
   }
   const token = lock.token;
 
+  // Cloudflare stops background work about 30 seconds after the reply was sent. The waits below end well before that, so there is always time left to
+  // record the outcome and tell people. (If it is stopped anyway, the ledger stays `executing`: nothing runs it again, and the page says "not confirmed".)
+  const lookUntil = startedAt + 20000;
+
   // LIVE — run each leg in order, all-or-nothing.
-  const done = [];
+  const done = [], landed = [];
   for (let i = 0; i < plan.length; i++) {
     const leg = plan[i];
     // Hub pass-through: A must actually hold Y before giving it away in leg 2.
@@ -1294,15 +1387,28 @@ export async function execute3Way(env, id) {
         await finish("failed", { ...progressFields(done), failure_reason: `passthrough_unverified_after_${done.join("+") || "leg1"}` });
         await ledger.move(key, { from: EXEC.EXECUTING, to: done.length ? EXEC.NEEDS_REVIEW : EXEC.NOT_EXECUTED, token, set: done.length ? { failed_step: `leg_${i + 1}`, failure_detail: "pass-through unverified", mfl_evidence_json: { trade_ids: done }, mfl_executed_at_utc: nowIso() } : {} }).catch(() => {});
         await dmAllThree(`⚠️ The first leg of the 3-way went through but the next couldn't verify. **Commish: manual fix needed** (trades ${done.join(", ") || "?"}).`);
+        await notifyCommish(env, `🚨 3-way ${id} is only partly done: ${done.join(", ") || "the first part"} went through, but MFL's rosters didn't show the passed-through players on ${A}, so ${leg.label} was not sent. Check ${A}, ${B} and ${C} in MFL.`);
         return { ok: false, leg: i + 1, error: "passthrough_unverified", partial: done.length > 0 };
       }
     }
     const r = await executeCommishTwoPartyTrade(env, { leagueId, year, fromFid: leg.fromFid, toFid: leg.toFid, give: leg.give, receive: leg.receive, comments: `3-way ${id} ${leg.label} (${mode})` });
     // A leg's accept can succeed at MFL and still come back as an error (timeout, lost response). Ask MFL before calling it a failure; a leg found
     // in MFL's trade ledger HAS executed and is never sent again.
-    if (!r.ok && r.tradeId) {
-      const hit = await legExecuted(env, leagueId, year, leg, row);
-      if (hit) { done.push(r.tradeId); await finish("executing", progressFields(done)); continue; }
+    if (!r.ok && r.tradeId && await findLeg(env, leagueId, year, leg, r, lookUntil)) {
+      done.push(r.tradeId); landed.push({ ...leg, sinceUnix: r.attemptedAtUnix, seen: "trade_log" });
+      await finish("executing", progressFields(done));
+      continue;
+    }
+    // NOT CONFIRMED: the accept was sent, MFL gave no clear answer, and its log does not show the leg (which proves nothing: the log can lag). It may
+    // have gone through. It is recorded for review, nobody is told that nothing moved, no later leg runs, and nothing sends it again.
+    if (!r.ok && r.outcome !== "not_moved") {
+      const detail = `${r.step}: ${safeStr(r.error).slice(0, 150)}`;
+      console.error(`[3way] ${id} ${leg.label} UNCONFIRMED (offer ${r.tradeId || "?"}; landed: ${done.join(",") || "none"}): ${detail}`);
+      await ledger.move(key, { from: EXEC.EXECUTING, to: EXEC.NEEDS_REVIEW, token, set: { failed_step: `${leg.label}_unconfirmed`, failure_detail: detail, mfl_evidence_json: { trade_ids: done, unconfirmed_trade_id: safeStr(r.tradeId) }, ...(done.length ? { mfl_executed_at_utc: nowIso() } : {}) } }).catch(() => {});   // if this write fails the ledger stays `executing`, which nothing can run again either
+      await finish("failed", { ...progressFields(done), failure_reason: `UNCONFIRMED_${leg.label}_${detail} (offer=${safeStr(r.tradeId)}, done=${done.join(",") || "none"})` });
+      await dmAllThree(`⚠️ **We can't tell yet whether this 3-way trade went through.** ${done.length ? `${done.length} of its ${plan.length} parts went through. For the next one, MFL` : "MFL"} never gave a clear answer, so **some of it may already have moved**. It has NOT been sent again. Please don't redo any part of it: the commissioner needs to check all three teams in MFL.`);
+      await notifyCommish(env, `🚨 3-way ${id}: ${leg.label} (offer ${r.tradeId || "?"}) got no clear answer from MFL and isn't in its trade log yet. Confirmed so far: ${done.join(", ") || "none"}. Check ${A}, ${B} and ${C} in MFL. Do NOT re-run this trade.`);
+      return { ok: false, leg: i + 1, error: r.error, unconfirmed: true, needs_review: true, partial: done.length > 0 };
     }
     if (!r.ok) {
       const partial = done.length > 0;
@@ -1310,7 +1416,8 @@ export async function execute3Way(env, id) {
         console.error(`[3way] ${id} ${leg.label} FAILED — PARTIAL (already landed: ${done.join(",")}): ${r.step}/${r.error}`);
         await finish("failed", { ...progressFields(done), failure_reason: `PARTIAL_${leg.label}_${r.step}: ${safeStr(r.error).slice(0, 150)} (done=${done.join(",")})` });
         await ledger.move(key, { from: EXEC.EXECUTING, to: EXEC.NEEDS_REVIEW, token, set: { failed_step: leg.label, failure_detail: `${r.step}: ${safeStr(r.error).slice(0, 200)}`, mfl_evidence_json: { trade_ids: done }, mfl_executed_at_utc: nowIso() } }).catch(() => {});
-        await dmAllThree(`🚨 The 3-way is **partially done** — ${done.length} leg(s) processed, the next failed. **Commish: manual intervention needed** (done: ${done.join(", ")}).`);
+        await dmAllThree(`🚨 The 3-way is **partially done** — ${done.length} leg(s) processed, the next failed. **Commish: manual intervention needed** (done: ${done.join(", ")}).${r.offer_may_remain ? OFFER_MAY_REMAIN : ""}`);
+        await notifyCommish(env, `🚨 3-way ${id} is only partly done: ${done.length} of ${plan.length} parts went through (${done.join(", ")}). ${leg.label} did not (${r.step}: ${safeStr(r.error).slice(0, 200)}). Check ${A}, ${B} and ${C} in MFL.${r.offer_may_remain ? ` An offer for ${leg.label} may still be open in MFL between ${leg.fromFid} and ${leg.toFid}: cancel it before fixing this by hand.` : ""}`);
       } else if (r.step === "lockout") {
         console.error(`[3way] ${id} ${leg.label} BLOCKED by MFL commissioner lockout — nothing moved.`);
         await finish("failed", { failure_reason: `lockout_${leg.label}: MFL commissioner lockout on` });
@@ -1320,11 +1427,11 @@ export async function execute3Way(env, id) {
         console.error(`[3way] ${id} ${leg.label} FAILED (safe — nothing moved): ${r.step}/${r.error}`);
         await finish("failed", { failure_reason: `${leg.label}_${r.step}: ${safeStr(r.error).slice(0, 200)}` });
         await ledger.move(key, { from: EXEC.EXECUTING, to: EXEC.NOT_EXECUTED, token }).catch(() => {});
-        await dmAllThree(`⚠️ The 3-way trade couldn't be processed (it failed before anything moved). The commish will take a look.`);
+        await dmAllThree(`⚠️ The 3-way trade couldn't be processed (it failed before anything moved). The commish will take a look.${r.offer_may_remain ? OFFER_MAY_REMAIN : ""}`);
       }
       return { ok: false, leg: i + 1, error: r.error, partial };
     }
-    done.push(r.tradeId);
+    done.push(r.tradeId); landed.push({ ...leg, sinceUnix: r.attemptedAtUnix, seen: "" });
     await finish("executing", progressFields(done)); // checkpoint after each landed leg
   }
 
@@ -1332,8 +1439,24 @@ export async function execute3Way(env, id) {
   let persisted = true;
   try {
     persisted = await ledger.move(key, { from: EXEC.EXECUTING, to: EXEC.MFL_EXECUTED, token, set: { mfl_evidence_json: { source: "mfl_legs", trade_ids: done, mode }, mfl_executed_at_utc: nowIso() } });
-    if (persisted) await ledger.move(key, { from: EXEC.MFL_EXECUTED, to: EXEC.POSTPROCESSING, token });
   } catch (e) { persisted = false; console.error(`[3way] ${id}: CRITICAL — MFL executed (${done.join(",")}) but the ledger write failed: ${e?.message || e}`); }
+
+  // EVERY FRANCHISE — MFL said yes to each leg; now see the result on all three teams before calling it complete or touching a contract. Not seen is
+  // not "didn't happen": it goes to review as accepted-but-not-seen, and nothing is sent again.
+  const seen = await verifyFranchises(env, { leagueId, year, legs: landed, movements, fids: [A, B, C], until: lookUntil });
+  await ledger.recordStep(key, "verify_franchises", seen).catch(() => {});
+  if (!seen.ok) {
+    const missing = seen.franchises.filter((f) => !f.ok).map((f) => teamLabel(row, f.fid)).join(", ");
+    const detail = `not yet seen in MFL for: ${missing}`;
+    console.error(`[3way] ${id}: every leg accepted (${done.join(",")}) but ${detail}`);
+    await ledger.move(key, { from: [EXEC.MFL_EXECUTED, EXEC.EXECUTING], to: EXEC.NEEDS_REVIEW, token, set: { failed_step: "verify_franchises", failure_detail: detail } }).catch(() => {});
+    await finish("completed", { ...progressFields(done), executed_at_utc: nowIso(), failure_reason: `executed_needs_review:verify_franchises: ${detail}`.slice(0, 250) });
+    await dmAllThree(`⚠️ MFL accepted every part of the 3-way trade (trades ${done.join(", ")}), but we couldn't yet see the result for: ${missing}. **Commish: check all three teams in MFL.**${extReqs.length ? ` The ${extReqs.length} pre-trade extension(s) were NOT applied; enter them by hand once the trade is confirmed.` : ""} The trade must not be re-run.`);
+    await notifyCommish(env, `⚠️ 3-way ${id}: MFL accepted every part (${done.join(", ")}), but the result isn't visible yet for ${missing}. Check ${A}, ${B} and ${C} in MFL. Do NOT re-run this trade.`);
+    return { ok: true, executed: true, needs_review: true, failed_step: "verify_franchises", mode, trades: done, verification: seen };
+  }
+  try { if (persisted) await ledger.move(key, { from: EXEC.MFL_EXECUTED, to: EXEC.POSTPROCESSING, token }); }
+  catch (e) { persisted = false; console.error(`[3way] ${id}: ledger write failed after MFL executed (${done.join(",")}): ${e?.message || e}`); }
 
   // Post-processing (pre-trade extensions) runs only now, after the base trade is known to have executed. A failure here NEVER un-executes the
   // trade: it is recorded as executed_needs_review with the exact failed step, and only that step can be retried.

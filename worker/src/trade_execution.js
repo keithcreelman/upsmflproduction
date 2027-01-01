@@ -21,6 +21,8 @@
 // The ledger table is created on demand (CREATE TABLE IF NOT EXISTS, like the outbox) and also shipped as migration 0160, so the worker does
 // not depend on migration ordering.
 
+import { credentialSafeFetch as fetch } from "./mfl_session_guard.js";   // the commissioner's sign-in goes to MFL and nowhere else
+
 export const EXEC = Object.freeze({
   NOT_EXECUTED: "not_executed",
   EXECUTING: "executing",
@@ -247,9 +249,13 @@ function hydrate(row) {
 const normTok = (t) => {
   const x = s(t).toUpperCase().replace(/^P_/, "");
   const dp = /^DP_(\d+)_(\d+)$/.exec(x);                     // DP_00_03 and DP_0_3 are the same pick
-  return dp ? `DP_${Number(dp[1])}_${Number(dp[2])}` : x;
+  if (dp) return `DP_${Number(dp[1])}_${Number(dp[2])}`;
+  const fp = /^FP_(\d+)_(\d+)_(\d+)$/.exec(x);
+  if (fp) return `FP_${fp[1].padStart(4, "0")}_${fp[2]}_${Number(fp[3])}`;
+  return /^BB_\d+(?:\.\d+)?$/.test(x) ? `BB_${Number(x.slice(3))}` : x;
 };
-const tokenSet = (csv) => [...new Set(s(csv).split(",").map(normTok).filter(Boolean))].sort().join(",");
+// every token counts, repeats included: $2,000 twice is not $2,000
+const tokenSet = (csv) => s(csv).split(",").map(normTok).filter(Boolean).sort().join(",");
 const pad4 = (v) => { const d = s(v).replace(/\D/g, ""); return d ? d.padStart(4, "0").slice(-4) : ""; };
 
 /**
@@ -373,4 +379,82 @@ export function mflImportAnswerIsOk(text) {
     return !!o && typeof o === "object" && !Array.isArray(o) && o.status === "OK" && !Object.prototype.hasOwnProperty.call(o, "error") && jsonKeyCount(s, "status") === 1;
   }
   return XML_OK.test(s);
+}
+
+/**
+ * What did MFL's answer to an import that cannot be undone actually say? Three outcomes, never two:
+ *   "ok"       MFL's own status OK (mflImportAnswerIsOk) on a 2xx answer.
+ *   "refused"  MFL declined in its own words: a structured error (<error>…</error>, or a JSON body whose own top-level `error` is set) below HTTP 500,
+ *              and not one that says the trade was already handled or that the offer is gone.
+ *   "unclear"  everything else: no answer (status 0), a 5xx, an empty body, an HTML page. The write may have been applied.
+ * Only "refused" may ever be reported as "nothing moved". The word "error" somewhere in a page is not a refusal.
+ */
+export function classifyMflAnswer(status, text) {
+  const code = Number(status) || 0;
+  const body = typeof text === "string" ? text : "";
+  if (code >= 200 && code < 300 && mflImportAnswerIsOk(body)) return "ok";
+  if (code < 200 || code >= 500) return "unclear";
+  if (/<!doctype html|<html[\s>]/i.test(body)) return "unclear";
+  let refusal = "";
+  const xml = /<error[^>]*>([\s\S]*?)<\/error>/i.exec(body);
+  if (xml) refusal = s(xml[1]);
+  else {
+    const j = jparse(body, null);
+    const e = j && typeof j === "object" && !Array.isArray(j) ? j.error : null;
+    refusal = s(e && typeof e === "object" ? (e.$t || e.message || JSON.stringify(e)) : e);
+  }
+  // "It's already done" and "that offer isn't there any more" are not refusals: someone may have accepted it a moment ago.
+  if (!refusal || /already (?:been )?(?:accepted|processed|completed|executed)|\b(?:trade|offer|proposal)\b(?! deadline)[^.]*(?:not found|no longer|does ?n[o']t exist|does not exist|expired)/i.test(refusal)) return "unclear";
+  return "refused";
+}
+
+/**
+ * One request to MFL that gives up. A trade runs in the background for a limited time; a request that never answers would otherwise use all of it, and
+ * nobody would be told anything. Throws when there is no whole answer within `ms`: for a write that means "unclear", never "failed".
+ */
+export const MFL_WRITE_MS = 8000, MFL_READ_MS = 5000;
+export async function mflRequest(url, init, ms) {
+  const signal = AbortSignal.timeout(ms);
+  const late = new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error(`no answer within ${ms / 1000} seconds`)), { once: true }));
+  const answer = (async () => { const r = await fetch(url, { ...init, signal }); return { status: r.status, text: await r.text() }; })();
+  answer.catch(() => {}); late.catch(() => {});
+  return await Promise.race([answer, late]);
+}
+/** The same for a JSON export: { status, json } with json null when the body isn't JSON. Never cached. */
+export async function mflReadJson(url, headers) {
+  const r = await mflRequest(url, { headers: { "User-Agent": "upsmflproduction-worker", Accept: "application/json", ...(headers || {}) }, cf: { cacheTtl: 0, cacheEverything: false } }, MFL_READ_MS);
+  return { status: r.status, json: jparse(r.text, null) };
+}
+
+/** Rows of MFL's pendingTrades export, or null when the answer cannot be read as that export (an error body, a page, nothing). */
+export function pendingTradeRows(data) {
+  if (!data || typeof data !== "object" || data.error) return null;
+  const root = data.pendingTrades !== undefined ? data.pendingTrades : data.pendingtrades;
+  if (root === undefined || root === null) return null;
+  if (typeof root !== "object") return s(root) ? null : [];       // MFL writes an empty element as ""
+  const rows = root.pendingTrade || root.pendingtrade || root.trade || root.trades || [];
+  return (Array.isArray(rows) ? rows : [rows]).filter((r) => r && typeof r === "object");
+}
+
+/**
+ * The ids of the pending offers that are EXACTLY this one: offered by `from` to `to`, with the same players, picks and money on both sides.
+ * A row that does not name both teams, or lists anything different on either side, never matches. The caller accepts an offer only when
+ * exactly one id comes back (or MFL itself named the id it just created and that id is among them); otherwise a person has to look.
+ */
+export function matchingPendingOffers(rows, spec) {
+  const from = pad4(spec.from), to = pad4(spec.to);
+  const give = tokenSet(Array.isArray(spec.give) ? spec.give.join(",") : spec.give);
+  const recv = tokenSet(Array.isArray(spec.receive) ? spec.receive.join(",") : spec.receive);
+  const ids = [];
+  for (const raw of rows || []) {
+    const r = {};
+    for (const [k, v] of Object.entries(raw || {})) r[k.toLowerCase().replace(/_/g, "")] = v;
+    const by = pad4(r.offeringteam || r.offeringfranchise || r.offeredby || r.proposedby || r.franchiseid || r.franchise);
+    const at = pad4(r.offeredto || r.tofranchise);
+    const id = s(r.tradeid || r.id).replace(/\D/g, "");
+    if (!from || !to || !id || by !== from || at !== to) continue;
+    if (tokenSet(r.willgiveup) !== give || tokenSet(r.willreceive) !== recv) continue;
+    if (!ids.includes(id)) ids.push(id);
+  }
+  return ids;
 }

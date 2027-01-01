@@ -38,14 +38,14 @@ import {
   openDmChannel as openDiscordDmChannelForUser,
 } from "./discord_round.js";
 import { enqueueTradeOfferDm, processTradeOfferReminders, notifyOffererOfDecline, inQuietHoursEt as sentinelQuietHours, resolveDiscordUserIds, dmAll } from "./trade_dm.js";
-import { execute3Way, adminCancel3WayTrade, retry3WayPostProcessing } from "./trade_3way.js";
+import { execute3Way, adminCancel3WayTrade, retry3WayPostProcessing, findTradeInMflLog, tradeAlreadyInMflLog, ledgerFor as tradeLedgerFor, UNCLEAR_LOOKS } from "./trade_3way.js";
 
 // Exact, non-secret release marker returned by the AUTHENTICATED GET /admin/release-info (the deployment discriminator used by the runbook).
 const TWR_RELEASE = "trade-war-room-2026-09-25.3";
 const TWR_FEATURES = Object.freeze({ admin_front_door: true, execution_ledger: true, recoverable_cap_block: true, shared_cap_authority: true, extension_revalidation: true, canonical_extension_pricing: true });
 import { handle3WayHttp } from "./trade_3way_http.js";
 import { handle2WayStagedHttp } from "./trade_2way_http.js";
-import { franchiseHasUnresolvedDropSequence } from "./trade_execution.js";
+import { franchiseHasUnresolvedDropSequence, classifyMflAnswer, matchingPendingOffers, mflRequest, MFL_WRITE_MS } from "./trade_execution.js";
 import { checkAgingDropFirstSequences } from "./trade_2way.js";
 import { resolveTradeCaller, isAdminCaller, callerFailureBody, safeEqual } from "./trade_authz.js";
 import { getAllFeatureFlags, getFeatureFlag, setFeatureFlags } from "./feature_flags.js";
@@ -24065,15 +24065,41 @@ const mflToSleeper = {};
             discord_test_posted: !!(dRes && dRes.ok),
           });
         }
+        // A second press must not run a trade that already went through: an earlier press can land in MFL and still come back unclear.
+        const legSpec = { leagueId, year, fromFid, toFid, give, receive };
+        const earlier = await tradeAlreadyInMflLog(env, { ...legSpec, sinceUnix: Math.floor(Date.now() / 1000) - 2 * 3600 });
+        if (!earlier.readable) return jsonOut(503, { ok: false, step: "precheck", code: "trade_log_unreadable", error: "MFL's trade log couldn't be read, so nothing was sent.", hint: "MFL's trade log couldn't be read, so we can't rule out that this trade already ran. Nothing was sent. Try again in a minute." });
+        if (earlier.hit) return jsonOut(409, { ok: false, step: "precheck", code: "already_executed", error: "This exact trade is already in MFL's trade log from the last two hours, so nothing was sent.", hint: "This exact trade already went through in MFL. Nothing was sent. If you really mean to run it a second time, enter it in MFL.", mfl_transaction: earlier.hit });
+        // MFL's log can lag, so the log alone can't stop a second press. The execution ledger remembers the exact trade: once its accept has been sent, only
+        // MFL's clear refusal lets this route run it again.
+        // The two sides are sorted, so entering the same trade from the other team's side is the same key.
+        const processSides = [[fromFid, giveMfl], [toFid, receiveMfl]].map(([fid, csv]) => `${fid}=${csv.split(",").filter(Boolean).sort().join("+")}`).sort().join(":");
+        const processKey = { leagueId, season: year, execKey: `process:${processSides}` };
+        const ledgerSaysStop = (row) => jsonOut(409, { ok: false, step: "precheck", needs_commissioner_review: true, retry_safe: false,
+          ...(row && row.state === EXEC.COMPLETED
+            ? { code: "already_executed", error: "This exact trade was already processed here, so nothing was accepted.", hint: "This exact trade was already processed here. If you really mean to run it a second time, enter it in MFL." }
+            : { code: "execution_unconfirmed", error: "An earlier try at this exact trade was never confirmed, so nothing was accepted.", hint: "NOT CONFIRMED: this exact trade was already sent once and MFL never clearly answered. Check both teams and the trade history in MFL. If it didn't go through, enter it in MFL." }) });
+        const ledgerDown = () => jsonOut(503, { ok: false, step: "precheck", code: "ledger_unavailable", error: "The execution record couldn't be used, so nothing was accepted.", hint: "We couldn't record this trade safely, so nothing was accepted. Try again in a minute." });
+        let processLedger;
+        try {
+          processLedger = tradeLedgerFor(env);
+          let prior = await processLedger.read(processKey);
+          // Finished more than two hours ago (the same window as the log check above): the teams may agree to it again, as a new entry. Never for one that is unconfirmed.
+          for (let n = 2; prior && prior.state === EXEC.COMPLETED && Date.now() - Date.parse(safeStr(prior.updated_at_utc)) > 2 * 3600 * 1000; n += 1) {
+            processKey.execKey = `process:${processSides}#${n}`;
+            prior = await processLedger.read(processKey);
+          }
+          if (prior && prior.state !== EXEC.NOT_EXECUTED) return ledgerSaysStop(prior);
+        } catch (_) { return ledgerDown(); }
         let proposeResp = "", proposeStatus = 0;
         try {
-          const r = await fetch(proposeUrl, {
+          const r = await mflRequest(proposeUrl, {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "upsmflproduction-worker" },
             body: proposeForm.toString(),
-          });
+          }, MFL_WRITE_MS);
           proposeStatus = r.status;
-          proposeResp = await r.text();
+          proposeResp = r.text;
         } catch (e) {
           return jsonOut(502, { ok: false, step: "propose", error: `MFL fetch failed: ${e?.message || String(e)}` });
         }
@@ -24133,21 +24159,13 @@ const mflToSleeper = {};
           // willgiveup / willreceive (camel-lowered) OR give / receive.
           const giveOf = (lo) => lo.will_give_up || lo.willgiveup || lo.give;
           const receiveOf = (lo) => lo.will_receive || lo.willreceive || lo.receive;
-          const matchExact = candidates.find(p => {
-            const lo = lowerKeys(p);
-            const g = normSet(giveOf(lo));
-            const r = normSet(receiveOf(lo));
-            return (g === wantGive && r === wantRecv) || (g === wantRecv && r === wantGive);
-          });
-          const sortedByTs = candidates.slice().sort((a, b) => {
-            const ta = Number(a.offeredAt || a.offeredat || a.timestamp || 0);
-            const tb = Number(b.offeredAt || b.offeredat || b.timestamp || 0);
-            return tb - ta;
-          });
-          const pick = matchExact || sortedByTs[0];
-          const tradeIdFound = pick ? safeStr(pick.trade_id || pick.tradeId || pick.tradeid || pick.id || "") : "";
+          // Only an offer that is EXACTLY this trade (same teams, same direction, same players, picks and money on both sides) may be accepted.
+          // Zero or several: no id comes back, nothing is accepted, and the summaries below show what MFL has so a person can choose.
+          const exact = matchingPendingOffers(allPending, { from: fromFid, to: toFid, give: giveMfl, receive: receiveMfl });
+          const tradeIdFound = exact.length === 1 ? exact[0] : "";
           const diagnostics = {
             candidates_found: candidates.length,
+            exact_matches: exact.length,
             total_pending_for_to: forTo.length,
             total_pending_for_from: forFrom.length,
             wanted_give: wantGive,
@@ -24166,7 +24184,7 @@ const mflToSleeper = {};
               };
             }),
           };
-          return { tradeId: tradeIdFound, diagnostics };
+          return { tradeId: tradeIdFound, exact, diagnostics };
         };
 
         // ── Duplicate-trade recovery ──
@@ -24197,7 +24215,7 @@ const mflToSleeper = {};
           let hint = "";
           const respLower = String(proposeResp).toLowerCase();
           if (/duplicate/.test(respLower)) {
-            hint = "MFL says this trade is already proposed but we couldn't find a matching pending offer to accept. Check Commissioner → Trades → Pending Trades in MFL and either accept manually or cancel the duplicate before retrying.";
+            hint = "MFL says this trade is already proposed, but we couldn't find exactly one pending offer with these teams, players, picks and money, so nothing was accepted. Check Commissioner → Trades → Pending Trades in MFL and either accept manually or cancel the duplicate before retrying.";
           } else if (/according to your league calendar/.test(respLower)) {
             // MFL's own refusal while a "No Trades Allowed" calendar event is in force (verified on the test league 2026-10-21).
             hint = "MFL's league calendar has stopped trades (the trade deadline: a \"No Trades Allowed\" event is in force).";
@@ -24242,21 +24260,28 @@ const mflToSleeper = {};
         // ── Fallback: query pendingTrades when MFL didn't echo a trade_id ──
         // Use the same shared lookup as the duplicate-recovery path so behavior
         // (and diagnostics) are consistent between the two cases.
+        // An id MFL did echo is checked against the same list: it is accepted only if that offer has exactly these terms.
         let extractDiagnostics = null;
-        if (!tradeId) {
-          try {
-            const r = await _findPendingTradeId();
-            extractDiagnostics = r.diagnostics;
-            if (r.tradeId) tradeId = r.tradeId;
-          } catch (e) {
-            extractDiagnostics = { lookup_error: String(e && e.message || e) };
+        if (!recoveredFromDuplicate) {
+          const namedId = tradeId;
+          tradeId = "";
+          for (const wait of [0, 1000, 2000]) {   // the offer we just made can take a moment to be listed
+            if (wait) await new Promise((done) => setTimeout(done, wait));
+            try {
+              const r = await _findPendingTradeId();
+              extractDiagnostics = r.diagnostics;
+              tradeId = r.exact.includes(namedId) ? namedId : r.tradeId;
+              if (r.exact.length) break;
+            } catch (e) {
+              extractDiagnostics = { lookup_error: String(e && e.message || e) };
+            }
           }
         }
 
         if (!tradeId) {
           return jsonOut(502, {
             ok: false, step: "extract_trade_id",
-            error: "Trade was proposed but neither the response nor pendingTrades surfaced a trade_id. Check Commissioner → Trades → Pending Trades and accept manually.",
+            error: "The trade was proposed, but MFL's pending list doesn't show exactly one offer with these teams, players, picks and money, so nothing was accepted. Check Commissioner → Trades → Pending Trades and finish it there.",
             // Include the actual MFL response (truncated) AND what the
             // pendingTrades lookup saw so we can diagnose why neither
             // path found an id.
@@ -24273,19 +24298,35 @@ const mflToSleeper = {};
         acceptForm.set("RESPONSE", "accept");
         acceptForm.set("FRANCHISE_ID", toFid);
         acceptForm.set("COMMENTS", "[Commish-processed]");
+        let processLock;
+        try { processLock = await processLedger.acquire(processKey, { kind: "process_trade", actorFid: "0000", participants: `${fromFid},${toFid}`, payload: { trade_id: tradeId, give: giveMfl, receive: receiveMfl } }); }
+        catch (_) { return ledgerDown(); }
+        if (!processLock.acquired) return ledgerSaysStop(processLock.row);
         let acceptResp = "", acceptStatus = 0;
+        const acceptSentUnix = Math.floor(Date.now() / 1000);
         try {
-          const r = await fetch(acceptUrl, {
+          const r = await mflRequest(acceptUrl, {
             method: "POST",
             headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": "upsmflproduction-worker" },
             body: acceptForm.toString(),
-          });
+          }, MFL_WRITE_MS);
           acceptStatus = r.status;
-          acceptResp = await r.text();
+          acceptResp = r.text;
         } catch (e) {
-          return jsonOut(502, { ok: false, step: "accept", error: `MFL fetch failed: ${e?.message || String(e)}`, trade_id: tradeId });
+          acceptStatus = 0; acceptResp = `no answer from MFL: ${e?.message || String(e)}`;
         }
-        const acceptOk = acceptStatus >= 200 && acceptStatus < 300 && !/error/i.test(acceptResp);
+        // Three outcomes, not two. MFL's own OK: done. A refusal in its own words: nothing moved. Anything else (no answer, a 5xx, a page): it may have
+        // gone through, so MFL's trade log decides, and if the log doesn't show it the answer is "not confirmed", never "failed".
+        const acceptSaid = classifyMflAnswer(acceptStatus, acceptResp);
+        const acceptHit = acceptSaid === "ok" ? null : await findTradeInMflLog(env, { ...legSpec, sinceUnix: acceptSentUnix, waits: acceptSaid === "unclear" ? UNCLEAR_LOOKS : [0] });
+        const acceptOk = acceptSaid === "ok" || !!acceptHit;
+        const acceptUnclear = !acceptOk && acceptSaid === "unclear";
+        // Unclear: the lock stays `executing`, so this exact trade can't be sent from here again.
+        try {
+          const token = processLock.token;
+          if (acceptOk) { await processLedger.move(processKey, { from: EXEC.EXECUTING, to: EXEC.MFL_EXECUTED, token, set: { mfl_evidence_json: { trade_id: tradeId, ...(acceptHit ? { transaction: acceptHit } : {}) }, mfl_executed_at_utc: new Date().toISOString() } }); await processLedger.move(processKey, { from: EXEC.MFL_EXECUTED, to: EXEC.COMPLETED, token, set: { completed_at_utc: new Date().toISOString() } }); }
+          else if (!acceptUnclear) await processLedger.move(processKey, { from: EXEC.EXECUTING, to: EXEC.NOT_EXECUTED, token });
+        } catch (e) { console.error(`[trade/process] ledger settle failed for ${tradeId}: ${e?.message || e}`); }   // the lock then stays, which refuses a rerun
 
         // Build readable Discord message (same format as /api/trade)
         const _readableAssets = (idsCsv) => {
@@ -24317,7 +24358,9 @@ const mflToSleeper = {};
         }
 
         let acceptHint = "";
-        if (!acceptOk) {
+        if (acceptUnclear) {
+          acceptHint = "NOT CONFIRMED: MFL never gave a clear answer, so this trade may have gone through. Do NOT process it again. Check both teams and the trade history in MFL.";
+        } else if (!acceptOk) {
           const respLower = String(acceptResp).toLowerCase();
           if (/according to your league calendar/.test(respLower)) {
             acceptHint = "MFL's league calendar has stopped trades (the trade deadline: a \"No Trades Allowed\" event is in force).";
@@ -24331,7 +24374,9 @@ const mflToSleeper = {};
         }
         return jsonOut(acceptOk ? 200 : 502, {
           ok: acceptOk,
-          step: acceptOk ? "complete" : "accept_failed",
+          step: acceptOk ? "complete" : acceptUnclear ? "accept_unconfirmed" : "accept_failed",
+          ...(acceptUnclear ? { code: "execution_unconfirmed", retry_safe: false, needs_commissioner_review: true } : {}),
+          confirmed_by: acceptHit ? "mfl_trade_log" : undefined,
           trade_id: tradeId,
           recovered_from_duplicate: recoveredFromDuplicate || undefined,
           from_franchise_id: fromFid, from_franchise_name: fromName,
@@ -40402,6 +40447,11 @@ const mflToSleeper = {};
         if (!rowNow) return jsonOut(404, { ok: false, error: "3-way not found." });
         if (safeStr(rowNow.status) !== "failed") return jsonOut(400, { ok: false, error: `Not retryable — status is '${safeStr(rowNow.status)}', expected 'failed'.` });
         if (safeStr(rowNow.mfl_trade_ids)) return jsonOut(409, { ok: false, error: `PARTIAL — some legs already landed (${safeStr(rowNow.mfl_trade_ids)}). Manual reconciliation needed; not auto-retrying to avoid double execution.` });
+        // A leg MFL never clearly answered for may have landed. Only a trade the ledger PROVES never executed may run again; an unreadable ledger proves nothing.
+        let retryLed = null;
+        try { const r3 = await env.UPS_MFL_DB.prepare("SELECT league_id, season FROM ups_3way_trades WHERE id=?").bind(id).first(); retryLed = await execLedger().read(execKey(safeStr(r3 && r3.league_id), safeStr(r3 && r3.season), id)); }
+        catch (_) { return jsonOut(503, { ok: false, code: "ledger_unavailable", error: "The execution record couldn't be read, so nothing was run." }); }
+        if (/^UNCONFIRMED_/.test(safeStr(rowNow.failure_reason)) || !retryLed || retryLed.state !== EXEC.NOT_EXECUTED) return jsonOut(409, { ok: false, code: "manual_reconcile_required", error: "This trade may already have gone through, in whole or in part. Check all three teams in MFL; it must not be re-run." });
         // Flip back to 'executing' so execute3Way (which no-ops unless executing) runs.
         await env.UPS_MFL_DB.prepare("UPDATE ups_3way_trades SET status='executing', failure_reason=NULL, updated_at_utc=? WHERE id=?").bind(new Date().toISOString(), id).run();
         const out = await execute3Way(env, id);
@@ -60757,16 +60807,22 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           viewerCookieHeader, season, importFields, importFields, { method: "GET" }
         );
         let usedFranchiseId = !!safeStr(importFields.FRANCHISE_ID);
-        if (!importRes.requestOk && usedFranchiseId) {
-          // Mirror tradeProposal's impersonation-lockout retry: if commish
-          // impersonation via FRANCHISE_ID is rejected, try without
-          // (only works when the viewer IS the franchise owner).
+        if (usedFranchiseId && !importRes.requestOk && importRes.definite_reject && isImpersonationLockoutImportError(importRes)) {
+          // Mirror tradeProposal's impersonation-lockout retry: MFL refused, in its own words, to act for another franchise, so nothing was
+          // applied and it is safe to send once more without FRANCHISE_ID (it only works when the viewer IS the franchise owner).
+          //
+          // That refusal is the ONLY answer that is sent again. A timeout, a lost response, a 5xx or a page that merely contains "error" (the
+          // 2026-08-15 IR incident below) may already have been applied: sending it again would be a second move. Those go straight to the
+          // roster read, which decides.
           const retryFields = { ...importFields };
           delete retryFields.FRANCHISE_ID;
           const retryRes = await postMflImportFormForCookie(
             viewerCookieHeader, season, retryFields, retryFields, { method: "GET" }
           );
-          if (retryRes.requestOk) {
+          // The second send is the one that may have landed, so its answer replaces the first one's unless MFL refused it too (then nothing
+          // was applied by either, and the lockout sentence is the useful one to show). An unclear second answer must not be read as the first
+          // one's refusal: that said "safe to resend" about a move that may have gone through.
+          if (retryRes.requestOk || !retryRes.definite_reject) {
             importRes = retryRes;
             usedFranchiseId = false;
           }
@@ -60807,12 +60863,11 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // NOTE (2026-09-07): this fast-fail used to live HERE, and returning on
         // `definite_reject` before the roster read is NOT safe on this route.
         // `importRes` can be a STALE attempt #1: when impersonation is refused
-        // under LOCKOUT the retry above drops FRANCHISE_ID and re-posts, but the
-        // retry is only ADOPTED when `retryRes.requestOk` — and a write that MFL
-        // actually applied can still come back not-requestOk here (that is the
-        // 2026-08-15 IR incident: reported "MFL import failed (HTTP 200)", player
-        // WAS on IR). So a landed retry gets discarded, importRes keeps attempt
-        // #1's <error> body, and bailing on it would report a failure for a write
+        // under LOCKOUT the retry above drops FRANCHISE_ID and re-posts, and a write
+        // that MFL actually applied can still come back not-requestOk here (that is
+        // the 2026-08-15 IR incident: reported "MFL import failed (HTTP 200)", player
+        // WAS on IR). When the retry's own answer carries an <error>, importRes keeps
+        // attempt #1's, and bailing on it would report a failure for a write
         // that succeeded — re-creating the 08-15 false-FAILURE, whose obvious next
         // action is to re-cut a player who is already gone.
         //
@@ -60824,6 +60879,9 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // Remembered so the response can say whether the roster overruled the
         // heuristic, rather than silently papering over it.
         const importHeuristicSaidFail = !importRes.requestOk;
+        // No clear yes and no clear no (a timeout, a 5xx, a page): it is not sent again, so give MFL a moment before asking what the roster says.
+        const mflAnswerUnclear = importHeuristicSaidFail && !mflExplicitlyRefused;
+        if (mflAnswerUnclear) await new Promise((done) => setTimeout(done, 1500));
 
         const verifyRes = await mflExportJson(season, leagueId, "rosters", {}, { useCookie: true });
         let verification = {
@@ -61101,10 +61159,14 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             // check is what PROVES nothing landed; the quote explains it.
             error: mflExplicitlyRefused
               ? `MFL refused the ${action} action: ${importRes.error}`
+              : mflAnswerUnclear
+              ? `MFL gave no clear answer to the ${action} action, and its roster doesn't show the change (${verification.reason || "verification failed"}). ` +
+                "It was not sent again. Check the player in MFL before you try it again." + offSeasonHint
               : `MFL did not apply the ${action} action — ` +
                 (verification.reason || "verification failed") + "." +
                 offSeasonHint,
             error_code: mflExplicitlyRefused ? "MFL_WRITE_REJECTED" : "MFL_WRITE_NOT_VERIFIED",
+            ...(mflAnswerUnclear ? { retry_safe: false } : {}),
             verification,
             // Echo back the worker's MFL request + response so the
             // commish can inspect what MFL actually saw. The upstream

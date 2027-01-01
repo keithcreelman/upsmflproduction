@@ -341,15 +341,24 @@ export async function reverseForfeitedPickTrade(env, opts) {
       else await say(`🚨 MFL lockout is still OFF after a forfeited-pick reversal — the worker couldn't switch it back on (${on.error}). Turn it on now: Setup → Abilities Setup.`);
     }
   }
-  if (!result.exec || !result.exec.ok) {
+  // No clear answer: it may have gone through. The check at (e) reads where every asset is now, so it decides; only if it can't, this is "not confirmed".
+  const unclear = !!result.exec && result.exec.outcome === "unclear";
+  if (!result.exec || (!result.exec.ok && !unclear)) {
     await setRow(db, key, { state: "failed", error: _s(result.exec && (result.exec.step + ": " + result.exec.error)).slice(0, 300) });
     result.reason = "reversal_failed";
-    result.told = await say(`⛔ The ${holderName}/${ownerName} trade was NOT reversed: MFL refused (${_s(result.exec && result.exec.error).slice(0, 160)}). Lockout is ${result.lockout_on && result.lockout_on.ok ? "back on" : "as it was"}. This needs you.`);
+    const lockNow = `Lockout is ${result.lockout_on && result.lockout_on.ok ? "back on" : "as it was"}.`;
+    result.told = await say(`⛔ The ${holderName}/${ownerName} trade was NOT reversed: ${/^offer_/.test(_s(result.exec && result.exec.step)) ? "stopped before anything was accepted" : "MFL refused"} (${_s(result.exec && result.exec.error).slice(0, 160)}). ${lockNow}${result.exec && result.exec.offer_may_remain ? " The bot's offer may still be open in MFL; cancel it there." : ""} This needs you.`);
     return result;
   }
   // e) verify on MFL: everything back where it was before the trade.
   const after = await readAssetLocations(env, { season, leagueId, fetchImpl });
   const back = after ? cleanCheck(trade, after, "pre_trade") : { ok: false, moved: [] };
+  if (!back.ok && unclear) {
+    await setRow(db, key, { state: "failed", error: `unconfirmed: ${_s(result.exec.error)}`.slice(0, 300) });
+    result.reason = "reversal_unconfirmed";
+    result.told = await say(`⚠️ We can't tell yet whether the ${holderName}/${ownerName} trade was reversed: MFL gave no clear answer and the assets don't show back yet. It was NOT sent again. Check both teams in MFL. This needs you.`);
+    return result;
+  }
   if (!back.ok) {
     await setRow(db, key, { state: "failed", error: "not_all_assets_back" });
     result.reason = "verify_failed";

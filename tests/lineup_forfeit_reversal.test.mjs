@@ -137,7 +137,7 @@ function fakeDiscord({ threads = [{ id: THREAD_ID, parent_id: RV.TRANSACTIONS_CH
   };
   return { discord, calls, posts: () => calls.filter((c) => c.method === "POST") };
 }
-function harness({ w = world(), d = fakeDiscord(), execOk = true, lockOff = { ok: true, changed: true }, lockOn = { ok: true, changed: true }, flag = true } = {}) {
+function harness({ w = world(), d = fakeDiscord(), execOk = true, unclear = "", lockOff = { ok: true, changed: true }, lockOn = { ok: true, changed: true }, flag = true } = {}) {
   const log = [];
   const told = [];
   const deps = {
@@ -148,10 +148,12 @@ function harness({ w = world(), d = fakeDiscord(), execOk = true, lockOff = { ok
     execTrade: async (args) => {
       log.push("exec"); deps.lastExec = args;
       if (!execOk) return { ok: false, step: "accept", error: "MFL said no" };
+      const lost = { ok: false, step: "accept", outcome: "unclear", tradeId: "55555", error: "no answer from MFL" };
+      if (unclear === "not_seen") return lost;
       // the trade goes back on MFL
       w.rosters = { "0004": ["111", "333"], "0009": ["222", "444"] };
       w.picks = { "0004": [["0004", 2027, 1], ["0004", 2027, 4]], "0009": [] };
-      return { ok: true, tradeId: "55555" };
+      return unclear ? lost : { ok: true, tradeId: "55555" };
     },
   };
   return { deps, log, told, w, d };
@@ -236,6 +238,15 @@ test("MFL refuses the reversal → lockout still switched back on, ledger 'faile
   t.match(h.told.at(-1), /was NOT reversed: MFL refused/);
 });
 
+test("MFL never answers the reversal: where the assets are decides, and it is never called a refusal", async () => {
+  { const d = db(); reserve(d); const h = harness({ unclear: "landed" }); const r = await call({ UPS_MFL_DB: d }, h);
+    t.equal(r.ok, true); t.deepEqual(h.log, ["lockout_off", "exec", "lockout_on"], "sent once"); t.equal(d.raw.prepare("SELECT state FROM ups_lineup_forfeit_reversals").get().state, "reversed");
+    t.equal(d.raw.prepare("SELECT state FROM ups_lineup_pick_reservations").get().state, "reserved"); }
+  { const d = db(); reserve(d); const h = harness({ unclear: "not_seen" }); const r = await call({ UPS_MFL_DB: d }, h);
+    t.equal(r.ok, false); t.equal(r.reason, "reversal_unconfirmed"); t.match(h.told.at(-1), /can't tell yet whether/); t.ok(!h.told.some((x) => /refused|NOT reversed/.test(x)));
+    t.equal((await call({ UPS_MFL_DB: d }, h)).skipped, true, "never sent again"); }
+});
+
 test("lockout can't be switched back on → urgent DM", async () => {
   const d = db(); reserve(d); const h = harness({ lockOn: { ok: false, error: "reload_failed" } });
   await call({ UPS_MFL_DB: d }, h);
@@ -278,14 +289,22 @@ test("the backstop lets ONLY that pick go back to the team that forfeited it", a
   const env = { UPS_MFL_DB: d, MFL_APIKEY: "k" };
   const sent = [];
   const realFetch = globalThis.fetch;
-  globalThis.fetch = async (url, init) => { sent.push(String(url)); return { ok: true, status: 200, text: async () => (String(url).includes("tradeProposal") ? '{"TradeID":"77777"}' : "OK") }; };
+  // a small MFL: the offer it takes is the offer it lists (the bot accepts only an offer it has read back with exactly these terms)
+  let offer = null; const reads = [];
+  globalThis.fetch = async (url, init) => {
+    const u = String(url), f = new URLSearchParams((init && init.body) || "");
+    if (u.includes("TYPE=pendingTrades")) { reads.push(u); const body = { pendingTrades: { pendingTrade: offer } }; return { ok: true, status: 200, text: async () => JSON.stringify(body), json: async () => body }; }
+    sent.push(u);
+    if (u.includes("tradeProposal")) offer = { trade_id: "77777", offeringteam: f.get("FRANCHISE_ID"), offeredto: f.get("OFFEREDTO"), will_give_up: f.get("WILL_GIVE_UP") + ",", will_receive: f.get("WILL_RECEIVE") + "," };
+    return { ok: true, status: 200, text: async () => (u.includes("tradeProposal") ? '{"TradeID":"77777"}' : "<status>OK</status>") };
+  };
   try {
     const back = await executeCommishTwoPartyTrade(env, { leagueId: L, year: SEASON, fromFid: "0009", toFid: "0004", give: ["FP_0004_2027_4", "111"], receive: ["222"], mflTokens: true, returnForfeited: { canonical: "FP_0004_2027_4", toFid: "0004" }, commentTag: "[x]" });
     t.equal(back.ok, true); t.equal(sent.length, 2, "propose + accept");
     t.ok(sent.every((u) => /APIKEY=k/.test(u)), "real league: APIKEY");
     sent.length = 0;
     const ck = await executeCommishTwoPartyTrade({ ...env, MFL_COOKIE: "c" }, { leagueId: "25625", year: SEASON, fromFid: "0001", toFid: "0002", give: ["111"], receive: ["222"], mflTokens: true, cookieAuth: true });
-    t.equal(ck.ok, true); t.ok(sent.length === 2 && sent.every((u) => !/APIKEY/.test(u)), "test league: cookie, no APIKEY in the URL");
+    t.equal(ck.ok, true); t.ok(sent.length === 2 && sent.every((u) => !/APIKEY/.test(u)) && !/APIKEY/.test(reads[1]), "test league: cookie, no APIKEY in the URL");
     sent.length = 0;
     const elsewhere = await executeCommishTwoPartyTrade(env, { leagueId: L, year: SEASON, fromFid: "0009", toFid: "0002", give: ["FP_0004_2027_4"], receive: ["555"], mflTokens: true, returnForfeited: { canonical: "FP_0004_2027_4", toFid: "0004" } });
     t.equal(elsewhere.step, "pick_forfeited"); t.equal(sent.length, 0, "to anyone else: refused before MFL");
