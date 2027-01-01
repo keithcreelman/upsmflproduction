@@ -24,6 +24,23 @@ import {checkLoggedOut,SNAPSHOT_PATHS} from './verify_private_deploy.mjs';
 
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const PIN=Object.freeze({
+ commit:'ce63242e2e46a3694bd047c48cc1563511b621d3',
+ buildId:'t1c-ce63242e-d1980034',
+ digest:'d1980034cdad7e70ba224e727d8ae2f8f55ee650133a63edd36d60010465a527',
+ manifest:'a885da28dabc7c47a1e1676528e63ad9a4bab381153f9e3ae9b2be599432a617',
+ snapshotSha256:'e13dba021601b89aafcf2a4303947fe39b7ee364facbc40976f847d2b40380b3',
+ articlesSha256:'50fe92fc19803e41ef730641efffc93487102c5da3d52414452c88fe45a29de8',
+ historySha256:'ac39578043cf89c4075544fcf41c89808573651bfedb49d9985ebf939bb9749b',
+ draftBookSha256:'6eba352f43b5e96571f378b4773e5ca0a162691d0b0cf900f80c0b1eed0501f7',
+ statisticsSha256:'efb5ece74f18d6feccc2f549144dce3fa377f71becaf08d88bcc802e9ce75ac7',
+ roomsSha256:'11abaa61568c9ba11e28b32d847e6615d45d814e09d4eb75ef21bcb3925f2552',
+ primeReplaySha256:'045114d63b68f153be891644717b5030b3391f5f3708c0672becb8324894ce81',
+ contractHistorySha256:'1ce47895527e4b75aa6da5fe3a812120bdf4c7302e682f67ae127b317c67af66',
+ expectedPointsSha256:'a66670e3952cd484484956371bd2273f32bac4415354becfb2b2989ede11bf95',
+ sourceDate:'2026-12-30',pass:2917,known:['team preview 0003: the count of finished seasons matches the register'],network:'read-only'
+});
+/** Approved builds that may still be uploaded besides PIN, so a newer build never breaks the command already given for an earlier one. A folder is matched by its manifest alone. */
+export const EARLIER=Object.freeze([Object.freeze({
  commit:'241ac1edc6e2885c2f05137570be679aea92d687',
  buildId:'t1c-241ac1ed-302e4248',
  digest:'302e4248913068020577fbf309f0b04cacf58ed541ef1138823166729f1a3ad3',
@@ -38,9 +55,7 @@ export const PIN=Object.freeze({
  contractHistorySha256:'1ce47895527e4b75aa6da5fe3a812120bdf4c7302e682f67ae127b317c67af66',
  expectedPointsSha256:'a66670e3952cd484484956371bd2273f32bac4415354becfb2b2989ede11bf95',
  sourceDate:'2026-12-30',pass:2917,known:['team preview 0003: the count of finished seasons matches the register'],network:'read-only'
-});
-/** Approved builds that may still be uploaded besides PIN, so a newer build never breaks the command already given for an earlier one. A folder is matched by its manifest alone. */
-export const EARLIER=Object.freeze([Object.freeze({
+}),Object.freeze({
  commit:'0e783a0597300ca485df91e9eefc64ef8ee8110a',
  buildId:'t1c-0e783a05-ced98779',
  digest:'ced9877931944ad9336424dd6bd3d94b398ef1fb382e15049981df2bf6e36e44',
