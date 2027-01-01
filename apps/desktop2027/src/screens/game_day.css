@@ -666,3 +666,42 @@ table.gd-compare:not(.dt) tbody th[scope="row"] { font-size:var(--ups-size-body)
 .gd-allplay-list .gd-who small { grid-column:2 / -1; }
 .gd-allplay-list .gd-num { grid-row:1; grid-column:3; }
 .gd-pair-links { display:flex; flex-wrap:wrap; gap:var(--ups-space-2) var(--ups-space-5); margin:0; }
+/* Game Day on a phone (approved January 1): the title line holds the week, the two scores stand side by side, and the controls are one row each.
+   Under 600 px only: from there up the page is as it was. */
+@media (width < 600px) {
+ .gd-page .gd-head { display:flex; flex-wrap:wrap; align-items:center; gap:0 var(--ups-space-4); }
+ .gd-page .gd-head.gd-head h1 { flex:0 0 auto; }
+ .gd-page .gd-head.gd-head > .gd-head-week { order:0; display:flex; flex:1 1 0; justify-content:flex-end; }
+ .gd-page .gd-head-week .gd-week { min-width:0; max-width:100%; }
+ .gd-page .gd-head::after { content:''; order:1; flex-basis:100%; }
+ .gd-page .gd-head.gd-head > .gd-as { order:2; flex:0 1 auto; padding:0; }
+ .gd-page .gd-head > .pg-aux { order:3; flex:0 0 auto; margin-inline-start:auto; }
+ .gd-page .gd-head .ubtn { order:4; margin-inline-start:auto; }
+ .gd-verified .gd-pos-pick > span { display:none; }
+ /* every menu, link and fold is one press: WebKit keeps a native menu small unless it is given a height */
+ .gd-page .gd-verified[data-size] select.field.field { height:var(--ups-office-touch); }
+ .gd-page .pg-aux a { min-width:var(--ups-office-touch); justify-content:center; }
+ .gd-page .gd-verified summary { padding-block:var(--ups-space-5); }
+ .gd-page .gd-verified .fo-player { position:relative; }
+ .gd-page .gd-verified .fo-player::after { content:''; position:absolute; inset:calc(-1 * var(--ups-space-5)) 0; }
+ .gd-page .gd-verified .pe-open { position:relative; z-index:1; }   /* a score that opens its own detail stays on top of the name beside it */
+ .gd-verified .gd-stake.is-counts { order:-1; flex:1 1 100%; margin-block:0 var(--ups-space-4); padding:var(--ups-space-3) var(--ups-space-4); border-inline-start:var(--ups-border-width-rule) solid var(--ups-color-data-state-estimate); }
+ .gd-verified .gd-stake.is-counts strong { display:block; }
+ .gd-verified .gd-band.is-faceoff { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--ups-space-4); }
+ .gd-verified .gd-band.is-faceoff .gd-ops { display:block; min-width:0; }
+ .gd-verified .gd-band.is-faceoff .gd-card { height:100%; padding:0; border:0; background:transparent; }
+ .gd-verified .gd-band.is-faceoff .gd-own { grid-template-columns:auto minmax(0,1fr); column-gap:var(--ups-space-3); }
+ .gd-verified .gd-band.is-faceoff .gd-card { grid-template-columns:minmax(0,1fr) auto; column-gap:var(--ups-space-3); text-align:end; }
+ .gd-verified .gd-band.is-faceoff :is(.gd-own,.gd-card) > .gd-vs { display:contents; }
+ .gd-verified .gd-band.is-faceoff .gd-own > .gd-vs > * { grid-area:1 / 1 / span 2 / auto; }
+ .gd-verified .gd-band.is-faceoff .gd-own > .gd-vs > b { grid-area:2 / 2; overflow-wrap:anywhere; }
+ .gd-verified .gd-band.is-faceoff .gd-own > :is(.gd-points,.gd-waiting) { grid-area:1 / 2; text-align:start; }
+ .gd-verified .gd-band.is-faceoff .gd-card > .gd-vs > * { grid-area:1 / 2 / span 2 / auto; }
+ .gd-verified .gd-band.is-faceoff .gd-card > .gd-vs > b { grid-area:2 / 1; overflow-wrap:anywhere; }
+ .gd-verified .gd-band.is-faceoff .gd-card > :is(.gd-points,.gd-waiting) { grid-area:1 / 1; text-align:end; }
+ .gd-verified .gd-band.is-faceoff .gd-card > .gd-said { justify-content:flex-end; }
+ .gd-verified .gd-band.is-faceoff.is-faceoff :is(.gd-own,.gd-card) > :is(.gd-game-no,.gd-count) { grid-column:1 / -1; }
+ .gd-verified .gd-band.is-faceoff :is(.gd-own,.gd-card) > .gd-vs > :not(b) { justify-self:center; align-self:center; }
+ .gd-verified .gd-band.is-faceoff .gd-waiting { font-size:var(--ups-size-dek); }
+ .gd-verified .gd-band.is-faceoff .gd-facts { gap:0 var(--ups-space-4); }
+}

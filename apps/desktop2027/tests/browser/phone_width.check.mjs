@@ -19,6 +19,11 @@ for (const engine of ['webkit', 'chromium']) {
         await signInAs(page, base, SIGN_IN); await page.waitForFunction(() => window.__upsReady === true);
         const look = async (name) => { await page.waitForTimeout(400); const w = await wrong(page); if (w.over || w.thin.length) bad.push({ width, name, ...w }); };
         for (const route of ROUTES) { await page.evaluate((r) => { location.hash = '#/' + r; }, route); await look(route); }
+        // Game Day's menus are full height too: WebKit leaves a native menu small unless it is given one
+        for (const route of ROUTES.filter((r) => r.startsWith('game-day'))) {
+          await page.evaluate((r) => { location.hash = '#/' + r; }, route); await page.waitForTimeout(400);
+          for (const menu of await page.locator('#ups-main select:visible').all()) { const box = await menu.boundingBox(); if (box.height < 43.5) bad.push({ width, name: route, menu: await menu.getAttribute('id'), height: Math.round(box.height) }); }
+        }
         await page.evaluate(() => { location.hash = '#/front-office'; });
         for (const report of REPORTS) {
           await page.locator('[data-fk="fo-view"]').first().click(); await page.locator('.pl-menu-item').filter({ hasText: report }).first().click(); await look(report);

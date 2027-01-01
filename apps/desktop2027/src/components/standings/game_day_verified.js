@@ -22,6 +22,7 @@ import {PlayoffStrip} from '../game_day/playoff_strip.js';
 import {WeekPicker,freshness} from '../game_day/head.js';
 import {weekModel,kickoffText,kindsText,POSITIONS,divisions} from '../game_day/week_model.js';
 import {ScoreBand,PinnedScores,ScoresNotice} from '../game_day/score_band.js';
+import {isPhone} from '../../core/screen_size.js';
 import {Lineup} from '../game_day/lineup_table.js';
 import {editing,changesFor} from '../game_day/draft.js';
 import {Tools,Callouts,NotStarting,UnsavedBar,nextLock} from '../game_day/editor.js';
@@ -141,7 +142,7 @@ export function VerifiedGameDay(snapshot,id,area,state,set,head=null){
   const lock=edit&&!edit.stuck?nextLock(edit):null,bar=edit&&!edit.stuck?UnsavedBar({model,id,edit,redraw}):null;
   const pin=band?PinnedScores({model,id,opponent,watch:band,note:lock?'Next kickoff '+kickoffText(lock):edit&&model.games&&edit.ids.length===18?'All starters locked':null,unsaved:edit?.changes,onOpponent:(o,f)=>set({opponent:o},f)}):null;
   const pos=['All',...POSITIONS].includes(state.pos)?state.pos:'All',them=opponent?model.team(opponent):null,both=Boolean(them?.known),onlyThem=!me.known&&both;
-  const filter=(label=>size==='phone'?h('label',{class:'gd-pos-pick'},h('span',null,label),h('select',{class:'field',id:'gd-pos','aria-label':label,on:{change:e=>set({pos:e.target.value},'gd-pos')}},['All',...POSITIONS].map(p=>h('option',{value:p,selected:p===pos},p))))
+  const filter=(label=>size==='phone'?h('label',{class:'gd-pos-pick'},h('span',null,label),h('select',{class:'field',id:'gd-pos','aria-label':label,on:{change:e=>set({pos:e.target.value},'gd-pos')}},['All',...POSITIONS].map(p=>h('option',{value:p,selected:p===pos},p==='All'&&isPhone()?'All positions':p))))
    :seg('gd-pos',label,['All',...POSITIONS].map(p=>[p,p]),pos,v=>set({pos:v},'gd-pos:'+v)))('Position');
   // a draft with no lineup to show it on is kept, and said
   const waiting=()=>{const n=edit?0:changesFor(id,week);return n?h('p',{class:'gd-callout is-warn',role:'status'},h('b',null,plural(n,'unsaved change')+' kept.'),' The lineup didn’t load, so they can’t be shown or checked until it does.'):null;};

@@ -1,5 +1,6 @@
 // The top of Game Day: the title, the week, how fresh the scores are, and Refresh. It stays while the page under it is drawn again.
 import {h} from '../../lib/dom.js';
+import {isPhone} from '../../core/screen_size.js';
 import {Button} from '../controls/controls.js';
 import {connected,readAgain} from '../kit/act.js';
 import {etClock,etDayClock} from '../../live/when.js';
@@ -10,7 +11,8 @@ import {weekName,isPostseason,weekState} from '../league/season_model.js';
 const STATE={final:'final',on:'in progress',open:'not played yet'};
 /** The week picker. A playoff week carries its round, and every week in the list but the one on screen says where it stands: the line beside the picker already says it for that one. current: the week being played, marked when the picker stands beside a lineup. */
 export function WeekPicker({snapshot,week,last,onWeek,label=false,current=null}){
- const text=w=>'Week '+w+(isPostseason(snapshot,w)?' · '+weekName(snapshot,w):'')+(w===current?' (this week)':'');
+ // on a phone the round alone: "Finals", not "Finals and 3rd-place game", which the closed picker can only cut off; each game is named with its score
+ const round=w=>isPhone()?weekName(snapshot,w).split(' and ')[0]:weekName(snapshot,w),text=w=>'Week '+w+(isPostseason(snapshot,w)?' · '+round(w):'')+(w===current&&!(isPhone()&&w===week)?' (this week)':'');
  return h('label',{class:'gd-week',for:'gd-week'},h('span',{class:label?null:'sr-only'},'Week'),
   h('select',{id:'gd-week',class:'field'+(text(week)===('Week '+week)?'':' is-long'),on:{change:e=>onWeek(Number(e.target.value),'gd-week')}},Array.from({length:last},(_,i)=>h('option',{value:i+1,selected:week===i+1},text(i+1)+(week===i+1?'':' · '+(isUnofficial(snapshot,i+1)?'unofficial':STATE[weekState(snapshot,i+1)]))))));
 }
