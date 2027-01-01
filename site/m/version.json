@@ -1,4 +1,4 @@
 {
-  "build": "2026.12.28.1",
-  "label": "A player with a new contract no longer shows a Tag button."
+  "build": "2026.12.29.1",
+  "label": "Standings: Seeds now also shows All-Play through the latest week, playoff weeks included."
 }
