@@ -191,16 +191,17 @@ const accountNode = () => {
   return AccountMenu({ franchise: mine(), signedIn: s.signedIn, commissioner: isCommissioner(), viewing: viewer().mode === 'viewing', theme: state.prefs.theme, page: onPhone() ? phonePage(viewer(), btn) : null, on: {
     leave: closeAfterNav, theme: (id) => S.setPrefs({ theme: id }), signIn: away(signIn), signOut: () => { pop.close(false); signOutHere(); }, back: () => { pop.close(true); stopLooking(); }, viewTeam: away(openFranchisePicker), report: away(reportIssue) } });
 };
+const signInUnknown = () => live.session.current().state === 'check_failed';
 /** What a phone keeps in the account menu: what the band and the ribbon under the header say and do on a wider screen. */
 function phonePage(v, btn) {
   const team = S.franchise(), looking = v.mode === 'viewing' || v.mode === 'guest', now = refresh.current(), away = (run) => () => { pop.close(false); run(btn()); };
   const visit = !looking ? null : {
-    note: v.mode === 'guest' ? 'You’re not signed in. This page shows what the whole league can see.' : 'This isn’t your team. Yours is ' + mine().name + '.',
+    note: v.mode === 'guest' ? (signInUnknown() ? 'Your sign-in couldn’t be checked.' : 'You’re not signed in.') + ' This page shows what the whole league can see.' : 'This isn’t your team. Yours is ' + mine().name + '.',
     choose: away(openFranchisePicker), stop: () => { pop.close(true); stopLooking(); }, stopWords: v.mode === 'guest' ? 'Stop viewing' : 'Back to my team',
     hidden: 'Private to ' + team.name + '’s owner, so never shown here: ' + PRIVATE_TO_OWNER.map((x, i) => (i ? x[0].toLowerCase() + x.slice(1) : x)).join('; ') + '. This page has only what the whole league can see.',
     tools: v.mode === 'viewing' ? TeamTools({ franchise: team, opened: closeAfterNav }) : null };
   const canRefresh = now && now.state !== 'not_connected' && now.state !== 'loading';
-  return { visit,
+  return { visit, unknown: signInUnknown(),
     refresh: !canRefresh ? null : { note: now.updating ? 'Updating…' : now.state === 'stale' || now.state === 'failed' ? 'The latest try didn’t load' : null, run: () => { pop.close(true); refresh.run({ force: true }); } },
     about: window.__UPS_BUILD__?.tier === 'hosted-snapshot-candidate' ? 'Private test' : null,
     artwork: window.__UPS_BUILD__?.artwork === 'review',
@@ -209,9 +210,11 @@ function phonePage(v, btn) {
 /** Whose team the header of a phone names, and whose it is. null on a wider screen, where the band under the header says it. */
 function compactFor(v) {
   if (!onPhone()) return null;
-  if (v.mode === 'out') return { franchise: null, name: 'Choose a team', note: v.checking ? 'Checking sign-in…' : 'Not signed in' };
+  // a check that failed doesn't know whether anyone is signed in, so it isn't said
+  const unknown = signInUnknown();
+  if (v.mode === 'out') return { franchise: null, name: 'Choose a team', note: v.checking ? 'Checking sign-in…' : unknown ? 'Sign-in not checked' : 'Not signed in' };
   const franchise = v.mode === 'own' ? mine() : S.franchise();
-  return { franchise, name: franchise.name, note: v.mode === 'own' ? 'Your team' : v.mode === 'guest' ? 'Visiting · not signed in' : 'Visiting · read-only' };
+  return { franchise, name: franchise.name, note: v.mode === 'own' ? 'Your team' : v.mode === 'guest' ? (unknown ? 'Visiting · sign-in not checked' : 'Visiting · not signed in') : 'Visiting · read-only' };
 }
 /** Draws an open panel again where it stands, with the keyboard still on the same control. */
 function redrawPop(key, make, to = null) {

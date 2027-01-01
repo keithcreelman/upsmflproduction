@@ -27,12 +27,14 @@ export function AccountMenu({franchise,signedIn=true,commissioner=false,viewing=
   go('About this data',page.about,'#/build'),
   page.artwork?said('Franchise artwork under review',null):null,
   page.editHome?act('Edit Home',null,page.editHome):null):null;
+ // a phone shows this menu to a visitor too: it names no team as theirs
+ const stranger=Boolean(page)&&!signedIn;
  return h('div',{class:'upn acm',role:'dialog','aria-label':'Account menu'},
-  h('div',{class:'upn-h acm-h'},Identity({franchise,slot:'tableCell'}),h('h2',{class:'upn-t'},h('b',null,franchise.name)),h('span',{class:'r'},!signedIn?'Not signed in':commissioner?'Owner · commissioner':'Owner')),
+  h('div',{class:'upn-h acm-h'},stranger?null:Identity({franchise,slot:'tableCell'}),h('h2',{class:'upn-t'},h('b',null,stranger?'Menu':franchise.name)),h('span',{class:'r'},!signedIn?(page?.unknown?'Sign-in not checked':'Not signed in'):commissioner?'Owner · commissioner':'Owner')),
   here,
-  group(null,signedIn?null:act('Sign in with MFL','See your own team, alerts and plans',on.signIn),viewing&&!visit?act('Back to my team','Stop viewing another team',on.back):null,go('My franchise','Front Office','#/front-office'),go('Settings','Notifications · appearance · saved views · privacy and access history','#/settings'),
+  group(null,signedIn?null:act('Sign in with MFL','See your own team, alerts and plans',on.signIn),viewing&&!visit?act('Back to my team','Stop viewing another team',on.back):null,stranger?null:go('My franchise','Front Office','#/front-office'),go('Settings','Notifications · appearance · saved views · privacy and access history','#/settings'),
    h('li',{class:'acm-row is-said'},h('span',{class:'acm-t',id:'acm-theme'},'Theme'),h('span',{class:'acm-themes',role:'group','aria-labelledby':'acm-theme'},THEMES.map(t=>h('button',{type:'button',class:'ubtn sm','aria-pressed':String(t.id===theme),'data-fk':'theme-'+t.id,on:{click:()=>on.theme(t.id)}},t.label)))),
-   said('Franchise appearance','Logo and theme variants come from Identity Studio, which keeps authority over artwork.'),visit?null:act('View another team','See the site as that team would, read-only',on.viewTeam),go('My reports','Problems you’ve written down','#/reports'),act('Report an issue',null,on.report)),
+   stranger?null:said('Franchise appearance','Logo and theme variants come from Identity Studio, which keeps authority over artwork.'),visit?null:act('View another team','See the site as that team would, read-only',on.viewTeam),go('My reports','Problems you’ve written down','#/reports'),act('Report an issue',null,on.report)),
   commissioner?group('Commissioner',go('Commissioner workspace','Your sign-in was checked with MFL',LINK_CM,h('span',{class:'state confirmed'},'Verified')),act('View a franchise (read-only)','Opens the same public pages. Visits aren’t recorded yet, so nothing private is shown.',on.viewTeam),said('Switch MFL identity','Today’s way, done on MFL, stays until verified access is proven.',h('span',{class:'state provisional'},'Kept'))):null,
   group('Elsewhere',away(LEAGUE_LINKS.lite.label,'Opens the league on MFL and asks for Lite Mode. We haven’t checked that it turns on from here. MFL’s own pages don’t make UPS checks.',LEAGUE_LINKS.lite.href),away(LEAGUE_LINKS.site.label,'The league site as it is today, with the UPS pages.',LEAGUE_LINKS.site.href)),
   signedIn?group(null,act('Sign out',null,on.signOut)):null);

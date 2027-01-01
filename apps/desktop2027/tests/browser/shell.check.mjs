@@ -27,7 +27,9 @@ const cases = {
       const D = await visit(b, { width, theme, stored: { viewingAs: ME } }), text = await D.main.innerText();
       assert.doesNotMatch(text.replace(/Sign in to see your team|You’ll return to the page you asked for\./g, ''), /\b(my|your|yours|you)\b/i); assert.match(text, /Never shown signed out: Alerts, bids, offers/); assert.match(text, /This page never guesses whose team this is/);
       assert.match(text, /You’ll return to the page you asked for/); assert.equal(await D.page.locator('.h-records tbody tr').count(), 12);
-      for (const k of ['alerts', 'acct', 'cm']) assert.equal(await D.key(k).count(), 0, k); assert.equal(await D.page.locator('.ush-nav').count(), 0); assert.equal(await D.key('signin').innerText(), 'Sign in'); assert.equal(await D.band.innerText(), '');
+      for (const k of width < 600 ? ['alerts', 'cm'] : ['alerts', 'acct', 'cm']) assert.equal(await D.key(k).count(), 0, k);
+      // a phone keeps one menu for what the line under the header holds; it names no team
+      if (width < 600) { assert.match(await D.key('acct').innerText(), /Choose a team[\s\S]*Not signed in/); await D.key('acct').click(); const menu = D.page.locator('.upop .acm'); await menu.waitFor(); const said = await menu.innerText(); assert.match(said, /About this data/); assert.doesNotMatch(said, /Real Deal Creel|L\.A\. Looks|My franchise/); await D.page.keyboard.press('Escape'); } assert.equal(await D.page.locator('.ush-nav').count(), 0); assert.equal(await D.key('signin').innerText(), 'Sign in'); assert.equal(await D.band.innerText(), '');
       assert.equal(await D.page.locator('#home-alerts').count(), 0); assert.doesNotMatch(await D.page.locator('body').innerText(), /Real Deal Creel, account menu/);
       await D.fits(width); await D.axe(theme + width); await D.end();
     }
@@ -67,13 +69,14 @@ const cases = {
       const mine = await D.key('alerts').getAttribute('aria-label'); assert.match(mine, /action/); assert.match(await D.page.locator('#home-alerts').innerText(), /Action required/);
       await D.page.evaluate(([id, s]) => { localStorage.setItem('ups2.f0.plans.' + id + '.2027', JSON.stringify({ v: 2, list: [{ id: 'a', n: s, moves: [] }], saved: [], checks: [], cur: 'a' })); localStorage.setItem('ups2.f0.auctionplan.' + id, JSON.stringify({ 101: { target: 77123, note: s } })); }, [OTHER, SECRET]);
       await D.look(OTHER);
-      assert.match(await D.key('acct').getAttribute('class'), /ush-acct/); assert.match(await D.key('acct').textContent(), /Real Deal Creel/); assert.equal(await D.key('alerts').getAttribute('aria-label'), mine, 'the count stays the reader’s own'); assert.equal(await D.key('cm').count(), signIn === CM ? 1 : 0);
+      assert.match(await D.key('acct').getAttribute('class'), /ush-acct/); const phone = width < 600; assert.match(await D.key('acct').textContent(), phone ? /CBP[\s\S]*Visiting · read-only/ : /Real Deal Creel/, 'a phone’s header names the team on the page'); assert.equal(await D.key('alerts').getAttribute('aria-label'), mine, 'the count stays the reader’s own'); assert.equal(await D.key('cm').count(), signIn === CM ? 1 : 0);
       for (const p of ['home', 'front-office/roster', 'front-office/decisions-and-cap-plan', 'market', 'auctions', 'rookie-draft', 'game-day/my-matchup', 'league', 'settings']) {
-        await D.to(p); assert.match(await D.band.innerText(), width < 600 ? /Visiting\s+(?:\S+\s+)*CBP\s+\(not yours\)\s+Read-only/ : /Visiting\s+(?:\S+\s+)*CBP\s+\(not your team: yours is Real Deal Creel\)\s+Read-only/, p); const html = await D.page.evaluate(() => document.body.outerHTML); assert.ok(!html.includes(SECRET) && !html.includes('77123') && !html.includes('77,123'), p); await D.fits(p);
+        await D.to(p); if (phone) { assert.equal(await D.band.innerText(), '', p); assert.match(await D.key('acct').innerText(), /CBP[\s\S]*Visiting · read-only/, p); } else assert.match(await D.band.innerText(), /Visiting\s+(?:\S+\s+)*CBP\s+\(not your team: yours is Real Deal Creel\)\s+Read-only/, p); const html = await D.page.evaluate(() => document.body.outerHTML); assert.ok(!html.includes(SECRET) && !html.includes('77123') && !html.includes('77,123'), p); await D.fits(p);
       }
-      await D.to('home'); const text = await D.main.innerText(); assert.doesNotMatch(text, /My bids|Trade offers|Action required|\bMy (team|snapshot|path|matchups|starters|latest)\b/); assert.match(text, /private to its owner, so it isn’t shown here/);
-      await D.band.getByText(width < 600 ? 'Options' : 'What isn’t shown').click(); assert.match(await D.band.innerText(), /pending blind bids, and how many/i); assert.match(await D.band.innerText(), /[Yy]ours is Real Deal Creel/); if (process.env.SHOT_BAND && width < 600) await D.page.screenshot({ path: process.env.SHOT_BAND }); await D.axe(theme);
-      await D.band.getByRole('button', { name: 'Back to my team' }).click(); assert.equal(await D.band.innerText(), ''); assert.match(await D.main.innerText(), /My /); await D.end();
+      await D.to('home'); const text = await D.main.innerText(); assert.doesNotMatch(text, /My bids|Trade offers|Action required|\bMy (team|snapshot|path|matchups|starters|latest)\b/); assert.match(text, phone ? /private to its owner\./ : /private to its owner, so it isn’t shown here/);
+      if (phone) await D.key('acct').click();
+      const holder = phone ? D.page.locator('.upop .acm') : D.band; await holder.getByText('What isn’t shown').click(); assert.match(await holder.innerText(), /pending blind bids, and how many/i); assert.match(await holder.innerText(), /[Yy]ours is Real Deal Creel/); if (process.env.SHOT_BAND && phone) await D.page.screenshot({ path: process.env.SHOT_BAND }); await D.axe(theme);
+      await holder.getByRole('button', { name: 'Back to my team' }).click(); assert.equal(await D.band.innerText(), ''); assert.match(await D.main.innerText(), /My /); await D.end();
     }
   },
   'Home by time of year, on the league’s own dates; the season points to a page and never moves anyone there': async (b) => {
