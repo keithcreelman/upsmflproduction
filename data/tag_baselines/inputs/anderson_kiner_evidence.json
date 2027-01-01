@@ -1,0 +1,27 @@
+{
+ "players": {
+  "15676": {
+   "annotator_read_utc": "2026-09-06T13:00:56Z",
+   "bid_dollars": 1000,
+   "claimed_utc": "2026-09-06T13:00:00Z",
+   "contract_info_observed": "CL 1| TCV 1K| AAV 1K",
+   "drop_ledger_status": "Vet-WW",
+   "dropped_utc": "2026-09-07T01:23:44Z",
+   "franchise_id": "0007",
+   "name": "Anderson, Zayne",
+   "nfl_rookie_flag": false
+  },
+  "17274": {
+   "annotator_read_utc": "2026-09-06T13:00:56Z",
+   "bid_dollars": 1000,
+   "claimed_utc": "2026-09-06T13:00:00Z",
+   "contract_info_observed": "CL 1| TCV 1K| AAV 1K",
+   "drop_ledger_status": "Vet-WW",
+   "dropped_utc": "2026-09-07T10:59:27Z",
+   "franchise_id": "0007",
+   "name": "Kiner, Corey",
+   "nfl_rookie_flag": false
+  }
+ },
+ "source": "D1 ups_add_events and ups_drop_events, read-only unique-index lookups on 2026-12-09 (rows_read 4 each, rows_written 0)"
+}
