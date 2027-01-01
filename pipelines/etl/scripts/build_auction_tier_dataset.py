@@ -13,9 +13,10 @@ Talent tiers:
      realized PAR rank -> IDP1-6 / 7-12 / 13-24 / 25+.
   K/P: own bucket.
 
-Outputs (scratchpad):
-  master_auction_tiers.csv   one row per lot, fully tiered
-  master_bids_tiers.csv      bid-level (bids_enriched) tagged with lot tier
+Outputs:
+  master_auction_tiers.csv   one row per lot, fully tiered (docs/auction/data)
+  master_bids_tiers.csv      bid-level (bids_enriched) tagged with lot tier;
+                             local only, in PRIVATE (git-ignored)
 """
 import csv, os, sys
 from collections import defaultdict, Counter
@@ -24,6 +25,8 @@ import pathlib
 REPO = pathlib.Path(__file__).resolve().parents[3]
 D = str(REPO / "docs" / "auction" / "data")
 OUT = D
+# Bid-level inputs and outputs stay local (pipelines/etl/data/ is git-ignored).
+PRIVATE = str(REPO / "pipelines" / "etl" / "data" / "private" / "auction")
 
 def load(f):
     with open(os.path.join(D, f)) as fh:
@@ -45,7 +48,8 @@ def posgroup(pos):
 
 # ---- load sources
 lots  = load("lot_level_clean.csv")
-bids  = load("bids_enriched.csv")
+with open(os.path.join(PRIVATE, "bids_enriched.csv")) as fh:
+    bids = list(csv.DictReader(fh))
 dyn   = load("dynasty_adp_history.csv")     # season,player,pos,age,sf_ecr,sf_pos_rank,value_2qb,fp_id,asof
 fpros = load("fpros_adp_history.csv")        # season,mfl_id,name,pos,fp_pos_rank,fp_id
 adp   = load("adp_history.csv")              # season,mfl_id,...,overall_rank,...
@@ -166,7 +170,8 @@ with open(os.path.join(OUT,"master_auction_tiers.csv"),"w",newline="") as fh:
 lot_tier = {(r["year"],r["pid"]):(r["tier"],r["posgroup"],r["pos"]) for r in rows}
 bcols = list(bids[0].keys()) + ["tier","posgroup_lot"]
 nbtag=0
-with open(os.path.join(OUT,"master_bids_tiers.csv"),"w",newline="") as fh:
+os.makedirs(PRIVATE, exist_ok=True)
+with open(os.path.join(PRIVATE,"master_bids_tiers.csv"),"w",newline="") as fh:
     w=csv.DictWriter(fh, fieldnames=bcols); w.writeheader()
     for b in bids:
         t = lot_tier.get((b["season"], b["player_id"]))

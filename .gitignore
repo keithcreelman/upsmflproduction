@@ -55,3 +55,13 @@ pipelines/reports/*.csv
 .dev.vars*
 !.dev.vars.example
 !.env.example
+
+# Local-only analysis inputs and outputs: keep out of the repo and off Pages.
+data/discord-archives/
+data/misc_data/PFF_*
+site/stats_workbench/pff_separation_*.json
+docs/auction/analysis_v6_war_room.md
+docs/auction/data/auction_intel.json
+docs/auction/data/auction_scouting.json
+docs/auction/data/bids_enriched.csv
+docs/auction/data/master_bids_tiers.csv
