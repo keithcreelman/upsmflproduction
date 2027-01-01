@@ -139,6 +139,8 @@
  .rp-bar1>:is(.rp-rest,.rp-chips,.rp-order){flex:1 1 100%}
  .rp-bar1>:has(#mx-week){flex:1 1 60%;min-width:0}
  .rp-bar1>:has(#mx-week) .field{min-width:0;inline-size:100%}
+ .rp-bar1>:has(#mx-week){overflow:hidden}
+ #mx-week{flex:1 1 0}
  .rp-said .rp-x{display:none}
  .rp-said.is-about span.rp-x{display:inline}
  .rp-said.is-about p.rp-x{display:block}
