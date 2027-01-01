@@ -75,6 +75,9 @@ function pastContracts(body, asked) {
   return { player_id: id, contract_history: rows.map((r) => plainOnly(r, PAST_CONTRACT)) };
 }
 
+// Whether cuts are open. The state and the words an owner is shown; when and who stay behind. null, a refusal, when it can't be read.
+const cutWindow = (body) => (body?.ok === true && ['open', 'closed', 'unknown'].includes(body.state) ? { ok: true, ...plainOnly(body, ['state', 'season', 'title', 'message']) } : null);
+
 // Who is under a tag's limits. Only that leaves: which tags the league never recorded, and why it is unsure of a player, are the commissioner's to see, so they stay behind. null, a refusal, when it can't be read.
 function tagLocks(body, asked) {
   const all = body?.players;
@@ -106,6 +109,8 @@ const ROUTES = {
   '/api/position-season-stats': { fields: { L: LEAGUE, season: SEASON, through: WEEK, group: GROUPS }, need: ['season', 'through', 'group'] },
   // Contracts from earlier seasons (index.js on main, only selects): league-wide, by player. See PAST_CONTRACT for what leaves.
   '/api/player-bundle': { fields: { L: LEAGUE, pid: PLAYER }, need: ['pid'], keep: pastContracts },
+  // Whether cuts are open (worker/src/cut_window.js). Public, and only its state and wording leave here.
+  '/api/cut-window': { fields: { L: LEAGUE }, need: [], keep: cutWindow },
   // A tagged player's limits (worker/src/tag_lock.js). It waits for a league server release; until then the answer is 404 and the page says so.
   '/api/tag-locks': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'], keep: tagLocks },
   '/api/hot-cold': { fields: { L: LEAGUE, YEAR: SEASON }, need: ['YEAR'] },

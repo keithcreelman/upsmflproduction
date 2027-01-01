@@ -24,6 +24,7 @@ import { starts, splitStart, restructureStart } from './starts.js';
 import { notMine } from './plan_panel.js';
 import { expiring } from '../../data/expiring.js';
 import { LIVE_WORDS } from '../kit/kit.js';
+import { cutStop } from '../../data/cut_window.js';
 import { endingOf, openDesk, table, button, small, usd, known, at, leftWords, moveWords, changeWords, Tag, words, brief } from './desk.js';
 import { halfUpText } from '../../data/half_up.js';
 import { moveKey } from '../../data/plans.js';
@@ -56,8 +57,8 @@ export function executeOf(d, r, o, move = o.move) {
   if (r.franchiseId !== d.me || notMine(d)) return { why: 'Only this team’s owner can do this.' };
   if (wait) return { why: `“${wait.title}” is pending. MFL has to show how it ended first.` };
   if (!o.ok) return { why: o.why };
-  if (o.k === 'cut' && move.at === 'end' && d.E.cur) return { why: 'Contracts have rolled over, so this needs a new choice. Take it out of the plan, or use Cut now.' };
-  if (o.k === 'cut' && move.at === 'end') return { why: `This opens when contracts roll over to ${d.next}. To cut today, use Cut now.` };
+  if (o.k === 'cut' && move.at === 'end' && d.E.cur) return { why: cutStop() ?? 'Contracts have rolled over, so this needs a new choice. Take it out of the plan, or use Cut now.' };
+  if (o.k === 'cut' && move.at === 'end') return { why: cutStop() ?? `This opens when contracts roll over to ${d.next}. To cut today, use Cut now.` };
   if (o.before.length) return { why: `The ${o.before.some((m) => m.k === 'mym') ? 'MYM' : 'extension'} in your plan has to be completed first.` };
   if (!a) return { why: 'This can’t be done today.' };
   if (a.state === 'closed') return { why: a.detail };

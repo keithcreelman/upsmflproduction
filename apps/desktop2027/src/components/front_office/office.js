@@ -4,7 +4,7 @@ import { h } from '../../lib/dom.js';
 import { Page } from '../../screens/shared.js';
 import { keepPlace } from '../../lib/keep_place.js';
 import { SectionTabs, sectionFrom, sectionHref, sectionSlug } from '../kit/kit.js';
-import { askLeague, liveRead, TagNote } from '../kit/act.js';
+import { askCutWindow, askLeague, liveRead, TagNote } from '../kit/act.js';
 import { whose } from '../../core/whose.js';
 import { officeTeam } from '../../data/cap_team.js';
 import { TAXI } from '../../data/taxi_rule.js';
@@ -38,7 +38,9 @@ export function FrontOffice(snapshot, franchise) {
   const limits = () => (at === 'compare' ? TagNote('p', 'muted cap fo-limits') : null);
   const drawHead = () => keepPlace(head, null, () => head.replaceChildren(...CapHead(d, { planning }).filter(Boolean)));
   const drawBody = () => keepPlace(body, null, () => body.replaceChildren(...[title, limits(), draw()].flat(5).filter(Boolean)), () => page.querySelector('#ups-h1'));
-  const refresh = ({ plan = false } = {}) => { d = desk(); follow(); drawHead(); if (!plan || showsPlan) drawBody(); moves.draw(); windows.set(); };
+  // on a phone the page picker and the report's name share one row (reports.css)
+  const share = () => { if (roster) body.querySelector('.rp-tbar')?.prepend(jump); };
+  const refresh = ({ plan = false } = {}) => { d = desk(); follow(); drawHead(); if (!plan || showsPlan) { drawBody(); share(); } moves.draw(); windows.set(); };
 
   // someone else signing in, or signing out, puts other plans on this page
   let off = () => {}, book = null; const follow = () => { if (d.book === book) return; off(); const { book: now } = d; book = now; off = now.watch(() => (page.isConnected ? refresh({ plan: true }) : stop())); };
@@ -49,7 +51,7 @@ export function FrontOffice(snapshot, franchise) {
   const moves = PlanMoves(page, () => d, { fill: PlanSheet });
   // a choice that opens or closes while the page is open changes it at that minute
   const windows = watchWindows({ get: () => d, refresh: () => refresh(), on: () => page.isConnected || (stop(), false) }), looked = () => { if (document.visibilityState !== 'hidden') windows.check(); };
-  drawHead(); drawBody(); moves.draw(); follow(); windows.set(); document.addEventListener('visibilitychange', looked);
+  drawHead(); drawBody(); share(); moves.draw(); follow(); windows.set(); document.addEventListener('visibilitychange', looked);
 
   const keys = (e) => { if (!page.isConnected) return stop(); if (!(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== 'z' || typing(e.target)) return; if (!(e.shiftKey ? d.book.canRedo : d.book.canUndo)) return; e.preventDefault(); (e.shiftKey ? d.redo : d.undo)(); };
   // a send that starts, is confirmed or can't be confirmed changes what this page may offer
@@ -59,6 +61,7 @@ export function FrontOffice(snapshot, franchise) {
   let waiting = false; const news = () => { if (waiting) return; waiting = true; queueMicrotask(() => { waiting = false; if (page.isConnected) refresh(); }); };
   const asks = ['nextSeason', 'midYear', 'cutPrices']; if (d.team.season > TAXI.trackedFrom) asks.push('taxiCallups');   // earlier seasons' call-ups
   for (const name of asks) askLeague(me, name, {}, news);
+  askCutWindow(news);   // whether anyone may cut now
   // which NFL team he was on in a week without points: his weekly statistics say, asked only for the players whose call-up count waits on it
   for (const r of d.team.rows) if (r.taxi.reason === 'team_that_week') liveRead('playerBox', { playerId: r.id }).then((a) => { if (a?.data) news(); });
   return page;

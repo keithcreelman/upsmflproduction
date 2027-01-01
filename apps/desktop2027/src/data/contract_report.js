@@ -8,7 +8,7 @@ export const CUT_RULES=Object.freeze({ guarantee: '75% of the contract is guaran
 export const CUT_WORDS=Object.freeze({small:'Under $5,000 rule',between:'Not settled in the rules: $1,000 or free',rounding:'Your team’s total is rounded to the nearest $1,000 at the cut deadline.',thousands:'In thousands of dollars: 12 is $12,000.'});
 export const SAVES=Object.freeze([[0, 'Any saving'], [500, 'Saves $500 or more'], [1000, 'Saves $1,000 or more'], [2500, 'Saves $2,500 or more'], [5000, 'Saves $5,000 or more']]);
 /** The next date a cut costs less. How much less matters is the owner's own choice, so any saving counts. */
-export const WAITS=Object.freeze({ends:'Contract ends',now:'Today',week17:'After Week 17',rollover:'After rollover',flat:'No cheaper date',unknown:'Not known'});
+export const WAITS=Object.freeze({ends:'Contract ends',now:'Today',week17:'After rollover',rollover:'After rollover',flat:'No cheaper date',unknown:'Not known'});
 /**
  * row: one of officeTeam()'s. terms: the planner's record of the same contract.
  * {today, end, unsettled, rollover, chargedTo, years: [{released, penalty, net}], wait, saves, rule, guaranteed, earned}

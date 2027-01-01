@@ -83,6 +83,8 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
   const leagueSays = async (name, args, what) => { const r = await phone.answers.ask(name, args); return r.state === 'ok' ? r.data : r.state === 'absent' ? null : stop(`${what[0].toUpperCase()}${what.slice(1)} didn’t load. Try again.`); };
   /** When the page had worked out something else, the review says so. */
   const differs = (own, league) => (Number.isInteger(own) && own >= 0 && own !== league ? [`This site had worked out ${money(own)}. The league’s price is the one used.`] : []);
+  /** Closed or unsure: nothing with a cut goes to review, and the server's own words say why. No answer: the server decides. */
+  const cutsOpen = async () => { const said = (await reads.load('cutWindow').catch(() => null))?.data; if (said && said.state !== 'open') stop(said.sentence); };
   const cutPrices = async (S) => { const said = await leagueSays('cutPrices', {}, 'the cut price'); if (said) { S.penalty = penaltyFrom(said); S.leaguePrices = true; } else S.penalty = usable(await loader.loadPenalty(), '/api/cap-penalty/preview', 'the cut price'); await settle(S); };
   /** Players whose call-ups the league and this build's saved record count differently. A price that rests on the count isn't given for them, the league's included. */
   const settle = async (S) => {
@@ -139,7 +141,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
       if (move === 'to_ir') S.intel.status = { ...usable(await loader.loadStatus(true), '/api/player-status', 'the injury list') };
       if (move === 'to_taxi' && p.taxi.used === null) stop('This can’t be done here yet: his taxi eligibility can’t be read safely.');
       if (move === 'from_taxi') await settle(S);
-      if (move === 'drop') { await cutPrices(S); if (unpriced(S, p.id)) stop(`This can’t be reviewed yet: ${APART_CUT}`); if (p.status === 'active') { if (!week) stop('This week couldn’t be confirmed.'); await games(S, week); } }
+      if (move === 'drop') { await cutsOpen(); await cutPrices(S); if (unpriced(S, p.id)) stop(`This can’t be reviewed yet: ${APART_CUT}`); if (p.status === 'active') { if (!week) stop('This week couldn’t be confirmed.'); await games(S, week); } }
       const offer = U.moves.movesFor(S, p).find((x) => x.act === act);
       if (!offer) stop({ to_ir: 'He isn’t listed on injured reserve, PUP or suspended, so he can’t go on your injured reserve.', from_ir: 'He isn’t on injured reserve.', from_taxi: 'He isn’t on the taxi squad.', to_taxi: 'He isn’t eligible for the taxi squad.' }[move] || 'That move isn’t available.');
       if (!offer.ok) stop(offer.why || 'That move isn’t available.');
@@ -205,6 +207,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
       if (!(run > now())) stop('The next waiver run isn’t known yet. Try again in a minute.');
       const bs = M.openBid(S, null, g); const list = Array.isArray(bids) ? bids : [], shown = (l) => JSON.stringify(l);
       if (Array.isArray(base) && shown(base.map((b) => [String(b.add), Number(b.amount), b.drop ? String(b.drop) : ''])) !== shown(bs.mfl.map((b) => [String(b.add_pid), Number(b.bid_dollars), b.drop_pid ? String(b.drop_pid) : '']))) stop('This group changed on MFL since you opened this page. The bids on MFL stand. Read your bids again, then make your change.');
+      if (list.some((b) => b.drop)) await cutsOpen();
       if (list.some((b) => b.drop) || S.mk.pend.data.some((x) => x.picks.some((q) => q.drop_pid))) await cutPrices(S); else S.penalty = { state: 'ok', data: {}, meta: {} };
       bs.work = list.map((b) => {
         const amount = Number(b.amount); if (!Number.isInteger(amount) || amount < bs.min || amount % bs.step) stop(`Each bid must be at least ${money(bs.min)}, in steps of ${money(bs.step)}.`);
@@ -250,7 +253,7 @@ export function createActions({ phone, session, reads, now = leagueNow, setTimeo
     async add_player({ add, drop }) {
       const { S, fid, team } = await market(); const M = U.market; const id = String(add);
       const a = M.action(S, id); if (a.kind !== 'add') stop(a.kind === 'bid' ? 'He’s on waivers. Bid on him instead.' : a.why || a.badge);
-      if (drop) { const p = mine(team, drop); await cutPrices(S); const d = U.moves.dropCheck(S, p, true); if (!d.ok) stop(`${p.name} can’t be dropped: ${unpriced(S, p.id) ? APART_CUT : d.why}`); }
+      if (drop) { const p = mine(team, drop); await cutsOpen(); await cutPrices(S); const d = U.moves.dropCheck(S, p, true); if (!d.ok) stop(`${p.name} can’t be dropped: ${unpriced(S, p.id) ? APART_CUT : d.why}`); }
       if (U.trades.capRoom(S, fid) === null) stop('Your cap room couldn’t be checked.');
       const block = M.addBlock(S, drop ? String(drop) : ''); if (block) stop(block);
       return { key: `${fid}:player:${id}`, fid, title: `Add ${nameOf(S, id)}`, confirm: `Confirm add · ${money(1000)}`, lines: [`${money(1000)}, one year, by league rule.`, drop ? `Dropping ${nameOf(S, drop)}` : 'No one is dropped.'], danger: !!drop, about: { touch: [id, drop] },

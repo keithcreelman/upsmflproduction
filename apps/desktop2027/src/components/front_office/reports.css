@@ -18,6 +18,10 @@
 .rp-said p{margin:0}.rp-said p+p{margin-block-start:var(--ups-space-2)}.rp-said{padding-block:var(--ups-space-3)}
 .rp-late,.rp-foot,.rp-hint{color:var(--ups-color-text-secondary);font-size:var(--ups-size-small)}
 .rp-c{display:inline-block}
+.rp-weeks>span{margin-inline-end:var(--ups-space-6)}
+.rp-key{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ups-space-3);color:var(--ups-color-text-secondary);font-size:var(--ups-size-small)}
+.rp-key>*{margin:0}
+.rp-results td[data-column="ppg"] b{font-size:var(--ups-size-dek)}
 .rp-b{display:block;color:var(--ups-color-text-secondary);font-weight:400;line-height:var(--ups-lh-tight)}
 /* Under a minimum: his real figure in ordinary ink and lighter type, with no rank. Gray is only for something missing. */
 .rp-under,.rp-under b{color:var(--ups-color-text-primary);font-weight:var(--ups-weight-regular)}
@@ -118,5 +122,34 @@
  .rp-results table.is-list tr.dt-group>.dt-group-total::before{content:attr(data-label);display:block;color:var(--ups-color-text-secondary);font-size:var(--ups-size-caption);font-weight:var(--ups-weight-regular)}
 }
 
+/* On a phone (R-18 package, January 1): page and report share a row; position, view and More the next; order, period and the rest are under More; the
+   explanations are under About. */
+.rp-about,.rp-tbar>.fo-jump{display:none}
+@media (width < 820px){
+ .rp-bar1:not(.is-more)>.rp-order{display:none}
+ .rp-bar1>:is(.rp-order,.rp-rest,.rp-chips){order:1}
+}
+@media (width < 600px){
+ .rp-tbar>.fo-jump{display:block;flex:1 1 0;min-width:0;padding:0}
+ .rp-tbar>.fo-jump .field{inline-size:100%}
+ .rp-tbar>.fo-view{flex:1 1 0;min-width:0}
+ .rp-tbar>.fo-view>.pl-menu-button{inline-size:100%;justify-content:center}
+ .rp-bar1{display:flex;flex-wrap:wrap}
+ .rp-bar1>:is(.rp-pick),.rp-bar1>.rp-more{flex:1 1 0;min-width:0;inline-size:auto}
+ .rp-bar1>:is(.rp-rest,.rp-chips,.rp-order){flex:1 1 100%}
+ .rp-bar1>:has(#mx-week){flex:1 1 60%;min-width:0}
+ .rp-bar1>:has(#mx-week) .field{min-width:0;inline-size:100%}
+ .rp-said .rp-x{display:none}
+ .rp-said.is-about span.rp-x{display:inline}
+ .rp-said.is-about p.rp-x{display:block}
+ .rp-said .rp-about{display:inline;margin-inline-start:var(--ups-space-3);padding:var(--ups-space-4) var(--ups-space-3);margin-block:calc(-1 * var(--ups-space-4));min-height:0;border:0;background:none;color:var(--ups-color-accent-interactive);text-decoration:underline}
+ .rp-nxs,.rp-warn,.rp-acct{display:none}
+ .rp-next.is-open .rp-nxs{display:grid}
+ .rp-next.is-open :is(.rp-warn,.rp-acct){display:block}
+ .rp-nxline{display:block}
+}
+@media (width >= 600px){.rp-nxline{display:none}}
+
 /* Compact: the same two lines in less room */
 [data-ups-density="compact"] .rp-report .rp-table td{padding-block:0;line-height:var(--ups-lh-tight)}
+@media (width < 600px){ .rp-bar1>.rp-pick:first-child{flex:1.4 1 0} .rp-bar1>.rp-more{flex:0 0 auto} .rp-key,.rp-key .split-legend{font-size:var(--ups-size-caption)} }

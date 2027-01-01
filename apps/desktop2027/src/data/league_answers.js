@@ -3,6 +3,8 @@
 let source=null;
 /** f(name, args) -> the data already read under that name in src/live/reads.js, or null. Nothing is asked here. */
 export const setLeagueAnswers=f=>{source=f;};
+/** Whether this page can ask the league anything at all. A copy that can't is only as new as the day it was made. */
+export const leagueConnected=()=>source!==null;
 /** One answer, only when it is about this team. */
 export const leagueAnswer=(franchiseId,name,args={})=>{const d=source?.(name,args)??null;return d&&d.franchiseId===franchiseId?d:null;};
 /** An answer about the whole league or one player, whichever team is on screen. */

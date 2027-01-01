@@ -68,6 +68,7 @@ function league(change = {}) {
     '/api/current-lineup-week': () => ({ ok: true, week: L.week, source: 'live_scoring', ...(L.takesLater === undefined ? {} : { future_lineups: L.takesLater }) }),
     '/api/lineup-matchups': (q) => ({ ok: true, week: Number(q.get('W')), season: { latestFinalWeek: 9, lastCompleteWeek: 9 }, matchups: { AAA: { opp: 'BBB', isHome: true, kickoff, status: L.games }, BBB: { opp: 'AAA', kickoff, status: 'scheduled' } } }),
     '/api/player-status': () => ({ ok: true, season: 2026, players: L.injuries || {}, mapped_mfl_ids: [], report_feed: {}, roster_feed: { ok: true }, mfl_feed: {} }),
+    '/api/cut-window': () => ({ ok: true, state: 'open', reason: 'open', season: 2026, title: 'Cuts are open', message: '' }),
     '/api/tag-locks': () => ({ ok: true, season: 2026, players: L.locks || {}, tags_not_recorded: ['private to the commissioner'] }),
     '/api/standings': () => ({ ok: true, rows: [{ franchise_id: '0001', owner_name: 'Private Person', h2h_w: 5 }] }),
     '/api/league-events': () => ({ ok: true, events: [{ event: 'contract_deadline', date: '2026-01-01' }], trade_lock: L.lock || { state: 'none' } }),

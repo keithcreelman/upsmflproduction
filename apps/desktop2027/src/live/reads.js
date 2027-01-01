@@ -14,11 +14,12 @@ import { boardFrom, boxFrom, newsFrom } from '../data/nfl_board.js';
 import { pointsFrom, rulesFrom } from '../data/points_earned.js';
 import { PLAYER_NEWS_ON } from '../data/news_switch.js';
 import { readTagLocks } from '../data/tag_limits.js';
+import { readCutWindow } from '../data/cut_window.js';
 import { activeSeasonOf } from '../data/league_season.js';
 import { buildRoster } from './roster_source.js';
 import { seasonGames, pointsAllowed, gameNotes, STAT_GROUPS } from '../data/player_stats.js';
 const MIN = 60 * 1000;
-export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contracts: 5 * MIN, tagLocks: 5 * MIN, adjustments: 5 * MIN, nextSeason: 10 * MIN, schedule: 6 * 60 * MIN, scores: 5 * MIN,
+export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contracts: 5 * MIN, tagLocks: 5 * MIN, cutWindow: MIN, adjustments: 5 * MIN, nextSeason: 10 * MIN, schedule: 6 * 60 * MIN, scores: 5 * MIN,
   laterLineups: 5 * MIN, liveScores: MIN, standings: 10 * MIN, players: 6 * 60 * MIN, transactions: 5 * MIN, injuries: 5 * MIN, games: 5 * MIN, gameNotes: 30 * MIN, myBids: 2 * MIN, projections: 30 * MIN, allScores: 60 * MIN,
   newSeason: 10 * MIN,   // which season MFL has open, and once that is the next one, its rosters, contracts, charges and moves
   tradeBlock: 5 * MIN, threeTeam: MIN,   // every team's trade block; the three-team trades this owner is part of
@@ -204,6 +205,10 @@ export function createReads({ phone, now = Date.now }) {
     tagLocks: async () => { let r; try { r = await phone.read('/api/tag-locks', { YEAR: phone.cfg.season }); } catch { return { state: 'error', error: 'No answer' }; }
       if (r.status !== 200) return { state: r.status === 404 || phone.notOffered('/api/tag-locks') ? 'absent' : 'error', error: `HTTP ${r.status}` };
       return shaped({ state: 'ok', data: r.body }, (b) => { const d = readTagLocks(b, phone.cfg.season), had = kept.get('tagLocks')?.data; return JSON.stringify(had) === JSON.stringify(d) ? had : d; }); },
+    // whether a team may cut now: the server's one answer, for everyone, nobody signed in. 404: a server without the rule, which decides for itself.
+    cutWindow: async () => { let r; try { r = await phone.read('/api/cut-window'); } catch { return { state: 'error', error: 'No answer' }; }
+      if (r.status !== 200) return { state: r.status === 404 || phone.notOffered('/api/cut-window') ? 'absent' : 'error', error: `HTTP ${r.status}` };
+      return shaped({ state: 'ok', data: r.body }, (b) => { const d = readCutWindow(b), had = kept.get('cutWindow')?.data; return JSON.stringify(had) === JSON.stringify(d) ? had : d; }); },
     cutPrices: (args, force, asked) => own('cutPrices', {}, asked),
     // the contract text and the names in it stay behind; the pages get numbers
     extensionTerms: async (args, force, asked) => (args.playerId == null ? noPlayer : shaped(await own('extension', args, asked), ({ options, run, ...d }) => ({ ...d, asked: !!run }))),
@@ -353,7 +358,7 @@ export function createReads({ phone, now = Date.now }) {
   return Object.freeze({
     load, snapshot, subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     /** After anything was sent: what is held may no longer be true, so the next use asks again and nothing old is treated as ready. */
-    invalidate: () => { coreGen++; core = null; for (const [k, r] of [...kept]) if ([...CORE, 'transactions', 'laterLineups', 'tradeBlock', 'tagLocks', ...PERSONAL].includes(k.split(':')[0])) kept.set(k, { ...r, outdated: true, loading: false, promise: null }); },
+    invalidate: () => { coreGen++; core = null; for (const [k, r] of [...kept]) if ([...CORE, 'transactions', 'laterLineups', 'tradeBlock', 'tagLocks', 'cutWindow', ...PERSONAL].includes(k.split(':')[0])) kept.set(k, { ...r, outdated: true, loading: false, promise: null }); },
     /** For src/live/actions.js only: the phone's own model of the last roster read. */
     /** The league's own adjustment entries from the last roster read, for parseTeamRows() in src/data/cap_adjustments.js, which knows the reviewed names.
      *  null before a read; a team's rows are null when its entries didn't load. `explanation` is for matching only and is never drawn. */

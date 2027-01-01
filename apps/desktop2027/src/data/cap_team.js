@@ -10,6 +10,7 @@ import {capRoom} from './cap_room.js';
 import {playerIndex,playerName,contractText,NO_POSITION,NFL_BYES} from './player_index.js';
 import {SEASON_LIMIT} from './roster_limit.js';
 import {commitments} from './cap_adjustments.js';
+import {cutStop} from './cut_window.js';
 import {cutCost,SEASON_WEEKS,cutChargeSeason,contractStartWeeks,taxiEligible,weekOf,PICKUPS} from './cap_cut.js';
 import {priceExtension,loadExtension} from './cap_extension.js';
 import {offseasonOf,weeksFinished,kindOpen} from './cap_season.js';
@@ -62,7 +63,8 @@ export function officeTeam(league,franchiseId){
  const read=snapshot.live?.teams??Date.parse(snapshot.sourceCommitUtc),minute=Math.floor(nowOr(read)/60000);
  const said=leagueWide('taxiCallups')?.history??null;   // the league's own count of finished seasons, read since
  const locks=tagAnswer(snapshot.season);   // who is under a tag's limits, as the league has it
- if(cache.get(snapshot)?.minute!==minute||cache.get(snapshot).said!==said||cache.get(snapshot).locks!==locks)cache.set(snapshot,{minute,said,locks,teams:new Map()});
+ const window_=leagueWide('cutWindow');   // whether anyone may cut now
+ if(cache.get(snapshot)?.minute!==minute||cache.get(snapshot).said!==said||cache.get(snapshot).locks!==locks||cache.get(snapshot).cuts!==window_)cache.set(snapshot,{minute,said,locks,cuts:window_,teams:new Map()});
  const made=cache.get(snapshot).teams;
  // his weekly statistics settle which NFL team he was on: once they have been read, the count is made again
  const kept=made.get(franchiseId),charged=leagueAnswer(franchiseId,'nextSeason');   // next season's room rests on it
@@ -99,7 +101,7 @@ function build(s,franchiseId,said){
   const last=priced.cost===null&&taxi===null&&status==='active'&&seat.eligible===true&&seat.most===TAXI.callups&&completed!==null&&completed<SEASON_WEEKS?cutCost(c,{completedWeeks:completed,startWeek:startWeeks?.get(r.playerId),taxi:false}).cost:null;
   const cut=last?{...priced,either:last,why:'He has used all three call-ups. Cutting him is free until Week '+(completed+1)+' counts. If he is active for it and his NFL team plays, he can’t go back to the taxi squad, and the penalty is '+moneyExact(last)+'.'}:priced;
   const ended=!c&&Boolean(s.contracts?.ended?.includes(r.playerId));   // his contract is over, which is not the same as one nobody can read
-  const row={id:r.playerId,ended,name:playerName({name:r.name,id:r.playerId}),pos,rawPos:r.position,status,group:GROUPS[GROUP_OF[pos]]??NO_POSITION,contract:c,words:ended?'Contract ended with '+(season-1):contractText(c),kind:c?contractType(c.contractStatus).label:null,
+  const row={seasonOver:completed===SEASON_WEEKS,id:r.playerId,ended,name:playerName({name:r.name,id:r.playerId}),pos,rawPos:r.position,status,group:GROUPS[GROUP_OF[pos]]??NO_POSITION,contract:c,words:ended?'Contract ended with '+(season-1):contractText(c),kind:c?contractType(c.contractStatus).label:null,
    end:c?season+c.remainingYears-1:null,finalYear:c?.remainingYears===1,years,counts:!c?(ended?0:null):status==='taxi'?0:status==='ir'?c.currentSalary/2:c.currentSalary,
    player:info,points:info?.points??null,ppg:info?.ppg??null,rank:info?.pointsRank??null,injury:info?.injury??null,pick,taxi:{...seat,weeks:weeksActive,unsure},pickup,joined,franchiseId,
    // The league's own price and charge season, from the moment they are read: a page that is already open only has to draw again.
@@ -192,7 +194,9 @@ function actionsFor(row,{s,season,asOf,franchiseId,own,off,squad}){
  else if(hurt&&squad&&squad.active<=RULES.rosterMin)add('toir','Place on injured reserve','closed',null,'The active roster has '+squad.active+' players, and '+RULES.rosterMin+' is the fewest allowed. Injured reserve doesn’t count, so add a player first.',{say:'No room now'});
  else if(hurt)add('toir','Place on injured reserve','now',null,'Half of his salary, '+moneyExact(c.currentSalary/2)+', stops counting against the cap, and so does his roster spot.');
  if(row.status==='ir')add('activate','Take off injured reserve','now',null,'The other half of his salary, '+moneyExact(c.currentSalary/2)+', would count against the cap.');
- add('cut','Cut','now',null,row.cut.cost===null?'Cost not available. '+row.cut.why:row.cut.cost===0?'No penalty. '+row.cut.why:moneyExact(row.cut.cost)+' penalty'+(row.chargeSeason?' on the '+row.chargeSeason+' cap':'; which season it is charged to isn’t known')+'. '+row.cut.why);
+ const shut=cutStop(row.seasonOver);   // the server's own words in place of any way to cut now
+ if(shut)add('cut','Cut','closed',null,shut,{say:/^Cuts are on hold/.test(shut)?'On hold':'Cuts are closed'});
+ else add('cut','Cut','now',null,row.cut.cost===null?'Cost not available. '+row.cut.why:row.cut.cost===0?'No penalty. '+row.cut.why:moneyExact(row.cut.cost)+' penalty'+(row.chargeSeason?' on the '+row.chargeSeason+' cap':'; which season it is charged to isn’t known')+'. '+row.cut.why);
  if(tag)add('auction','Auction only','later',null,'Tagged in '+season+', so he can’t be extended or tagged again. He goes to the '+next+' auction.');
  else if(limit&&limit.state==='locked'&&c.remainingYears===1)add('auction',limitWord(limit),'later',null,limit.why+' He goes to the '+next+' auction.');
  else if(limit&&c.remainingYears<=2)add('tagLimit',c.remainingYears===1?'Extend, MYM or tag':'Extend','closed',null,limit.why,{say:limit.state==='locked'?'Not allowed':CHECK});

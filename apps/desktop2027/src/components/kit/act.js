@@ -45,6 +45,13 @@ export function askLeague(franchiseId, name, args, then) {
   const before = held(name, args);
   liveRead(name, args).then((r) => { if (r?.data && r.data !== before && r.data.franchiseId === franchiseId) then(r.data); });
 }
+const CUTS_AGAIN_MS = 60 * 1000; let cutsAsked = -Infinity;
+/** Asks whether cuts are open, with nobody signed in. then(): the answer has changed. No answer changes nothing: the server decides when a cut is sent. */
+export function askCutWindow(then) {
+  if (!connected() || Date.now() - cutsAsked < CUTS_AGAIN_MS) return; cutsAsked = Date.now();
+  const before = heldRead('cutWindow')?.data;
+  liveRead('cutWindow').then((r) => { if (r?.data && r.data !== before) then(); });
+}
 const LOCKS_AGAIN_MS = 2 * 60 * 1000, LOCKS_OLD_MS = 15 * 60 * 1000; let locksAsked = -Infinity, lastNote = null;
 /** Asks who is under a tag's limits, for every team and with nobody signed in. then(): who is held, or why, has changed. The note about the reading itself changes where it
  *  stands, so a page is never drawn again only for that. A miss is tried again two minutes on. */

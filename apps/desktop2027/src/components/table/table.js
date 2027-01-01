@@ -23,6 +23,15 @@ import { viewState } from '../../core/view_state.js';
 
 /** A shared heading covers only the columns that are showing, and goes when none of its columns are. */
 export const joinGroups = (table, gone) => table.querySelectorAll('tr.grp > [data-of]').forEach((cell) => { const n = cell.dataset.of.split(' ').filter((k) => !gone.has(k)).length; cell.hidden = n === 0; if (n) cell.colSpan = n; });
+// One column with several figures (R-18, approved January 1, 2027): its heading sorts by the first, and a small arrow beside it lists the others. Escape, a click
+// elsewhere, a scroll or a choice closes the list, and the keyboard goes back to the arrow.
+let openList = null;
+const shutList = (focus = false) => { const m = openList; if (!m) return; openList = null; m.list.hidden = true; m.button.setAttribute('aria-expanded', 'false'); if (focus) m.button.focus(); };
+globalThis.document?.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !openList) return; e.stopImmediatePropagation(); e.preventDefault(); shutList(true); }, true);
+globalThis.document?.addEventListener('click', (e) => { if (openList && !e.composedPath().includes(openList.node)) shutList(); }, true);
+globalThis.addEventListener?.('scroll', () => shutList(), true);
+/** Puts the keyboard back on what sorts by `key` under root: its button, or the arrow of the closed list that holds it. */
+export function focusSort(root, key) { const b = root.querySelector(`.sortbtn[data-k="${CSS.escape(key)}"]`), list = b?.closest('.dt-list'); (list?.hidden ? list.parentElement.querySelector('.dt-pick') : b)?.focus({ preventScroll: true }); }
 export function DataTable({ caption, region, columns, rows, sort, first, onSort, mineKey, rowClass, expand, foot, definitions, grouping, tableClass, phoneRows, phoneMore = null, sortMenu = true }) {
   // what can be sorted by: a column, or one of the figures inside it
   const sorts = new Map(columns.flatMap((c) => (c.figures?.length ? c.figures.map((f) => [f.key, { c, f, label: f.full ?? f.name, value: f.value, low: f.lowFirst, num: true }]) : c.sortable ? [[c.key, { c, f: null, label: c.label, value: c.sortValue ?? ((r) => r[c.key]), low: c.lowFirst, num: c.num }]] : []))), holds = (c, key) => sorts.get(key)?.c === c;
@@ -69,7 +78,7 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
     table.append(h('thead', { role: role('rowgroup') }, runs ? h('tr', { class: 'grp', role: role('row') }, runs.map((r) => (r.label ? h('th', { scope: 'colgroup', colspan: r.of.length, class: `in-${r.key} gstart`, 'data-of': r.of.join(' ') }, r.short ? [h('span', { class: 'dt-long' }, r.label), h('span', { class: 'dt-short' }, r.short)] : r.label) : h('td', { colspan: r.of.length, 'data-of': r.of.join(' ') })))) : null, h('tr', { role: role('row') }, columns.map((c) => {
       const s = state.sort && holds(c, state.sort.key) ? state.sort : null, mark = () => h('span', { class: 'ind', 'aria-hidden': 'true' }, icon(s.dir === 'desc' ? 'sort-desc' : 'sort-asc')), press = (key, words) => h('button', { type: 'button', class: 'sortbtn', dataset: { k: key }, on: { click: () => toggle(key) } }, words, s?.key === key ? mark() : null);
       const th = h('th', { scope: 'col', role: role('columnheader'), class: cellClass(c), 'data-column':c.key, 'data-fit':c.fit || null, 'data-set':c.set || null, 'aria-sort': s ? (s.dir === 'desc' ? 'descending' : 'ascending') : null });
-      if (c.figures?.length > 1) th.append(h('span', { class: 'dt-figs' }, h('b', null, c.label), c.sub ? h('small', null, c.sub) : null, c.figures.map((f) => h('span', null, press(f.key, [h('span', { class: 'sr-only' }, `${f.full ? '' : `${typeof c.label === 'string' ? c.label : ''}, `}`), f.full && f.full !== f.name ? [h('span', { 'aria-hidden': 'true' }, f.name), h('span', { class: 'sr-only' }, f.full)] : f.name])))));
+      if (c.figures?.length > 1) th.append(figures(c, s, press, mark));
       else if (c.sortable || c.figures?.length) th.append(press(c.figures?.[0]?.key ?? c.key, labelOf(c)));
       else th.append(labelOf(c));
       return th;
@@ -109,12 +118,25 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
     if (foot) table.append(h('tfoot', null, h('tr', null, columns.map((c) => h('td', { class: cellClass(c) }, foot[c.key] == null ? '' : foot[c.key])))));
     live.textContent = sortText(); if (sorter) { sorter.value = state.sort?.key ?? ''; const up = state.sort?.dir === 'asc', words = sorts.get(state.sort?.key)?.c.id0; turn.textContent = words ? (up ? 'A to Z' : 'Z to A') : up ? 'Lowest first' : 'Highest first'; }
   }
+  /** The heading of a column with several figures. */
+  function figures(c, s, press, mark) {
+    const [main, ...others] = c.figures, named = (f) => [h('span', { class: 'sr-only' }, f.full ? '' : `${typeof c.label === 'string' ? c.label : ''}, `), f.full && f.full !== f.name ? [h('span', { 'aria-hidden': 'true' }, f.name), h('span', { class: 'sr-only' }, f.full)] : f.name];
+    const first = h('button', { type: 'button', class: 'sortbtn', dataset: { k: main.key }, on: { click: () => toggle(main.key) } }, labelOf(c), h('span', { class: 'sr-only' }, `, sort by ${main.full ?? main.name}`), s?.key === main.key ? mark() : null);
+    const list = h('span', { class: 'dt-list', role: 'group', 'aria-label': `Sort ${typeof c.label === 'string' ? c.label : ''} by`, hidden: true }, others.map((f) => press(f.key, named(f))));
+    const arrow = h('button', { type: 'button', class: 'dt-pick', 'aria-expanded': 'false', 'aria-label': `Sort ${typeof c.label === 'string' ? c.label : ''} by another figure`, on: { click: () => {
+      const was = openList?.list === list; shutList(); if (was) return; list.hidden = false; arrow.setAttribute('aria-expanded', 'true'); openList = { node: box, list, button: arrow };
+      // placed on the page, not in the table, so a table that scrolls sideways never cuts it off
+      const at = arrow.getBoundingClientRect(), wide = list.offsetWidth; list.style.top = `${at.bottom}px`; list.style.left = `${Math.max(0, Math.min(at.left, innerWidth - wide))}px`;
+    } } }, h('span', { 'aria-hidden': 'true' }, '▾'));
+    const on = others.find((f) => f.key === s?.key), box = h('span', { class: 'dt-figs' }, h('span', { class: 'dt-head' }, first, arrow, list), on ? h('small', { class: 'dt-by' }, `by ${on.name}`, mark()) : null);
+    return box;
+  }
   function toggle(key) {
     const same = state.sort && state.sort.key === key;
     state.sort = { key, dir: same ? (state.sort.dir === 'asc' ? 'desc' : 'asc') : startsAt(key) };
     releaseAnnouncement('sort:' + caption);
     render();
-    const b = table.querySelector(`.sortbtn[data-k="${CSS.escape(key)}"]`); if (b) b.focus();
+    shutList(); focusSort(table, key);
     announce('sort:' + caption, sortText());
     told();
   }
