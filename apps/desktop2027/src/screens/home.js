@@ -9,6 +9,7 @@ import {OffseasonHome,offDesk,stageOf} from '../components/home/offseason_view.j
 import {Snapshot,TeamNews,Market,bandFigures} from '../components/home/rail.js';
 import {PulseRows,Wire} from '../components/home/pulse.js';
 import {Section,openEditHome} from '../components/home/sections.js';
+import {isPhone} from '../core/screen_size.js';
 import {FrontIssue,Masthead} from '../components/home/front_issue.js';
 import {savedAccount} from '../components/kit/saved.js';
 import {phaseOf,homeNow,PLAYING} from '../components/home/phase.js';
@@ -99,6 +100,9 @@ function pulse(ctx, fx) {
 }
 
 // Home on league data: the approved boards, by time of year. Alerts first, then the spotlight (or a fresh issue above it), then the sections an owner may arrange.
+/** What Edit Home opens with, as last drawn: a phone opens it from the account menu, not from the page's heading. */
+let editing = null;
+export const editHome = (opener) => (editing ? openEditHome({ opener, ...editing }) : null);
 /** The spotlight for this time of year. In a week being played it is the team's own games, whatever else is going on. */
 function seasonSpotlight(snapshot, facts, id, phase) {
   const games = () => [facts.path ? (pathStage(facts) === 'done' ? MySeason : MyGame)(snapshot, facts, id) : Matchups(snapshot, facts, id)];
@@ -128,9 +132,10 @@ function leagueHome({ state, actions, franchise, viewer }, snapshot) {
   const stage = !playing ? null : pathStage(facts) ?? (facts.games.length ? 'game' : null), editorial = stage === null && leadRuleHolds(lead), issue = snapshot.center && latestIssue(snapshot.center);
   // in the offseason the lead already says what My team would, and nothing can be bid on: both wait for the season unless the owner puts one first
   const away = phase.stage ? ['snapshot', 'market'].filter((k) => k !== pinned) : [];
-  const edit = h('button', { type: 'button', class: 'btnlink hedit-open', 'data-fk': 'home-edit', on: { click: (e) => openEditHome({ opener: e.currentTarget, get: () => state.home, set: actions.setHome, reset: actions.resetHome, titles, away, kept: viewer?.me && savedAccount() ? 'Saved to your account and in this browser' : 'Kept in this browser' }) } }, 'Edit Home');
-  const parts = {
-    alerts: HomeAlerts(snapshot, facts, id, { dismissed: state.dismissed, onDismiss: actions.dismiss, onRestore: actions.resetDismissed, closing: facts.mine ? () => ClosingOnHome(snapshot, id) : null }),
+  editing = { get: () => state.home, set: actions.setHome, reset: actions.resetHome, titles, away, kept: viewer?.me && savedAccount() ? 'Saved to your account and in this browser' : 'Kept in this browser' };
+  const edit = h('button', { type: 'button', class: 'btnlink hedit-open', 'data-fk': 'home-edit', on: { click: (e) => editHome(e.currentTarget) } }, 'Edit Home');
+  const phone = isPhone(), parts = {
+    alerts: HomeAlerts(snapshot, facts, id, { phone, onSignIn: phone && actions.canSignIn() ? actions.signIn : null, dismissed: state.dismissed, onDismiss: actions.dismiss, onRestore: actions.resetDismissed, closing: facts.mine ? () => ClosingOnHome(snapshot, id) : null }),
     spotlight: h('div', { id: 'home-lead', class: 'h-lead' }, seasonSpotlight(snapshot, facts, id, phase)),
     center: optional('center', TITLES.center, { head: issue ? Masthead(snapshot.center, { first: pinned === 'center' }) : null }, () => (issue ? FrontIssue(snapshot.center, { bare: true }) : h('p', null, 'No issue is available.'))),
     snapshot: optional('snapshot', titles.snapshot, {}, () => Snapshot(snapshot, facts, id, phase)),
@@ -146,7 +151,10 @@ function leagueHome({ state, actions, franchise, viewer }, snapshot) {
   if (pinned === 'snapshot') nodes.splice(nodes.indexOf(stage === 'done' ? parts.alerts : parts.spotlight) + 1, 0, parts.snapshot);
   if (phase.stage && !pinned) { nodes.splice(nodes.indexOf(rail), 1); nodes.splice(nodes.indexOf(parts.spotlight) + 1, 0, rail); }   // deadlines come before the magazine on a phone
   if (playing) nodes.splice(nodes.indexOf(pinned && stage !== 'done' ? parts[pinned] : parts.spotlight) + 1, 0, MyPlayers(snapshot, id, facts.week, { own: facts.mine }));
-  return h('div', { class: 'pg home-page is-league' }, h('h1', { id: 'ups-h1', tabindex: '-1', class: 'sr-only' }, 'Home'), Strip(snapshot, phase, { facts, id, after: edit, figures: phase.stage ? null : bandFigures(snapshot, facts) }),
+  return h('div', { class: 'pg home-page is-league' }, h('h1', { id: 'ups-h1', tabindex: '-1', class: 'sr-only' }, 'Home'), Strip(snapshot, phase, phone
+    // a phone's heading: the week, the game, the record and the next lock. Cap figures are on Front Office, and Edit Home is in the account menu
+    ? { facts, id, record: !phase.stage && facts.row ? record(facts.row.wins, facts.row.losses, facts.row.ties) + (facts.path ? ', seed ' + facts.path.seed : '') : null }
+    : { facts, id, after: edit, figures: phase.stage ? null : bandFigures(snapshot, facts) }),
     h('div', { class: `hsections${pinned ? ' has-first' : ''}${editorial ? ' h-editorial-first' : ''}`, 'data-phase': phase.id, 'data-offseason': phase.stage ?? null, 'data-stage': stage }, nodes));
 }
 

@@ -102,6 +102,8 @@ export function sameReason(failed){
 }
 /** Something that can be opened, closed until somebody does. */
 const More=(key,summary,...body)=>h('details',{class:'h-more','data-more':key},h('summary',null,summary),h('div',{class:'h-more-b'},body));
+/** The phone's Updates: open, with what each one is about. One the reader shut stays shut. */
+let updatesShut=false;
 /** Trade offers, by themselves: never red and never counted, because answering one is a choice. An offer list that couldn't be read says so. */
 function Offers(v,opts){
  const u=v.offered[0];if(!u&&v.offers!=='failed')return null;
@@ -112,15 +114,21 @@ function Offers(v,opts){
 /** The updates, folded under one line that names them all. Nothing here has to be done. */
 function Updates(v,opts){
  const list=v.updates.filter(u=>!u.warn),titles=list.map(u=>u.title);
- return titles.length?More('updates',[h('b',null,'Updates'),' ',h('span',{class:'muted'},titles.join(' · '))],list.map(u=>homeUpdate(u,v.mine?opts:{})),dismissed(v,opts.onRestore)):null;
+ if(!titles.length)return null;
+ const box=More('updates',[h('b',null,'Updates'),' ',opts.phone?null:h('span',{class:'muted'},titles.join(' · '))],list.map(u=>homeUpdate(u,v.mine?opts:{})),dismissed(v,opts.onRestore));
+ if(opts.phone){box.classList.add('h-updates');box.open=!updatesShut;box.addEventListener('toggle',()=>{if(box.isConnected)updatesShut=!box.open;});delete box.dataset.more;}
+ return box;
 }
 /** Alerts at the top of Home, by exception (Dec 27, 2026): what has to be done, with the link that does it; what couldn't be checked; or "No actions required." and nothing
  *  else. Contract decisions and trade offers each have a place of their own, updates are one line, and what was looked at is there to open. It can't be collapsed. */
 export function HomeAlerts(snapshot,facts,id,opts={}){
- const v=alertItems(snapshot,facts,id,opts),now=leagueNow(),head=(right=null)=>h('div',{class:'hsec-h'},h('h2',{id:'home-alerts-h'},'Alerts'),right),none=noneRan(v)||v.updates.some(u=>u.kind==='Injury update')?null:quiet(v);
+ // on a phone a list of required actions is its own heading; "Alerts" is still said to a screen reader
+ const v=alertItems(snapshot,facts,id,opts),now=leagueNow(),head=(right=null)=>h('div',{class:'hsec-h'+(opts.phone&&v.required.length?' sr-only':'')},h('h2',{id:'home-alerts-h'},'Alerts'),right),none=noneRan(v)||v.updates.some(u=>u.kind==='Injury update')?null:quiet(v);
  const wrap=(...body)=>whenOffersCome(v,h('section',{class:'hsec',id:'home-alerts','aria-labelledby':'home-alerts-h'},body),()=>HomeAlerts(snapshot,facts,id,opts));
  if(!v.mine)return wrap(head(),h('div',{class:'halerts'},v.updates.map(u=>homeUpdate(u,{})),!v.updates.length&&none?h('p',null,none):null,
-  h('p',{class:'muted cap'},session().signedIn?'What '+(franchiseById(id)?.name??'this team')+' has to do is private to its owner, so it isn’t shown here. Your own alerts are in the header.':alertsNote())));
+  session().signedIn?h('p',{class:'muted cap'},'What '+(franchiseById(id)?.name??'this team')+' has to do is private to its owner'+(opts.phone?'.':', so it isn’t shown here. Your own alerts are in the header.'))
+   :opts.onSignIn?h('p',null,h('button',{type:'button',class:'btnlink ulink',on:{click:e=>opts.onSignIn(e.currentTarget)}},'Sign in to see required actions'))
+   :h('p',{class:'muted cap'},alertsNote())));
  const n=v.required.length,warned=v.updates.filter(u=>u.warn),updates=Updates(v,opts);
  const act=n?h('div',{class:'halerts h-act is-required'},h('h3',{class:'hlabel'},'Action required ',h('span',{class:'num'},n)),
    v.required.map(a=>{const l=typeof a.due==='number'?levelOf(a.due-now):null;return h('div',{class:'hupdate is-required'+(l?.tone==='bad'?' is-bad':'')},h('div',null,h('div',{class:'hupdate-h'},h('b',null,a.title)),h('p',{class:'muted cap'},[a.text.replace(/\.$/,''),dueText(a,now)].filter(Boolean).join(' · '))),h('div',{class:'hupdate-a'},Due(a,now),button(a.link,true)));})):null;

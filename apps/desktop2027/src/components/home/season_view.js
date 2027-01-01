@@ -88,7 +88,7 @@ export function stripOf(snapshot,phase,{facts=null,id=null}={}){
   :facts.path?bowl+'No game for '+fname(id)+' this week':(facts.games.length>1?(COUNT[facts.games.length]??facts.games.length)+' opponents this week':facts.games.length?fname(id)+' against '+andList(facts.games.map(g=>fname(otherTeam(g,id)))):'No game this week')+' · blind bids run '+BID_RUNS;
  return {title,line,right:weekRight(snapshot,id,phase,mine),on};
 }
-export function Strip(snapshot,phase,opts){const s=stripOf(snapshot,phase,opts);return h('div',{class:'hcalendar sx-band ondark'},h('div',{class:'sx-where'},h('strong',{class:'sx-title'},s.title),s.line?h('p',null,s.line):null),opts?.figures?.length?h('div',{class:'sx-figs'},opts.figures.map(([label,value,note])=>h('div',{class:'sx-fig'},h('small',{class:'sx-k'},label),h('b',null,value),note?h('small',{class:'sx-n'},note):null))):null,h('div',{class:'sx-right'},s.right,opts?.after??null));}
+export function Strip(snapshot,phase,opts){const s=stripOf(snapshot,phase,opts);return h('div',{class:'hcalendar sx-band ondark'},h('div',{class:'sx-where'},h('strong',{class:'sx-title'},s.title),s.line?h('p',null,s.line):null,opts?.record?h('p',{class:'sx-record'},opts.record):null),opts?.figures?.length?h('div',{class:'sx-figs'},opts.figures.map(([label,value,note])=>h('div',{class:'sx-fig'},h('small',{class:'sx-k'},label),h('b',null,value),note?h('small',{class:'sx-n'},note):null))):null,h('div',{class:'sx-right'},s.right,opts?.after??null));}
 
 export const Spot=(title,right,...body)=>h('section',{class:'hsec',id:'spotlight','aria-labelledby':'spotlight-h'},h('div',{class:'hsec-h'},h('h2',{id:'spotlight-h'},title),right),...body);
 const one=v=>v===null||v===undefined?null:halfUpText(Number(v));

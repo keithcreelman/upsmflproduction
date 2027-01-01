@@ -79,6 +79,23 @@
 .ush.is-phone :is(.ush-nav,.ush-u,.ush-more){display:none}
 .ush.is-phone.nwrap{flex-wrap:wrap;height:auto}
 .ush.is-phone.nwrap .ush-cm{order:1;margin:0 0 var(--ups-space-3) auto}   /* at 320 a commissioner's button takes a line of its own */
+/* A phone on league data (approved Jan 1, 2027): the mark, the team on the page and whose it is, then Search and Alerts as icons, each at least a thumb wide */
+.ush.is-compact{gap:var(--ups-space-3);padding-inline:var(--ups-space-5) var(--ups-space-2)}
+.ush.is-compact .ush-mark{padding-right:0;border-right:0}
+.ush .ush-chip{flex:1 1 0;min-width:calc(var(--ups-space-11) * 2 + var(--ups-space-8));   /* never crushed: the utilities fold into More first */
+  justify-content:flex-start;gap:var(--ups-space-4);text-align:left;padding:0 var(--ups-space-2)}
+.ush-who{display:flex;flex-direction:column;min-width:0;line-height:var(--ups-lh-label)}
+.ush-who-name{display:flex;align-items:center;gap:var(--ups-space-2);min-width:0}
+.ush.is-compact .ush-fn{display:inline-block;max-width:none;min-width:0}
+.ush-note{font-size:var(--ups-size-caption);font-weight:var(--ups-weight-regular);color:var(--ups-color-text-header-secondary);overflow:hidden;text-overflow:ellipsis}
+.ush.is-compact :is(.ush-search,.ush-alerts){flex:0 0 auto;min-width:var(--ups-space-11);height:var(--ups-space-11);justify-content:center;padding:0 var(--ups-space-2);border:0;background:none;color:var(--ups-color-text-header-primary)}
+.ush.is-compact .ush-sp{display:none}
+.ush.is-compact .ush-signin{min-height:var(--ups-space-11);padding:0 var(--ups-space-4)}
+.ush.is-compact:not(.is-phone) :is(.ush-more){padding:0 var(--ups-space-2)}
+@media (width < 340px){ .ush.is-compact .ush-mark{display:none} }
+/* with no destinations there is no bottom bar, so the other pages are all under More */
+.ush.is-compact:not(.is-phone) .ush-u{display:none}
+.ush.is-compact:not(.is-phone):has(.ush-u) .ush-more{display:inline-flex}
 /* The bottom bar (phone_bar.js). --ups-shell-bar is how much of the window it takes, so nothing else that sits at the bottom is ever under it */
 html[data-bar]{--ups-shell-bar:var(--ups-shell-bar-height);scroll-padding-bottom:var(--ups-shell-bar-height)}
 html[data-bar] body{padding-bottom:var(--ups-shell-bar-height)}

@@ -356,3 +356,16 @@
 .hoff-count { margin:0; } .hoff-count > div { display:flex; justify-content:space-between; align-items:baseline; gap:var(--ups-space-5); padding:var(--ups-space-3) 0; border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); } .hoff-count dd { margin:0; font-weight:var(--ups-weight-semibold); white-space:nowrap; } .hoff-count > .is-sum { border-top:var(--ups-border-width-emphasis) solid var(--ups-color-text-primary); font-weight:var(--ups-weight-semibold); } .hoff-count > .is-need { color:var(--ups-color-accent-interactive); font-weight:var(--ups-weight-semibold); } .hoff-count > .is-apart { border-top-style:dashed; }
 .hoff-plan { margin:var(--ups-space-6) 0 0; padding:var(--ups-space-4) var(--ups-space-5); background:var(--ups-color-surface-sunken); border-radius:var(--ups-radius-control); }
 @media (max-width:699px) { .hoff-facts { grid-template-columns:repeat(2,minmax(0,1fr)); } .hoff-two { display:block; } .hoff-rows > li { grid-template-columns:minmax(0,1fr) auto; } .hoff-rows:not(.is-picks) > li > :nth-child(2) { text-align:right; } .hoff-list > li { grid-template-columns:var(--ups-space-9) minmax(0,1fr); } .hoff-list > li > :nth-child(3) { grid-column:2; } }
+
+/* A phone's Home (approved Jan 1, 2027): a short dark heading, then what has to be done in its own block with a solid button, above updates that ask for nothing */
+@media (width < 600px) {
+  .home-page.is-league .sx-band { border-bottom:var(--ups-border-width-indicator) solid var(--ups-color-accent-brand); }
+  .home-page.is-league .sx-right { margin-left:0; text-align:left; justify-items:start; align-items:flex-start; }
+  .sx-record { font-variant-numeric:var(--ups-font-numeric); font-weight:var(--ups-weight-semibold); }
+  .is-league .halerts.h-act.is-required { border-color:var(--ups-color-status-warning); background:var(--ups-color-status-warning-surface); }
+  .is-league .halerts.h-act.is-required > .hlabel { display:flex; justify-content:space-between; color:var(--ups-color-status-warning); padding-bottom:var(--ups-space-4); }
+  .is-league .halerts.h-act.is-required > .hupdate { background:var(--ups-color-surface-raised); }
+  .is-league .halerts.h-act.is-required .hupdate-a { flex:1 1 100%; }
+  .is-league .halerts.h-act.is-required .hupdate-a .ubtn { flex:1 1 auto; justify-content:center; }
+  .h-updates > summary { font-family:var(--ups-font-display); font-size:var(--ups-size-dek); min-height:var(--ups-office-touch); box-sizing:border-box; }
+}

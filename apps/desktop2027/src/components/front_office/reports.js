@@ -34,13 +34,14 @@ import { SplitKey } from '../player/split.js';
 import { cutStop } from '../../data/cut_window.js';
 // Under 600 px the controls are the approved phone row (January 1): report, view or week, position; then the sort, in words, and Filters. The other Front Office
 // pages are in the report's menu there, where the page picker used to stand.
-const PHONE_UNDER = 600, narrow = globalThis.matchMedia?.('(width < ' + PHONE_UNDER + 'px)') ?? null, phone = () => Boolean(narrow?.matches);
+const narrow = phoneSize(), phone = () => narrow.matches;
 const SHORT_NAME = { 'Roster Overview': 'Overview', 'Matchups & Projections': 'Matchups' };
 let pagesBeside = [], drawAgain = null;
 narrow?.addEventListener?.('change', () => drawAgain?.());
 /** [[name, address]] of the other Front Office pages, from the page that holds the reports. */
 export const setPagesBeside = (list) => { pagesBeside = list; };
 import { button, Choice, known, LIM, lo, say, select, shortOne, small } from './desk.js';
+import { phoneSize } from '../../core/screen_size.js';
 
 const mine = personal(store), KIND = 'roster', IR = 'Injured reserve', TAXI = 'Taxi squad', ALL = 'Active roster', TONES = ['qb', 'rb', 'wr', 'te', 'kick', 'idp'], order = (r) => POSITIONS.indexOf(r.pos) + 1 || POSITIONS.length + 1;
 /** The view that is on: a report's own, or one the owner saved from a report. null: one saved from the older table, which opens there. */

@@ -78,7 +78,8 @@ import { useReview } from './components/commissioner/contract_review.js';
 import { useOwnerNames, askOwnerNames, forgetOwnerNames } from './data/owner_names.js';
 import { CommissionerBand, TeamTools } from './components/commissioner/frame.js';
 import { clearOldDrafts } from './components/market/trade_drafts.js';
-import { homeScreen } from './screens/home.js';
+import { homeScreen, editHome } from './screens/home.js';
+import { phoneSize } from './core/screen_size.js';
 import { settingsScreen, reportsScreen, phasesScreen, buildScreen, notFound, plannedScreen } from './screens/others.js';
 import { libraryScreen } from './screens/library.js';
 import { plural } from './format/index.js';
@@ -89,6 +90,9 @@ import { RULEBOOK } from './data/rulebook.js';
 import { topicHref } from './components/rules/rulebook.js';
 
 const state = S.state;
+// a phone keeps one bar and one line above the page, on league data only (approved Jan 1, 2027); 600 px and wider is as it was
+const phoneMedia = phoneSize();
+const onPhone = () => Boolean(LOCAL_STANDINGS) && phoneMedia.matches;
 const PLANNED = DESTINATIONS.filter((d) => d !== 'Home' && d !== 'Front Office' && d !== 'Players' && d !== 'Statistics' && d !== 'Market' && d !== 'Game Day' && d !== 'Rookie Draft' && d !== 'Auctions' && d !== 'League');
 [homeScreen, frontOfficeScreen, playersScreen, playerScreen, statisticsScreen, marketScreen, gameDayScreen, rookieDraftScreen, draftNightScreen, auctionsScreen, leagueScreen, calendarScreen, upsCenterScreen, rulesHelpScreen, privacyScreen, commissionerScreen, settingsScreen, reportsScreen, phasesScreen, buildScreen, libraryScreen, notFound,
   ...PLANNED.map((d) => plannedScreen(routeOf(d), d, d)),
@@ -184,9 +188,31 @@ const fitPanels = () => measured('panels', { '.acm, .cal-p, .sec-menu, .phone-me
 const calendarNode = () => CalendarPanel(LOCAL_STANDINGS, { id: me() || null, mine: calendarMine && !!me(), onView: (own) => { calendarMine = own; redrawPop('cal', calendarNode, `[data-view="${own ? 'mine' : 'league'}"]`); }, onGo: closeAfterNav });
 const accountNode = () => {
   const s = live.session.current(), btn = () => openers().acct, away = (run) => () => { pop.close(false); run(btn()); };
-  return AccountMenu({ franchise: mine(), signedIn: s.signedIn, commissioner: isCommissioner(), viewing: viewer().mode === 'viewing', theme: state.prefs.theme, on: {
+  return AccountMenu({ franchise: mine(), signedIn: s.signedIn, commissioner: isCommissioner(), viewing: viewer().mode === 'viewing', theme: state.prefs.theme, page: onPhone() ? phonePage(viewer(), btn) : null, on: {
     leave: closeAfterNav, theme: (id) => S.setPrefs({ theme: id }), signIn: away(signIn), signOut: () => { pop.close(false); signOutHere(); }, back: () => { pop.close(true); stopLooking(); }, viewTeam: away(openFranchisePicker), report: away(reportIssue) } });
 };
+/** What a phone keeps in the account menu: what the band and the ribbon under the header say and do on a wider screen. */
+function phonePage(v, btn) {
+  const team = S.franchise(), looking = v.mode === 'viewing' || v.mode === 'guest', now = refresh.current(), away = (run) => () => { pop.close(false); run(btn()); };
+  const visit = !looking ? null : {
+    note: v.mode === 'guest' ? 'You’re not signed in. This page shows what the whole league can see.' : 'This isn’t your team. Yours is ' + mine().name + '.',
+    choose: away(openFranchisePicker), stop: () => { pop.close(true); stopLooking(); }, stopWords: v.mode === 'guest' ? 'Stop viewing' : 'Back to my team',
+    hidden: 'Private to ' + team.name + '’s owner, so never shown here: ' + PRIVATE_TO_OWNER.map((x, i) => (i ? x[0].toLowerCase() + x.slice(1) : x)).join('; ') + '. This page has only what the whole league can see.',
+    tools: v.mode === 'viewing' ? TeamTools({ franchise: team, opened: closeAfterNav }) : null };
+  const canRefresh = now && now.state !== 'not_connected' && now.state !== 'loading';
+  return { visit,
+    refresh: !canRefresh ? null : { note: now.updating ? 'Updating…' : now.state === 'stale' || now.state === 'failed' ? 'The latest try didn’t load' : null, run: () => { pop.close(true); refresh.run({ force: true }); } },
+    about: window.__UPS_BUILD__?.tier === 'hosted-snapshot-candidate' ? 'Private test' : null,
+    artwork: window.__UPS_BUILD__?.artwork === 'review',
+    editHome: current.id === 'home' && v.mode !== 'out' ? away(editHome) : null };
+}
+/** Whose team the header of a phone names, and whose it is. null on a wider screen, where the band under the header says it. */
+function compactFor(v) {
+  if (!onPhone()) return null;
+  if (v.mode === 'out') return { franchise: null, name: 'Choose a team', note: v.checking ? 'Checking sign-in…' : 'Not signed in' };
+  const franchise = v.mode === 'own' ? mine() : S.franchise();
+  return { franchise, name: franchise.name, note: v.mode === 'own' ? 'Your team' : v.mode === 'guest' ? 'Visiting · not signed in' : 'Visiting · read-only' };
+}
 /** Draws an open panel again where it stands, with the keyboard still on the same control. */
 function redrawPop(key, make, to = null) {
   if (!pop.isOpen(key)) return; const node = pop.current.node, at = node.contains(document.activeElement) ? document.activeElement : null, fk = at?.dataset.fk;
@@ -199,7 +225,7 @@ const headerHandlers = {
   onMore: (btn) => {
     if (pop.isOpen('more')) return pop.close(true);
     const go = (hash) => ({ href: hash, onSelect: closeAfterNav });
-    const folded = UTILITIES.filter((u) => btn.closest('header').classList.contains(u.fold));
+    const head = btn.closest('header').classList, folded = UTILITIES.filter((u) => head.contains('is-compact') || head.contains(u.fold));
     if (!folded.length) return;
     pop.open('more', Menu({ title: 'More', items: folded.map((u) => (u.id === 'calendar' && LOCAL_STANDINGS ? { label: u.label, onSelect: () => headerHandlers.onCalendar(btn) } : { label: u.label, ...go('#/' + u.id) })) }), btn, { label: 'More menu' });
   },
@@ -235,10 +261,12 @@ function renderChrome() {
   const sc = S.scenario();
   const v = viewer(), out = v.mode === 'out' || v.mode === 'guest', markers = markersNow();
   // signed out on the connected site with no team chosen, the header is the approved short one; a copy nobody can sign in to keeps its pages in reach
-  renderHeader(els.bar, { out: out ? { checking: v.checking } : null, destinations: v.mode === 'out' && live.connected ? [] : DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', page: current.id, markers, utilities: UTILITIES, franchise: mine(), alerts: LOCAL_STANDINGS?leagueCount(alertsFor(LOCAL_STANDINGS,mine().id)):S.alertsHeader(), commissioner: LOCAL_STANDINGS?(isCommissioner()?{n:itemsNow().length,here:current.id==='commissioner'}:null):current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
+  const compact = compactFor(v);
+  renderHeader(els.bar, { compact, out: out ? { checking: v.checking } : null, destinations: v.mode === 'out' && live.connected ? [] : DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', page: current.id, markers, utilities: UTILITIES, franchise: mine(), alerts: LOCAL_STANDINGS?leagueCount(alertsFor(LOCAL_STANDINGS,mine().id)):S.alertsHeader(), commissioner: LOCAL_STANDINGS?(isCommissioner()?{n:itemsNow().length,here:current.id==='commissioner'}:null):current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
     alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct'), calendarOpen: pop.isOpen('cal'), bar: true });
   drawBar(markers, v.mode === 'out' && live.connected ? [] : DESTINATIONS);
-  const band = live.connected && asksWhose(v, location.hash) ? null : bandFor(v, current.id), had = bandHost.contains(document.activeElement) ? document.activeElement.dataset.key : null, open = [...bandHost.querySelectorAll('details')].map((d) => d.open), cm = current.id === 'commissioner' ? CommissionerBand({ name: mine()?.name ?? 'the commissioner' }) : null;
+  // on a phone the header's own button says whose team this is and holds what the band holds; the signed-out line naming an unchosen team stays
+  const asked = live.connected && asksWhose(v, location.hash) ? null : bandFor(v, current.id), band = compact && asked !== 'out' ? null : asked, had = bandHost.contains(document.activeElement) ? document.activeElement.dataset.key : null, open = [...bandHost.querySelectorAll('details')].map((d) => d.open), cm = current.id === 'commissioner' ? CommissionerBand({ name: mine()?.name ?? 'the commissioner' }) : null;
   bandHost.replaceChildren(...(cm ? [cm] : []), ...(band ? [ViewingBand({ kind: band, franchise: S.franchise(), mine: v.me ? mine()?.name ?? '' : '', hidden: PRIVATE_TO_OWNER, tools: cm || band !== 'viewing' ? null : TeamTools({ franchise: S.franchise() }), onChoose: openFranchisePicker, onSignIn: v.me ? null : signIn, onStop: band === 'out' ? null : stopLooking })] : []));
   [...bandHost.querySelectorAll('details')].forEach((d, i) => { if (open[i] && open.length === bandHost.querySelectorAll('details').length) d.open = true; });
   if (had) (bandHost.querySelector(`[data-key="${had}"]`) || els.main).focus({ preventScroll: true });
@@ -262,7 +290,13 @@ function WhoseTeam(title) {
     h('ul', { class: 'whose-list' }, SIM_FRANCHISES.map((f) => h('li', null, h('button', { type: 'button', class: 'ubtn', dataset: { fk: `whose-${f.id}` }, on: { click: () => see(f) } }, Identity({ franchise: f, slot: 'tableCell' }), h('span', null, f.name))))),
     h('p', null, Button({ label: 'Sign in to see your own team', variant: 'pri', onClick: (e) => signIn(e.currentTarget) }))));
 }
-function drawRibbon() { els.ribbon.replaceChildren(Ribbon({ tier: current.screen.tier, now: refresh.current(), onRefresh: () => refresh.run({ force: true }) })); }
+function drawRibbon() { els.ribbon.replaceChildren(Ribbon({ tier: current.screen.tier, now: refresh.current(), onRefresh: () => refresh.run({ force: true }), line: onPhone() })); }
+// crossing the phone width (a phone turned sideways) redraws what is drawn differently there: the bar, the line under it and Home. Never a page with a form on it
+phoneMedia.addEventListener('change', () => {
+  if (!LOCAL_STANDINGS || !current.screen) return;
+  pop.close(false); renderChrome(); drawRibbon();
+  if (current.id === 'home') whenDialogsClose(render);
+});
 const focusKey = (el) => (el && (el.id || (el.dataset && (el.dataset.fk || el.dataset.key)))) || null;
 function renderScreen() {
   const active = document.activeElement && els.main.contains(document.activeElement) ? document.activeElement : null;

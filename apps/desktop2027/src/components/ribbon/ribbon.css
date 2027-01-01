@@ -9,5 +9,9 @@
 .utier .tier { border: var(--ups-border-width-hairline) solid var(--ups-color-prototype-border); border-radius: var(--ups-radius-control); padding: 0 var(--ups-space-3); }
 .utier .what { font-weight: var(--ups-weight-regular); }
 @media (width < 600px) { .utier { justify-content:flex-start; padding-inline:var(--ups-space-5); } .utier-list { display:none; } }
+/* one line on a phone (approved Jan 1, 2027): no box, wraps rather than cutting off what went wrong */
+.utier.is-line { display: block; border-bottom-width: var(--ups-border-width-hairline); font-weight: var(--ups-weight-semibold); }
+.utier.is-line .tier { border: 0; padding: 0; }
+.utier.is-line .what::before { content: ' · '; }
 @media print { .utier { position: static; } }
 html { scroll-padding-top: calc(var(--ups-size-caption) * var(--ups-lh-label) + var(--ups-space-2) * 2 + var(--ups-border-width-emphasis)); }

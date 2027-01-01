@@ -32,6 +32,8 @@ function leagueServer(s) {
     '/api/player-status': () => ({ ok: true, season: 2026, players: Object.fromEntries(s.rosters.rows.map((p) => [p.playerId, p === star ? { mfl: { status: 'Questionable', details: 'Made-up knee' } } : { roster: { status: '' } }])), mapped_mfl_ids: [], report_feed: { ok: true }, roster_feed: { ok: true }, mfl_feed: { ok: true } }),
     '/api/lineup-matchups': (q) => ({ ok: true, week: Number(q.get('W')), season: { latestFinalWeek: 15, lastCompleteWeek: 15 }, matchups: { NEP: { opp: 'SEA', isHome: true, kickoff: Math.floor(NOW / 1000) + 86400, status: 'scheduled' } } }),
     '/api/league-events': () => ({ ok: true, events: [], trade_lock: { state: 'none' } }),
+    // cuts are offered only while this is read and says open (a page that can't check puts them on hold)
+    '/api/cut-window': () => ({ ok: true, state: 'open', reason: 'open', season: 2026, title: 'Cuts are open', message: '' }),
     '/api/waivers/pending': () => ({ ok: true, known: true, rounds: [{ round: 1, picks: [{ add_pid: '9001', bid_dollars: 3000, drop_pid: '' }] }] }),
   };
   const real = globalThis.fetch, people = fakeMfl();
