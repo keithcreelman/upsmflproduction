@@ -98,18 +98,65 @@
  .rp-postable tr{display:block;padding:var(--ups-space-4) 0;border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle)}
  .rp-postable th,.rp-postable td{display:block;border:0;padding:var(--ups-space-1) 0}
  .rp-postable td::before{content:attr(data-label) ": ";color:var(--ups-color-text-secondary)}
- /* A player is his name with one figure beside it, up to four cells under it, and the rest behind "n more" */
- .rp-results table.dt.is-list tbody tr:not(.dt-group,.dt-more){grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row;grid-auto-columns:auto;align-items:start;gap:var(--ups-space-3) var(--ups-space-4);padding:var(--ups-space-4) var(--ups-space-5)}
- .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>:is(th,td){grid-column:auto;grid-row:auto;white-space:normal;text-align:start;font-size:var(--ups-size-small);color:var(--ups-color-text-primary);font-weight:var(--ups-weight-regular)}
- .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone="name"]{grid-row:1;align-self:start;font-size:var(--ups-size-body)}
- .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone="figure"]{grid-row:1;text-align:end;font-size:var(--ups-size-body)}
- .rp-results table.dt.is-list tbody tr:not(.dt-group,.dt-more)>:is([data-phone^="under"],[data-phone="more"])::before{content:attr(data-label);display:block;color:var(--ups-color-text-secondary);font-size:var(--ups-size-caption)}
+ /* A player is his name and team, his main figure with its name under it, then up to four figures in one strip named above the list; the arrow opens the rest
+    (approved January 1). Rows are set apart by a thick rule and carry their position's color down the side. */
+ .rp-results .dt-phead{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;padding:var(--ups-space-3) 0 var(--ups-space-3) var(--ups-border-width-rule);background:var(--ups-color-surface-chip);border-block-end:var(--ups-border-width-hairline) solid var(--ups-color-border-control)}
+ .rp-results .dt-phead>span{min-width:0;padding-inline:var(--ups-space-3);font-size:var(--ups-size-caption);font-weight:var(--ups-weight-semibold);line-height:var(--ups-lh-tight);color:var(--ups-color-text-secondary);overflow-wrap:anywhere}
+ .rp-results tbody:has(>.dt-group[data-group="qb"]){--c:var(--ups-pos-vibrant-qb-bg)}
+ .rp-results tbody:has(>.dt-group[data-group="rb"]){--c:var(--ups-pos-vibrant-rb-bg)}
+ .rp-results tbody:has(>.dt-group[data-group="wr"]){--c:var(--ups-pos-vibrant-wr-bg)}
+ .rp-results tbody:has(>.dt-group[data-group="te"]){--c:var(--ups-pos-vibrant-te-bg)}
+ .rp-results tbody:has(>.dt-group[data-group="idp"]){--c:var(--ups-pos-vibrant-idp-bg)}
+ .rp-results table.dt.is-list tbody tr:not(.dt-group,.dt-more){position:relative;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row;grid-auto-columns:auto;align-items:stretch;gap:0;padding:0;border-inline-start:var(--ups-border-width-rule) solid var(--c,var(--ups-color-border-control));border-block-end:var(--ups-border-width-indicator) solid var(--ups-color-border-control)}
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>:is(th,td){grid-column:auto;grid-row:auto;white-space:normal;text-align:start;font-size:var(--ups-size-small);color:var(--ups-color-text-primary);font-weight:var(--ups-weight-regular);min-width:0;padding:var(--ups-space-3) var(--ups-space-3);border:0}
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone="name"]{grid-column:1 / 3;grid-row:1;align-self:center;font-size:var(--ups-size-body);padding-inline-start:var(--ups-space-4)}
+ .rp-results table.dt tbody [data-phone="name"] .player-name{flex-direction:column;align-items:flex-start;gap:0}
+ /* his team stands right under his name, inside the room the name's own button leaves below it */
+ .rp-results table.dt tbody [data-phone="name"] .player-sub{margin-block-start:calc(-1 * var(--ups-space-5));pointer-events:none}
+ /* a figure that names itself under it */
+ .rp-results table.dt.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone="figure"]:has(>.rp-lead)::before{content:none}
+ .rp-results [data-phone="figure"] .rp-lead>.rp-under{font-family:var(--ups-font-display);font-size:var(--ups-size-dek)}
+ /* the line over the list and the key, each as short as its words */
+ .rp-said{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:var(--ups-space-3)}
+ .rp-said>p:first-child{display:contents}
+ .rp-said>.rp-weeks{order:1}
+ .rp-said>p:first-child>.rp-about{order:2;margin-inline-start:auto}
+ .rp-said>.rp-key,.rp-said>p:not(:first-child,.rp-weeks){order:3;flex:1 1 100%}
+ .rp-weeks>span{margin-inline-end:var(--ups-space-3)}
+ .rp-key .split-legend{display:contents}
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone="figure"]{grid-column:3 / -1;grid-row:1;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;text-align:end;padding-inline-end:var(--ups-space-11)}
+ .rp-results [data-phone="figure"] :is(b,.sal){font-family:var(--ups-font-display);font-size:var(--ups-size-dek);font-weight:var(--ups-weight-bold);line-height:var(--ups-lh-tight)}
+ .rp-results [data-phone="figure"] .rp-c{text-align:end}
+ .rp-results table.dt.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone="figure"]::before{content:attr(data-label);order:2;color:var(--ups-color-text-secondary);font-size:var(--ups-size-caption)}
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone^="under"]{background:var(--ups-color-surface-page);border-block-start:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle);border-inline-start:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle)}
+ /* the strip above the list names these for the eye; each cell still says its own name to a screen reader */
+ .rp-results table.dt.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone^="under"]::before{content:attr(data-label) " ";position:absolute;inline-size:var(--ups-border-width-hairline);block-size:var(--ups-border-width-hairline);overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .rp-results table.dt.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone="more"]::before{content:attr(data-label);display:block;color:var(--ups-color-text-secondary);font-size:var(--ups-size-caption)}
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone="more"]{grid-column:span 2}
  .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more):not(.is-open)>[data-phone="more"]{display:none}
  .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>.dt-rest{display:block;grid-column:1 / -1}
  .rp-results .dt-rest-b{appearance:none;min-height:var(--ups-office-touch);padding:0;border:0;background:none;font:inherit;font-weight:var(--ups-weight-semibold);color:var(--ups-color-accent-interactive);cursor:pointer}
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>.dt-rest:has(>.is-arrow){position:absolute;inset-block-start:var(--ups-space-3);inset-inline-end:0;padding:0}
+ .rp-results .dt-rest-b.is-arrow{min-width:var(--ups-office-touch);color:var(--ups-color-text-primary);font-size:var(--ups-size-dek)}
+ .rp-results .dt-rest-b.is-arrow>span{position:absolute;inline-size:var(--ups-border-width-hairline);block-size:var(--ups-border-width-hairline);overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .rp-results .dt-rest-b.is-arrow::after{content:'▾'}
+ .rp-results .dt-rest-b.is-arrow[aria-expanded="true"]::after{content:'▴'}
+ .rp-results [data-phone^="under"] :is(.rp-c,.act-tag){max-width:100%;white-space:normal}
+ .rp-results.is-next [data-phone^="under"] .rp-pln{display:flex;flex-direction:column;align-items:stretch;gap:var(--ups-space-3)}
+ /* every row is on the same ground: the thick rule is what sets them apart */
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>:is([data-phone="name"],[data-phone="figure"],[data-phone="more"],.dt-rest){background:transparent}
+ /* Next season is read as lines: where he stands and by when, then what keeping or cutting him does, with his choices beside them */
+ .rp-results.is-next table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>:is([data-column="nst"],[data-column="dec"],[data-column="keep"])[data-phone^="under"]{grid-column:1 / 4;border-inline-start:0;padding-inline-start:var(--ups-space-4)}
+ .rp-results.is-next table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>:is([data-column="dec"],[data-column="keep"])[data-phone^="under"]{border-block-start:0;padding-block-start:0}
+ .rp-results.is-next table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-column="nst"][data-phone^="under"]{grid-row:2}
+ .rp-results.is-next table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-column="dec"][data-phone^="under"]{grid-row:3}
+ .rp-results.is-next table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-column="keep"][data-phone^="under"]{grid-row:4}
+ .rp-results.is-next table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-column="pln"][data-phone^="under"]{grid-column:4;grid-row:2 / span 3;display:flex;align-items:center;justify-content:center;border-inline-start:0}
+ .rp-results.is-next [data-phone^="under"] :is(.rp-c,.rp-c>small){display:inline}
+ .rp-results.is-next [data-phone^="under"] .rp-c>small::before{content:' '}
  .rp-results table.dt.is-list td.is-by{background:transparent}
  .rp-results table.dt.is-list tr.dt-group{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ups-space-5);padding:var(--ups-space-3) var(--ups-space-5);background:var(--ups-color-surface-chip);border-top:var(--ups-border-width-indicator) solid var(--c,var(--ups-color-border-control));box-shadow:inset calc(var(--ups-border-width-rule) + var(--ups-border-width-emphasis)) 0 0 var(--c,var(--ups-color-border-control))}
- .rp-results table.dt.is-list.is-list.is-list tr.dt-group>th{flex:1;min-width:0;white-space:normal}
+ .rp-results table.dt.is-list.is-list.is-list tr.dt-group>th{flex:1 0 auto;max-width:100%;min-width:0;white-space:normal}   /* its own words on one line where they fit; the totals go under it before the name breaks */
  .rp-results table.dt.is-list.is-list.is-list tr.dt-group>td{display:none}
  .rp-results table.dt.is-list.is-list.is-list tr.dt-group>.dt-group-total:not(:empty):is([data-column="sa0"],[data-column="y0"],[data-column="sa1"],[data-column="y1"]){display:block;text-align:end}
  .rp-results table.is-list tr.dt-group>.dt-group-total::before{content:attr(data-label);display:block;color:var(--ups-color-text-secondary);font-size:var(--ups-size-caption);font-weight:var(--ups-weight-regular)}
@@ -162,6 +209,7 @@
  .rp-bar1.is-mat:not(.is-more)>.rp-pick:has(#rp-view){display:none}
  .rp-bar1.is-mat>.rp-pick:has(#rp-view){order:6;flex:1 1 100%}
  .rp-bar1.is-mat>.rp-pick:has(#rp-view)>.field{inline-size:100%}
+ .rp-bar1>#mx-week{order:1;flex:0 0 auto;inline-size:calc(var(--ups-space-11) * 2.25);min-inline-size:0}
  .rp-bar1>.rp-psort{display:block;order:4;flex:1 1 0;min-width:0}
  .rp-psort>.pl-menu-button{inline-size:100%;justify-content:flex-start;text-align:start}
  .rp-psort>.pl-menu-button>span:first-child{color:var(--ups-color-text-secondary)}
@@ -172,6 +220,14 @@
  .rp-lk,.rp-cols li>button,.rp-panel button{min-height:var(--ups-office-touch)}
 }
 @media (width < 360px){
+ .rp-results table.dt.is-list.is-list.is-list tr.dt-group{justify-content:flex-end}
+ .rp-results table.dt.is-list.is-list.is-list tr.dt-group>th{flex-basis:100%}
+ .rp-bar1 .rp-pick>#rp-view{inline-size:calc(var(--ups-space-11) * 2)}
+ .rp-tbar>.fo-view>.pl-menu-button strong{white-space:normal;line-height:var(--ups-lh-tight)}
+ .rp-tbar>.fo-view>.pl-menu-button{padding-inline:var(--ups-space-3)}
+ .rp-bar1>#mx-week{inline-size:calc(var(--ups-space-11) * 2)}
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone^="under"]{padding-inline:var(--ups-space-2)}
+ .rp-results [data-phone^="under"] .act-tag{padding-inline:var(--ups-space-1);font-size:var(--ups-size-caption)}
  .rp-bar1 .rp-pick>.field,.rp-bar1>label>.field{inline-size:calc(var(--ups-space-11) * 1.85)}
  .rp-bar1 .rp-pick>#rp-pos{inline-size:calc(var(--ups-space-11) * 1.3)}
 }

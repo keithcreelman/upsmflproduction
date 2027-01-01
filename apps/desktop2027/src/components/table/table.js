@@ -12,6 +12,8 @@
 //            phone: on a phone a table with any of these becomes a list of rows instead of a squeezed table. 'lead' (a star, a tick), 'name', 'figure' (beside the
 //              name, with its heading), 'under' (two of them, on a second line). A column without it is left out there, unless the list is sorted by it. phoneLabel: a
 //              shorter heading for that list. A Sort menu takes the place of the headings. 'more': in the list, but folded until the row's own "n more" is pressed (phoneMore).
+//            phoneHead: the names of the figures under each player are said once, in a strip above the list, and each figure keeps its name for a screen reader.
+//              phoneMore.arrow: the row's "n more" is an arrow beside the name, and still says "n more" to a screen reader.
 //   rows: array of objects; mineKey: (row) => boolean  marks the viewing franchise's row; rowClass: (row) => string|null  any other state a row shows;
 //         expand: (row) => Node|null  drawn across the whole table under that row (the row's own button says whether it is open)
 // Sorting announces its result once (announcer) and keeps focus on the sort button.
@@ -33,7 +35,7 @@ globalThis.document?.addEventListener('keydown', (e) => { if (e.key !== 'Escape'
 globalThis.document?.addEventListener('click', (e) => { const path = e.composedPath(); if (openList && !path.includes(openList.node)) shutList(!path.some((n) => n.matches?.(TAKES_FOCUS))); }, true);
 /** Puts the keyboard back on what sorts by `key` under root: its button, or the arrow of the closed list that holds it. */
 export function focusSort(root, key) { const b = root.querySelector(`.sortbtn[data-k="${CSS.escape(key)}"]`), list = b?.closest('.dt-list'); (list?.hidden ? list.parentElement.querySelector('.dt-pick') : b)?.focus({ preventScroll: true }); }
-export function DataTable({ caption, region, columns, rows, sort, first, onSort, mineKey, rowClass, expand, foot, definitions, grouping, tableClass, phoneRows, phoneMore = null, sortMenu = true }) {
+export function DataTable({ caption, region, columns, rows, sort, first, onSort, mineKey, rowClass, expand, foot, definitions, grouping, tableClass, phoneRows, phoneMore = null, sortMenu = true, phoneHead = false }) {
   // what can be sorted by: a column, or one of the figures inside it
   const sorts = new Map(columns.flatMap((c) => (c.figures?.length ? c.figures.map((f) => [f.key, { c, f, label: f.full ?? f.name, value: f.value, low: f.lowFirst, num: true }]) : c.sortable ? [[c.key, { c, f: null, label: c.label, value: c.sortValue ?? ((r) => r[c.key]), low: c.lowFirst, num: c.num }]] : []))), holds = (c, key) => sorts.get(key)?.c === c;
   // The order a reader picks is kept for Back and for a page drawn again with new data. A caller that takes onSort keeps the order itself.
@@ -70,11 +72,12 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
   const sorter = orders.length ? h('select', { class: 'field', 'aria-label': 'Sort by', on: { change: (e) => { if (sorts.has(e.target.value)) pickSort(e.target.value, startsAt(e.target.value)); } } }, state.sort ? null : h('option', { value: '' }, 'Usual order'), orders.map((c) => (c.figures?.length > 1 ? h('optgroup', { label: c.menuLabel ?? nameOf(c) }, c.figures.map((f) => option(f.key, f.full ?? f.name))) : option(c.figures?.length ? c.figures[0].key : c.key, (c.menuLabel ?? nameOf(c)) + (c.sub ? ', ' + c.sub : ''))))) : null;
   const turn = h('button', { type: 'button', class: 'ubtn sm', title: 'Reverse the order', on: { click: () => { if (state.sort) pickSort(state.sort.key, state.sort.dir === 'asc' ? 'desc' : 'asc'); } } });
   const told = () => { kept?.put({ sort: state.sort }); onSort && onSort(state.sort); };
-  const live = h('span', { class: 'sr-only dt-sorted' });
+  const live = h('span', { class: 'sr-only dt-sorted' }), strip = listed && phoneHead ? h('div', { class: 'dt-phead', 'aria-hidden': 'true' }) : null;
   const labelOf = (c) => (c.sub ? h('span', { class: 'dt-two' }, c.label, h('small', null, c.sub)) : c.label);
   const sortText = () => (state.sort ? `Sorted by ${sorts.get(state.sort.key).label} (${state.sort.dir === 'desc' ? 'high to low' : 'low to high'})` : 'Not sorted');
   function render() {
     clear(table); sayOnce();
+    if (strip) strip.replaceChildren(...columns.filter((c) => String(place(c)).startsWith('under')).map((c) => h('span', null, nameOf(c))));
     table.append(h('caption', { class: 'sr-only' }, caption));
     table.append(h('thead', { role: role('rowgroup') }, runs ? h('tr', { class: 'grp', role: role('row') }, runs.map((r) => (r.label ? h('th', { scope: 'colgroup', colspan: r.of.length, class: `in-${r.key} gstart`, 'data-of': r.of.join(' ') }, r.short ? [h('span', { class: 'dt-long' }, r.label), h('span', { class: 'dt-short' }, r.short)] : r.label) : h('td', { colspan: r.of.length, 'data-of': r.of.join(' ') })))) : null, h('tr', { role: role('row') }, columns.map((c) => {
       const s = state.sort && holds(c, state.sort.key) ? state.sort : null, mark = () => h('span', { class: 'ind', 'aria-hidden': 'true' }, icon(s.dir === 'desc' ? 'sort-desc' : 'sort-asc')), press = (key, words) => h('button', { type: 'button', class: 'sortbtn', dataset: { k: key }, on: { click: () => toggle(key) } }, words, s?.key === key ? mark() : null);
@@ -92,7 +95,7 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
     }), restOf(r));
     /** On a phone the rest of a row is folded under its own button. A wider screen shows every column, so it isn't there. */
     const restOf = (r) => { const n = phoneMore ? columns.filter((c) => place(c) === 'more').length : 0; if (!n) return null; const id = phoneMore.key(r), on = phoneMore.open.has(id);
-      return h('td', { class: 'dt-rest', role: role('cell') }, h('button', { type: 'button', class: 'dt-rest-b', 'aria-expanded': String(on), on: { click: (e) => { const now = !phoneMore.open.has(id), tr = e.currentTarget.closest('tr'); phoneMore.open[now ? 'add' : 'delete'](id); tr.classList.toggle('is-open', now); e.currentTarget.setAttribute('aria-expanded', String(now)); e.currentTarget.firstChild.textContent = now ? 'Less' : `${n} more`; } } }, h('span', null, on ? 'Less' : `${n} more`), h('span', { class: 'sr-only' }, phoneMore.name ? ` for ${phoneMore.name(r)}` : ''))); };
+      return h('td', { class: 'dt-rest', role: role('cell') }, h('button', { type: 'button', class: phoneMore.arrow ? 'dt-rest-b is-arrow' : 'dt-rest-b', 'aria-expanded': String(on), on: { click: (e) => { const now = !phoneMore.open.has(id), tr = e.currentTarget.closest('tr'); phoneMore.open[now ? 'add' : 'delete'](id); tr.classList.toggle('is-open', now); e.currentTarget.setAttribute('aria-expanded', String(now)); e.currentTarget.firstChild.textContent = now ? 'Less' : `${n} more`; } } }, h('span', null, on ? 'Less' : `${n} more`), h('span', { class: 'sr-only' }, phoneMore.name ? ` for ${phoneMore.name(r)}` : ''))); };
     const ordered = sorted();
     if (grouping) {
       for (const group of grouping.groups) {
@@ -144,5 +147,5 @@ export function DataTable({ caption, region, columns, rows, sort, first, onSort,
   function hideLater(n) { [...table.querySelectorAll('tbody > tr')].forEach((tr, i) => tr.classList.toggle('dt-later', i >= phoneRows.shown)); moreBtn.hidden = n <= phoneRows.shown; moreBtn.textContent = `Show ${Math.min(phoneRows.step, n - phoneRows.shown)} more of ${n - phoneRows.shown}`; }
   render();
   const scroll = h('div', { class: 'dt-scroll', role: 'region', tabindex: '0', 'aria-label': region || caption }, table);
-  return h('div', { class: 'dt-wrap' }, sorter ? h('div', { class: 'dt-order' }, h('span', { 'aria-hidden': 'true' }, 'Sort'), sorter, turn) : null, saidOnce, scroll, moreBtn, live, definitions ? h('dl', { class: 'dt-defs' }, definitions.map(([t, d]) => [h('dt', null, t), h('dd', null, d)])) : null);
+  return h('div', { class: 'dt-wrap' }, sorter ? h('div', { class: 'dt-order' }, h('span', { 'aria-hidden': 'true' }, 'Sort'), sorter, turn) : null, saidOnce, strip, scroll, moreBtn, live, definitions ? h('dl', { class: 'dt-defs' }, definitions.map(([t, d]) => [h('dt', null, t), h('dd', null, d)])) : null);
 }
