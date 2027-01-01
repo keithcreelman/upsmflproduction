@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-31T17:30:29.052421+00:00",
+    "generated_at_utc": "2027-01-01T17:43:28.100327+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -2007,6 +2007,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_14908",
+          "display": "Xavier McKinney",
+          "player_id": "14908",
+          "position": "S",
+          "nfl_team": "GBP",
+          "salary": 1000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_17654",
           "display": "Cole Payton",
           "player_id": "17654",
@@ -2359,6 +2371,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_11985",
+          "display": "Tress Way",
+          "player_id": "11985",
+          "position": "PN",
+          "nfl_team": "WAS",
+          "salary": 3000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_14717",
           "display": "Chase McLaughlin",
           "player_id": "14717",
@@ -2451,18 +2475,6 @@
           "salary": 1000,
           "contract_year": 2,
           "contract_status": "Vet-FAA-BL",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_15884",
-          "display": "Jordan Stout",
-          "player_id": "15884",
-          "position": "PN",
-          "nfl_team": "NYG",
-          "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -4150,6 +4162,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_15861",
+          "display": "Nik Bonitto",
+          "player_id": "15861",
+          "position": "DE",
+          "nfl_team": "DEN",
+          "salary": 4000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_16212",
           "display": "Michael Mayer",
           "player_id": "16212",
@@ -4210,6 +4234,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_16352",
+          "display": "DeMarcco Hellams",
+          "player_id": "16352",
+          "position": "S",
+          "nfl_team": "ATL",
+          "salary": 1000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_15346",
           "display": "Gregory Rousseau",
           "player_id": "15346",
@@ -4239,18 +4275,6 @@
           "player_id": "14056",
           "position": "QB",
           "nfl_team": "MIN",
-          "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_14169",
-          "display": "Mack Wilson",
-          "player_id": "14169",
-          "position": "LB",
-          "nfl_team": "ARI",
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
