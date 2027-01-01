@@ -17,6 +17,7 @@
      pickAccepts(slot, group)       may this player GROUP be chosen for this slot? (the slot's own positions, as before)
      arrange(draft, rowOf, kickoffOf, slots)  -> a new draft { slotId: pid }, flex slots holding the latest games
      rangeProblems(draft, rowOf, slots)       -> { errors: [text], count }   MFL's ranges, not slot labels
+     optimal(slots, players, started)         -> { draft, unplaced }   the best lineup by projection; the ONE engine behind every Optimal button
    rowOf(pid) -> a row with .group, or null; kickoffOf(row) -> unix seconds (0 / null = unknown or no game). */
 (function (global) {
   "use strict";
@@ -149,7 +150,65 @@
     return { errors: errors, count: errors.length };
   }
 
-  var api = { RANGES: RANGES, pickAccepts: pickAccepts, arrange: arrange, rangeProblems: rangeProblems };
+  // The best legal lineup by projection: the engine behind Optimal on the phone app, Game Day and UPS 2.0. It only suggests; nothing here sends anything.
+  //   started  the starters whose NFL game has begun: [{ id, group }]. Each one stays a starter (canon §B4). The PLAYER is locked, not the slot he
+  //            is shown in: MFL saves a list of starters, so he moves into his own position's slot when it is free. Holding him in a Flex he didn't
+  //            need left a better bench player out (found 2026-12-24).
+  //   players  everyone who may still be put in: [{ id, group, value, now }]. value = projection, null when there is none (ranked after every known
+  //            number, a negative one included); now = starting at the moment (an exact tie keeps the current starter).
+  // Why this is the best: a position's best player always belongs in that position's own slot, and the Flex slots then take the best of the rest,
+  // the slot that also takes a QB last. tests/lineup_optimal.test.mjs checks it against every legal combination.
+  // unplaced = started players no slot can take (a lineup MFL's ranges don't allow). Never dropped quietly: the caller must not use the draft then.
+  function optimal(slots, players, started) {
+    var draft = {}, used = {}, unplaced = [];
+    var fixed = slots.filter(function (s) { return !s.flex; }), flex = slots.filter(function (s) { return s.flex; });
+    flex = flex.filter(function (s) { return s.accepts.indexOf("QB") === -1; }).concat(flex.filter(function (s) { return s.accepts.indexOf("QB") !== -1; }));
+    var order = fixed.concat(flex);
+    function put(s, id) { draft[s.id] = String(id); used[id] = 1; }
+    (started || []).forEach(function (p) {
+      if (used[p.id]) return;
+      var s = order.filter(function (x) { return !draft[x.id] && x.accepts.indexOf(p.group) !== -1; })[0];
+      if (s) put(s, p.id); else unplaced.push(String(p.id));
+    });
+    function known(p) { return typeof p.value === "number" && isFinite(p.value); }
+    var pool = (players || []).slice().sort(function (a, b) {
+      if (known(a) !== known(b)) return known(a) ? -1 : 1;
+      return (known(a) ? b.value - a.value : 0) || (b.now ? 1 : 0) - (a.now ? 1 : 0) || (String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0);
+    });
+    order.forEach(function (s) {
+      if (draft[s.id]) return;
+      for (var i = 0; i < pool.length; i++) if (!used[pool[i].id] && s.accepts.indexOf(pool[i].group) !== -1) { put(s, pool[i].id); return; }
+    });
+    return { draft: draft, unplaced: unplaced };
+  }
+
+  // ---- Who is locked (canon §B4: per player, at his own NFL kickoff). One clock and one rule for every lineup screen (Keith 2026-12-24) ----
+  // The clock is the UPS server's, never the phone's: GET /api/current-lineup-week says what time it is (now_unix), and from there only the time
+  // that has PASSED is counted. Two counters measure it and the larger wins: the page's own timer stops while a phone sleeps, and the phone's clock
+  // can be turned back. now() is null until the server has said the time.
+  function lockClock(wall, timer) {
+    wall = wall || function () { return Date.now(); };
+    timer = timer || function () { return typeof performance !== "undefined" && performance.now ? performance.now() : Date.now(); };
+    var at = null, w0 = 0, t0 = 0;
+    function passed() { return Math.max(0, wall() - w0, timer() - t0) / 1000; }
+    return {
+      sync: function (unix) { var n = Number(unix); if (!(n > 1e9 && n < 4e9)) return false; at = n; w0 = wall(); t0 = timer(); return true; },
+      now: function () { return at == null ? null : at + passed(); },
+      age: function () { return at == null ? Infinity : passed(); }
+    };
+  }
+  // kickoffs: { TEAM: unix seconds, or 0 when he has a game whose time isn't known } for one week. byes: { TEAM: week }.
+  // "started" = his kickoff has passed. "unknown" = his game's time isn't known: never read as "now", and never as free to move.
+  // "open" = not started, or no game to wait for (a bye, or no NFL team).
+  function lockState(team, kickoffs, byes, nowUnix) {
+    var t = String(team == null ? "" : team).trim().toUpperCase();
+    if (!t || t === "FA" || (byes && byes[t])) return "open";
+    var k = kickoffs && Object.prototype.hasOwnProperty.call(kickoffs, t) ? Number(kickoffs[t]) : 0;
+    if (!(k > 0)) return "unknown";
+    return nowUnix >= k ? "started" : "open";
+  }
+
+  var api = { lockClock: lockClock, lockState: lockState, RANGES: RANGES, pickAccepts: pickAccepts, arrange: arrange, rangeProblems: rangeProblems, optimal: optimal };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.UPS_LINEUP_FLEX = api;
 })(typeof window !== "undefined" ? window : this);

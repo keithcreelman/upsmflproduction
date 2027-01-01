@@ -2845,7 +2845,8 @@
     var absDelta = Math.abs(deltaUsd || 0);
     return "\n\nThis-year cap change: " + sign + U.fmtUsdPrecise(absDelta) +
       "\nCap after this action: " + U.fmtUsdPrecise(newTotal) +
-      "\nRoom left: " + U.fmtUsdPrecise(newRoom) + " (" + newPct + "% of $300K cap)";
+      "\n" + (cap.capSay ? "Projected Cap Room: " : "Room left: ") + (cap.capUnavailable ? "not available" : U.fmtUsdPrecise(newRoom) + " (" + newPct + "% of $300K cap)") +
+      (cap.capSay ? "\n" + cap.capLines.join("\n") : "");
   }
 
   // The drop penalty as the sheet shows it. UNPRICED (the worker could not price it yet — front_office_penalty.js) is

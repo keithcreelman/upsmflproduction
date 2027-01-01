@@ -85,7 +85,7 @@ test("a form scraped from a page cannot send a session off MFL", async () => {
 });
 const ADMIN_PROBES = [["GET", "/admin/commish-settings"], ["POST", "/admin/commish-settings", { feature_flags: { WAIVERS_INAPP_ENABLED: true } }],
   ["GET", "/admin/config-health"], ["GET", "/admin/health-summary"], ["GET", "/admin/d1-status"], ["GET", "/admin/lineup/cases"],
-  ["POST", "/admin/auction/delete-test-lots", {}], ["POST", "/admin/auction/delete-test-nom-fines?before=2099-01-01", {}], ["GET", "/admin/salary-change-log"]];
+  ["POST", "/admin/auction/delete-test-lots", {}], ["POST", "/admin/auction/delete-test-nom-fines?before=2099-01-01", {}], ["GET", "/admin/salary-change-log"], ["GET", "/admin/salary-adjustments/unresolved"]];
 const q = (p, L, tok, year = "2026") => `${p}${p.includes("?") ? "&" : "?"}L=${L}&YEAR=${year}&MFL_USER_ID=${tok}`;
 test("production: commissioner of another league — the test league included — is nobody here, whatever ?L= says", async () => {
   for (const [m, p, body] of ADMIN_PROBES) {

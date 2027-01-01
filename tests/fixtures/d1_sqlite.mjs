@@ -44,8 +44,13 @@ export function makeD1(opts) {
 export function applyMigrations(d1, files) {
   // 0073 back-fills from the ETL-loaded src_contracts table; an empty one is exactly "no data" (its fallback branch handles that).
   if (files.some((f) => f.startsWith("0073_"))) d1.raw.exec("CREATE TABLE IF NOT EXISTS src_contracts (season INTEGER, player_id TEXT, contract_length INTEGER)");
-  for (const f of files) d1.raw.exec(fs.readFileSync(path.join(ROOT, "worker", "migrations", f), "utf8"));
+  const done = d1.applied || (d1.applied = new Set());      // a file runs once per database, as in production
+  for (const f of files) if (!done.has(f)) { done.add(f); d1.raw.exec(fs.readFileSync(path.join(ROOT, "worker", "migrations", f), "utf8")); }
 }
+// Cuts, nomination fines and lineup charges: every cap room figure and the trade cap check read these.
+export const CHARGE_MIGRATIONS = ["0056_ups_drop_events.sql", "0125_drop_events_cap_season.sql", "0127_drop_events_capfree_review.sql",
+  "0097_faa_nom_compliance.sql", "0128_faa_extra_nomination_ladder.sql",
+  "0129_lineup_compliance.sql", "0149_lineup_sat_announce_log.sql", "0171_lineup_rulings.sql", "0172_lineup_pick_reservation_state.sql"];
 export const THREE_WAY_MIGRATIONS = ["0077_ups_3way_trades.sql", "0078_ups_3way_notes.sql", "0079_ups_3way_extensions.sql", "0159_ups_3way_admin_cancel.sql",
   // the extension-eligibility authorities (tag lock, extension history, restructure history) and the execution ledger
   "0030_tag_master.sql", "0035_extension_master.sql", "0073_extension_master_contract_end_year.sql", "0047_restructure_submissions.sql", "0160_ups_trade_executions.sql"];

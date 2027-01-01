@@ -17,13 +17,13 @@ export const UTILITIES = Object.freeze([
   { id: 'ups-center', label: 'UPS Center', fold: 'f-ups' },
 ]);
 
-const injury = { key: 'injury:player-z:q', source: 'Game Day', kind: 'injury', text: 'Injury update: Sample Player Z (starter) is Questionable', link: { label: 'Game Day › Lineup', route: 'game-day' }, atMs: -70 * MIN };
+const injury = { key: 'injury:player-z:q', source: 'Game Day', kind: 'injury', text: 'Injury update: Sample Player Z (starter) is Questionable', link: { label: 'Game Day › My Matchup', route: 'game-day' }, atMs: -70 * MIN };
 const injuryDup = { ...injury, source: 'Injury report', atMs: -64 * MIN };
 const outbid = { key: 'outbid:player-m', source: 'Auctions', kind: 'outbid', text: 'Outbid update: Sample Player M, current bid $15,000', link: { label: 'Auctions › My bids', route: 'auctions' }, atMs: -20 * MIN };
-const lineup = { key: 'lineup:wk13:flex', source: 'Game Day', kind: 'required', text: 'Lineup: a starting slot is empty', link: { label: 'Game Day › Lineup', route: 'game-day' }, dueMs: 90 * MIN, why: 'a rule-defined obligation' };
+const lineup = { key: 'lineup:wk13:flex', source: 'Game Day', kind: 'required', text: 'Lineup: a starting slot is empty', link: { label: 'Game Day › My Matchup', route: 'game-day' }, dueMs: 90 * MIN, why: 'a rule-defined obligation' };
 const lineupDup = { ...lineup, source: 'Home' };
 const roster = { key: 'roster:active-limit', source: 'Front Office', kind: 'required', text: 'Roster: one player over the active limit after an injured reserve return', link: { label: 'Front Office › Roster', route: 'front-office' }, dueMs: 26 * HOUR, why: 'a rule-defined obligation' };
-const contract = { key: 'contract:deadline', source: 'Front Office', kind: 'required', text: 'Contract deadline: two decisions are due', link: { label: 'Front Office › Contract Actions', route: 'front-office' }, dueMs: 20 * HOUR, why: 'a deadline set in the calendar' };
+const contract = { key: 'contract:deadline', source: 'Front Office', kind: 'required', text: 'Contract deadline: two decisions are due', link: { label: 'Front Office › Decisions & Cap Plan', route: 'front-office' }, dueMs: 20 * HOUR, why: 'a deadline set in the calendar' };
 const otc = { key: 'draft:otc', source: 'Rookie Draft', kind: 'required', text: 'Rookie Draft: you are on the clock', link: { label: 'Rookie Draft › Draft Room', route: 'rookie-draft' }, dueMs: 8 * MIN, why: 'a live event that needs you now' };
 
 const okChecks = [
@@ -64,20 +64,20 @@ export const simAt = at;
 export function homeFixtures(viewingId) {
   const me = viewingId;
   return {
-    matchup: { week: 'Week 13', opponents: [{ franchiseId: OPP, projected: 112, kickoff: at(26 * HOUR) }], stakes: 'Win and you hold your place in the seeding. This is the seeding rule, not a prediction.' },
+    matchup: { week: 'Week 13', myProjected: 116, opponents: [{ franchiseId: me === OPP ? OPP2 : OPP, projected: 112, kickoff: at(26 * HOUR) }], stakes: 'Win and you hold your place in the seeding. This is the seeding rule, not a prediction.' },
     live: { event: 'Rookie Draft', round: 2, clockMs: 8 * MIN, note: 'No automatic pick is made for you. The draft clock follows the league vote.' },
     deadline: { title: 'Contract deadline checklist', items: [
       { text: 'Review two expiring contracts', dueMs: 20 * HOUR, state: 'open' },
       { text: 'Confirm your tag decision', dueMs: 20 * HOUR, state: 'open' },
       { text: 'Check your roster against the limit', dueMs: 26 * HOUR, state: 'done' },
     ] },
-    center: { lead: { section: 'Analysis', headline: 'Sample headline: how the week is shaping up', dek: 'A sample summary line that shows how a lead story reads on Home. It names no real result.', read: '6 min read', issued: at(-20 * HOUR) },
-      more: [{ section: 'Wire', headline: 'Sample item: roster moves across the league' }, { section: 'Wire', headline: 'Sample item: injury report summary' }, { section: 'Analysis', headline: 'Sample item: a look at the standings' }] },
+    center: { lead: { section: 'Analysis', headline: 'Week 13 · The race for the postseason', dek: 'The playoff picture is taking shape. This sample edition explores the matchups that could change the standings, the moves worth following and the draft stakes ahead.', read: '6 min read', issued: at(-20 * HOUR) },
+      more: [{ section: 'Matchups and the race for seeding', headline: 'Who’s hot, who’s fading' }, { section: 'This week’s roster developments', headline: 'The injury report' }, { section: 'Championship contenders', headline: 'The playoff picture' }, { section: 'The race for draft position', headline: 'Placement games' }, { section: 'What the next result means', headline: 'Picks and payouts' }, { section: 'Around the league', headline: 'The weekly rundown' }, { section: 'Position-by-position research', headline: 'Quarterback watch' }, { section: 'Recent transaction activity', headline: 'The trade desk' }] },
     snapshot: {
       record: { w: 7, l: 5, t: 0 },
       cap: { room: 8000, year: 2027, status: 'provisional' },
       deadMoney: { room: null, year: 2027 },                       // unknown stays unknown
-      contracts: { count: 18, tagCandidates: 2 },
+      contracts: { count: 18, endYear: 2026, tagCandidates: 2 },
       lineup: { saved: true },
       market: { nextRunMs: 44 * HOUR, pendingBids: 2, roster: { have: 30, max: 30 }, bidWarning: { capRoom: 8000 } },
       news: [

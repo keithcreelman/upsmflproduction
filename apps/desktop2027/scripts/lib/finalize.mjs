@@ -11,7 +11,7 @@ export const walkFiles = (dir) => readdirSync(dir).flatMap((n) => { const p = jo
 const hashAll = (dist) => walkFiles(dist).map((f) => { const b = readFileSync(f); return { path: relative(dist, f).split(sep).join('/'), sha256: sha256(b), bytes: b.length }; }).sort((a, b) => (a.path < b.path ? -1 : 1));
 
 /** `priorNotes`: release records of earlier builds ({record, html}) to carry forward, because each deploy replaces the whole site. */
-export function finalizeDist(dist, { kind = 'full', commit, dirty, builtAtMs = Date.now(), tests = null, previousCommit = null, changes = [], priorNotes = [] } = {}) {
+export function finalizeDist(dist, { kind = 'full', artwork = 'none', commit, dirty, builtAtMs = Date.now(), tests = null, previousCommit = null, changes = [], priorNotes = [] } = {}) {
   const out = (rel, data) => { const p = join(dist, rel); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, data); };
   out('_headers', headersFileText()); out('robots.txt', ROBOTS_TXT);
   if (kind === 'placeholder') out('index.html', placeholderHtml());
@@ -21,7 +21,7 @@ export function finalizeDist(dist, { kind = 'full', commit, dirty, builtAtMs = D
   const prefix = kind === 'placeholder' ? 'ph' : 'f0';
   const buildId = `${prefix}-${commit.slice(0, 8)}${dirty ? '-dev' : ''}-${digest.slice(0, 8)}`;
   const phases = kind === 'full' ? PHASES.filter((p) => p.built).map((p) => p.id) : [];
-  const stamp = { buildId, commit, dirty, builtAt, builtDate: builtAt.slice(0, 10), digest, tier: 'simulated', network: 'none', artwork: 'none', kind, phases, tests: kind === 'full' ? tests : null, files: core.length };
+  const stamp = { buildId, commit, dirty, builtAt, builtDate: builtAt.slice(0, 10), digest, tier: 'simulated', network: 'none', artwork, kind, phases, tests: kind === 'full' ? tests : null, files: core.length };
   if (kind === 'full') {
     const rec = releaseRecord(stamp, { previousCommit, changes });
     const notes = [rec, ...priorNotes.map((n) => n.record).filter((r) => r.buildId !== rec.buildId)].sort((a, b) => (a.builtAt < b.builtAt ? 1 : -1));
@@ -32,7 +32,7 @@ export function finalizeDist(dist, { kind = 'full', commit, dirty, builtAtMs = D
     out('phases/index.html', phasesHtml(stamp, notes));
     out('build/index.html', buildPageHtml(stamp));
   }
-  if (kind === 'full') out('build-info.js', `window.__UPS_BUILD__ = Object.freeze(${JSON.stringify({ buildId, commit, builtAt, builtDate: stamp.builtDate, digest, tier: 'simulated' })});\n`);
+  if (kind === 'full') out('build-info.js', `window.__UPS_BUILD__ = Object.freeze(${JSON.stringify({ buildId, commit, builtAt, builtDate: stamp.builtDate, digest, tier: 'simulated', artwork })});\n`);
   out('build.json', JSON.stringify(stamp, null, 2) + '\n');
   const all = hashAll(dist).filter((f) => f.path !== 'MANIFEST.sha256');
   out('MANIFEST.sha256', all.map((f) => `${f.sha256}  ${f.path}`).join('\n') + '\n');

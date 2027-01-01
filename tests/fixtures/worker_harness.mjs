@@ -9,7 +9,7 @@
 //   * MFL's documented tradeResponse rule: `revoke` only by the originator, `accept`/`reject`
 //     only by the target, and only while the trade is pending
 //   * pendingTrades is scoped to the cookie's franchise (an owner never sees other teams' offers)
-import { makeD1, applyMigrations, THREE_WAY_MIGRATIONS } from "./d1_sqlite.mjs";
+import { makeD1, applyMigrations, THREE_WAY_MIGRATIONS, CHARGE_MIGRATIONS } from "./d1_sqlite.mjs";
 await import("./register_md_loader.mjs");
 const worker = (await import("../../worker/src/index.js")).default;
 
@@ -27,6 +27,7 @@ export function makeWorkerEnv(over) {
   over = envOver;
   const db = makeD1({});
   applyMigrations(db, __migrations || THREE_WAY_MIGRATIONS);
+  applyMigrations(db, CHARGE_MIGRATIONS);
   db.raw.exec("CREATE TABLE IF NOT EXISTS discord_owners (franchise_id TEXT, active_owner TEXT, discord_user_id TEXT)");
   return {
     UPS_MFL_DB: db, TWB_OUTBOX_DB: db,
@@ -135,7 +136,9 @@ export function makeMfl(opts) {
         if (type === "rosters") {
           // a roster entry is a player id, or {id, salary, status} when a test needs a taxi/IR/priced player
           // (contractYear / contractStatus / contractInfo are served only when the test sets them; `salary: null` = MFL blank)
-          return json({ rosters: { franchise: Object.entries(st.rosters).map(([id, ps]) => ({ id, player: ps.map((p) => (typeof p === "object"
+          // (st.rostersByYear["2025"] = { fid: rows } serves another season's rosters)
+          const yr = (/\/(\d{4})\/export/.exec(url.pathname) || [])[1];
+          return json({ rosters: { franchise: Object.entries((st.rostersByYear && st.rostersByYear[yr]) || st.rosters).map(([id, ps]) => ({ id, player: ps.map((p) => (typeof p === "object"
             ? { id: p.id, salary: p.salary === null ? "" : String(p.salary == null ? 5000 : p.salary), status: p.status || "ROSTER", ...(p.contractYear != null ? { contractYear: String(p.contractYear) } : {}), ...(p.contractStatus ? { contractStatus: p.contractStatus } : {}), ...(p.contractInfo ? { contractInfo: p.contractInfo } : {}) }
             : { id: p, salary: "5000", status: "ROSTER" })) })) } });
         }
@@ -222,13 +225,17 @@ export function makeMfl(opts) {
   };
 }
 
+// Another server with nothing in its memory (a second instance, or the same one after a restart): pass it as opts.server, with the same env.
+let servers = 0;
+export const newServer = async () => (await import(`../../worker/src/index.js?server=${++servers}`)).default;
+
 // Drive the worker exactly as Cloudflare would.
 export async function callWorker(env, method, pathAndQuery, opts) {
   opts = opts || {};
   const url = "https://worker.test" + pathAndQuery;
   const headers = { ...(opts.body !== undefined ? { "Content-Type": "application/json" } : {}), ...(opts.headers || {}) };
   const waits = [];
-  const res = await worker.fetch(new Request(url, { method, headers, body: opts.body !== undefined ? (typeof opts.body === "string" ? opts.body : JSON.stringify(opts.body)) : undefined }),
+  const res = await (opts.server || worker).fetch(new Request(url, { method, headers, body: opts.body !== undefined ? (typeof opts.body === "string" ? opts.body : JSON.stringify(opts.body)) : undefined }),
     env, { waitUntil: (p) => waits.push(p), passThroughOnException() {} });
   await Promise.allSettled(waits);
   const text = await res.text();
@@ -258,3 +265,9 @@ export const quiet = () => {
   console.log = () => {}; console.warn = () => {}; console.error = () => {}; console.info = () => {};
   return () => { console.log = k.log; console.warn = k.warn; console.error = k.error; console.info = k.info; };
 };
+
+/** Makes a rostered player one whose contract ran out after last season, so he can be tagged: last season's rosters show him in his last year. */
+export function contractRanOut(mfl, id, priorSeason = "2025") {
+  for (const list of Object.values(mfl.st.rosters)) for (const p of list) if (String(p.id) === String(id)) p.contractYear = 1;
+  mfl.st.rostersByYear = { ...mfl.st.rostersByYear, [priorSeason]: structuredClone(mfl.st.rosters) };
+}

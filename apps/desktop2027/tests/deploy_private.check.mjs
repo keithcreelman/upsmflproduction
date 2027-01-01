@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { APP, read } from './lib/files.mjs';
 import { makeWorld, logLine, failedIds, pendingIds, COMMIT, NOW, TODAY } from './lib/fake_world.mjs';
 import * as dp from '../scripts/deploy_private.mjs';
+import { stageReview, reviewFiles } from '../scripts/lib/identity_review.mjs';
 import { finalizeDist } from '../scripts/lib/finalize.mjs';
 import { parseLog, formatLine, dropsOnDay, MAX_DROPS_PER_UTC_DAY } from '../scripts/lib/private_log.mjs';
 
@@ -117,15 +118,16 @@ test('refuses an expired, missing, too-short-lived or over-scoped token declarat
   withWorld({}, (w) => { fs.writeFileSync(w.tokenPath, JSON.stringify({ permissions: ['pages_edit'] })); expectFail(ev(w), 'token'); });
 });
 
-test('refuses a fourth drop in a UTC day (reads the private log); other days and rollbacks do not count; an unreadable log refuses', () => {
+test('refuses a seventh drop in a UTC day (reads the private log); other days and rollbacks do not count; an unreadable log refuses', () => {
   withWorld({}, (w) => {
     const d = w.stamp.digest;
     w.log([logLine(`${TODAY}T01:00:00Z`, 'attempt', 'd'.repeat(40), d), logLine(`${TODAY}T02:00:00Z`, 'attempt', 'e'.repeat(40), d), logLine('2026-12-20T23:00:00Z', 'attempt', 'f'.repeat(40), d)]);
-    const r2 = ev(w); assert.ok(!failedIds(r2).includes('daily_limit')); assert.match(r2.checks.find((c) => c.id === 'daily_limit').detail, /2 of 3/);
-    w.log([logLine(`${TODAY}T03:00:00Z`, 'attempt', 'a'.repeat(40), d)]);
+    const r2 = ev(w); assert.ok(!failedIds(r2).includes('daily_limit')); assert.match(r2.checks.find((c) => c.id === 'daily_limit').detail, /2 of 6/);
+    w.log([3, 4, 5].map((i) => logLine(`${TODAY}T0${i}:00:00Z`, 'attempt', 'a'.repeat(40), d))); assert.ok(!failedIds(ev(w)).includes('daily_limit'));
+    w.log([logLine(`${TODAY}T06:00:00Z`, 'attempt', 'a'.repeat(40), d)]);
     expectFail(ev(w), 'daily_limit');
   });
-  withWorld({}, (w) => { w.log([1, 2, 3].map((i) => logLine(`${TODAY}T0${i}:00:00Z`, 'attempt', 'd'.repeat(40), w.stamp.digest))); expectFail(ev(w), 'daily_limit'); assert.equal(MAX_DROPS_PER_UTC_DAY, 3); });
+  withWorld({}, (w) => { w.log([1, 2, 3, 4, 5, 6].map((i) => logLine(`${TODAY}T0${i}:00:00Z`, 'attempt', 'd'.repeat(40), w.stamp.digest))); expectFail(ev(w), 'daily_limit'); assert.equal(MAX_DROPS_PER_UTC_DAY, 6); });
   withWorld({}, (w) => { fs.mkdirSync(path.join(w.priv, 'deploy_log.md')); expectFail(ev(w), 'daily_limit'); });   // a directory where the log should be: unreadable
 });
 
@@ -199,7 +201,7 @@ test('--rollback <commit>: restores a stored build only if it matches a logged d
     expectFail(ev(w, ['--rollback', COMMIT]), 'rollback_known');                                              // nothing logged yet
     w.log([logLine('2026-12-15T10:00:00Z', 'deployed', COMMIT, 'b'.repeat(64))]); expectFail(ev(w, ['--rollback', COMMIT]), 'rollback_known');   // wrong digest
     w.log([logLine('2026-12-15T10:00:00Z', 'deployed', COMMIT, w.stamp.digest)]);
-    w.log([1, 2, 3].map((i) => logLine(`${TODAY}T0${i}:00:00Z`, 'attempt', 'd'.repeat(40), 'c'.repeat(64))));    // the daily limit is spent
+    w.log([1, 2, 3, 4, 5, 6].map((i) => logLine(`${TODAY}T0${i}:00:00Z`, 'attempt', 'd'.repeat(40), 'c'.repeat(64))));    // the daily limit is spent
     const r = ev(w, ['--rollback', COMMIT]); assert.deepEqual(failedIds(r), []); assert.equal(r.plan.rollback, COMMIT); assert.match(r.plan.command.join(' '), /--commit-hash a/);
     expectFail(ev(w, ['--rollback', 'e'.repeat(40)]), 'folder');                                              // not in the archive
     fs.writeFileSync(path.join(arch, 'js/app.js'), 'tampered');                                               // a tampered archive is refused like any other
@@ -257,4 +259,26 @@ test('release notes and pages stay neutral: a personal name in a commit subject 
   const { neutral } = await import('../scripts/lib/release_notes.mjs');
   assert.equal(neutral('docs: Keith ruling on A2'), 'docs: the commissioner ruling on A2');
   assert.equal(neutral('Keith Creelman signed off'), 'the commissioner signed off');
+});
+
+test('private identity review refuses an incomplete or altered pinned asset set and requires a review-mode test record',()=>withWorld({},w=>{
+ const st=JSON.parse(read(path.join(w.dist,'build.json')));
+ st.artwork='review';w.write('build.json',JSON.stringify(st));
+ expectFail(ev(w),'stamp_flags');expectFail(ev(w),'tests');
+}));
+
+test('private review: exact assets pass only with an explicit confirmation, and a changed export is refused',()=>{
+ const zip=process.env.UPS_IDENTITY_REVIEW_ZIP;
+ if(!zip){
+  // Even a file whose name is pinned is forbidden in an ordinary build.
+  return withWorld({},w=>{w.write(reviewFiles[0],'not artwork');expectFail(ev(w),'stamp_flags');});
+ }
+ withWorld({artwork:'review',beforeFinalize:d=>stageReview(d,zip)},w=>{
+  const r=ev(w);
+  assert.deepEqual(failedIds(r),[],JSON.stringify(r.checks));
+  fs.rmSync(w.confirmPath);
+  assert.ok(pendingIds(ev(w)).includes('confirmation'));
+  w.write(reviewFiles[0],'changed');
+  expectFail(ev(w),'stamp_flags');
+ });
 });

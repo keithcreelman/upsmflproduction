@@ -49,7 +49,7 @@
     "https://upsmflproduction.keith-creelman.workers.dev";
   var GH_BASE = "https://keithcreelman.github.io/upsmflproduction";
   // Version stamp for the lazy-loaded FO modules. Bump when the mirrors change.
-  var MOD_V = "2026-07-26-myac-faa";
+  var MOD_V = "2026-12-28-tag-check";
 
   // ── small helpers ──────────────────────────────────────────────────────
   function safeStr(v) { return v == null ? "" : String(v).trim(); }

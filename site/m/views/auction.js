@@ -1151,7 +1151,8 @@
         '<div class="ups-m-auc-trow head"><span>Team</span><span>Funds</span><span>27-man</span><span>35-man</span></div>' +
         rows.map(function (r) {
           return '<div class="ups-m-auc-trow' + (U.pad4(r.franchise_id) === viewerFid ? ' me' : '') + '">' +
-            '<span class="tn">' + U.escapeHtml(r.franchise_name || franchiseName(r.franchise_id)) + '</span>' +
+            '<span class="tn">' + U.escapeHtml(r.franchise_name || franchiseName(r.franchise_id)) +
+              (r.cap_charges ? '<small style="display:block;white-space:normal;">' + U.escapeHtml(r.cap_charges.notes.join(" · ")) + '</small>' : '') + '</span>' +
             '<span>' + usdK(r.available_funds_dollars) + '</span>' +
             '<span>' + usdK(r.scenario_27_max_bid) + '</span>' +
             '<span>' + usdK(r.scenario_35_max_bid) + '</span>' +

@@ -76,7 +76,7 @@ const H26 = fo.body();
 test("wired: a 'Salary Adjustments' tab, its section, the dispatcher, and a new FO stamp", () => {
   t.match(FO_HTML, /<button data-tab="saladj">Salary Adjustments<\/button>/);
   t.match(FO_HTML, /<section class="fo-section" data-section="saladj">[\s\S]*?<div id="fo-saladj-body"><\/div>/);
-  t.match(FO_SRC, /else if \(key === "saladj"\) renderSalaryAdjustmentsTab\(\);/);
+  t.match(FO_SRC, /else if \(key === "saladj"\) \{ renderUnresolvedCharges\(\); renderSalaryAdjustmentsTab\(\); \}/);
   // the tab shipped in v1.40.0; any later FO stamp still carries it
   const stamp = /front_office\.js\?v=(\d{4})\.(\d\d)\.(\d\d)\.v1\.(\d+)\.(\d+)/.exec(FO_HTML);
   t.ok(stamp && (Number(stamp[4]) > 40 || (Number(stamp[4]) === 40 && Number(stamp[5]) >= 0)) && `${stamp[1]}${stamp[2]}${stamp[3]}` >= "20261006", "FO stamp at or after 2026.10.06.v1.40.0");
@@ -144,10 +144,10 @@ test("filters: Team and Type narrow the list; 2027 shows the booked penalties", 
   await fo.c.render();
   const h27 = fo.body();
   t.equal((h27.match(/data-saladj-id="/g) || []).length, 16);
-  t.match(h27, /Booked for 2027 — owed now, posts to MFL at the 2027 rollover\./);
+  t.match(h27, /Booked for 2027 — owed now, charged on MFL after the 2027 rollover, once the commissioner releases it\./);
   const jonnu = h27.split('data-saladj-id="').find((x) => x.includes("Jonnu Smith"));
   t.match(jonnu, /Original 3 yrs · TCV \$18,000 · GTD \$13,500 · Earned \$6,000/);
-  t.match(jonnu, />ledger</, "not on MFL yet");
+  t.match(jonnu, />Owed</, "not on MFL yet");
   const levis = h27.split('data-saladj-id="').find((x) => x.includes("Will Levis"));
   t.match(levis, /Earned —/, "no D1 earned figure → a dash, not a number");
   t.equal(fo.fetched.length, 1, "one fetch serves both years and every filter");
@@ -174,6 +174,17 @@ test("a half-posted settlement: owners see the posted row; the held half is a co
   t.ok(!/pending|half-posted|Commish/.test(owner.body()), "an owner sees no held-half note");
   const admin = makeFo({ isAdmin: true, configured: true, franchise_id: "0000" }); admin.c.STATE.saladjData = halfLedger; await admin.c.render();
   t.match(admin.body(), /👑 Commish: 1 trade settlement is half-posted — L\.A\. Looks ↔ Gride \(Jul 22, 2026\): Gride -\$10,000 posted; L\.A\. Looks \+\$10,000 pending\./);
+});
+
+test("a waived half: a commish-only record, not something pending", async () => {
+  const L = JSON.parse(JSON.stringify(LEDGER));
+  Object.assign(L.review, { unsettled_traded_salary: [], partially_settled_traded_salary: [], waived_traded_salary: [{ traded_at_iso: "2026-07-22T18:52:47.000Z", waived_on: "2026-12-23",
+    posted: { franchise_id: "0003", franchise_name: "Gride", amount: -10000 }, waived: { franchise_id: "0001", franchise_name: "L.A. Looks", amount: 10000 } }] });
+  const owner = makeFo(null); owner.c.STATE.saladjData = L; await owner.c.render();
+  t.ok(!/waived|Commish/.test(owner.body()), "an owner sees no note");
+  const admin = makeFo({ isAdmin: true, configured: true, franchise_id: "0000" }); admin.c.STATE.saladjData = L; await admin.c.render();
+  t.match(admin.body(), /👑 Commish: \$10,000 of traded salary for L\.A\. Looks \(Jul 22, 2026 trade with Gride\) was waived by commissioner ruling on Dec 23, 2026\./);
+  t.ok(!/pending|half-posted/.test(admin.body()));
 });
 
 await run("front_office_salary_adjustments_tab");

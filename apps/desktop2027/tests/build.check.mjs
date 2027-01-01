@@ -61,7 +61,7 @@ test('every generated page has the build ID in its footer; the phases page lists
   for (const p of ['phases/index.html', 'build/index.html', 'releases/index.html', `releases/${st.buildId}/index.html`]) { const h = read(path.join(DIST, p)); assert.match(h, new RegExp(`<footer class="ufoot">[\\s\\S]*Build ${st.buildId} · ${st.builtDate}`), p); }
   const ph = read(path.join(DIST, 'phases/index.html'));
   for (const m of ['M0', 'M1', 'M2', 'M3', 'M4', 'M5', 'M6']) assert.match(ph, new RegExp(`<b>${m} · `), m);
-  assert.match(ph, /In this build · Simulated/); assert.match(ph, /Not built yet/); assert.match(ph, new RegExp(`href="../releases/${st.buildId}/"`));
+  assert.match(ph, /In this build · Simulated/); assert.match(ph, /M6 · Game Day[\s\S]*?In progress · Simulated/); assert.match(ph, new RegExp(`href="../releases/${st.buildId}/"`));
   assert.match(read(path.join(DIST, 'releases/index.html')), new RegExp(`<a href="${st.buildId}/">`));
   const note = read(path.join(DIST, `releases/${st.buildId}/index.html`));
   for (const sec of ['Commit', 'Tests', 'What changed since the previous build', 'Not verified', 'Roll back']) assert.match(note, new RegExp(sec), sec);

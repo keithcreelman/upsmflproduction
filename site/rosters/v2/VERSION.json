@@ -1,8 +1,8 @@
 {
   "module": "front_office_v2",
-  "version": "2.2.2",
-  "released": "2026-11-14",
-  "checkpoint": 18,
-  "scope": "Rosters: default order is by position (QB, RB, WR, TE, K, P, DL, LB, DB) with IR then Taxi at the bottom, on both Performance and Contract; a column tap still sorts by that column.",
+  "version": "2.2.4",
+  "released": "2026-12-23",
+  "checkpoint": 20,
+  "scope": "The page stays on the season being played across New Year. If the active season can't be read, it says so and loads nothing.",
   "next": "Extend the next-season ledger route to cover 2+ years out if a future need requires it; Full contract-history performance, Trade Hub player preselect, 2027 tag-VALUE projection (parked until season start)"
 }

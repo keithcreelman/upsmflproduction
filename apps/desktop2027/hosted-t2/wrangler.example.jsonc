@@ -1,0 +1,13 @@
+// Example only. No production routes, dev subdomain, public previews, or schedule.
+{
+  "name": "ups-desktop2-observation-test",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": {"crons": []},
+  "vars": {"OBSERVATION_ENABLED": "no"},
+  "durable_objects": {"bindings": [{"name":"OBSERVATION_STORE","class_name":"LeagueObservation"}]},
+  "migrations": [{"tag":"v1","new_sqlite_classes":["LeagueObservation"]}]
+}

@@ -24,7 +24,9 @@ console.log('\n== TAG PRICE: canon C8-A, bump base is the DEADLINE SNAPSHOT only
 for (const [label,file] of [['mobile submit','site/m/front_office_tag_submit.js'],
                             ['roster workbench','site/rosters/roster_workbench.js']]) {
   const fn=extractFn(file,'effectiveTagSalaryForRow');
-  const f=new Function('safeInt','safeStr', fn+'; return effectiveTagSalaryForRow;')(safeInt,safeStr);
+  // effectiveTagSalaryForRow calls the exact-arithmetic helper that lives beside it in the same file
+  const bump=extractFn(file,'tagBumpFloor');
+  const f=new Function('safeInt','safeStr', bump+'\n'+fn+'; return effectiveTagSalaryForRow;')(safeInt,safeStr);
   // Malik Willis: deadline AAV $2K, claimed in-season for $37K, tier price $16K.
   // Canon says $16K. The bug priced him at $41K.
   t(label+' — Willis (deadline $2K, current $37K, tier $16K)',
@@ -35,6 +37,12 @@ for (const [label,file] of [['mobile submit','site/m/front_office_tag_submit.js'
   // Mahomes back-load: AAV $54K deadline, loaded Y2 salary $68K -> salary must not enter
   t(label+' — Mahomes BL (deadline AAV $54K, loaded salary $68K)',
     f({tag_base_bid:50000, tag_salary:50000, prior_aav_week1:54000, aav:54000, salary:68000, prior_salary_week1:68000}), 60000);
+  // Exact arithmetic (Keith 2026-12-09): $50,000 + 10% is exactly $55,000, not $56,000;
+  // one dollar above still rounds up. The old `* 1.1` float math gave $56,000 for both.
+  t(label+' — exact $50,000 baseline -> $55,000',
+    f({tag_base_bid:16000, tag_salary:16000, prior_aav_week1:50000, aav:50000}), 55000);
+  t(label+' — $50,001 baseline -> $56,000',
+    f({tag_base_bid:16000, tag_salary:16000, prior_aav_week1:50001, aav:50001}), 56000);
   // absent from the snapshot -> no baseline, tier price governs
   t(label+' — no deadline snapshot -> tier price',
     f({tag_base_bid:16000, tag_salary:16000, prior_aav_week1:0, aav:37000, salary:37000}), 16000);

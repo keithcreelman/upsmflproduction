@@ -24,6 +24,9 @@ This public repository is the UPS platform source. Do not store private chat, cr
 - Before claiming release, distinguish local tests, CI, deployed asset/worker, and authenticated owner behavior. Do not perform a real roster, cap, trade, or Discord write as a smoke test.
 - Keep draft PRs reviewable. Present the exact diff, preview, test result, and remaining risk before merging or publishing. Keith makes league-rule, production-setting, financial-data, publication, and final release decisions.
 
+## Historical ownership: required for every claim about a person
+Look up past owners by season and franchise id in `data/history/franchise_ownership_register.json`. Never use today's owner of a franchise id for an earlier season, and never add a special case to make a check pass. Tom Roussin won the 2010 title; Keith Creelman has no title. Rules: `data/history/README.md`.
+
 ## Database queries (D1): efficiency is required
 Production D1 is shared and metered. Keith wants to return to Cloudflare's Free plan: 5M rows read and 100k rows written per day. Write every query and every write as if that limit applies. Rules and examples are in `docs/D1_QUERY_RULES.md`. The essentials:
 - **Measure before shipping** a new or changed query: `rows_read` from `wrangler d1 execute ups-mfl-db --remote --json --command "…"` (meta) and `EXPLAIN QUERY PLAN`. Filter and join only on indexed columns. Over ~100k rows per run needs an index, a precompute or a stored copy, and a note in the PR.

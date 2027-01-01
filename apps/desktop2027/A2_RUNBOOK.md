@@ -28,7 +28,7 @@ Setup used by every Claude command (zsh): `cf() { CLOUDFLARE_API_TOKEN="$(securi
 | C6 | Claude | Only after K8: write a new `.deploy_confirmed` for the M0 build ID, then `UPS_DESKTOP2_DEPLOY_APPROVED=1 cf node apps/desktop2027/scripts/deploy_private.mjs --execute`, then repeat C5. |
 | K9 | Keith | **iPhone first sign-in** (below). Reply "I'm in, build ID shown." |
 | C7 | Claude | Give Keith the link and what to tap; write the private log entry is automatic. Optional signed-in header check: Keith saves the `CF_Authorization` cookie value to a mode-600 file, then `node apps/desktop2027/scripts/verify_private_deploy.mjs <address> --cookie-file <file> --require-signed-in` (confirms `/build.json` equals the local build and `Cache-Control: no-store`). |
-| K10 | Keith | Only if you want routine drops: say the standing-authorization sentence from proposal section 5 (30 days, at most 3 drops per UTC day). Claude then writes `~/Code/MFL/ups3_research_private/gate1c/ds/a2_standing_authorization.json` with `granted_utc`, `expires_utc` (30 days) and `"first_m0_approved": true`. |
+| K10 | Keith | Only if you want routine drops: say the standing-authorization sentence from proposal section 5 (30 days, at most 6 drops per UTC day). Claude then writes `~/Code/MFL/ups3_research_private/gate1c/ds/a2_standing_authorization.json` with `granted_utc`, `expires_utc` (30 days) and `"first_m0_approved": true`. |
 
 ## iPhone first-sign-in check (Keith)
 1. Open `https://ups-desktop2-test.pages.dev` in Safari. **Expect:** a Cloudflare sign-in page asking for your email, not the site.

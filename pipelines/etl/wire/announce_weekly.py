@@ -75,6 +75,7 @@ def main():
     ap.add_argument("--season", type=int, default=2026)
     ap.add_argument("--week", type=int, required=True)
     ap.add_argument("--text-file", required=True, help="Keith's approved wording; {url} marks the link")
+    ap.add_argument("--image", default=os.path.basename(HERO), help="file name in site/wire/images for the embed (default: the UPS Center hero)")
     ap.add_argument("--send", action="store_true", help="post for real (default: dry run)")
     a = ap.parse_args()
 
@@ -99,6 +100,12 @@ def main():
     assert code == 200 and ent and all(x.get("status") == "live" for x in ent), ent
     say("1. %s is live and byte-identical to origin/main" % aid)
 
+    assert re.fullmatch(r"[A-Za-z0-9_-]+\.(jpg|png|gif)", a.image), "--image is a file name in site/wire/images"
+    image = PAGES + "images/" + a.image
+    with urllib.request.urlopen(urllib.request.Request(image, headers={"User-Agent": "ups-wire-announce/1.0"}), timeout=30) as r:
+        assert r.status == 200 and r.headers.get("Content-Type", "").startswith("image/"), "embed image is not live: %s" % image
+    say("   embed image is live: %s" % image)
+
     # 2. guard: right channel, live, never announced
     rc, out = preflight(a.season, a.week)
     say("2. preflight --stage announce --channel #ups-wire (exit %d): %s" % (rc, out.splitlines()[-1] if out else ""))
@@ -107,7 +114,7 @@ def main():
     dek = text_of(re.search(r'<p class="wire-dek">[\s\S]*?</p>', page).group(0))
     secs = re.findall(r'<section class="wire-sec"[\s\S]*?</section>', page)
     context = "%s (%s)\n%s\n\n%s" % (title, url, dek, "\n\n".join(text_of(x) for x in secs))
-    embed = {"type": "rich", "title": title, "url": url, "description": dek, "color": 6242170, "image": {"url": HERO}}
+    embed = {"type": "rich", "title": title, "url": url, "description": dek, "color": 6242170, "image": {"url": image}}
     payload = {"content": content, "embeds": [embed], "allowed_mentions": {"parse": []}}
     say("channel: #ups-wire (%s)" % CHANNEL)
     say("payload:\n" + json.dumps(payload, indent=1, ensure_ascii=False))

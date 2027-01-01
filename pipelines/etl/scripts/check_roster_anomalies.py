@@ -62,13 +62,19 @@ since the previous snapshot — and a LOAD_ROSTERS-caused disappearance is
 ALWAYS reported even though a transaction technically "explains" it, because a
 silent bulk roster import is precisely the thing we were blind to.
 
+WHY AN OLD SNAPSHOT FAILS THE RUN (2026-12-23): when the daily snapshot job stops
+saving, the two newest folders stop changing, and comparing them again would
+report "0 drops" every day. The nightly run therefore fails (exit 2, nothing
+compared) when the newest snapshot is more than MAX_SNAPSHOT_AGE old. Naming
+--prev and --curr skips this: that is a deliberate look at past days.
+
 MFL-API-native via the committed snapshots — no local DB. CI-runnable. The only
 network call is a best-effort player-NAME lookup for already-flagged ids
 (`--no-network` disables it); it never affects what is or isn't flagged.
 """
 from __future__ import annotations
 import argparse, json, os, re, sys, urllib.error, urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 try:  # ET is for human-readable alert timestamps only; never gates a finding.
@@ -79,6 +85,10 @@ except Exception:  # pragma: no cover - no tzdata on the runner
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SNAP_DIR = REPO_ROOT / "data" / "mfl-snapshots"
+
+# One daily run plus slack. In the last 182 runs (through 2026-12-23) the newest
+# snapshot was never more than 10 hours old when this check started.
+MAX_SNAPSHOT_AGE = timedelta(hours=26)
 
 PID_RE = re.compile(r"\b(\d{3,7})\b")
 
@@ -561,7 +571,37 @@ def two_latest(snap_dir: Path):
     return dates[-2], dates[-1]
 
 
-def main() -> int:
+def snapshot_taken_at(snap: Path) -> datetime:
+    """When a snapshot was taken (`taken_at_utc`, written since 2026-12).
+
+    An older folder has only its date, so it counts from the START of that day:
+    the oldest it can be, never younger than it really is.
+    """
+    meta = read_json(snap / "_snapshot_meta.json", f"{snap.name}/_snapshot_meta.json")
+    stamp = meta.get("taken_at_utc") if isinstance(meta, dict) else None
+    try:
+        if stamp is None:
+            return datetime.strptime(snap.name, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        return datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError) as e:
+        raise UnreadableInput(f"{snap.name} has no readable time taken ({stamp!r}): {e}") from e
+
+
+def require_fresh(snap: Path, now: datetime) -> None:
+    """Refuse a newest snapshot that is too old to say anything about today."""
+    taken = snapshot_taken_at(snap)
+    age = now - taken
+    hours = age.total_seconds() / 3600
+    if age > MAX_SNAPSHOT_AGE:
+        raise UnreadableInput(
+            f"the newest snapshot ({snap.name}, taken {taken:%Y-%m-%d %H:%M} UTC) is {hours:.1f} hours old, "
+            f"over the {MAX_SNAPSHOT_AGE.total_seconds() / 3600:.0f}-hour limit — the daily snapshot job has "
+            "stopped saving (see mfl-daily-snapshot.yml)")
+    if hours < -1:
+        raise UnreadableInput(f"the newest snapshot ({snap.name}) is dated {-hours:.1f} hours in the future")
+
+
+def main(now: datetime | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--prev")
     ap.add_argument("--curr")
@@ -585,6 +625,8 @@ def main() -> int:
         prev_d, curr_d = pair
 
     try:
+        if not (args.prev and args.curr):
+            require_fresh(snap_dir / curr_d, now or datetime.now(timezone.utc))
         prev = load_rosters(snap_dir / prev_d)
         curr = load_rosters(snap_dir / curr_d)
         prev_txs = read_transactions(snap_dir / prev_d)

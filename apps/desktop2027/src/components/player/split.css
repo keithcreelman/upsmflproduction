@@ -1,0 +1,14 @@
+/* A player's games in four parts. Two blues are the weeks good enough to start, two grays the ones that weren't. The words and counts say the same thing. */
+.split-bar { display:block; inline-size:100%; block-size:var(--ups-space-3); } .split-bar.is-tall { block-size:var(--ups-space-6); }
+.split-bar rect { stroke:var(--ups-color-surface-raised); stroke-width:var(--ups-border-width-hairline); }
+.split-bar .is-boom { fill:var(--ups-split-boom); } .split-bar .is-start { fill:var(--ups-split-start); } .split-bar .is-below { fill:var(--ups-split-below); } .split-bar .is-bust { fill:var(--ups-split-bust); }
+.split-key { display:inline-block; flex:none; inline-size:var(--ups-space-4); block-size:var(--ups-space-4); margin-inline-end:var(--ups-space-2); border-radius:var(--ups-radius-control); vertical-align:middle; }
+.split-key.is-boom { background:var(--ups-split-boom); } .split-key.is-start { background:var(--ups-split-start); } .split-key.is-below { background:var(--ups-split-below); } .split-key.is-bust { background:var(--ups-split-bust); }
+.split-legend { display:inline-flex; flex-wrap:wrap; gap:0 var(--ups-space-4); }
+.split-cell { display:inline-grid; gap:var(--ups-space-1); min-inline-size:16ch; justify-items:stretch; line-height:var(--ups-lh-tight); text-align:right; } .split-cell small { color:var(--ups-color-text-secondary); font-weight:var(--ups-weight-regular); }
+.split-panel { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); gap:var(--ups-space-6); align-items:center; margin-block:var(--ups-space-4); } .split-pair { display:grid; gap:var(--ups-space-2); } .split-pair small:not(:first-child) { margin-block-start:var(--ups-space-3); }
+.split-panel table { inline-size:100%; border-collapse:collapse; } .split-panel :is(th,td) { padding:var(--ups-space-2) var(--ups-space-3); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); text-align:right; font-weight:var(--ups-weight-regular); vertical-align:top; }
+.split-panel thead th { color:var(--ups-color-text-secondary); font-size:var(--ups-size-small); } .split-panel tbody th { text-align:left; } .split-name { display:flex; align-items:baseline; } .split-panel tbody small { display:block; color:var(--ups-color-text-secondary); }
+@media (width < 820px) { .split-panel { grid-template-columns:minmax(0,1fr); gap:var(--ups-space-4); } }
+@media (width < 600px) { .is-list .split-cell { min-inline-size:0; inline-size:100%; text-align:start; } }
+.split-short { display:grid; gap:var(--ups-space-2); margin-block-start:var(--ups-space-5); } .split-short .split-bar { block-size:var(--ups-space-5); } .split-short .split-legend { color:var(--ups-color-text-secondary); font-size:var(--ups-size-small); }

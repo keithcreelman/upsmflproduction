@@ -141,8 +141,8 @@
             '<div class="val">' + U.fmtUsd(cap.capTotal) + '</div>' +
           '</div>' +
           '<div class="ups-m-cap-kv">' +
-            '<div class="lbl">Cap Room</div>' +
-            '<div class="val ' + capRoomClass + '">' + U.fmtUsd(cap.capRoom) + '</div>' +
+            '<div class="lbl">' + (cap.capSay ? "Effective Cap Room" : "Cap Room") + '</div>' +
+            '<div class="val ' + capRoomClass + '">' + (cap.capUnavailable ? "Not available" : U.fmtUsd(cap.capRoom)) + '</div>' +
           '</div>' +
         '</div>' +
         '<div class="ups-m-cap-bar"><div class="ups-m-cap-bar-fill ' + (overCap ? "over" : "") + '" style="width:' + pct + '%"></div></div>' +
@@ -154,6 +154,7 @@
           (cap.taxiCount ? '<span class="chip">' + cap.taxiCount + ' Taxi · ' + U.fmtUsd(cap.taxiSalary) + ' off-cap</span>' : '') +
           adjLine +
         '</div>' +
+        (cap.capSay ? window.UPS_FRONT_OFFICE_CAP.capLinesHtml(cap) : "") +
       '</div>';
   }
 
@@ -294,7 +295,7 @@
         fid: f.id,
         name: f.name,
         capTotal: cap.capTotal || 0,
-        capRoom: cap.capRoom || 0,
+        capRoom: cap.capRoom || 0, capSay: cap.capSay, capUnavailable: cap.capUnavailable, capLines: cap.capLines,
         capAmount: cap.capAmount || 0,
         pct: cap.pct || 0,
         rosterCount: cap.rosterCount || 0,
@@ -354,9 +355,10 @@
           (r.adjustmentTotal ? ' <span class="tag adj">Adj ' + (r.adjustmentTotal > 0 ? "+" : "−") +
             U.fmtUsd(Math.abs(r.adjustmentTotal)) + '</span>' : '') +
           limitChips +
+          (r.capSay ? window.UPS_FRONT_OFFICE_CAP.capLinesHtml({ capSay: true, capLines: ["Effective Cap Room: " + (r.capUnavailable ? "not available" : U.fmtUsd(r.capRoom))].concat(r.capLines) }) : "") +
         '</div>' +
         '<div class="num">' + U.fmtUsd(r.capTotal) + '</div>' +
-        '<div class="num ' + roomClass + '">' + U.fmtUsd(r.capRoom) + '</div>' +
+        '<div class="num ' + roomClass + '">' + (r.capUnavailable ? "—" : U.fmtUsd(r.capRoom)) + '</div>' +
         '<div class="num">' + (r.expiring > 0 ? U.fmtUsd(r.expiring) : '—') + '</div>' +
         '<div class="num">' + r.pct + '%</div>' +
         '<div class="num">' + r.activeCount + '/' + r.rosterCount + '</div>' +

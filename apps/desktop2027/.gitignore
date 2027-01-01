@@ -2,4 +2,5 @@ dist/
 deploy_config.json
 .deploy_confirmed
 .test_result.json
+.test_failures/
 dist-placeholder/

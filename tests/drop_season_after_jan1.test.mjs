@@ -98,6 +98,7 @@ function playerScores(w, year) {
 const liveWeek = (year) => { let w = 1; for (let k = 1; k <= 18; k++) if (Number(nflSchedule(k, year).nflSchedule.matchup[0].kickoff) * 1000 <= NOW) w = k; return w; };
 const DISCORD = { posts: [] };
 const IMPORTS = [];
+const ADJ = {};                        // MFL's own salary-adjustment list, per league year: an import ADDS to it
 const json = (o, s) => new Response(JSON.stringify(o), { status: s || 200, headers: { "content-type": "application/json" } });
 const notFound = () => new Response(NOT_FOUND_HTML, { status: 404, headers: { "content-type": "text/html" } });
 globalThis.fetch = async (input, init) => {
@@ -110,7 +111,10 @@ globalThis.fetch = async (input, init) => {
     const year = (u.pathname.match(/\/(\d{4})\//) || [])[1];
     const Y = MFL[year];
     if (!Y || Y.state === "404") return notFound();                                   // MFL hasn't opened that year at all
-    if (/\/import$/.test(u.pathname)) { IMPORTS.push(year + ":" + String(init?.body || "").slice(0, 200)); return new Response("<status>OK</status>", { status: 200 }); }
+    if (/\/import$/.test(u.pathname)) {
+      IMPORTS.push(year + ":" + String(init?.body || "").slice(0, 200));
+      for (const m of (new URLSearchParams(String(init?.body || "")).get("DATA") || "").matchAll(/franchise_id="(\d+)" amount="(-?\d+)" explanation="([^"]*)"/g)) (ADJ[year] = ADJ[year] || []).push({ franchise_id: m[1], amount: m[2], description: m[3] });
+      return new Response("<status>OK</status>", { status: 200 }); }
     const type = u.searchParams.get("TYPE");
     if (type === "nflSchedule") return json(nflSchedule(Number(u.searchParams.get("W")), Number(year)));
     if (type === "injuries") return json({ injuries: { injury: [] } });
@@ -130,7 +134,7 @@ globalThis.fetch = async (input, init) => {
     if (type === "playerScores") return json(playerScores(Number(u.searchParams.get("W")), Number(year)));
     if (type === "players") return json({ players: { player: [["18000", "Pickup, Late"], ["18003", "Drop, Gap"], ["18004", "Drop, Outage"], ["19000", "Auction, Vet"]].map(([id, name]) => ({ id, name, position: "WR", team: "KCC" }))
       .concat(["KCC", "BAL", "BUF", "MIA", "NYG", "DAL"].map((tm) => ({ id: "T_" + tm, name: "Team, " + tm, position: "PK", team: tm }))) } });
-    if (type === "salaryAdjustments") return json({ salaryAdjustments: { salaryAdjustment: [] } });
+    if (type === "salaryAdjustments") return json({ salaryAdjustments: { salaryAdjustment: ADJ[year] || [] } });
     return json({ error: "test: no such export " + type }, 503);
   }
   return json({ error: "test: no such call " + u.hostname }, 503);
@@ -192,6 +196,8 @@ async function tick(env) {
 }
 const rowsOf = (db, pid) => db.raw.prepare("SELECT * FROM ups_drop_events WHERE player_id = ? ORDER BY id").all(pid).map((r) => ({ ...r }));
 const allRows = (db) => db.raw.prepare("SELECT * FROM ups_drop_events ORDER BY id").all().map((r) => ({ ...r }));
+const POSTED_COLS = ["posted_to_mfl", "posted_at_utc", "posted_amount", "posted_explanation"];
+const unposted = (rows) => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !POSTED_COLS.includes(k))));   // a row minus its "posted" marks
 const priced = (r) => ({ season: r.season, earned: r.earned_to_date, guaranteed: r.guaranteed_amount, penalty: r.penalty_amount, basis: r.penalty_basis, applies_to_season: r.applies_to_season });
 const nextSeasonLedger = async (env, y) => {
   const res = await worker.fetch(new Request(`https://w.test/api/cap-adjustments/next-season?L=74598&YEAR=${y}`), env, { waitUntil() {}, passThroughOnException() {} });
@@ -297,7 +303,7 @@ test("a4. Wed 2027-01-06 (Week 17 complete, before Week 18): the same $20K deal 
 });
 
 // ═════════ c. MFL rolls the league over to 2027 ═════════
-test("c1. Feb 15 2027, MFL creates the 2027 league: the tick runs as 2027 — no 2026 row changes season, nothing re-recorded", async () => {
+test("c1. Feb 15 2027, MFL creates the 2027 league: the tick runs as 2027 — no 2026 row changes season, nothing re-recorded; the $5,000 owed on the 2027 cap is held until released, then charged once", async () => {
   MFL["2027"] = { state: "ok", leagueState: "ok", history: historyTo(2027), txs: [] };
   MFL["2026"].history = historyTo(2027);                    // renewing lists the new year in every linked year's history
   NOW = RealDate.parse("2027-02-15T15:05:00Z");
@@ -305,7 +311,16 @@ test("c1. Feb 15 2027, MFL creates the 2027 league: the tick runs as 2027 — no
   const k = await tick(envA);
   t.deepEqual(k.drops.map((c) => [c.path, c.year]), DROP_ROUTES.map((p) => [p, "2027"]));
   t.equal(k.of("scan-and-record").status, 200);
-  t.deepEqual(allRows(dbA), before, "the 2026 rows are byte-identical (season 2026, applies_to_season 2027)");
+  // The five-minute job must not send carried money on its own: it is held, loudly, until a person releases it for 2027.
+  t.deepEqual([k.of("post-mfl").body.carried_in.owed, k.of("post-mfl").body.carried_in.blocked], [1, "carried_posting_not_enabled"]);
+  t.ok(k.errors.some((e) => /money carried from 2026 ON HOLD, not charged on MFL/.test(e)), "said so: " + k.errors.join(" | ").slice(0, 300));
+  t.deepEqual(IMPORTS, []); t.deepEqual(allRows(dbA), before, "held: the 2026 rows are byte-identical");
+  envA.CARRIED_CHARGES_POST_SEASON = "2027";
+  NOW = RealDate.parse("2027-02-15T15:10:00Z");
+  await tick(envA);
+  t.deepEqual(unposted(allRows(dbA)), unposted(before), "the 2026 rows keep everything but their posted marks (season 2026, applies_to_season 2027)");
+  t.deepEqual([IMPORTS.length, ADJ["2027"].map((a) => [a.franchise_id, a.amount])], [1, [["0005", "5000"]]], "on the 2027 league's list, not 2026's");
+  t.deepEqual(allRows(dbA).map((r) => [r.player_id, r.posted_to_mfl, r.posted_amount]), [["18000", 1, 5000], ["18003", 0, null]]);
   t.equal(DISCORD.posts.length, d0);
 });
 test("c2. Fri 2027-08-20, after the 2027 FA Auction opened: a 2027 auction contract dropped is season 2027, booked to 2028, as before", async () => {
@@ -324,6 +339,7 @@ test("c2. Fri 2027-08-20, after the 2027 FA Auction opened: a 2027 auction contr
   t.deepEqual(priced(rows[0]), { season: "2027", earned: 0, guaranteed: 7500, penalty: 7500, basis: "guarantee_minus_earned", applies_to_season: 2028 });
   t.equal(DISCORD.posts.length, d0 + 1); t.match(JSON.stringify(DISCORD.posts.at(-1)), /Drop: Vet Auction[\s\S]*Cap Penalty: \$7\.5K/);
   t.deepEqual(allRows(dbA).filter((r) => r.player_id !== "19000"), before, "the 2026 rows are still untouched");
+  t.equal(IMPORTS.length, 1, "the carried $5,000 is not charged again");
   t.deepEqual(allRows(dbA).map((r) => [r.player_id, r.season]), [["18000", "2026"], ["18003", "2026"], ["19000", "2027"]]);
   delete MFL["2027"]; MFL["2026"].history = historyTo(2026);
 });
@@ -362,7 +378,7 @@ test("d3. 2027 is absent and 2026's league export is unreadable → nothing runs
 test("d4. the first tick that resolves (MFL has opened 2027 but not renewed the league) records it ONCE: season 2026, $5,000, 2027 cap", async () => {
   MFL["2027"] = { state: "invalid" };
   NOW = RealDate.parse("2027-01-02T15:30:00Z");
-  const d0 = DISCORD.posts.length;
+  const d0 = DISCORD.posts.length, i0 = IMPORTS.length;
   const k = await tick(envD);
   t.deepEqual(k.drops.map((c) => c.year), DROP_ROUTES.map(() => "2026"));
   const rows = rowsOf(dbD, "18004");
@@ -370,12 +386,12 @@ test("d4. the first tick that resolves (MFL has opened 2027 but not renewed the 
   // Week 17 in progress on Saturday (Thursday's game played) → Week 16 is the last complete week: 1 of 2 → 10,000 earned
   t.deepEqual(priced(rows[0]), { season: "2026", earned: 10000, guaranteed: 15000, penalty: 5000, basis: "guarantee_minus_earned", applies_to_season: 2027 });
   t.equal(DISCORD.posts.length, d0 + 1); t.match(JSON.stringify(DISCORD.posts.at(-1)), /Drop: Outage Drop[\s\S]*Cap Penalty: \$5K/);
-  t.deepEqual(IMPORTS, []);
+  t.equal(IMPORTS.length, i0);
   delete MFL["2027"];
 });
 
 // ═════════ e. (#1237) the 2027 league created EARLY: Week 17's drops stay 2026 until Week 17 is provably final ═════════
-const dbE = makeDb({ season: "2026", faaOpen: "2026-07-25T12:00" }), envE = makeEnv(dbE);
+const dbE = makeDb({ season: "2026", faaOpen: "2026-07-25T12:00" }), envE = { ...makeEnv(dbE), CARRIED_CHARGES_POST_SEASON: "2027" };   // released early: still nothing until 2027 is the active season
 const earlyRenewal = () => { MFL["2027"] = { state: "ok", leagueState: "ok", history: historyTo(2027), txs: [] }; MFL["2026"].history = historyTo(2027); MFL["2025"].history = historyTo(2027); };
 const undoRenewal = () => { delete MFL["2027"]; MFL["2026"].history = historyTo(2026); MFL["2025"].history = historyTo(2026); for (const k in POSTPONED) delete POSTPONED[k]; };
 const MNF17 = Number(nflSchedule(17, 2026).nflSchedule.matchup[2].kickoff) * 1000;   // Mon Jan 4 8:15 PM ET = Tue 2027-01-05 01:15 UTC
@@ -388,14 +404,14 @@ test("e1. Sat 2027-01-02, 2027 created Dec 15: every drop route runs as 2026 (th
   NOW = RealDate.parse("2027-01-02T15:05:00Z");
   const old = await resolveLiveLeagueYear({ leagueId: "74598", nowMs: NOW, readLeague: async (y) => { const r = await globalThis.fetch(`https://api.myfantasyleague.com/${y}/export?TYPE=league&L=74598&JSON=1`); return { status: r.status, text: await r.text() }; } });
   t.equal(old.season, "2027", "#1207's rule alone would have moved to 2027");
-  const d0 = DISCORD.posts.length;
+  const d0 = DISCORD.posts.length, i0 = IMPORTS.length;
   const k = await tick(envE);
   t.deepEqual(k.drops.map((c) => [c.path, c.year]), DROP_ROUTES.map((p) => [p, "2026"]));
   const rows = rowsOf(dbE, "18004");
   t.equal(rows.length, 1);
   t.deepEqual(priced(rows[0]), { season: "2026", earned: 10000, guaranteed: 15000, penalty: 5000, basis: "guarantee_minus_earned", applies_to_season: 2027 });
   t.equal(DISCORD.posts.length, d0 + 1);
-  t.deepEqual(IMPORTS, [], "nothing written to MFL");
+  t.equal(IMPORTS.length, i0, "nothing written to MFL");
 });
 for (const [label, iso, why] of [
   ["Mon night, MNF in progress (clock running, a team with the ball)", MNF17 + 2 * 3600e3, "still playing"],
@@ -407,12 +423,14 @@ for (const [label, iso, why] of [
     t.deepEqual(k.drops.map((c) => c.year), DROP_ROUTES.map(() => "2026"), why);
   });
 }
-test("e3. MNF final and its points posted (Week 17 provably complete) + 2027 live → the next tick runs as 2027; no 2026 row changes", async () => {
+test("e3. MNF final and its points posted (Week 17 provably complete) + 2027 live → the next tick runs as 2027; the 2026 row only gains its posted mark, once charged to the 2027 cap", async () => {
   const before = allRows(dbE);
   NOW = MNF17 + GAME_MS + POINTS_LAG_MS + 15 * 60e3;
   const k = await tick(envE);
   t.deepEqual(k.drops.map((c) => [c.path, c.year]), DROP_ROUTES.map((p) => [p, "2027"]));
-  t.deepEqual(allRows(dbE), before);
+  t.deepEqual(unposted(allRows(dbE)), unposted(before));
+  t.deepEqual(allRows(dbE).map((r) => [r.player_id, r.posted_to_mfl]), [["18004", 1]]);
+  t.deepEqual(ADJ["2027"].map((a) => [a.franchise_id, a.amount]), [["0005", "5000"], ["0008", "5000"]]); t.equal(ADJ["2026"], undefined);
 });
 // A second league (its own memo in the worker isolate): the same early renewal, but Monday's game is postponed.
 const dbE4 = makeDb({ season: "2026", faaOpen: "2026-07-25T12:00" }), envE4 = { ...makeEnv(dbE4), LEAGUE_ID: "74599" };

@@ -7,7 +7,7 @@
 // The numbers below are made up; they have the report's shape (IR on the roster, dead money in adjustments).
 // Part A drives the REAL /api/waivers/bbid-plan route in dry_run (nothing is sent to MFL); part B checks each rule.
 import fs from "node:fs";
-import { makeD1 } from "./fixtures/d1_sqlite.mjs";
+import { makeD1, applyMigrations, CHARGE_MIGRATIONS } from "./fixtures/d1_sqlite.mjs";
 import { t, test, run } from "./fixtures/mini_test.mjs";
 await import("./fixtures/register_md_loader.mjs");
 const worker = (await import("../worker/src/index.js")).default;
@@ -49,6 +49,7 @@ globalThis.fetch = async (input) => {
 // is checkable; without it the check says "unverified" (see B4).
 const env = { UPS_MFL_DB: makeD1({}), COMMISH_API_KEY: "admin", MFL_COOKIE: "COMMISH", MFL_APIKEY: "k", LEAGUE_ID: LEAGUE, YEAR: "2026" /* a deployment serving the rehearsal league (write_door.js) */,
   FA_AUCTION_START_AT: String(Math.floor(Date.parse("2026-07-25T12:00:00-04:00") / 1000)) };
+applyMigrations(env.UPS_MFL_DB, CHARGE_MIGRATIONS);
 const realNow = Date.now;
 async function submit(rounds) {
   const NOW = Date.parse("2026-10-14T12:00:00-04:00");
@@ -105,6 +106,19 @@ test("A3. MFL's salary adjustments unreadable: no number at all — UPS says it 
   t.equal(r.warn.CAP_ROOM, undefined);
   t.equal(r.warn.CAP_UNVERIFIED, "UPS couldn't independently verify your post-award cap space because MFL salary adjustments are not included. MFL will enforce the cap when waivers process.");
   t.equal(r.body.cap_check.verified, false);
+});
+test("A4. a confirmed charge MFL's list doesn't have: Effective Cap Room is said beside MFL's, and what MFL will award doesn't change", async () => {
+  const cut = (pid, amount) => env.UPS_MFL_DB.raw.prepare(`INSERT INTO ups_drop_events (season, league_id, player_id, player_name, franchise_id, franchise_name, dropped_at_unix, dropped_at_iso, penalty_amount, penalty_basis,
+    pre_drop_tcv, ledger_key, applies_to_season, posted_to_mfl, detected_at_utc) VALUES ('2026', '${LEAGUE}', ?, 'Sam Sample', '0008', 'Team Eight', 1781107200, '2026-06-10T16:00:00Z', ?, ?, 20000, ?, 2026, 0, 'x')`)
+    .run(pid, amount, amount == null ? "no_pre_drop_contract" : "guarantee_minus_earned", pid + "_1781107200");
+  setTeam(288000, [], [6000]);
+  const none = await submit(claim(2000)); t.equal(none.warn.EFFECTIVE_CAP_ROOM, undefined, "nothing owed: nothing new is said"); t.equal(none.warn.CAP_ROOM, undefined);
+  cut("101", 5000);
+  const r = await submit(claim(2000));
+  t.equal(r.warn.EFFECTIVE_CAP_ROOM, "Effective Cap Room: $1,000. MFL Cap Room: $6,000. Owed, not on MFL yet: $5,000."); t.equal(r.warn.CAP_ROOM, undefined, "MFL still awards it");
+  cut("102", null);
+  t.match((await submit(claim(2000))).warn.EFFECTIVE_CAP_ROOM, /^Effective Cap Room: \$1,000\..*Not verified, not deducted: 1 charge, 1 with no amount yet/);
+  env.UPS_MFL_DB.raw.exec("DELETE FROM ups_drop_events"); t.equal(IMPORTS.length, 0);
 });
 
 // ═════════ B. the rules ═════════

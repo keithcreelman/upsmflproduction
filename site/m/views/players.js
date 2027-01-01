@@ -1154,7 +1154,7 @@
     return (r.penaltyAmt > 0
         ? '<span class="penalty">' + est + U.fmtUsd(r.penaltyAmt) + ' penalty</span>'
         : '<span class="penalty ok">' + est + 'no penalty</span>') +
-      '<div class="after">Cap room after: ' + est + U.fmtUsd(roomAfter) + '</div>';
+      '<div class="after">' + (cap.capSay ? "Projected Cap Room" : "Cap room after") + ': ' + (cap.capUnavailable ? "not available" : est + U.fmtUsd(roomAfter)) + '</div>';
   }
 
   // ══ "No drop" gating ═══════════════════════════════════════════════════
@@ -1447,8 +1447,9 @@
       var roomAfterDrop = cap.capRoom + (bidView.dropPid ? Math.max(0, dropSalary(bidView.dropPid)) - dropPen : 0);
       var over = bidView.amount > roomAfterDrop;
       advisory = '<div class="ups-m-bid-advisory' + (over ? " warn" : "") + '">' +
-        'Cap room ' + (bidView.dropPid ? "after that drop" : "today") + ': <strong>' + U.fmtUsd(roomAfterDrop) + '</strong>' +
-        (over ? ' — this bid is above it. MFL enforces the cap when the claim is awarded.' : '') +
+        (!cap.capSay ? "Cap room" : bidView.dropPid ? "Projected Cap Room" : "Effective Cap Room") + ' ' + (bidView.dropPid ? "after that drop" : "today") + ': <strong>' + (cap.capUnavailable ? "not available" : U.fmtUsd(roomAfterDrop)) + '</strong>' +
+        (over ? ' — this bid is above ' + (cap.capUnavailable ? "MFL Cap Room" : "it") + '. MFL enforces the cap when the claim is awarded.' : '') +
+        (cap.capSay ? window.UPS_FRONT_OFFICE_CAP.capLinesHtml(cap) : '') +
       '</div>';
     }
     // Roster headroom on THIS line stays advisory (§6) and quotes no ceiling —

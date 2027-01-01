@@ -12,7 +12,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 const port = Number(arg('--port', 8830));
 const dir = join(ROOT, arg('--dir', 'dist'));
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.sha256': 'text/plain; charset=utf-8' };
+const MIME = { '.png':'image/png', '.svg':'image/svg+xml', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.sha256': 'text/plain; charset=utf-8' };
 if (!existsSync(dir)) { console.error(`serve: ${dir} does not exist. Run: node apps/desktop2027/scripts/build.mjs --dev`); process.exit(2); }
 export const server = createServer((req, res) => {
   const send = (code, body, extra = {}) => { res.writeHead(code, { ...HEADERS, ...extra }); res.end(body); };

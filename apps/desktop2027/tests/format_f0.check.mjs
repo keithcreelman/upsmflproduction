@@ -49,7 +49,8 @@ test("G2-02: no source file defaults an unknown value to zero (the pattern `|| 0
   (function walk(d) {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name);
-      if (e.isDirectory()) { walk(p); continue; }
+      // src/live/phone holds exact copies of the phone app's modules (tests/live_phone_copy.check.mjs); their own tests cover them there
+      if (e.isDirectory()) { if (path.relative(HERE, p) !== path.join('..', 'src', 'live', 'phone')) walk(p); continue; }
       if (!/\.js$/.test(e.name)) continue;
       const text = fs.readFileSync(p, "utf8").split("\n");
       text.forEach((l, i) => {

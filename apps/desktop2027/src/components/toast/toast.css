@@ -5,4 +5,4 @@
 .utoast .r{margin-left:auto;display:flex;gap:var(--ups-space-4);align-items:baseline}
 .utoast.ok{--c:var(--ups-color-status-success)}.utoast.warn{--c:var(--ups-color-status-warning)}.utoast.err{--c:var(--ups-color-status-danger)}.utoast.info{--c:var(--ups-color-status-info)}
 .upn,.udlg,.uside,.utoast{transition:opacity var(--ups-duration-base) var(--ups-ease-enter)}
-.utoasts { position: fixed; right: var(--ups-gutter); bottom: var(--ups-gutter); z-index: var(--ups-z-toast); display: flex; flex-direction: column; gap: var(--ups-space-4); width: min(calc(100% - var(--ups-gutter) * 2), var(--ups-reading-measure)); }
+.utoasts { position: fixed; right: var(--ups-gutter); bottom: calc(var(--ups-shell-bar) + var(--ups-gutter)); z-index: var(--ups-z-toast); display: flex; flex-direction: column; gap: var(--ups-space-4); width: min(calc(100% - var(--ups-gutter) * 2), var(--ups-reading-measure)); }

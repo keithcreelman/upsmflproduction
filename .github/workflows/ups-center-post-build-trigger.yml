@@ -1,0 +1,35 @@
+name: UPS Center post-build trigger
+
+# Unprivileged half of the UPS Center post-build check (issue #1726). It does nothing but exist: a
+# `pull_request` run on an automated draft is the signal that starts "UPS Center post-build check"
+# (ups-center-post-build-check.yml), which runs from main with the secrets and the PR-comment token.
+#
+# Why two workflows: GitHub blocks the `pull_request_target` event in public repositories by default
+# (enforced 2026-12-02), which turned the old single workflow into startup_failure on every PR. A
+# `workflow_run` workflow is always taken from the default branch, so the draft branch still cannot
+# change the checks that judge it, and nothing privileged runs from the branch.
+#
+# This file is read from the PR's own merge commit, so it is treated as untrusted: it has no secrets,
+# a read-only token, no checkout, no script and nothing from the PR is used in a command. The check
+# does not trust its result either: it re-reads the branch name, repository, draft state and head
+# commit from GitHub itself before doing anything.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  signal:
+    if: >-
+      github.event.pull_request.draft &&
+      startsWith(github.event.pull_request.head.ref, 'wire/auto/') &&
+      !endsWith(github.event.pull_request.head.ref, '-sandbox') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Signal the post-build check
+        run: echo "Automated UPS Center draft updated; ups-center-post-build-check.yml takes it from here."

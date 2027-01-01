@@ -1,0 +1,17 @@
+{
+  "snapshot_date_utc": "2026-12-28",
+  "league_id": "74598",
+  "season_year": "2026",
+  "taken_at_utc": "2026-12-28T19:56:41Z",
+  "ingest_run_id": "52373596585",
+  "ingest_sha": "07989d3c0b865176bca07af9d39fec65ad75a990",
+  "verified": {
+    "teams": 12,
+    "rostered_players": 483,
+    "contract_rows": 698,
+    "rostered_without_a_full_contract": 0,
+    "transactions": 2128,
+    "compared_with": "2026-12-27",
+    "large_change_accepted_by_hand": false
+  }
+}

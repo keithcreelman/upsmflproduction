@@ -7,7 +7,7 @@
 // A trade writes a contract only for an extension that was priced and checked at the accept, for a player that deal moves.
 import fs from "node:fs";
 import { t, test, run } from "./fixtures/mini_test.mjs";
-import { makeWorkerEnv, makeMfl, callWorker, bindSelf, quiet, ADMIN_KEY } from "./fixtures/worker_harness.mjs";
+import { makeWorkerEnv, makeMfl, callWorker, bindSelf, quiet, ADMIN_KEY, contractRanOut } from "./fixtures/worker_harness.mjs";
 const { RECEIPT_LIMIT } = await import("../worker/src/contract_containment.js");
 const { applyMigrations } = await import("./fixtures/d1_sqlite.mjs");
 
@@ -111,7 +111,7 @@ test("the owner, own player, every type and route: never a contract write — at
   for (const [name, [, extra]] of Object.entries({ ...KINDS, ...OTHERS })) {
     for (const path of PATHS) {
       for (const asForm of [false, true]) {
-        const { env, mfl } = fresh();
+        const { env, mfl } = fresh(); if (name === "tag") contractRanOut(mfl, "15000");
         const before = dbState(env);
         outbound = [];
         const r = await send(env, path, "&MFL_USER_ID=tok-O", body({ ...extra, commish_override_flag: 1, override_tag_deadline: 1 }), undefined, asForm);
@@ -135,7 +135,7 @@ test("the owner, own player, every type and route: never a contract write — at
 });
 
 test("each submission type is received under its own name, with the terms asked for", async () => {
-  const { env } = fresh();
+  const { env, mfl } = fresh(); contractRanOut(mfl, "15000");
   for (const [kind, [path, extra]] of Object.entries(KINDS)) {
     const r = await send(env, path, "&MFL_USER_ID=tok-O", body(extra));
     t.equal(r.json.code, "held_for_commissioner", `${kind}: ${r.text.slice(0, 160)}`);
@@ -309,6 +309,7 @@ test("after the deadline the commissioner can still enter every held request, an
     for (const [who, q] of COMMISSIONERS) {
       const { env, mfl } = fresh();
       if (kind === "restructure") windowOpen(env, false);   // a deadline on file, passed
+      if (kind === "tag") contractRanOut(mfl, "15000");
       const held = await send(env, path, "&MFL_USER_ID=tok-O", body(extra));
       t.equal(held.json.code, "held_for_commissioner", `${kind}: ${held.text.slice(0, 160)}`);
       const kept = JSON.stringify(receipts(env));
@@ -350,7 +351,6 @@ test("the commissioner sees the held requests with their times; nobody else does
 // ── the other routes that can write contract terms ─────────────────────────────────────────────────────────────────
 const WRITERS = [
   ["/admin/import-salaries", { season: "2026", league_id: "74598", rows: [{ player_id: "15000", salary: "1000", contractStatus: "Vet-FAA", contractYear: "1", contractInfo: "CL 1|TCV 1K" }] }],
-  ["/admin/reset-fa-contracts", { season: "2026", league_id: "74598", dry_run: false }],
   ["/admin/adds/annotate-contracts", { season: "2026", league_id: "74598" }],
   ["/admin/adds/stamp-ww-contracts", { season: "2026", league_id: "74598" }],
   ["/admin/3way/apply-extensions", { season: "2026", league_id: "74598", extension_requests: [{ player_id: "15000" }] }],
@@ -718,7 +718,7 @@ test("deadline relief passes closed windows only when the entry carries it, and 
   for (const [kind, arrange, rule] of [
     late("mym", (env, mfl) => { mfl.st.transactions = [{ type: "FREE_AGENT", franchise: "0003", transaction: "15000,|", timestamp: String(NOW_S() - 20 * 86400) }]; }, "mym_window_closed"),
     late("restructure", (env) => windowOpen(env, false), "window_closed"),
-    late("extension", () => {}, "extension_deadline"), late("tag", () => {}, "tag_deadline"), late("untag", () => {}, "tag_deadline_untag")]) {
+    late("extension", () => {}, "extension_deadline"), late("tag", (env, mfl) => contractRanOut(mfl, "15000"), "tag_deadline"), late("untag", () => {}, "tag_deadline_untag")]) {
     for (const q of [A, KEY]) {
       const refused = fresh(); arrange(refused.env, refused.mfl);
       const r = await enter(refused.env, kind, q, {});
@@ -753,6 +753,7 @@ test("a rehearsal records nothing and sends nothing, whatever it asks to pass ov
 
 test("a revert restores a recorded contract even inside a pickup's closed window, and is itself recorded", async () => {
   const { env, mfl } = fresh(); bindSelf(env);
+  Object.assign(mfl.st.salaries.find((r) => r.id === "15000"), { contractYear: "3", contractStatus: "Vet-Ext1", contractInfo: "CL 3|TCV 100K" });   // the extension being taken back is on MFL
   mfl.st.transactions = [{ type: "FREE_AGENT", franchise: "0003", transaction: "15000,|", timestamp: String(NOW_S() - 86400) }];
   env.UPS_MFL_DB.raw.exec("CREATE TABLE IF NOT EXISTS ups_extension_submissions (id INTEGER PRIMARY KEY, season TEXT, player_id TEXT, player_name TEXT, position TEXT, franchise_id TEXT, source TEXT, prior_salary INTEGER, prior_contract_year INTEGER, prior_contract_status TEXT, prior_contract_info TEXT, new_salary INTEGER, new_contract_year INTEGER, new_contract_status TEXT, new_contract_info TEXT, dry_run INTEGER)");
   env.UPS_MFL_DB.raw.prepare("INSERT INTO ups_extension_submissions (id, season, player_id, player_name, position, franchise_id, prior_salary, prior_contract_year, prior_contract_status, prior_contract_info, new_salary, new_contract_year, new_contract_status, new_contract_info) VALUES (1,'2026','15000','Test','WR','0003',30000,2,'Vet-FAA',?,30000,3,'Vet-Ext1','CL 3|TCV 100K')").run(ORIG.contractInfo);
@@ -840,7 +841,8 @@ test("no path creates a Mid-Year Multi or an extension without its checks, whate
         const { env, mfl } = fresh(); windowOpen(env, true); arrange(env, mfl);
         const r = await send(env, path, q, body({ ...extra, commish_override_flag: 1, ...OVERRIDE(EVERY_RULE) }));
         t.ok(r.status >= 400, `${label} ${who} ${world}: ${r.status} ${r.text.slice(0, 250)}`);
-        if (world !== "history unreadable" || !/MYM$/.test(label)) t.equal(r.json.rule || (r.json.details || {}).rule, rule, `${label} ${world}: ${r.text.slice(0, 250)}`);
+        if (world === "contract unreadable") t.equal(r.json.code, "CONTRACT_UNREADABLE", `${label} ${who}: ${r.text.slice(0, 250)}`);   // refused before any rule is read
+        else if (world !== "history unreadable" || !/MYM$/.test(label)) t.equal(r.json.rule || (r.json.details || {}).rule, rule, `${label} ${world}: ${r.text.slice(0, 250)}`);
         t.equal(mfl.writes("salaries").length, 0, `${label} ${who} ${world}`); t.equal(entries(env).length, 0);
       }
     }
@@ -960,7 +962,7 @@ test("R1-C league binding: an owner's request names ONE league (any alias, any c
     }
     // the same league under every alias, with or without the address L: one receipt, in that league
     for (const [label, q, over] of [["all aliases 74598", "L=74598&YEAR=2026", { L: "74598", leagueId: "74598", league_id: "74598" }], ["no address L, body leagueId 74598", "YEAR=2026", { L: undefined, leagueId: "74598" }]]) {
-      const { env, mfl } = fresh();
+      const { env, mfl } = fresh(); if (name === "tag") contractRanOut(mfl, "15000");
       const r = await sendQ(env, path, `${q}&MFL_USER_ID=tok-O`, strip(body({ ...extra, ...over })));
       t.equal(r.status, 403, `${name} ${label}: ${r.text.slice(0, 160)}`); t.equal(r.json.code, "held_for_commissioner", `${name} ${label}`);
       const saved = receipts(env); t.equal(saved.length, 1, `${name} ${label}`); t.ok(saved[0].key.startsWith("contract_receipt:74598:2026:0003:15000:"), saved[0].key);

@@ -263,7 +263,19 @@
     roster.forEach(function (r) { statusById[r.id] = safeStr(r.status); });
 
     var adj = getCombinedAdjustmentTotalFor(adjExp, ledger, viewerFid, season);
-    var math = computeCapMath(salaries, statusById, adj, cap);
+    // Effective Cap Room (worker/src/cap_measures.js): MFL's figure minus confirmed charges it doesn't have yet. Both parts
+    // come from the worker's one read of MFL's list, so a charge that posts moves from one to the other and counts once.
+    var cr = state.capRoom, mine = (cr && cr.teams && cr.teams[pad4(viewerFid)]) || {};
+    var unread = cr === null || !!(cr && !cr.obligations_ok) || mine.ok === false;
+    if (typeof mine.mfl_adjustments === "number") adj = mine.mfl_adjustments;
+    var mflRoom = computeCapMath(salaries, statusById, adj, cap).capRoom;
+    var math = computeCapMath(salaries, statusById, adj + (unread ? 0 : Number(mine.confirmed_total || 0)), cap);
+    var notes = asArray(mine.notes);
+    if (unread && !notes.length) notes = ["UPS couldn't read its own list of charges, so Effective Cap Room isn't available."];
+    // capSay: there is something to say, so a screen names the figure and prints capLines. Otherwise it is one number, as always.
+    math.capSay = notes.length > 0;
+    math.capUnavailable = unread;
+    math.capLines = (unread || mflRoom !== math.capRoom ? ["MFL Cap Room: " + usd(mflRoom)] : []).concat(notes);
 
     var rosterCount = roster.length;
     var irCount = roster.filter(function (p) { return /ir|injured/i.test(p.status); }).length;
@@ -277,7 +289,17 @@
     });
   }
 
+  function usd(n) { return (n < 0 ? "-" : "") + "$" + Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  // The lines under a cap room figure, or nothing when it is one plain number.
+  function capLinesHtml(cap) {
+    if (!cap || !cap.capSay) return "";
+    return '<div class="ups-m-cap-lines" style="margin-top:6px;font-size:12px;line-height:1.4;white-space:normal;">' + cap.capLines.map(function (x) {
+      return String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }).join("<br>") + "</div>";
+  }
+
   window.UPS_FRONT_OFFICE_CAP = {
+    capLinesHtml: capLinesHtml,
     getAdjustmentTotalFor: getAdjustmentTotalFor,
     getReportAdjustmentTotalFor: getReportAdjustmentTotalFor,
     getCombinedAdjustmentTotalFor: getCombinedAdjustmentTotalFor,

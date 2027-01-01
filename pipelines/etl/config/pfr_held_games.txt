@@ -1,0 +1,10 @@
+# nflverse PFR weekly advstats: games the loader must NOT write while nflverse's files still hold them uncharted.
+# One game_id per line. A listed game releases itself, with no edit here, once all four feed tables are charted for it
+# (see held_games() in pipelines/etl/lib/pfr_coverage.py). Until then none of its rec, rush, pass or def rows are
+# written, so values corrected or blanked in D1 are not overwritten with nflverse's zeros.
+# 2026-12-09: scraped before Pro Football Reference had charted them (#1709).
+2026_12_GB_LA
+2026_12_CHI_DET
+2026_12_PHI_DAL
+2026_12_KC_BUF
+2026_12_DEN_PIT

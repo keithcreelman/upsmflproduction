@@ -20,8 +20,9 @@ const dl = (rows) => `<dl class="ukv">${rows.map(([k, v]) => `<dt>${esc(k)}</dt>
 
 export function testsSummary(tests) {
   if (!tests) return { line: 'No regression record for this commit.', rows: [], ok: false };
-  const rows = (tests.rows || []).map((r) => `${r.label}: ${r.pass} passed, ${r.fail} failed${r.skipped ? `, ${r.skipped} skipped` : ''}`);
-  return { line: `${tests.pass} passed, ${tests.fail} failed${tests.skipped ? `, ${tests.skipped} skipped` : ''}${tests.browser ? ' (offline and browser suites)' : ' (offline suite only; browser suite not run)'}`, rows, ok: tests.fail === 0 };
+  const rows = (tests.rows || []).map((r) => `${r.label}: ${r.pass} passed, ${r.fail} failed${r.skipped ? `, ${r.skipped} skipped` : ''}${r.known ? `, ${r.known} known failure${r.known === 1 ? '' : 's'}` : ''}`);
+  const known = tests.known || [];
+  return { line: `${tests.pass} passed, ${tests.fail} failed, ${tests.skipped || 0} skipped, ${known.length} known failure${known.length === 1 ? '' : 's'}${tests.browser ? ' (offline and browser suites)' : ' (offline suite only; browser suite not run)'}`, rows: [...rows, ...known.map((k) => `Known failure: ${k.name}`)], ok: tests.fail === 0 };
 }
 /** What is not verified, for every build. Dynamic items are added from the build's own record. */
 export function unverifiedItems(stamp) {
@@ -29,7 +30,7 @@ export function unverifiedItems(stamp) {
     'Real Safari on an iPhone, and VoiceOver or NVDA passes: only WebKit emulation and automated checks were run.',
     'The live address, the sign-in step and the response headers are confirmed by the post-deploy check after the drop, not by this note.',
     'Every figure is simulated. Nothing here was checked against league data.',
-    'Artwork: none. Franchise marks are labeled initials until the artwork review passes.',
+    stamp.artwork === 'review' ? 'Artwork: private candidate review only; V12 approval pending.' : 'Artwork: none. Franchise marks are labeled initials until the artwork review passes.',
   ];
   if (!stamp.tests) items.unshift('No regression record exists for this commit.');
   else if (!stamp.tests.browser) items.unshift('The browser regression (accessibility, behavior, phone emulation) was not run for this build.');
@@ -42,7 +43,7 @@ export const rollbackLine = (prevCommit) => (prevCommit
 /** The release record for one build (also written as release.json so later builds can list it). */
 export function releaseRecord(stamp, { previousCommit = null, changes = [] } = {}) {
   return { buildId: stamp.buildId, commit: stamp.commit, builtAt: stamp.builtAt, builtDate: stamp.builtDate, digest: stamp.digest, phases: stamp.phases, tier: stamp.tier, kind: stamp.kind,
-    tests: stamp.tests ? { pass: stamp.tests.pass, fail: stamp.tests.fail, skipped: stamp.tests.skipped, browser: !!stamp.tests.browser, rows: stamp.tests.rows || [] } : null,
+    tests: stamp.tests ? { pass: stamp.tests.pass, fail: stamp.tests.fail, skipped: stamp.tests.skipped, known: stamp.tests.known || [], browser: !!stamp.tests.browser, rows: stamp.tests.rows || [] } : null,
     previousCommit, changes: changes.map(neutral), unverified: unverifiedItems(stamp), rollback: rollbackLine(previousCommit) };
 }
 export function releaseNoteHtml(rec, stamp) {
@@ -65,8 +66,8 @@ export function releasesIndexHtml(notes, stamp) {
 }
 export function phasesHtml(stamp, notes) {
   const linksFor = (id) => notes.filter((n) => n.phases.includes(id)).map((n) => `<a href="../releases/${esc(n.buildId)}/">${esc(n.buildId)}</a>`);
-  const body = `<div class="pg-title"><h1>Phase list</h1><span class="sub">Milestones M0 to M6</span></div><p class="muted reading">Each phase ships as a draft you can open on a phone. Only M0 and M1 have content. The rest are listed so the order is visible. The label beside each phase is the data tier shown on screen: every phase is Simulated until the commissioner authorizes more.</p>`
-    + `<ol class="ulist phases">${PHASES.map((p) => { const l = linksFor(p.id); return `<li><span><b>${esc(p.id)} · ${esc(p.name)}</b>${p.note ? `<small>${esc(p.note)}</small>` : ''}<small>${l.length ? `Release notes: ${l.join(', ')}` : 'No release note yet'}</small></span><span class="ulab ${p.built ? 'ds-sample' : 'ds-notavailable'}">${p.built ? 'In this build · Simulated' : 'Not built yet'}</span></li>`; }).join('')}</ol>`;
+  const body = `<div class="pg-title"><h1>Phase list</h1><span class="sub">Milestones M0 to M6</span></div><p class="muted reading">Each phase ships as a draft you can open on a phone. M0 and M1 are available. M2 through M6 are in progress, with sample Front Office, Players, Statistics, Market and Game Day sections. Rookie Draft, Auctions, League, UPS Center, Rules & Help and the commissioner rehearsal are also available as sample-only follow-ons. The rest are listed so the order is visible. The label beside each phase is the data tier shown on screen: every phase is Simulated until the commissioner authorizes more.</p>`
+    + `<ol class="ulist phases">${PHASES.map((p) => { const l = linksFor(p.id); return `<li><span><b>${esc(p.id)} · ${esc(p.name)}</b>${p.note ? `<small>${esc(p.note)}</small>` : ''}<small>${l.length ? `Release notes: ${l.join(', ')}` : 'No release note yet'}</small></span><span class="ulab ${p.built ? 'ds-sample' : 'ds-notavailable'}">${p.built ? 'In this build · Simulated' : ['M2','M3','M4','M5','M6'].includes(p.id) ? 'In progress · Simulated' : 'Not built yet'}</span></li>`; }).join('')}</ol>`;
   return pageHtml('Phase list', body, stamp, 1);
 }
 export function buildPageHtml(stamp) {

@@ -5,6 +5,7 @@
     "missed_recorded": "Confirmed missed: a charge, credit or settlement that never posted. Recorded for our own records only; MFL left as-is (pre-2026 seasons were run manually).",
     "error_recorded": "Confirmed or likely wrong posting (duplicate, overcharge, inconsistent rule) in a pre-2026 manual season. Recorded for our own records only; MFL left as-is.",
     "partially_posted": "Part of the correction is on MFL; the rest is pending (see mfl_action).",
+    "waived": "Owed, then waived by commissioner ruling. Nothing further is owed or posted; earlier rulings stay in ruling_history.",
     "closed": "Ruled on; nothing further to do (see ruling)."
   },
   "source": "Read-only audit, 2026-10-06: MFL salaryAdjustments + transactions 2012–2026, D1 ups_drop_events, the static salary_adjustments reports. Trades A01–A06 re-verified against MFL by hand the same day.",
@@ -49,13 +50,20 @@
       },
       "evidence": "MFL trade 1116 (War Room offer MFL-1026). The War Room staged the settlement (twb_trade_outbox id 48), but Gride accepted on MFL directly, so it never posted. The Discord Trade Alert still announced the $10K (trade_announcement.py reads MFL's BB_ token).",
       "audit_confidence": "high",
-      "status": "partially_posted",
+      "status": "waived",
       "ruling": {
         "by": "Commissioner (Keith Creelman)",
-        "at": "2026-10-06",
-        "text": "Post Gride's half now, with no Discord post. Add L.A. Looks' half later, once natural transactions put them under the threshold. Keith is speaking to both owners."
+        "at": "2026-12-23",
+        "text": "I am officially forgiving L.A. Looks' $10,000 held trade-money charge. Mark it as waived by commissioner ruling, preserving the historical record and audit trail. No deduction from 2026 or 2027 cap room. No outstanding financial obligation. No posting to MFL. This is a specific ruling for L.A. Looks, not a blanket waiver of other held charges or a change to league policy."
       },
-      "mfl_action": "Gride -$10,000 posted 2026-10-06 (2026 salaryAdjustment id 61, 'UPS traded salary settlement (trade_20261116): net -10K'). L.A. Looks +$10,000 PENDING — post when L.A. Looks has at least $10K of cap room."
+      "ruling_history": [
+        {
+          "by": "Commissioner (Keith Creelman)",
+          "at": "2026-10-06",
+          "text": "Post Gride's half now, with no Discord post. Add L.A. Looks' half later, once natural transactions put them under the threshold. Keith is speaking to both owners."
+        }
+      ],
+      "mfl_action": "Gride -$10,000 posted 2026-10-06 (2026 salaryAdjustment id 61, 'UPS traded salary settlement (trade_20261116): net -10K'). L.A. Looks +$10,000 WAIVED 2026-12-23: never posted, and not to be posted."
     },
     {
       "id": "A02",

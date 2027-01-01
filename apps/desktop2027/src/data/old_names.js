@@ -1,0 +1,33 @@
+// What things were called before, and where they are now (R01 N10; XA-11). One list for two uses: Search finds the new home when an old name is typed, and for the
+// first season the page that took the place of a renamed one says what it was called. "ups" is a page of today's UPS site, "mfl" one of MFL's own.
+import {sectionHref as at} from '../components/kit/kit.js';
+const FO='front-office',GD='game-day',MK='market',LG='league',RD='rookie-draft',AU='auctions';
+const row=(old,from,where,href,also='')=>Object.freeze({old,from,where,href,also});
+export const OLD_NAMES=Object.freeze([
+ row('Roster Workbench','ups','Front Office › Roster',at(FO,'Roster'),'my team'),
+ row('Auction Hub','ups','Auctions','#/auctions','auction war room free agent auction hub'),
+ row('Rookie Draft Hub','ups','Rookie Draft','#/rookie-draft'),
+ row('Trade War Room','ups','Market › Trade war room',at(MK,'Trade war room')),
+ row('Player Acquisition','ups','Market › Free agents',at(MK,'Free agents')),
+ row('Home Hub','ups','Home','#/home'),
+ row('Stats leaderboards','ups','Statistics','#/statistics'),
+ row('Contract Command Center','ups','Front Office › Decisions & Cap Plan',at(FO,'Decisions & Cap Plan'),'ccc'),
+ row('Lineup Submission','mfl','Game Day › My Matchup',at(GD,'My Matchup'),'submit lineup set lineup'),
+ row('Live Scoring','mfl','Game Day › Scoreboard',at(GD,'Scoreboard')),
+ row('Add/Drop Players','mfl','Market › Free agents',at(MK,'Free agents'),'add drop'),
+ row('Blind Bid Waiver Request','mfl','Market › My bids',at(MK,'My bids'),'waiver request bbid'),
+ row('Propose Trade','mfl','Market › Trade war room',at(MK,'Trade war room'),'trade proposal'),
+ row('Pending Trades','mfl','Market › Trade war room',at(MK,'Trade war room')),
+ row('Trade Bait','mfl','Market › Trade war room',at(MK,'Trade war room'),'trade block'),
+ row('Injured Reserve and Taxi Squad moves','mfl','Front Office › Roster',at(FO,'Roster'),'ir taxi'),
+ row('Rosters','mfl','League › Franchises',at(LG,'Franchises'),'all rosters'),
+ row('Schedule','mfl','League › Scores & Schedule',at(LG,'Scores & Schedule')),
+ row('Transactions report','mfl','League › Transactions',at(LG,'Transactions')),
+ row('Draft Room','mfl','Rookie Draft › Draft Room',at(RD,'Draft Room'),'live draft'),
+ row('Auction Room','mfl','Auctions › Room',at(AU,'Room'),'live auction'),
+ row('Player Search','mfl','Players','#/players'),
+ row('League Calendar','mfl','League › Calendar',at(LG,'Calendar')),
+ row('Message Board','mfl','Rules & Help › Messages and polls',at('rules-help','Messages and polls'),'polls'),
+ row('Franchise Setup','mfl','Settings','#/settings','franchise information logo name'),
+ row('Lite Mode','ups','Rules & Help › Classic MFL',at('rules-help','Classic MFL'),'stock mfl'),
+]);

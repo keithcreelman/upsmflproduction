@@ -127,7 +127,7 @@ export function readAdjustments(res) {
     else return unavailable("adjustments_malformed");
   } else if (Array.isArray(root)) rows = root;
   else return unavailable("adjustments_malformed");
-  const byFranchise = {};
+  const byFranchise = {}, exact = {};   // exact: before each row is rounded to a dollar, as the pages add them up
   for (const r of rows) {
     if (!isObj(r)) return unavailable("adjustments_malformed");
     const fid = pad4(r.franchise_id != null ? r.franchise_id : r.franchise);
@@ -135,12 +135,14 @@ export function readAdjustments(res) {
     if (!fid || !Number.isFinite(amount)) return unavailable("adjustments_malformed");
     if (fid === "0000") continue;
     byFranchise[fid] = (byFranchise[fid] || 0) + amount;
+    exact[fid] = (exact[fid] || 0) + (Number.isFinite(Number(r.amount)) ? Number(r.amount) : amount);
   }
-  return { ok: true, byFranchise };
+  return { ok: true, byFranchise, exact };
 }
 
 /** Re-exported for tests: THE rule lives in cap_math.js. */
 export const capHit = currentCapHit;
+export { currentCapHit };
 
 /** rosters export (+ salaries overlay) → { fid → { pid → player } } for the wanted franchises, or unavailable. */
 function readRosters(res, overlay, wanted) {
@@ -161,6 +163,16 @@ function readRosters(res, overlay, wanted) {
   }
   for (const fid of wanted) if (!out[fid]) return unavailable("franchise_not_in_rosters", fid);
   return { ok: true, byFranchise: out };
+}
+
+/** The same four MFL exports, read the same way, for every team at once (cap_measures.js). A blank salary is left to the caller. */
+export function readCapInputs({ league, rosters, salaries, adjustments }) {
+  const L = readLeague(league); if (!L.ok) return L;
+  const A = readAdjustments(adjustments); if (!A.ok) return A;
+  const O = readSalaryOverlay(salaries); if (!O.ok) return O;
+  const all = new Set(arr(rosters && rosters.data && rosters.data.rosters && (rosters.data.rosters.franchise || rosters.data.rosters.franchises)).map((f) => pad4(f && (f.id || f.franchise_id))).filter(Boolean));
+  const R = readRosters(rosters, O, all); if (!R.ok) return R;
+  return { ok: true, cap: L.cap, names: L.names, adjustments: A.byFranchise, exact: A.exact, rosters: R.byFranchise };
 }
 
 const tokenKind = (t) => (/^\d+$/.test(t) ? "player" : /^BB_/i.test(t) ? "cap" : "pick");
@@ -208,8 +220,12 @@ function readPlayerPositions(res) {
  *                   player being sent away in this same trade (a player can't be both sent and dropped).
  *                   Every selected id is reported back with why it did or didn't count -- nothing here
  *                   silently drops (pun intended) an invalid selection without saying so.
+ * @param obligations  null, or { applies, ok, byFranchise: { fid: dollars } }: charges a team has been confirmed to owe this
+ *                   season that this same `adjustments` list doesn't have (cap_measures.js). Used only while the cap ceiling
+ *                   applies, so the check is on Effective Cap Room and is never looser than MFL's own number. ok:false there
+ *                   = the cap can't be verified. Charges on hold or not verified are never passed in.
  */
-export function evaluateTradeCompliance({ league, rosters, salaries, adjustments, movements, extensionSalary, taxiFlags, players, extensionRequests, conditionalDrops }) {
+export function evaluateTradeCompliance({ league, rosters, salaries, adjustments, movements, extensionSalary, taxiFlags, players, extensionRequests, conditionalDrops, obligations = null }) {
   const empty = (why) => ({
     participants: [],
     cap: { status: "unavailable", reason: why.reason, cap_dollars: null, rows: [], violations: [],
@@ -355,12 +371,14 @@ export function evaluateTradeCompliance({ league, rosters, salaries, adjustments
 
   const name = (fid) => L.names[fid] || fid;
   const capRows = [], violations = [];
+  const owed = obligations && obligations.applies ? obligations : null;
   for (const fid of [...parts].sort()) {
-    const st = state[fid], over = st.after - L.cap;
-    const row = { franchise_id: fid, franchise_name: name(fid), used_before: st.before, used_after: st.after, cap_dollars: L.cap, room_after: L.cap - st.after, over_by: Math.max(0, over) };
+    const st = state[fid], extra = owed && owed.ok ? Math.max(0, owed.byFranchise[fid] || 0) : 0, after = st.after + extra, over = after - L.cap;
+    const row = { franchise_id: fid, franchise_name: name(fid), used_before: st.before + extra, used_after: after, cap_dollars: L.cap, room_after: L.cap - after, over_by: Math.max(0, over),
+      ...(extra ? { mfl_used_after: st.after, owed_not_on_mfl: extra } : {}) };
     capRows.push(row);
-    if (over > 0) violations.push({ franchise_id: fid, franchise_name: name(fid), amount_over: over, projected_used: st.after, cap_dollars: L.cap,
-      message: `${name(fid)} would be ${money(over)} over the ${money(L.cap)} salary cap after this trade (projected ${money(st.after)}).` });
+    if (over > 0) violations.push({ franchise_id: fid, franchise_name: name(fid), amount_over: over, projected_used: after, cap_dollars: L.cap,
+      message: `${name(fid)} would be ${money(over)} over the ${money(L.cap)} salary cap after this trade (projected ${money(after)}${extra ? `, including ${money(extra)} owed that isn't on MFL yet` : ""}).` });
   }
   const rosterRows = [], warnings = [];
   const maxKnown = L.rosterMax != null;
@@ -452,7 +470,9 @@ export function evaluateTradeCompliance({ league, rosters, salaries, adjustments
 
   return {
     participants: [...parts].sort(),
-    cap: violations.length
+    cap: owed && !owed.ok
+      ? { status: "unavailable", reason: "cap_charges_unavailable", cap_dollars: L.cap, rows: [], violations: [], message: "We couldn't verify the salary cap for this trade right now." }
+      : violations.length
       ? { status: "blocked", reason: "over_cap", cap_dollars: L.cap, rows: capRows, violations, message: violations.map((v) => v.message).join(" ") }
       : { status: "ok", reason: "", cap_dollars: L.cap, rows: capRows, violations: [], message: "Every team stays under the salary cap." },
     roster: {

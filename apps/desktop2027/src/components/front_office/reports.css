@@ -1,0 +1,241 @@
+/* The five Front Office reports (reports.js). The table itself is table.css; this is the controls over it, the words in its cells and Next Season's figures. */
+.rp-tbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ups-space-4)}
+.rp-bar1{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ups-space-4);flex:1 1 0;min-width:min(100%,calc(var(--ups-space-11) * 7))}
+.rp-pick,.rp-order,.rp-rest,.rp-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ups-space-3);min-width:0}
+.rp-chips{flex-basis:100%}
+.rp-pos-seg{flex-wrap:nowrap}
+.rp-pick:has(> .useg, > .rp-view-seg)>select{display:none}
+.rp-more{display:none}
+.rp-panel{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ups-space-4);padding:var(--ups-space-5);margin:var(--ups-space-4) 0;border:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle);border-radius:var(--ups-radius-control);background:var(--ups-color-surface-raised)}
+.rp-panel.is-cols{align-items:flex-start;gap:var(--ups-space-8)}
+.rp-panel.is-cols>div{flex:1 1 calc(var(--ups-space-11) * 6);min-width:0}
+.rp-panel h4{margin:0 0 var(--ups-space-3)}
+.rp-cols{margin:0;padding-left:var(--ups-space-8)}
+.rp-cols li{margin:var(--ups-space-1) 0}
+.rp-cols li>span{display:inline-block;min-width:22ch}
+.rp-cols li>button{margin-left:var(--ups-space-2)}
+.rp-add{display:flex;flex-wrap:wrap;gap:var(--ups-space-3);margin-bottom:var(--ups-space-4)}
+.rp-said p{margin:0}.rp-said p+p{margin-block-start:var(--ups-space-2)}.rp-said{padding-block:var(--ups-space-3)}
+.rp-late,.rp-foot,.rp-hint{color:var(--ups-color-text-secondary);font-size:var(--ups-size-small)}
+.rp-c{display:inline-block}
+.rp-weeks>span{margin-inline-end:var(--ups-space-6)}
+.rp-key{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ups-space-3);color:var(--ups-color-text-secondary);font-size:var(--ups-size-small)}
+.rp-key>*{margin:0}
+.rp-results td[data-column="ppg"] b{font-size:var(--ups-size-dek)}
+.rp-b{display:block;color:var(--ups-color-text-secondary);font-weight:400;line-height:var(--ups-lh-tight)}
+/* Under a minimum: his real figure in ordinary ink and lighter type, with no rank. Gray is only for something missing. */
+.rp-under,.rp-under b{color:var(--ups-color-text-primary);font-weight:var(--ups-weight-regular)}
+.rp-few,.rp-few b{color:var(--ups-color-text-secondary);font-weight:400}
+.rp-why{display:block;white-space:normal;min-width:22ch;max-width:36ch}
+.rp-bar{display:block;margin-top:var(--ups-space-1);margin-inline-start:auto;inline-size:100%;min-inline-size:calc(var(--ups-space-9) * 2);max-inline-size:calc(var(--ups-space-11) * 2)}
+.rp-lk{appearance:none;border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;text-align:inherit;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:var(--ups-space-1);min-height:var(--ups-space-8)}
+.rp-lk:focus-visible{outline:var(--ups-focus-width) solid var(--ups-color-accent-interactive);outline-offset:var(--ups-focus-offset)}
+.rp-up{color:var(--ups-color-status-success);font-weight:600}
+.rp-dn{color:var(--ups-color-status-danger);font-weight:600}
+.rp-now{font-weight:700;color:var(--ups-color-status-warning)}
+.rp-nx{font-weight:600}
+.rp-nc{font-weight:600}
+.rp-pln{display:inline-flex;gap:var(--ups-space-2)}
+.rp-pl{font-weight:700;border-bottom:var(--ups-border-width-hairline) dashed currentColor}
+.rp-pd{display:inline-block;padding:0 var(--ups-space-2);border:var(--ups-border-width-hairline) dashed currentColor;border-radius:var(--ups-radius-control);font-size:var(--ups-size-caption);line-height:var(--ups-lh-reading)}
+.sal{white-space:nowrap}
+.sal-aav{display:block;color:var(--ups-color-text-secondary);font-size:var(--ups-size-caption);line-height:var(--ups-lh-tight)}
+/* Color is never the only sign: the box has an arrow and the word AAV too */
+.sal-aav:has(>i){display:table;margin-inline-start:auto;margin-top:var(--ups-space-1);padding:0 var(--ups-space-2);border:var(--ups-border-width-hairline) solid var(--ups-color-border-control);border-radius:var(--ups-radius-control)}
+.rp-results .sal>small{display:block;line-height:var(--ups-lh-tight)}
+.rp-results th:not(.num) .dt-two{align-items:flex-start;text-align:start}
+.sal-rank{color:var(--ups-color-text-secondary);font-weight:400}
+.rp-next{margin:var(--ups-space-2) 0 var(--ups-space-5)}
+.rp-warn,.rp-plb{margin:var(--ups-space-3) 0}
+.rp-nxs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--ups-space-4);margin:var(--ups-space-4) 0}
+.rp-nxs>div{border:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle);border-radius:var(--ups-radius-control);padding:var(--ups-space-4);background:var(--ups-color-surface-raised);min-width:0}
+.rp-nxs>div>b{display:block;font-size:var(--ups-size-dek);line-height:var(--ups-lh-tight)}
+.rp-nxs small{display:block;color:var(--ups-color-text-secondary)}
+.rp-tl{font-weight:600}
+.rp-wp{margin-top:var(--ups-space-3);padding-top:var(--ups-space-3);border-top:var(--ups-border-width-hairline) dashed var(--ups-color-border-subtle)}
+.rp-postable{width:100%;border-collapse:collapse}
+.rp-postable th,.rp-postable td{padding:var(--ups-space-4);text-align:left;vertical-align:top;border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle)}
+.rp-report .rp-table.is-tight th,.rp-report .rp-table.is-tight td{padding-left:var(--ups-space-3);padding-right:var(--ups-space-3)}
+.rp-postable td>:is(p,div)+:is(p,div){margin-top:var(--ups-space-2)}
+.rp-window h4{margin:var(--ups-space-5) 0 var(--ups-space-2)}
+/* The table: the player's name takes what it needs, positions open with a line in their own color, and the column names stay under the team bar. */
+.rp-said,.rp-foot,.rp-next,.rp-panels,.rp-pos{padding-inline:var(--ups-space-5)}
+.rp-said:empty,.rp-top:empty,.rp-panels:empty{display:none}
+.rp-results table.dt{width:100%;background:var(--ups-color-surface-raised);font-size:var(--ups-size-body)}
+.rp-results table.dt thead th{font-size:var(--ups-size-small);vertical-align:bottom}
+.rp-results table.dt :is(th,td){padding-inline:var(--ups-space-4)}
+.rp-results table.dt.is-tight :is(th,td){padding-inline:var(--ups-space-3)}
+.rp-results table.dt .id0{width:auto;min-width:0;max-width:none}
+.rp-results table.dt tbody .id0 .player-name{flex-wrap:wrap;column-gap:var(--ups-space-3)}
+.rp-results table.dt td{white-space:nowrap}
+.rp-results table.dt td:is([data-column="ac"],[data-column="ct"],[data-column="nxt"],[data-column="keep"],[data-column="dec"]){white-space:normal}
+.rp-results table.dt thead small{white-space:normal;max-inline-size:16ch}
+#ups-app:not(.is-docked) .rp-results:not(:has(.is-wide)) .dt-scroll{overflow:visible}
+#ups-app:not(.is-docked) .rp-results table.dt tbody :is(.id,.id0){z-index:auto}
+#ups-app:not(.is-docked) .rp-results table.dt thead th{top:calc(var(--ups-office-top) + var(--ups-office-bar));z-index:var(--ups-z-raised)}
+.rp-results table.dt .dt-group>:is(th,td){height:var(--ups-space-10);background:var(--ups-color-surface-chip);font-weight:var(--ups-weight-bold);border-top:var(--ups-border-width-indicator) solid var(--c,var(--ups-color-border-control))}
+.rp-results table.dt .dt-group>th{font-family:var(--ups-font-display);font-size:var(--ups-size-dek);box-shadow:inset calc(var(--ups-border-width-rule) + var(--ups-border-width-emphasis)) 0 0 var(--c,var(--ups-color-border-control));padding-inline-start:var(--ups-space-6)}
+.rp-results table.dt .dt-group small{font-family:var(--ups-font-body);font-weight:var(--ups-weight-regular)}
+.rp-results table.dt tbody tr:not(.dt-group):hover td{background:var(--ups-color-surface-hover)}
+.rp-results table.dt tr.is-planned>:first-child{box-shadow:inset var(--ups-border-width-rule) 0 0 var(--ups-color-status-success)}
+.rp-results table.dt tr.dt-more td{padding:0;white-space:normal;background:var(--ups-color-surface-sunken)}
+@media (max-width:900px){.rp-nxs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (width < 820px){
+ .rp-pos-seg,.rp-view-seg{display:none}
+ .rp-pick:has(> .useg, > .rp-view-seg)>select{display:inline-block}
+ .rp-more{display:inline-flex}
+ .rp-rest{display:none;flex-basis:100%}
+ .rp-rest.is-open{display:flex}
+ .rp-rest .field,.rp-order .field{max-width:100%}
+ #ups-app:not(.is-docked) .rp-results .dt-scroll{overflow:auto}
+ #ups-app:not(.is-docked) .rp-results table.dt thead th{top:0}
+}
+@media (width < 600px){
+ .rp-lk,.rp-cols li>button,.rp-panel button,.rp-bar1 button{min-height:var(--ups-office-touch)}
+ .rp-cols li>span{min-width:16ch}
+ .rp-said,.rp-foot,.rp-next,.rp-panels,.rp-pos{padding-inline:var(--ups-space-4)}
+ .rp-postable thead{display:none}
+ .rp-postable tr{display:block;padding:var(--ups-space-4) 0;border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle)}
+ .rp-postable th,.rp-postable td{display:block;border:0;padding:var(--ups-space-1) 0}
+ .rp-postable td::before{content:attr(data-label) ": ";color:var(--ups-color-text-secondary)}
+ /* A player is his name and team, his main figure with its name under it, then up to four figures in one strip named above the list; the arrow opens the rest
+    (approved January 1). Rows are set apart by a thick rule and carry their position's color down the side. */
+ .rp-results .dt-phead{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;padding:var(--ups-space-3) 0 var(--ups-space-3) var(--ups-border-width-rule);background:var(--ups-color-surface-chip);border-block-end:var(--ups-border-width-hairline) solid var(--ups-color-border-control)}
+ .rp-results .dt-phead>span{min-width:0;padding-inline:var(--ups-space-3);font-size:var(--ups-size-caption);font-weight:var(--ups-weight-semibold);line-height:var(--ups-lh-tight);color:var(--ups-color-text-secondary);overflow-wrap:anywhere}
+ .rp-results tbody:has(>.dt-group[data-group="qb"]){--c:var(--ups-pos-vibrant-qb-bg)}
+ .rp-results tbody:has(>.dt-group[data-group="rb"]){--c:var(--ups-pos-vibrant-rb-bg)}
+ .rp-results tbody:has(>.dt-group[data-group="wr"]){--c:var(--ups-pos-vibrant-wr-bg)}
+ .rp-results tbody:has(>.dt-group[data-group="te"]){--c:var(--ups-pos-vibrant-te-bg)}
+ .rp-results tbody:has(>.dt-group[data-group="idp"]){--c:var(--ups-pos-vibrant-idp-bg)}
+ .rp-results table.dt.is-list tbody tr:not(.dt-group,.dt-more){position:relative;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-flow:row;grid-auto-columns:auto;align-items:stretch;gap:0;padding:0;border-inline-start:var(--ups-border-width-rule) solid var(--c,var(--ups-color-border-control));border-block-end:var(--ups-border-width-indicator) solid var(--ups-color-border-control)}
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>:is(th,td){grid-column:auto;grid-row:auto;white-space:normal;text-align:start;font-size:var(--ups-size-small);color:var(--ups-color-text-primary);font-weight:var(--ups-weight-regular);min-width:0;padding:var(--ups-space-3) var(--ups-space-3);border:0}
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone="name"]{grid-column:1 / 3;grid-row:1;align-self:center;font-size:var(--ups-size-body);padding-inline-start:var(--ups-space-4)}
+ .rp-results table.dt tbody [data-phone="name"] .player-name{flex-direction:column;align-items:flex-start;gap:0}
+ /* his team stands right under his name, inside the room the name's own button leaves below it */
+ .rp-results table.dt tbody [data-phone="name"] .player-sub{margin-block-start:calc(-1 * var(--ups-space-5));pointer-events:none}
+ /* a figure that names itself under it */
+ .rp-results table.dt.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone="figure"]:has(>.rp-lead)::before{content:none}
+ .rp-results [data-phone="figure"] .rp-lead>.rp-under{font-family:var(--ups-font-display);font-size:var(--ups-size-dek)}
+ /* the line over the list and the key, each as short as its words */
+ .rp-said{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:var(--ups-space-3)}
+ .rp-said>p:first-child{display:contents}
+ .rp-said>.rp-weeks{order:1}
+ .rp-said>p:first-child>.rp-about{order:2;margin-inline-start:auto}
+ .rp-said>.rp-key,.rp-said>p:not(:first-child,.rp-weeks){order:3;flex:1 1 100%}
+ .rp-weeks>span{margin-inline-end:var(--ups-space-3)}
+ .rp-key .split-legend{display:contents}
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone="figure"]{grid-column:3 / -1;grid-row:1;display:flex;flex-direction:column;align-items:flex-end;justify-content:center;text-align:end;padding-inline-end:var(--ups-space-11)}
+ .rp-results [data-phone="figure"] :is(b,.sal){font-family:var(--ups-font-display);font-size:var(--ups-size-dek);font-weight:var(--ups-weight-bold);line-height:var(--ups-lh-tight)}
+ .rp-results [data-phone="figure"] .rp-c{text-align:end}
+ .rp-results table.dt.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone="figure"]::before{content:attr(data-label);order:2;color:var(--ups-color-text-secondary);font-size:var(--ups-size-caption)}
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone^="under"]{background:var(--ups-color-surface-page);border-block-start:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle);border-inline-start:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle)}
+ /* the strip above the list names these for the eye; each cell still says its own name to a screen reader */
+ .rp-results table.dt.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone^="under"]::before{content:attr(data-label) " ";position:absolute;inline-size:var(--ups-border-width-hairline);block-size:var(--ups-border-width-hairline);overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .rp-results table.dt.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone="more"]::before{content:attr(data-label);display:block;color:var(--ups-color-text-secondary);font-size:var(--ups-size-caption)}
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone="more"]{grid-column:span 2}
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more):not(.is-open)>[data-phone="more"]{display:none}
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>.dt-rest{display:block;grid-column:1 / -1}
+ .rp-results .dt-rest-b{appearance:none;min-height:var(--ups-office-touch);padding:0;border:0;background:none;font:inherit;font-weight:var(--ups-weight-semibold);color:var(--ups-color-accent-interactive);cursor:pointer}
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>.dt-rest:has(>.is-arrow){position:absolute;inset-block-start:var(--ups-space-3);inset-inline-end:0;padding:0}
+ .rp-results .dt-rest-b.is-arrow{min-width:var(--ups-office-touch);color:var(--ups-color-text-primary);font-size:var(--ups-size-dek)}
+ .rp-results .dt-rest-b.is-arrow>span{position:absolute;inline-size:var(--ups-border-width-hairline);block-size:var(--ups-border-width-hairline);overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .rp-results .dt-rest-b.is-arrow::after{content:'▾'}
+ .rp-results .dt-rest-b.is-arrow[aria-expanded="true"]::after{content:'▴'}
+ .rp-results [data-phone^="under"] :is(.rp-c,.act-tag){max-width:100%;white-space:normal}
+ .rp-results.is-next [data-phone^="under"] .rp-pln{display:flex;flex-direction:column;align-items:stretch;gap:var(--ups-space-3)}
+ /* every row is on the same ground: the thick rule is what sets them apart */
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>:is([data-phone="name"],[data-phone="figure"],[data-phone="more"],.dt-rest){background:transparent}
+ /* Next season is read as lines: where he stands and by when, then what keeping or cutting him does, with his choices beside them */
+ .rp-results.is-next table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>:is([data-column="nst"],[data-column="dec"],[data-column="keep"])[data-phone^="under"]{grid-column:1 / 4;border-inline-start:0;padding-inline-start:var(--ups-space-4)}
+ .rp-results.is-next table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>:is([data-column="dec"],[data-column="keep"])[data-phone^="under"]{border-block-start:0;padding-block-start:0}
+ .rp-results.is-next table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-column="nst"][data-phone^="under"]{grid-row:2}
+ .rp-results.is-next table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-column="dec"][data-phone^="under"]{grid-row:3}
+ .rp-results.is-next table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-column="keep"][data-phone^="under"]{grid-row:4}
+ .rp-results.is-next table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-column="pln"][data-phone^="under"]{grid-column:4;grid-row:2 / span 3;display:flex;align-items:center;justify-content:center;border-inline-start:0}
+ .rp-results.is-next [data-phone^="under"] :is(.rp-c,.rp-c>small){display:inline}
+ .rp-results.is-next [data-phone^="under"] .rp-c>small::before{content:' '}
+ .rp-results table.dt.is-list td.is-by{background:transparent}
+ .rp-results table.dt.is-list tr.dt-group{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ups-space-5);padding:var(--ups-space-3) var(--ups-space-5);background:var(--ups-color-surface-chip);border-top:var(--ups-border-width-indicator) solid var(--c,var(--ups-color-border-control));box-shadow:inset calc(var(--ups-border-width-rule) + var(--ups-border-width-emphasis)) 0 0 var(--c,var(--ups-color-border-control))}
+ .rp-results table.dt.is-list.is-list.is-list tr.dt-group>th{flex:1 0 auto;max-width:100%;min-width:0;white-space:normal}   /* its own words on one line where they fit; the totals go under it before the name breaks */
+ .rp-results table.dt.is-list.is-list.is-list tr.dt-group>td{display:none}
+ .rp-results table.dt.is-list.is-list.is-list tr.dt-group>.dt-group-total:not(:empty):is([data-column="sa0"],[data-column="y0"],[data-column="sa1"],[data-column="y1"]){display:block;text-align:end}
+ .rp-results table.is-list tr.dt-group>.dt-group-total::before{content:attr(data-label);display:block;color:var(--ups-color-text-secondary);font-size:var(--ups-size-caption);font-weight:var(--ups-weight-regular)}
+}
+
+/* On a phone (R-18 package, January 1): page and report share a row; position, view and More the next; order, period and the rest are under More; the
+   explanations are under About. */
+.rp-about,.rp-tbar>.fo-jump{display:none}
+@media (width < 820px){
+ .rp-bar1:not(.is-more)>.rp-order{display:none}
+ .rp-bar1>:is(.rp-order,.rp-rest,.rp-chips){order:1}
+}
+@media (width < 600px){
+ .rp-said .rp-x{display:none}
+ .rp-said.is-about span.rp-x{display:inline}
+ .rp-said.is-about p.rp-x{display:block}
+ .rp-said .rp-about{display:inline;margin-inline-start:var(--ups-space-3);padding:var(--ups-space-4) var(--ups-space-3);margin-block:calc(-1 * var(--ups-space-4));min-height:0;border:0;background:none;color:var(--ups-color-accent-interactive);text-decoration:underline}
+ .rp-nxs,.rp-warn,.rp-acct{display:none}
+ .rp-next.is-open .rp-nxs{display:grid}
+ .rp-next.is-open :is(.rp-warn,.rp-acct){display:block}
+ .rp-nxline{display:block}
+}
+/* Next season's room on a phone is its cap line: one light strip over the controls, as on the Overview (approved January 1) */
+@media (width < 600px){
+ .rp-report .rp-top>.rp-next{margin:0;padding:var(--ups-space-2) var(--ups-space-4);background:var(--ups-color-surface-chip);border-block-end:var(--ups-border-width-hairline) solid var(--ups-color-border-control)}
+ .rp-next .rp-nxline{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:var(--ups-space-4);margin:0;line-height:var(--ups-lh-tight)}
+ .rp-nxline>span>b{font-family:var(--ups-font-display);font-size:var(--ups-size-dek)}
+ .rp-nxline>small{grid-column:1;color:var(--ups-color-text-secondary);font-size:var(--ups-size-caption)}
+ .rp-nxline>.ubtn{grid-column:2;grid-row:1 / span 2;min-width:var(--ups-office-touch);min-height:var(--ups-office-touch);border:0;background:none;color:var(--ups-color-accent-interactive);font-weight:var(--ups-weight-semibold)}
+}
+@media (width >= 600px){.rp-nxline{display:none}}
+
+/* Compact: the same two lines in less room */
+[data-ups-density="compact"] .rp-report .rp-table td{padding-block:0;line-height:var(--ups-lh-tight)}
+@media (width < 600px){ .rp-key,.rp-key .split-legend{font-size:var(--ups-size-caption)} }
+
+/* The phone row (approved January 1): report, view or week, position on one row; the order in words and Filters on the next. Every control is 44 px or more. */
+.rp-psort,.rp-bypos{display:none}
+@media (width < 600px){
+ .rp-report .rp-tbar{align-items:stretch;gap:var(--ups-space-3)}
+ .rp-tbar>.fo-jump,.rp-tbar .rp-order,.rp-said .rp-sortsaid{display:none}
+ .rp-said .rp-bypos{display:inline}
+ .rp-tbar>.rp-bar1{display:contents}
+ .rp-tbar::after{content:'';order:3;flex-basis:100%;block-size:0;margin-block-start:calc(-1 * var(--ups-space-3))}
+ .rp-tbar .field,.rp-tbar .pl-menu-button,.rp-tbar .ubtn{min-block-size:var(--ups-office-touch)}
+ .rp-report .rp-tbar select.field{height:var(--ups-office-touch)}
+ .rp-report .rp-tbar>.fo-view.fo-view.fo-view{order:0;flex:1 1 0;min-width:0}
+ .rp-tbar>.fo-view>.pl-menu-button{inline-size:100%;justify-content:center;padding-inline:var(--ups-space-4);font-size:var(--ups-size-small);background:var(--ups-color-surface-header);color:var(--ups-color-text-header-primary);border-color:var(--ups-color-surface-header)}
+ .rp-tbar>.fo-view>.pl-menu-button strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .rp-bar1>.rp-pick{order:1;flex:0 0 auto;flex-wrap:nowrap}
+ .rp-bar1>.rp-pick:has(#rp-pos){order:2}
+ .rp-bar1>label{order:1;flex:0 0 auto}
+ .rp-bar1>label>span{position:absolute;inline-size:var(--ups-border-width-hairline);block-size:var(--ups-border-width-hairline);overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ /* a set width: the iPhone engine sizes a menu by its longest choice and leaves the report's name no room */
+ .rp-bar1 .rp-pick>.field,.rp-bar1>label>.field{inline-size:calc(var(--ups-space-11) * 2.25);min-inline-size:0}
+ .rp-bar1 .rp-pick>#rp-pos{inline-size:calc(var(--ups-space-11) * 1.5)}
+ /* Matchups: the week stands in the row, and which view of it is under Filters */
+ .rp-bar1.is-mat:not(.is-more)>.rp-pick:has(#rp-view){display:none}
+ .rp-bar1.is-mat>.rp-pick:has(#rp-view){order:6;flex:1 1 100%}
+ .rp-bar1.is-mat>.rp-pick:has(#rp-view)>.field{inline-size:100%}
+ .rp-bar1>#mx-week{order:1;flex:0 0 auto;inline-size:calc(var(--ups-space-11) * 2.25);min-inline-size:0}
+ .rp-bar1>.rp-psort{display:block;order:4;flex:1 1 0;min-width:0}
+ .rp-psort>.pl-menu-button{inline-size:100%;justify-content:flex-start;text-align:start}
+ .rp-psort>.pl-menu-button>span:first-child{color:var(--ups-color-text-secondary)}
+ .rp-psort>.pl-menu-button>strong{min-width:0;flex:0 1 auto;white-space:normal;line-height:var(--ups-lh-tight)}
+ .rp-bar1>.rp-more{order:5;flex:0 0 auto}
+ .rp-bar1>:is(.rp-rest,.rp-chips){order:7;flex:1 1 100%}
+ .rp-rest .field{max-inline-size:100%;min-inline-size:0}
+ .rp-lk,.rp-cols li>button,.rp-panel button{min-height:var(--ups-office-touch)}
+}
+@media (width < 360px){
+ .rp-results table.dt.is-list.is-list.is-list tr.dt-group{justify-content:flex-end;row-gap:0}
+ .rp-results table.dt.is-list.is-list.is-list tr.dt-group>th{flex-basis:100%}
+ .rp-bar1 .rp-pick>#rp-view{inline-size:calc(var(--ups-space-11) * 2)}
+ .rp-tbar>.fo-view>.pl-menu-button strong{white-space:normal;line-height:var(--ups-lh-tight)}
+ .rp-tbar>.fo-view>.pl-menu-button{padding-inline:var(--ups-space-3)}
+ .rp-bar1>#mx-week{inline-size:calc(var(--ups-space-11) * 2)}
+ .rp-results table.dt.is-list.is-list.is-list tbody tr:not(.dt-group,.dt-more)>[data-phone^="under"]{padding-inline:var(--ups-space-2)}
+ .rp-results [data-phone^="under"] .act-tag{padding-inline:var(--ups-space-1);font-size:var(--ups-size-caption)}
+ .rp-bar1 .rp-pick>.field,.rp-bar1>label>.field{inline-size:calc(var(--ups-space-11) * 1.85)}
+ .rp-bar1 .rp-pick>#rp-pos{inline-size:calc(var(--ups-space-11) * 1.3)}
+}

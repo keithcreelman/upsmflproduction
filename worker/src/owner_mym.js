@@ -10,6 +10,7 @@
 //     reacquisition cooldown; the 4-per-season cap — each refuses when it can't be read). A player with no in-season
 //     pickup clock (auction, draft or pre-season) has a different deadline: the server doesn't decide that one, the
 //     commissioner does (`needs_commissioner`);
+//   • the limit: a veteran's 3-year MYM uses one of the team's six three-year spots (three_year_limit.js; unreadable ⇒ refused);
 //   • what: §C3 — the SAME salary MFL shows now, flat, for the 2 or 3 years the owner chose, never loaded; GTD per §D1
 //     (75% of TCV above $4K, else $1K for a 2+ year deal); status Rookie-MYM for a rookie, else Vet-MYM. The contract
 //     string is byte-identical to the one the phone and desktop have always built (front_office_mym_submit.js);
@@ -31,13 +32,15 @@
 //   released     the commissioner released an unconfirmed claim after checking MFL. The owner can't send it again (the
 //                lost original may still land, and if MFL later shows it, a status read records it as applied); it
 //                still counts toward the four; the commissioner enters the MYM by hand if it should stand
-//   expired      a claim that never reached "sending" and is older than CLAIM_STALE_MS: never sent
+//   expired      a claim that never reached "sending" and is older than CLAIM_STALE_MS, or met the three-year limit: never sent
 //
 // Pure decisions are exported for tests; every read and write is injected (deps) so the route in index.js stays thin.
 
 import { salariesXml, classifyImportAnswer, readbackState, READBACK_WAITS_MS, CLAIM_STALE_MS, RELEASE_QUIET_MS } from "./owner_extension.js";
 import { mymFindings } from "./commish_entry.js";
 import { MYM_MAX_PER_SEASON } from "./mym_guard.js";
+import { usesThreeYearSpot, threeYearInFlight, checkThreeYearLimit, SEND_WITHIN_MS, TOO_SLOW } from "./three_year_limit.js";
+import { causeOf, ownerClaim } from "./contract_send_once.js";
 
 export const OWNER_MYM_PATHS = Object.freeze({
   OPTIONS: "/api/contracts/mym-options",
@@ -286,7 +289,7 @@ const STORE_DOWN = "The Mid-Year Multi couldn't be recorded, so nothing was chan
 /**
  * deps: {
  *   db, nowMs(),
- *   review()            → { ownerFid, rosterStatus, live, isRookie, guard, acquisition, priorStatus } | null   (MFL + D1, now)
+ *   review()            → { ownerFid, rosterStatus, live, isRookie, guard, acquisition, priorStatus, threeYear } | null   (MFL + D1, now)
  *   readPlayer()        → { salary, contractYear, contractStatus, contractInfo } | null   (MFL salaries export, uncached)
  *   sleep(ms), readbackWaitsMs   optional
  *   postImport(xml)     → { status, text }   (throws when no answer arrives)
@@ -316,6 +319,7 @@ export async function submitOwnerMym(deps, input) {
   }
 
   // decide everything from MFL and D1, now
+  const began = deps.nowMs();
   const rv = await Promise.resolve().then(() => deps.review()).catch(() => null);
   const chosen = chooseMymTerms(rv, fid, option);
   if (!chosen.ok) return refused(chosen.http, chosen.reason, chosen.detail);
@@ -325,6 +329,10 @@ export async function submitOwnerMym(deps, input) {
   }
   const live = rv.live;
   const prior = { salary: s(live.salary), contractYear: s(live.contractYear), contractStatus: s(live.contractStatus), contractInfo: s(live.contractInfo) };
+  const limited = usesThreeYearSpot(terms);
+  const threeYear = async () => checkThreeYearLimit(terms, rv.threeYear, limited ? await threeYearInFlight(deps.db, k, fid, deps.nowMs(), CLAIM_STALE_MS).catch(() => null) : []);
+  const lim = await threeYear();
+  if (!lim.ok) return refused(lim.http, lim.reason, lim.detail);
   const subType = mymSubType({ isRookie: rv.isRookie, priorStatus: prior.contractStatus, acquisitionKind: rv.acquisition && rv.acquisition.kind });
 
   // claim the player for this season, once — only while the team is under four
@@ -349,8 +357,28 @@ export async function submitOwnerMym(deps, input) {
     return reply(409, { ok: false, status: "in_progress", message: "A Mid-Year Multi for this player is already being processed." });
   }
 
+  // again now that the claim is visible: of two contracts sent together for the last spot, they can't both pass
+  const again = await threeYear();
+  // the time from claim to send stays well inside CLAIM_STALE_MS: past that, another request would stop counting this claim
+  const slow = limited && deps.nowMs() - Date.parse(nowIso) >= SEND_WITHIN_MS;
+  if (!again.ok || slow) {
+    const why = again.ok ? TOO_SLOW : again;
+    await moveMymRun(deps.db, k, ["claimed"], "expired", { settled_at_utc: nowIso, detail: why.reason }, nowIso).catch(() => false);
+    return refused(why.http, why.reason, why.detail);
+  }
+  // the same place in line as the commissioner's entries for this player, then his contract once more (contract_send_once.js)
+  const turn = await ownerClaim(deps.db, { ...k, path: "owner-mym", terms, prior, began, readPlayer: deps.readPlayer, about: { kind: "mym", franchise_id: fid } });
+  const late = turn.ok && limited && deps.nowMs() - Date.parse(nowIso) >= SEND_WITHIN_MS;
+  if (!turn.ok || late) {
+    const why = turn.ok ? { http: TOO_SLOW.http, reason: TOO_SLOW.reason, message: TOO_SLOW.detail } : turn;
+    if (turn.ok) await turn.drop();
+    // nothing was sent: it can be asked again
+    await moveMymRun(deps.db, k, ["claimed"], "expired", { settled_at_utc: nowIso, detail: why.reason }, nowIso).catch(() => false);
+    return refused(why.http, why.reason, why.message);
+  }
   // from here the import may reach MFL: mark it before sending
   if (!(await moveMymRun(deps.db, k, ["claimed"], "sending", { sent_at_utc: nowIso }, nowIso).catch(() => false))) {
+    await turn.drop();
     return refused(503, "store_unavailable", STORE_DOWN);
   }
   let answer = { threw: true };
@@ -358,7 +386,11 @@ export async function submitOwnerMym(deps, input) {
     const r = await deps.postImport(salariesXml(k.playerId, terms));
     answer = deps.fault === "lose_mfl_answer" ? { threw: true } : { threw: false, status: r && r.status, text: r && r.text };
   } catch (_) { answer = { threw: true }; }
-  return await settle(deps, k, terms, prior, classifyImportAnswer(answer), deps.fault === "lose_mfl_answer");
+  const verdict = classifyImportAnswer(answer);
+  let seen = null;   // his contract as it was last read back, for the commissioner if the result stays unknown
+  const out = await settle({ ...deps, readPlayer: async () => (seen = null, seen = await deps.readPlayer()) }, k, terms, prior, verdict, deps.fault === "lose_mfl_answer");
+  await turn.settle(out.body.status === "mfl_refused" ? "refused" : out.body.status, { cause: causeOf({ lost: answer.threw, seen, accepted: verdict === "ok" }), status: answer.status, text: answer.text, seen });
+  return out;
 }
 
 async function readBack(deps, terms, prior, verdict) {
@@ -384,7 +416,7 @@ async function settle(deps, k, terms, prior, verdict, skipReadback) {
     return { http: 502, body: { ok: false, status: "mfl_refused", player_id: k.playerId, message: "MFL refused the change; nothing was applied. You can try again." } };
   }
   await moveMymRun(deps.db, k, ["sending"], "unconfirmed", { detail: `${verdict}:${seen}` }, nowIso()).catch(() => false);
-  return { http: 202, body: { ok: false, status: "unconfirmed", player_id: k.playerId, message: "Your Mid-Year Multi was sent to MFL but isn't confirmed yet. Don't send it again; check its status in a minute. The commissioner can see it." } };
+  return { http: 202, body: { ok: false, status: "unconfirmed", player_id: k.playerId, message: "Your Mid-Year Multi was sent to MFL but isn't confirmed yet. Don't send it again; check its status in a minute. The commissioner can see it, and no new contract goes in for him until it's settled. You can still trade, cut or start him." } };
 }
 // MFL shows exactly this run's contract: record the run as applied (from any state a send could have left it in, a
 // release included — the lost original landed) and write its history once. Returns the run's state afterwards.

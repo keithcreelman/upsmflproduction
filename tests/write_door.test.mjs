@@ -20,6 +20,7 @@ const MFL_HOST = /^(api|www\d*)\.myfantasyleague\.com$/;
 // owner = 0003 in UPS · commish = 0008 in UPS · outsider = commissioner/0008 of their own league · tester = 25625 only
 const WHO = { "tok-owner": { "74598": "0003" }, "tok-commish": { "74598": "0008" }, "tok-outsider": { "99999": "0008" }, "tok-tester": { "25625": "0000" } };
 
+const WEEK16 = JSON.parse(fs.readFileSync(new URL("./fixtures/lineup_locks_2026_wk16.json", import.meta.url), "utf8")).mfl16;
 let sent = [];
 globalThis.fetch = async (input, init = {}) => {
   const url = new URL(String(input && input.url ? input.url : input));
@@ -37,6 +38,10 @@ globalThis.fetch = async (input, init = {}) => {
   if (type === "myfranchise") return Response.json(mine[L] ? { franchise: { id: mine[L] } } : { error: "no" });
   if (type === "league") return Response.json({ league: { id: L, salaryCapAmount: "300000", franchises: { franchise: ["0001", "0003", "0008"].map((id) => ({ id, name: `T${id}`, abbrev: id })) } } });
   if (type === "rosters") return Response.json({ rosters: { franchise: ["0001", "0003"].map((id) => ({ id, player: [{ id: id === "0001" ? "14056" : "15000", status: "TAXI_SQUAD", salary: "1000" }] })) } });
+  // a lineup is only sent once its week, that week's kickoffs and the lineup MFL holds are read (worker/src/lineup_locks.js)
+  if (type === "liveScoring") return Response.json({ liveScoring: { week: "16" } });
+  if (type === "nflSchedule" && url.searchParams.get("W") === "16") return Response.json(WEEK16);
+  if (type === "weeklyResults") return Response.json({ weeklyResults: { week: "16", franchise: [{ id: "0003", starters: "15000," }] } });
   if (type === "draftResults") return Response.json({ draftResults: { draftUnit: { unit: "LEAGUE", draftPick: ["0003", "0001"].map((f, i) => ({ round: "01", pick: `0${i + 1}`, franchise: f, player: "" })) } } });
   if (type === "players") return Response.json({ players: { player: [{ id: "99", name: "P, Test", position: "LB", team: "TST" }] } });
   if (/\/options$/.test(url.pathname)) return new Response(`<form action="auction_bid" method="post"><input name="14056"><input name="CMT_14056"></form>`);
@@ -182,7 +187,9 @@ test("bug intake stays open, for this league only", async () => {
 const mflWrites = (r) => r.sent.filter((s) => /\/import|live_draft|auction_bid/.test(s.url));
 test("an owner still acts for their own team, on their own session or the narrow server key it needs", async () => {
   const q = "L=74598&YEAR=2026&MFL_USER_ID=tok-owner";
-  const lineup = await call(makeEnv(), "POST", `/api/submit-lineup?${q}`, { franchiseId: "0003", starters: ["15000"] });
+  // The made-up league is in Week 16. The Worker moves to the next week once a week's last game is over, so this call runs on that week's clock.
+  const realNow = Date.now; Date.now = () => Date.parse("2026-12-24T17:00:00Z");
+  const lineup = await call(makeEnv(), "POST", `/api/submit-lineup?${q}`, { franchiseId: "0003", starters: ["15000"] }).finally(() => { Date.now = realNow; });
   t.ok(lineup.status < 400, lineup.text.slice(0, 200));
   t.equal(mflWrites(lineup).length, 1); t.equal(mflWrites(lineup)[0].tok, "tok-owner");
   const bid = await call(makeEnv(), "POST", `/api/auction/bid?${q}`, { player_id: "14056", amount: 1000, franchise_id: "0003" });

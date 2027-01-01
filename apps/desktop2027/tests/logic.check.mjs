@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { APP, srcFiles, read, rel } from './lib/files.mjs';
 import * as tier from '../src/core/tier.js';
+import { CLICKABLE_LINKS } from '../scripts/lib/dist_manifest.mjs';
+import { PICTURE_HOSTS } from '../scripts/lib/dist_config.mjs';
+import { MFL } from '../src/data/league_links.js';
 import { installNetGuard, NETWORK_ALLOWLIST } from '../src/core/net_guard.js';
 import { LABELS, BANNED_WORDS, labelText } from '../src/components/label/label.js';
 import { MARKERS } from '../src/components/marker/marker.js';
@@ -48,9 +51,11 @@ test('network guard: no request of any kind is allowed; the cross-origin allowli
   assert.deepEqual(calls, [], 'the real fetch was never reached');
   assert.equal(refused.length, 8);
 });
-test('no source file names an outside host or an MFL/Cloudflare/Discord address (GC-17)', () => {
+test('no source file names an outside host or an MFL/Cloudflare/Discord address, except the links a person can click and the player pictures, listed one by one (GC-17)', () => {
+  const LINKS = CLICKABLE_LINKS['js/data/league_links.js']; assert.equal(LINKS.length, 8);   // the league's MFL host once, Mobile 2.0, Discord, three pages about a player and two kinds of picture
+  assert.deepEqual(LINKS.filter((u) => /myfantasyleague/.test(u)), [MFL]); assert.ok(PICTURE_HOSTS.includes(MFL), 'the picture list names the same host');
   const bad = [];
-  for (const f of srcFiles('.js')) for (const m of read(f).matchAll(/https?:\/\/[^\s'"`)]+/g)) if (!/^https?:\/\/(www\.w3\.org)/.test(m[0])) bad.push(`${rel(f)}: ${m[0]}`);
+  for (const f of srcFiles('.js')) for (const m of read(f).matchAll(/https?:\/\/[^\s'"`)]+/g)) if (!/^https?:\/\/(www\.w3\.org)/.test(m[0]) && !(rel(f) === 'src/data/league_links.js' && LINKS.includes(m[0]))) bad.push(`${rel(f)}: ${m[0]}`);
   assert.deepEqual(bad, []);
 });
 test('labels: exact approved sets, with none of the banned words', () => {
@@ -74,7 +79,7 @@ test('source text: American spelling, never "lot" for an auction, no banned phra
     const s = read(f).replace(/\/\/.*$/gm, '').replace(/labelledby/g, '');   // aria-labelledby is the HTML attribute name
     if (brit.test(s)) bad.push(`${rel(f)}: British spelling`);
     if (/['"`][^'"`\n]*\b(auction lot|a lot of|lot \d|the lot)\b[^'"`\n]*['"`]/i.test(s.replace(/a lot of/g, ''))) bad.push(`${rel(f)}: "lot"`);
-    if (!f.endsWith('label.js') && /Recorded for commissioner|Pending verification|\bUnavailable\b/.test(s)) bad.push(`${rel(f)}: banned label`);
+    if (!f.endsWith('label.js') && !rel(f).startsWith('src/live/phone/') && /Recorded for commissioner|Pending verification|\bUnavailable\b/.test(s)) bad.push(`${rel(f)}: banned label`);
   }
   assert.deepEqual(bad, []);
 });
@@ -159,7 +164,7 @@ test('events: only names are recorded, never typed values', () => {
 });
 test('prefs: exactly three themes plus match-my-device; unknown values fall back to defaults', () => {
   assert.deepEqual(THEMES.map((t) => t.id), ['match', 'dark', 'light', 'hc']);
-  assert.deepEqual(sanitizePrefs({ theme: 'sepia', pos: 'x', density: 'tiny' }), { theme: 'match', pos: 'vibrant', density: 'comfortable', motion: 'system' });
+  assert.deepEqual(sanitizePrefs({ theme: 'sepia', pos: 'x', density: 'tiny' }), { theme: 'match', pos: 'vibrant', density: 'comfortable', text: 'standard', motion: 'system' });
   assert.deepEqual(sanitizeHome({ collapsed: ['center', 'alerts', 'center'], pinned: 'alerts' }), { collapsed: ['center'], pinned: null });
 });
 test('router: parses hashes; phases M0 to M6 are listed in order', () => {

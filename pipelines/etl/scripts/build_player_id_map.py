@@ -41,6 +41,7 @@ import csv
 import datetime as dt
 import json
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -70,6 +71,22 @@ def mfl_players(season: int) -> list[dict]:
     req = urllib.request.Request(url, headers={"User-Agent": "upsmflproduction-etl"})
     with urllib.request.urlopen(req, timeout=120) as r:
         return json.load(r)["players"]["player"]
+
+
+def current_mfl_players() -> list[dict]:
+    """This calendar year's MFL players. MFL answers 404 until it opens the new
+    year, so before the NFL's own new year (March 15, nflverse's roster year) a
+    404 means "not open yet" and last season's list is used. Any other error,
+    or a 404 after that, is a real failure and raises."""
+    import nflreadpy as nfl
+    year = dt.date.today().year
+    try:
+        return mfl_players(year)
+    except urllib.error.HTTPError as e:
+        if e.code != 404 or int(nfl.get_current_season(roster=True)) >= year:
+            raise
+    print(f"player_id_map: MFL has not opened {year} yet (404); using {year - 1}'s players", file=sys.stderr)
+    return mfl_players(year - 1)
 
 
 def mfl_bdate(p: dict) -> str | None:
@@ -195,14 +212,14 @@ def build(players: list[dict], ff, nplayers, overrides: dict) -> list[dict]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--season", type=int, default=dt.date.today().year)
+    ap.add_argument("--season", type=int, help="default: this calendar year, or last year until MFL opens it")
     ap.add_argument("--skip-d1", action="store_true")
     ap.add_argument("--out-json", default="")
     args = ap.parse_args()
     import nflreadpy as nfl
     ff = nfl.load_ff_playerids().to_dicts()
     npl = nfl.load_players().to_dicts()
-    rows = build(mfl_players(args.season), ff, npl, load_overrides())
+    rows = build(mfl_players(args.season) if args.season else current_mfl_players(), ff, npl, load_overrides())
     c = collections.Counter(r["status"] for r in rows)
     print(f"player_id_map: {len(rows)} MFL players, accepted {sum(r['accepted'] for r in rows)}: {dict(c)}", file=sys.stderr)
     if args.out_json:

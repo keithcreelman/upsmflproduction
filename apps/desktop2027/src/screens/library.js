@@ -31,7 +31,12 @@ export const libraryScreen = defineScreen({ id: 'library', title: 'Components', 
       row(CapFigure({ label: 'Cap room', value: 8000, year: 2027, status: 'provisional' }), CapFigure({ label: 'Cap room', value: 8000, year: 2026, status: 'confirmed' }), CapFigure({ label: 'Room', value: 41500, year: 2027, status: 'projected', bound: 'atMost' }), CapFigure({ label: 'Dead money room', value: null, year: 2027, status: 'notAvailable', linkTo: { label: 'Open Front Office', route: 'front-office' } })),
       Note('An unknown amount reads Not available. It is never shown as zero dollars.')] }),
     Card({ id: 'lib-stamps', title: 'Stamps', children: [row(Stamp({ kind: 'updated', when: SIM_NOW, source: 'Sample' }), Stamp({ kind: 'asOf', when: SIM_NOW, source: 'Sample' }), Stamp({ kind: 'updated', when: SIM_NOW, source: 'Sample', timeRecorded: false }), Stamp({ kind: 'updated', when: null, source: 'Sample' }))] }),
-    Card({ id: 'lib-identity', title: 'Identity slot (initials; no artwork in this build)', children: [row(...franchises.map((f) => Identity({ franchise: f, slot: 'accountMark' }))), row(...franchises.map((f) => FranchiseCell({ franchise: f }))), Note('Artwork arrives later through an optional manifest. Until then every slot shows labeled initials.')] }),
+    Card({ id: 'lib-identity', title: 'Identity slots', children: [row(...franchises.map((f) => Identity({ franchise: f, slot: 'accountMark' }))), row(...franchises.map((f) => FranchiseCell({ franchise: f }))),
+      ...(window.__UPS_BUILD__?.artwork === 'review' ? [
+        h('h3',null,ctx.franchise.name+' · identity family'),
+        row(Identity({franchise:ctx.franchise,slot:'tableCell'}),Identity({franchise:ctx.franchise,slot:'standingsMark'}),Identity({franchise:ctx.franchise,slot:'homeSpotlight'}),Identity({franchise:ctx.franchise,slot:'franchiseLockup'})),
+        Identity({franchise:ctx.franchise,slot:'franchiseBanner'})
+      ]:[]), Note(window.__UPS_BUILD__?.artwork === 'review' ? 'Private candidate artwork · V12 approval pending.' : 'Artwork not present; labeled initials are the fallback.')] }),
     Card({ id: 'lib-table', title: 'Data table', children: [DataTable({ caption: 'Sample players', region: 'Sample players table', columns: [
       { key: 'name', label: 'Player', id0: true, sortable: true, render: (r) => PlayerCell({ name: r.name, pos: r.pos, team: r.team }) },
       { key: 'pts', label: 'Points', num: true, sortable: true, render: (r) => (r.pts == null ? null : r.pts.toFixed(1)) },

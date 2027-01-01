@@ -1,0 +1,243 @@
+{
+ "about": "GET /api/nfl-stories sample. Every name, headline and link is invented. 'answer' is what the route returns for 'input'.",
+ "answer": {
+  "ok": true,
+  "contract": "ups.nfl_stories.v1",
+  "season": "2026",
+  "days": 7,
+  "sources": [
+   {
+    "id": "espn",
+    "name": "ESPN",
+    "ok": true,
+    "read_at": "2026-12-29T18:00:00.000Z",
+    "refresh_s": 1800,
+    "stories": 2,
+    "missing": [],
+    "error": null
+   },
+   {
+    "id": "bluesky",
+    "name": "Bluesky",
+    "ok": true,
+    "read_at": "2026-12-29T18:00:00.000Z",
+    "refresh_s": 600,
+    "stories": 2,
+    "missing": [],
+    "error": null
+   }
+  ],
+  "groups": [
+   {
+    "id": "g:bsky:at://did:plc:sample/app.bsky.feed.post/3aaa",
+    "lead": "espn:700001",
+    "stories": [
+     "espn:700001",
+     "bsky:at://did:plc:sample/app.bsky.feed.post/3aaa"
+    ],
+    "players": [
+     "90001"
+    ],
+    "kind": "injury",
+    "priority": "high",
+    "latest": "2026-12-29T16:00:00.000Z"
+   },
+   {
+    "id": "g:espn:700002",
+    "lead": "espn:700002",
+    "stories": [
+     "espn:700002"
+    ],
+    "players": [],
+    "kind": "other",
+    "priority": "low",
+    "latest": "2026-12-29T15:00:00.000Z"
+   },
+   {
+    "id": "g:bsky:at://did:plc:sample/app.bsky.feed.post/3bbb",
+    "lead": "bsky:at://did:plc:sample/app.bsky.feed.post/3bbb",
+    "stories": [
+     "bsky:at://did:plc:sample/app.bsky.feed.post/3bbb"
+    ],
+    "players": [
+     "90003"
+    ],
+    "kind": "transaction",
+    "priority": "high",
+    "latest": "2026-12-29T14:00:00.000Z"
+   }
+  ],
+  "stories": [
+   {
+    "id": "espn:700001",
+    "source": "espn",
+    "outlet": "ESPN",
+    "author": "Robin Writer",
+    "handle": "",
+    "headline": "Giants' Example has broken thumb, out for Sunday",
+    "url": "https://www.espn.com/nfl/story/_/id/700001/giants-qb-alex-example-broken-thumb",
+    "published": "2026-12-29T16:00:00.000Z",
+    "time_basis": "listed",
+    "teams": [
+     "NYG"
+    ],
+    "kind": "injury",
+    "priority": "high",
+    "roundup": false,
+    "players": [
+     {
+      "mfl": "90001",
+      "name": "Alex Example",
+      "role": "about",
+      "match": "name+team"
+     }
+    ],
+    "group": "g:bsky:at://did:plc:sample/app.bsky.feed.post/3aaa"
+   },
+   {
+    "id": "bsky:at://did:plc:sample/app.bsky.feed.post/3aaa",
+    "source": "bluesky",
+    "outlet": "Pat Sample",
+    "author": "",
+    "handle": "reporter.example",
+    "headline": "Giants QB Alex Example broke his thumb and needs surgery, sources say.\n\nSam Sample's Lions are up next.",
+    "url": "https://bsky.app/profile/reporter.example/post/3aaa",
+    "published": "2026-12-29T15:30:00.000Z",
+    "time_basis": "published",
+    "teams": [
+     "NYG",
+     "DET"
+    ],
+    "kind": "injury",
+    "priority": "high",
+    "roundup": false,
+    "players": [
+     {
+      "mfl": "90001",
+      "name": "Alex Example",
+      "role": "about",
+      "match": "name+team"
+     },
+     {
+      "mfl": "90002",
+      "name": "Sam Sample",
+      "role": "mention",
+      "match": "name"
+     }
+    ],
+    "group": "g:bsky:at://did:plc:sample/app.bsky.feed.post/3aaa"
+   },
+   {
+    "id": "espn:700002",
+    "source": "espn",
+    "outlet": "ESPN",
+    "author": "Robin Writer",
+    "handle": "",
+    "headline": "Power Rankings: Alex Example, Sam Sample and all 32 teams",
+    "url": "https://www.espn.com/nfl/story/_/id/700002/power-rankings",
+    "published": "2026-12-29T15:00:00.000Z",
+    "time_basis": "listed",
+    "teams": [],
+    "kind": "other",
+    "priority": "low",
+    "roundup": true,
+    "players": [
+     {
+      "mfl": "90001",
+      "name": "Alex Example",
+      "role": "mention",
+      "match": "name"
+     },
+     {
+      "mfl": "90002",
+      "name": "Sam Sample",
+      "role": "mention",
+      "match": "name"
+     }
+    ],
+    "group": "g:espn:700002"
+   },
+   {
+    "id": "bsky:at://did:plc:sample/app.bsky.feed.post/3bbb",
+    "source": "bluesky",
+    "outlet": "Pat Sample",
+    "author": "",
+    "handle": "reporter.example",
+    "headline": "The Packers sign Finn Fixture to a two-year extension.",
+    "url": "https://bsky.app/profile/reporter.example/post/3bbb",
+    "published": "2026-12-29T14:00:00.000Z",
+    "time_basis": "published",
+    "teams": [
+     "GB"
+    ],
+    "kind": "transaction",
+    "priority": "high",
+    "roundup": false,
+    "players": [
+     {
+      "mfl": "90003",
+      "name": "Finn Fixture",
+      "role": "about",
+      "match": "name"
+     }
+    ],
+    "group": "g:bsky:at://did:plc:sample/app.bsky.feed.post/3bbb"
+   }
+  ]
+ },
+ "input": {
+  "players": {
+   "players": {
+    "player": [
+     {
+      "id": "90001",
+      "name": "Example, Alex",
+      "position": "QB",
+      "team": "NYG"
+     },
+     {
+      "id": "90002",
+      "name": "Sample, Sam",
+      "position": "WR",
+      "team": "DET"
+     },
+     {
+      "id": "90003",
+      "name": "Fixture, Finn",
+      "position": "RB",
+      "team": "GBP"
+     }
+    ]
+   }
+  },
+  "espn": "<rss><channel><ttl>30</ttl><item><title><![CDATA[Giants' Example has broken thumb, out for Sunday]]></title><description><![CDATA[Made-up summary.]]></description><dc:creator><![CDATA[Robin Writer]]></dc:creator><link><![CDATA[https://www.espn.com/nfl/story/_/id/700001/giants-qb-alex-example-broken-thumb]]></link><pubDate>Tue, 29 Dec 2026 11:00:00 EST</pubDate></item><item><title><![CDATA[Power Rankings: Alex Example, Sam Sample and all 32 teams]]></title><description><![CDATA[Made-up summary.]]></description><dc:creator><![CDATA[Robin Writer]]></dc:creator><link><![CDATA[https://www.espn.com/nfl/story/_/id/700002/power-rankings]]></link><pubDate>Tue, 29 Dec 2026 10:00:00 EST</pubDate></item></channel></rss>",
+  "bluesky": {
+   "feed": [
+    {
+     "post": {
+      "uri": "at://did:plc:sample/app.bsky.feed.post/3aaa",
+      "author": {
+       "handle": "reporter.example"
+      },
+      "record": {
+       "text": "Giants QB Alex Example broke his thumb and needs surgery, sources say.\n\nSam Sample's Lions are up next.",
+       "createdAt": "2026-12-29T15:30:00Z"
+      }
+     }
+    },
+    {
+     "post": {
+      "uri": "at://did:plc:sample/app.bsky.feed.post/3bbb",
+      "author": {
+       "handle": "reporter.example"
+      },
+      "record": {
+       "text": "The Packers sign Finn Fixture to a two-year extension.",
+       "createdAt": "2026-12-29T14:00:00Z"
+      }
+     }
+    }
+   ]
+  }
+ }
+}

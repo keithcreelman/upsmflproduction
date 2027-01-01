@@ -36,10 +36,15 @@ PARTIAL BY DESIGN, AND SAID OUT LOUD
 """
 from __future__ import annotations
 import argparse
+import os
+import shlex
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from lib.asof import WORKER_DIR, _extract_rows  # noqa: E402
 from lib.d1_io import D1Writer  # noqa: E402
 from lib.nflverse_http import harden  # noqa: E402
 
@@ -53,6 +58,50 @@ CHUNK = 400
 
 class SourceColumnMissing(RuntimeError):
     pass
+
+
+class SeasonNotInFeed(SourceColumnMissing):
+    """The feed loaded but has no games for this season. `current_ok`: it does
+    have the NFL's current season's games, so the feed itself is healthy."""
+
+    def __init__(self, msg, current_ok):
+        super().__init__(msg)
+        self.current_ok = current_ok
+
+
+def _upstream_season() -> int:
+    """The NFL season under way (nflverse's rule: flips the Thursday after Labor
+    Day), so from January to September it is still last year's."""
+    import nflreadpy as nfl
+    return int(nfl.get_current_season(roster=False))
+
+
+def _stored_any(year: int) -> bool:
+    """Does D1 already hold games for this season? One indexed row at most
+    (season leads the primary key). Raises if D1 can't be read."""
+    prefix = shlex.split(os.environ.get("D1_WRANGLER") or "npx --yes wrangler@latest")
+    target = "--local" if os.environ.get("D1_EXECUTE_LOCAL") == "1" else "--remote"
+    sql = f"SELECT season FROM nfl_team_vegas_weekly WHERE season = {int(year)} LIMIT 1;"
+    for attempt in range(3):
+        if attempt:
+            time.sleep(5 * attempt)
+        r = subprocess.run([*prefix, "d1", "execute", "ups-mfl-db", target, "--json", "--command", sql],
+                           cwd=WORKER_DIR, capture_output=True, text=True, timeout=120)
+        rows = _extract_rows(r.stdout) if r.returncode == 0 else None
+        if rows is not None:
+            return bool(rows)
+    raise RuntimeError(f"could not read D1 to see whether {year} games were already stored")
+
+
+def not_published_yet(year: int, e: Exception, dry_run: bool) -> bool:
+    """A season nflverse has not published is not a failure (the refresh asks
+    for this year and last, and next season's games are only published in May).
+    Every other empty answer still is: the feed must hold the current season,
+    the empty season must be a LATER one, and D1 must never have held its
+    games. If D1 can't say, this raises and the season counts as failed."""
+    if not isinstance(e, SeasonNotInFeed) or not e.current_ok or year <= _upstream_season():
+        return False
+    return dry_run or not _stored_any(year)
 
 
 def _f(v):
@@ -89,10 +138,12 @@ def build(year: int):
             f"[{year}] schedules missing {sorted(need - set(d.columns))}; "
             f"got {sorted(d.columns.tolist())[:14]}")
 
+    current_ok = bool((d["season"] == _upstream_season()).any())
     d = d[d["season"] == year]
     if d.empty:
-        # An unreadable/absent season is NOT an empty one. Refuse.
-        raise SourceColumnMissing(f"[{year}] nflverse load_schedules() has no rows")
+        # Refuse to write; main() decides whether it is a failure or a season
+        # that isn't published yet.
+        raise SeasonNotInFeed("nflverse load_schedules() has no rows", current_ok)
 
     rows, no_line = [], 0
     for r in d.to_dict(orient="records"):
@@ -190,14 +241,23 @@ def main() -> int:
     if not args.seasons:
         ap.error("one of --seasons or --validate is required")
 
-    failed = []
+    failed, unpublished, loaded = [], [], 0
     for yr in parse_seasons(args.seasons):
         try:
             rows, no_line = build(yr)
         except Exception as e:                       # noqa: BLE001
+            try:
+                if not_published_yet(yr, e, args.dry_run):
+                    unpublished.append(yr)
+                    print(f"[{yr}] not published by nflverse yet: expected, wrote nothing",
+                          file=sys.stderr, flush=True)
+                    continue
+            except Exception as e2:                  # noqa: BLE001
+                e = RuntimeError(f"{e}; {e2}")
             failed.append(f"[{yr}] {e}")
             print(f"[{yr}] FAILED — {e}", file=sys.stderr)
             continue
+        loaded += 1
         games = len(rows) // 2
         print(f"[{yr}] {len(rows)} team-weeks ({games} games); "
               f"{no_line} game(s) have NO line yet "
@@ -216,7 +276,8 @@ def main() -> int:
         for f in failed:
             print("  " + f, file=sys.stderr)
         return 1
-    return 0
+    # 3 = the refresh job's "not published": only when nothing else was asked for.
+    return 3 if unpublished and not loaded else 0
 
 
 if __name__ == "__main__":

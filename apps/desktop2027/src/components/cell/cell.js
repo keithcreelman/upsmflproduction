@@ -1,6 +1,5 @@
 // Cells: position chip, player cell, franchise cell. NFL teams use NFL standard codes and are NEVER styled as UPS franchises (XA-6, CR-A6).
-// Source records are never rewritten: an unrecognized position reads "Not verified" and the caller may add the raw value on an
-// "As recorded by MFL" line (XA-7).
+// Source records are never rewritten: an unrecognized position reads "Position not listed" (XA-7).
 // PositionChip(raw)  PlayerCell({ name, pos, team, href? })  FranchiseCell({ franchise, slot?, href? })
 import { h } from '../../lib/dom.js';
 import { position, positionGroup, nflTeam, STATE } from '../../format/index.js';
@@ -8,7 +7,7 @@ import { Identity } from '../identity/identity.js';
 
 export function PositionChip(raw) {
   const p = position(raw);
-  if (!p) return h('span', { class: 'state not-verified' }, STATE.NOT_VERIFIED);
+  if (!p) return h('span', { class: 'muted' }, 'Position not listed');
   return h('span', { class: `pos ${positionGroup(raw)}` }, p);
 }
 export function PlayerCell({ name, pos, team, href }) {
