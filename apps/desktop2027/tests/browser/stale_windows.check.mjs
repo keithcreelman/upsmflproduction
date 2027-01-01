@@ -64,7 +64,8 @@ const flows = {
     await a.review(); await a.page.evaluate(async () => { const m = await import('/js/data/league_now.js'); m.setLeague(Object.freeze({ ...m.LEAGUE, liveWeek: null })); }); await a.press(); await a.box.getByText('Completed. MFL shows the change.').waitFor(); assert.equal(a.sent(), 1);
   },
   'gone out already: leaving the page neither closes it nor loses its answer, and the receipt goes when it is closed': async (a) => {
-    await a.to(HISTORY); await a.to(MOVES); await a.review(); const go = a.hold(); await a.page.getByRole('button', { name: 'Drop', exact: true }).click(); await a.page.waitForFunction(() => /Sending…/.test(document.querySelector('.udlg').textContent)); await a.page.waitForTimeout(500);
+    await a.to(HISTORY); await a.to(MOVES); await a.review(); const go = a.hold(), out = a.page.waitForRequest((r) => r.method() === 'POST' && r.url().includes(ACTION));   // "gone out": the request has left the page, however long the last checks took
+    await a.page.getByRole('button', { name: 'Drop', exact: true }).click(); await a.page.waitForFunction(() => /Sending…/.test(document.querySelector('.udlg').textContent)); await out;
     await a.page.goBack(); await a.page.waitForFunction((h) => location.hash === h, HISTORY); await a.page.waitForTimeout(200); assert.match(await a.box.innerText(), /Sending…/); await a.press(); go();
     await a.box.getByText('Completed. MFL shows the change.').waitFor(); assert.equal(a.sent(), 1); await a.page.goForward(); await a.page.waitForTimeout(200); assert.match(await a.box.innerText(), /Completed/, 'and it is there until it is read');
     await a.box.getByRole('button', { name: 'Close', exact: true }).click(); await a.none(); const f = await focused(a.page); assert.ok(!f.body, JSON.stringify(f)); assert.equal(a.L.teams['0008'].some((p) => p.id === '502'), false);
