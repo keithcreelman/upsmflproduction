@@ -1,0 +1,623 @@
+{
+ "season": 2026,
+ "through_week": 14,
+ "rule": "games = MFL score weeks (Keith 2026-12-16)",
+ "cases": [
+  {
+   "mfl_id": "9064",
+   "case": "Flacco: Week 1 has an MFL row and no snap or stat line, so it is a 0/0 game under the interim rule",
+   "games": [
+    {
+     "week": 1,
+     "mfl_pos": "QB",
+     "official": 0.0,
+     "coverage": "zero_opportunity_mfl_row",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 7,
+     "mfl_pos": "QB",
+     "official": 0.0,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 10,
+     "mfl_pos": "QB",
+     "official": 0.0,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 13,
+     "mfl_pos": "QB",
+     "official": 1.1,
+     "coverage": "paired",
+     "modeled_actual": 1.12,
+     "xfp": 0.3444
+    }
+   ],
+   "expected": {
+    "season": {
+     "games": 4,
+     "xfp_games": 4,
+     "coverage_label": "4 of 4",
+     "actual_ppg": 0.3,
+     "xfp_ppg": 0.1,
+     "over_expectations": 0.2
+    },
+    "last 4 played": {
+     "games": 4,
+     "xfp_games": 4,
+     "coverage_label": "4 of 4",
+     "actual_ppg": 0.3,
+     "xfp_ppg": 0.1,
+     "over_expectations": 0.2
+    }
+   }
+  },
+  {
+   "mfl_id": "17821",
+   "case": "Desrosiers: no verified ID; his games count in Actual PPG and xFP shows a coverage gap",
+   "games": [
+    {
+     "week": 9,
+     "mfl_pos": "RB",
+     "official": 2.2,
+     "coverage": "id_mismatch",
+     "modeled_actual": null,
+     "xfp": null
+    },
+    {
+     "week": 10,
+     "mfl_pos": "RB",
+     "official": 1.9,
+     "coverage": "id_mismatch",
+     "modeled_actual": null,
+     "xfp": null
+    },
+    {
+     "week": 12,
+     "mfl_pos": "RB",
+     "official": 0.8,
+     "coverage": "id_mismatch",
+     "modeled_actual": null,
+     "xfp": null
+    },
+    {
+     "week": 13,
+     "mfl_pos": "RB",
+     "official": 2.1,
+     "coverage": "id_mismatch",
+     "modeled_actual": null,
+     "xfp": null
+    }
+   ],
+   "expected": {
+    "season": {
+     "games": 4,
+     "xfp_games": 0,
+     "coverage_label": "0 of 4",
+     "actual_ppg": 1.8,
+     "xfp_ppg": null,
+     "over_expectations": null
+    },
+    "last 4 played": {
+     "games": 4,
+     "xfp_games": 0,
+     "coverage_label": "0 of 4",
+     "actual_ppg": 1.8,
+     "xfp_ppg": null,
+     "over_expectations": null
+    }
+   }
+  },
+  {
+   "mfl_id": "16613",
+   "case": "Laube: Week 8 special-teams game keeps 11.6 official points; xFP and modeled actual 0",
+   "games": [
+    {
+     "week": 1,
+     "mfl_pos": "RB",
+     "official": 3.4,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 2,
+     "mfl_pos": "RB",
+     "official": 0.9,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 3,
+     "mfl_pos": "RB",
+     "official": -0.8,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 4,
+     "mfl_pos": "RB",
+     "official": 1.9,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 5,
+     "mfl_pos": "RB",
+     "official": 13.0,
+     "coverage": "paired",
+     "modeled_actual": 11.3,
+     "xfp": 8.094
+    },
+    {
+     "week": 6,
+     "mfl_pos": "RB",
+     "official": 2.1,
+     "coverage": "paired",
+     "modeled_actual": 0.7,
+     "xfp": 1.555
+    },
+    {
+     "week": 7,
+     "mfl_pos": "RB",
+     "official": 2.5,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 8,
+     "mfl_pos": "RB",
+     "official": 11.6,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 9,
+     "mfl_pos": "RB",
+     "official": 5.4,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 10,
+     "mfl_pos": "RB",
+     "official": 1.2,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 11,
+     "mfl_pos": "RB",
+     "official": 4.1,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 12,
+     "mfl_pos": "RB",
+     "official": 2.6,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 14,
+     "mfl_pos": "RB",
+     "official": 4.7,
+     "coverage": "paired",
+     "modeled_actual": 2.0,
+     "xfp": 2.048
+    }
+   ],
+   "expected": {
+    "season": {
+     "games": 13,
+     "xfp_games": 13,
+     "coverage_label": "13 of 13",
+     "actual_ppg": 4.0,
+     "xfp_ppg": 0.9,
+     "over_expectations": 0.2
+    },
+    "last 4 played": {
+     "games": 4,
+     "xfp_games": 4,
+     "coverage_label": "4 of 4",
+     "actual_ppg": 3.2,
+     "xfp_ppg": 0.5,
+     "over_expectations": 0.0
+    }
+   }
+  },
+  {
+   "mfl_id": "16175",
+   "case": "Roschon Johnson: seven zero-opportunity games count as 0/0",
+   "games": [
+    {
+     "week": 1,
+     "mfl_pos": "RB",
+     "official": 2.0,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 2,
+     "mfl_pos": "RB",
+     "official": 0.0,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 3,
+     "mfl_pos": "RB",
+     "official": 0.0,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 4,
+     "mfl_pos": "RB",
+     "official": 4.5,
+     "coverage": "paired",
+     "modeled_actual": 3.5,
+     "xfp": 4.441
+    },
+    {
+     "week": 5,
+     "mfl_pos": "RB",
+     "official": 9.6,
+     "coverage": "paired",
+     "modeled_actual": 8.6,
+     "xfp": 13.301
+    },
+    {
+     "week": 6,
+     "mfl_pos": "RB",
+     "official": 14.9,
+     "coverage": "paired",
+     "modeled_actual": 15.7,
+     "xfp": 11.288
+    },
+    {
+     "week": 7,
+     "mfl_pos": "RB",
+     "official": 1.3,
+     "coverage": "paired",
+     "modeled_actual": 1.3,
+     "xfp": 1.205
+    },
+    {
+     "week": 8,
+     "mfl_pos": "RB",
+     "official": 4.0,
+     "coverage": "paired",
+     "modeled_actual": 4.0,
+     "xfp": 6.122
+    },
+    {
+     "week": 9,
+     "mfl_pos": "RB",
+     "official": 1.0,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 11,
+     "mfl_pos": "RB",
+     "official": 0.0,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 13,
+     "mfl_pos": "RB",
+     "official": 0.5,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 14,
+     "mfl_pos": "RB",
+     "official": 0.0,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    }
+   ],
+   "expected": {
+    "season": {
+     "games": 12,
+     "xfp_games": 12,
+     "coverage_label": "12 of 12",
+     "actual_ppg": 3.2,
+     "xfp_ppg": 3.0,
+     "over_expectations": -0.3
+    },
+    "last 4 played": {
+     "games": 4,
+     "xfp_games": 4,
+     "coverage_label": "4 of 4",
+     "actual_ppg": 0.4,
+     "xfp_ppg": 0.0,
+     "over_expectations": 0.0
+    }
+   }
+  },
+  {
+   "mfl_id": "15800",
+   "case": "Heyward: MFL TE catch value 1.5 (nflverse lists RB)",
+   "games": [
+    {
+     "week": 1,
+     "mfl_pos": "TE",
+     "official": 0.3,
+     "coverage": "paired",
+     "modeled_actual": 0.3,
+     "xfp": 0.419
+    },
+    {
+     "week": 2,
+     "mfl_pos": "TE",
+     "official": 0.3,
+     "coverage": "paired",
+     "modeled_actual": 0.3,
+     "xfp": 0.454
+    },
+    {
+     "week": 3,
+     "mfl_pos": "TE",
+     "official": 0.0,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 4,
+     "mfl_pos": "TE",
+     "official": 3.2,
+     "coverage": "paired",
+     "modeled_actual": 2.2,
+     "xfp": 2.939
+    },
+    {
+     "week": 5,
+     "mfl_pos": "TE",
+     "official": 0.5,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 6,
+     "mfl_pos": "TE",
+     "official": 0.0,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 7,
+     "mfl_pos": "TE",
+     "official": 3.5,
+     "coverage": "paired",
+     "modeled_actual": 3.0,
+     "xfp": 2.187
+    },
+    {
+     "week": 8,
+     "mfl_pos": "TE",
+     "official": 0.0,
+     "coverage": "paired",
+     "modeled_actual": 0.0,
+     "xfp": 0.42
+    },
+    {
+     "week": 9,
+     "mfl_pos": "TE",
+     "official": 0.0,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 10,
+     "mfl_pos": "TE",
+     "official": 4.6,
+     "coverage": "paired",
+     "modeled_actual": 3.6,
+     "xfp": 4.296
+    },
+    {
+     "week": 11,
+     "mfl_pos": "TE",
+     "official": 0.5,
+     "coverage": "zero_opportunity_confirmed",
+     "modeled_actual": 0.0,
+     "xfp": 0.0
+    },
+    {
+     "week": 12,
+     "mfl_pos": "TE",
+     "official": 3.5,
+     "coverage": "paired",
+     "modeled_actual": 2.5,
+     "xfp": 4.136
+    },
+    {
+     "week": 14,
+     "mfl_pos": "TE",
+     "official": 2.4,
+     "coverage": "paired",
+     "modeled_actual": 2.4,
+     "xfp": 1.954
+    }
+   ],
+   "expected": {
+    "season": {
+     "games": 13,
+     "xfp_games": 13,
+     "coverage_label": "13 of 13",
+     "actual_ppg": 1.4,
+     "xfp_ppg": 1.3,
+     "over_expectations": -0.2
+    },
+    "last 4 played": {
+     "games": 4,
+     "xfp_games": 4,
+     "coverage_label": "4 of 4",
+     "actual_ppg": 2.8,
+     "xfp_ppg": 2.6,
+     "over_expectations": -0.5
+    }
+   }
+  },
+  {
+   "mfl_id": "16148",
+   "case": "Bryce Young: QB calc fixture (QB stays Not Available in release 1)",
+   "games": [
+    {
+     "week": 1,
+     "mfl_pos": "QB",
+     "official": 42.2,
+     "coverage": "paired",
+     "modeled_actual": 41.04,
+     "xfp": 26.989
+    },
+    {
+     "week": 2,
+     "mfl_pos": "QB",
+     "official": 31.2,
+     "coverage": "paired",
+     "modeled_actual": 32.68,
+     "xfp": 47.4224
+    },
+    {
+     "week": 3,
+     "mfl_pos": "QB",
+     "official": 16.1,
+     "coverage": "paired",
+     "modeled_actual": 19.04,
+     "xfp": 26.868
+    },
+    {
+     "week": 4,
+     "mfl_pos": "QB",
+     "official": 29.0,
+     "coverage": "paired",
+     "modeled_actual": 29.06,
+     "xfp": 27.0758
+    },
+    {
+     "week": 6,
+     "mfl_pos": "QB",
+     "official": 25.2,
+     "coverage": "paired",
+     "modeled_actual": 26.04,
+     "xfp": 25.496
+    },
+    {
+     "week": 7,
+     "mfl_pos": "QB",
+     "official": 2.6,
+     "coverage": "paired",
+     "modeled_actual": 10.82,
+     "xfp": 15.1016
+    },
+    {
+     "week": 8,
+     "mfl_pos": "QB",
+     "official": 12.1,
+     "coverage": "paired",
+     "modeled_actual": 14.32,
+     "xfp": 17.842
+    },
+    {
+     "week": 9,
+     "mfl_pos": "QB",
+     "official": 28.2,
+     "coverage": "paired",
+     "modeled_actual": 32.14,
+     "xfp": 26.9742
+    },
+    {
+     "week": 10,
+     "mfl_pos": "QB",
+     "official": 8.3,
+     "coverage": "paired",
+     "modeled_actual": 9.7,
+     "xfp": 27.433
+    },
+    {
+     "week": 11,
+     "mfl_pos": "QB",
+     "official": 20.1,
+     "coverage": "paired",
+     "modeled_actual": 22.36,
+     "xfp": 22.772
+    },
+    {
+     "week": 12,
+     "mfl_pos": "QB",
+     "official": 27.5,
+     "coverage": "paired",
+     "modeled_actual": 26.96,
+     "xfp": 20.2448
+    },
+    {
+     "week": 13,
+     "mfl_pos": "QB",
+     "official": 24.7,
+     "coverage": "paired",
+     "modeled_actual": 27.2,
+     "xfp": 23.3304
+    },
+    {
+     "week": 14,
+     "mfl_pos": "QB",
+     "official": 39.1,
+     "coverage": "paired",
+     "modeled_actual": 38.98,
+     "xfp": 19.24
+    }
+   ],
+   "expected": {
+    "season": {
+     "games": 13,
+     "xfp_games": 13,
+     "coverage_label": "13 of 13",
+     "actual_ppg": 23.6,
+     "xfp_ppg": 25.1,
+     "over_expectations": 0.3
+    },
+    "last 4 played": {
+     "games": 4,
+     "xfp_games": 4,
+     "coverage_label": "4 of 4",
+     "actual_ppg": 27.9,
+     "xfp_ppg": 21.4,
+     "over_expectations": 7.5
+    }
+   }
+  }
+ ]
+}
